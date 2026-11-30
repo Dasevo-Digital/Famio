@@ -4,6 +4,13 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.65 – Updates straight from the notification
+
+- Tapping the notification “Famio … is here” leads straight to the update:
+  on Android, Windows and Linux the dialog to install it opens right away.
+- New under Settings → About Famio: “Check for updates”. Without a package
+  for the device, Famio says whether it is up to date.
+
 ## 2.0.64 – Location sharing, emergency call on iPhone and connections
 
 - A new password ends location sharing on all other devices. The device the

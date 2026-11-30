@@ -4,6 +4,13 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.65 – Actualizaciones directamente desde el aviso
+
+- Al tocar el aviso «Ya está Famio …» se va directamente a la actualización:
+  en Android, Windows y Linux se abre enseguida el diálogo para instalarla.
+- Nuevo en Ajustes → Acerca de Famio: «Buscar actualizaciones». Si no hay un
+  paquete para el dispositivo, Famio dice si está actualizado.
+
 ## 2.0.64 – Compartir ubicación, llamada de emergencia en iPhone y conexiones
 
 - Una contraseña nueva termina la ubicación compartida en todos los demás

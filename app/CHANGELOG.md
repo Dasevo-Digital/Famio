@@ -4,6 +4,14 @@ Je Version das Wichtigste in wenigen Zeilen. Die App zeigt den Abschnitt
 ihrer Version nach einem Update einmal an; die ausführlichen Release-Texte
 stehen bei den Releases.
 
+## 2.0.65 – Updates direkt aus der Mitteilung
+
+- Die Mitteilung „Famio … ist da“ führt beim Antippen direkt zum Update:
+  Auf Android, Windows und Linux öffnet sich gleich der Dialog zum
+  Installieren.
+- Neu unter Einstellungen → Über Famio: „Nach Updates suchen“. Gibt es kein
+  Paket für das Gerät, sagt Famio, ob es aktuell ist.
+
 ## 2.0.64 – Standortfreigabe, Notruf auf dem iPhone und Verbindungen
 
 - Ein neues Passwort beendet die Standortfreigabe auf allen anderen Geräten.
