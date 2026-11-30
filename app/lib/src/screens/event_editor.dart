@@ -103,9 +103,7 @@ class _EventDetails extends StatelessWidget {
     final e = occurrence.event;
     final who = e.memberIds.isEmpty
         ? tr.commonWholeFamily
-        : [
-            for (final id in e.memberIds) ?engine.member(id)?.displayName,
-          ].join(', ');
+        : [for (final id in e.memberIds) ?engine.member(id)?.name].join(', ');
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -831,7 +829,7 @@ class _EventEditorState extends State<_EventEditor> {
                                           .participantsAllowed(_original)
                                           ?.contains(m.id) ??
                                       true),
-                              child: Text(m.displayName),
+                              child: Text(m.name),
                             ),
                       ],
                       onChanged: (v) => setState(() => set(v)),
@@ -863,7 +861,7 @@ class _EventEditorState extends State<_EventEditor> {
                   for (final m in engine.members)
                     FilterChip(
                       avatar: MemberAvatar(m, radius: 10),
-                      label: Text(m.displayName),
+                      label: Text(m.name),
                       selected: _memberIds.contains(m.id),
                       // Children take only themselves out of appointments
                       // they did not enter (#416), add nobody new to a

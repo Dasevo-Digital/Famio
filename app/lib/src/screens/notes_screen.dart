@@ -310,7 +310,7 @@ class _NoteEditorState extends State<_NoteEditor> {
                     for (final m in others)
                       FilterChip(
                         avatar: MemberAvatar(m, radius: 10),
-                        label: Text(m.displayName),
+                        label: Text(m.name),
                         selected: _members.contains(m.id),
                         onSelected: (on) => setState(
                           () => on ? _members.add(m.id) : _members.remove(m.id),

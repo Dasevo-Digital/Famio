@@ -47,7 +47,7 @@ class _AbsencesScreen extends StatelessWidget {
                       title: Text(
                         absence.title.isNotEmpty
                             ? absence.title
-                            : engine.member(absence.memberId)?.displayName ??
+                            : engine.member(absence.memberId)?.name ??
                                   tr.absenceUnknownMember,
                       ),
                       subtitle: Text(
@@ -55,9 +55,7 @@ class _AbsencesScreen extends StatelessWidget {
                           _range(absence.from, absence.to),
                           if (absence.substituteId != null)
                             tr.absenceSubstituteName(
-                              engine
-                                      .member(absence.substituteId!)
-                                      ?.displayName ??
+                              engine.member(absence.substituteId!)?.name ??
                                   tr.absenceUnknownMember,
                             ),
                         ].join(' · '),
@@ -153,7 +151,7 @@ class _AbsencesScreen extends StatelessWidget {
                       for (final member in people)
                         DropdownMenuItem(
                           value: member.id,
-                          child: Text(member.displayName),
+                          child: Text(member.name),
                         ),
                     ],
                     onChanged: (value) => setState(() => memberId = value!),
@@ -169,7 +167,7 @@ class _AbsencesScreen extends StatelessWidget {
                       for (final member in substitutes)
                         DropdownMenuItem(
                           value: member.id,
-                          child: Text(member.displayName),
+                          child: Text(member.name),
                         ),
                     ],
                     onChanged: (value) => setState(

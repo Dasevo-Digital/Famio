@@ -521,6 +521,7 @@ extension _AdminRoutes on FamioApi {
       serviceAccess: body['serviceAccess'] == null
           ? null
           : ServiceAccess.parse(body['serviceAccess']),
+      relation: body.containsKey('relation') ? body['relation'] : _unchanged,
     );
     if (before != null &&
         updated.isService &&

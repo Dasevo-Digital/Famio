@@ -60,7 +60,7 @@ class _RoutinesTab extends StatelessWidget {
                         ),
                         Text(
                           [
-                            engine.member(r.memberId)?.displayName ??
+                            engine.member(r.memberId)?.name ??
                                 tr.commonEveryoneLower,
                             tr.routinesCountSteps(r.steps.length),
                             if (r.time != null) '⏰ ${r.time}',
@@ -208,7 +208,7 @@ class RoutineRunScreen extends StatelessWidget {
           maxBodyWidth: 720,
           section: FamioSection.chores,
           title: '${routine.emoji} ${routine.title}',
-          subtitle: engine.member(memberId)?.displayName,
+          subtitle: engine.member(memberId)?.name,
           body: ListView(
             padding: EdgeInsets.only(bottom: listBottomPadding(context)),
             children: [

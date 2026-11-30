@@ -58,7 +58,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
         return SectionPage(
           maxBodyWidth: 960,
           section: FamioSection.settings,
-          title: user?.member.displayName ?? tr.commonMember,
+          title: user?.member.name ?? tr.commonMember,
           subtitle: user == null ? null : '@${user.member.username}',
           body: ApiFutureView(
             snapshot: snapshot,
@@ -90,7 +90,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          m.displayName,
+                          m.name,
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         Text(
@@ -132,7 +132,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                 tr.adminRoleChangeTitle,
                 isMe
                     ? tr.adminRoleChangeOwnBody(r.label)
-                    : tr.adminRoleChangeBody(m.displayName, r.label),
+                    : tr.adminRoleChangeBody(m.name, r.label),
                 tr.commonChange,
                 () async {
                   final password = isMe ? await _ownPassword() : null;
@@ -187,15 +187,15 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
           onChanged: _canAdminister(m.role)
               ? (v) => _confirmThen(
                   v
-                      ? tr.adminMakeAdminTitle(m.displayName)
+                      ? tr.adminMakeAdminTitle(m.name)
                       : isMe
                       ? tr.adminTakeOwnAdminTitle
-                      : tr.adminTakeAdminTitle(m.displayName),
+                      : tr.adminTakeAdminTitle(m.name),
                   v
-                      ? tr.adminMakeAdminBody(m.displayName)
+                      ? tr.adminMakeAdminBody(m.name)
                       : isMe
                       ? tr.adminTakeOwnAdminBody
-                      : tr.adminTakeAdminBody(m.displayName),
+                      : tr.adminTakeAdminBody(m.name),
                   v ? tr.adminMakeAdminAction : tr.adminTakeAdminAction,
                   () async {
                     final own = isMe && !v;
@@ -218,9 +218,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
             u.hasPassword ? tr.adminResetPassword : tr.adminSetPassword,
           ),
           subtitle: Text(
-            isMe
-                ? tr.settingsPasswordChangeNote
-                : tr.adminEGIfName(m.displayName),
+            isMe ? tr.settingsPasswordChangeNote : tr.adminEGIfName(m.name),
           ),
           onTap: isMe
               ? () => showChangePasswordDialog(context)
@@ -237,13 +235,13 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                 ? tr.adminLostPhoneNoRecovery
                 : isMe
                 ? tr.adminTurnUnderSettingsSign
-                : tr.adminNameCanTurnTheir(m.displayName),
+                : tr.adminNameCanTurnTheir(m.name),
           ),
           trailing: u.twoFactor
               ? TextButton(
                   onPressed: () => _confirmThen(
-                    tr.adminResetTwoFactorName(m.displayName),
-                    tr.adminAfterThatPasswordEnough(m.displayName),
+                    tr.adminResetTwoFactorName(m.name),
+                    tr.adminAfterThatPasswordEnough(m.name),
                     tr.commonReset,
                     () async {
                       final password = isMe
@@ -266,8 +264,8 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
             title: Text(tr.adminLinkedSingleSign),
             trailing: TextButton(
               onPressed: () => _confirmThen(
-                tr.adminUnlinkSsoTitle(m.displayName),
-                tr.adminUnlinkSsoBody(m.displayName),
+                tr.adminUnlinkSsoTitle(m.name),
+                tr.adminUnlinkSsoBody(m.name),
                 tr.adminUnlink,
                 () => _run(
                   () => _api.unlinkUserSso(m.id),
@@ -285,14 +283,14 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                   onPressed: () => _confirmThen(
                     isMe
                         ? tr.adminSignOutOthersTitle
-                        : tr.adminSignOutAllTitle(m.displayName),
+                        : tr.adminSignOutAllTitle(m.name),
                     tr.adminSignOutBody,
                     isMe ? tr.adminSignOutOthers : tr.adminSignOutEverywhere,
                     () => _run(
                       () => _api.signOutUser(m.id),
                       done: isMe
                           ? tr.adminSignedOutAllOther
-                          : tr.adminNameWasSignedOut(m.displayName),
+                          : tr.adminNameWasSignedOut(m.name),
                     ),
                   ),
                   child: Text(
@@ -321,7 +319,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
           ListTile(
             leading: Icon(AppIcons.userMinus, color: c.danger),
             title: Text(
-              tr.adminRemoveName(m.displayName),
+              tr.adminRemoveName(m.name),
               style: TextStyle(color: c.danger),
             ),
             subtitle: Text(tr.adminDeleteAccountSignOut),
@@ -368,6 +366,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
   Future<void> _edit(AdminUser u) async {
     final name = TextEditingController(text: u.member.displayName);
     final username = TextEditingController(text: u.member.username);
+    final relation = TextEditingController(text: u.member.relation ?? '');
     var color = u.member.color;
     var birthday = u.member.birthday;
     var saved = false;
@@ -375,7 +374,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
       context: context,
       builder: (context) => FormDialog(
         title: tr.adminEditMember,
-        controllers: [name, username],
+        controllers: [name, username, relation],
         fields: [
           TextField(
             controller: name,
@@ -383,6 +382,8 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
             decoration: InputDecoration(labelText: tr.settingsDisplayName),
           ),
           _UsernameField(controller: username, label: tr.commonUsername),
+          // A service account is no family member: nobody calls it „Oma“.
+          if (!u.member.isService) _RelationField(controller: relation),
           StatefulBuilder(
             builder: (context, setState) => AvatarColorPicker(
               selected: color,
@@ -404,6 +405,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
             color: color,
             birthday: birthday,
             clearBirthday: birthday == null,
+            relation: u.member.isService ? null : relation.text.trim(),
           );
           saved = true;
         },
@@ -419,7 +421,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
     await showDialog<void>(
       context: context,
       builder: (context) => FormDialog(
-        title: tr.adminNewPasswordName(u.member.displayName),
+        title: tr.adminNewPasswordName(u.member.name),
         submitLabel: tr.adminSet,
         controllers: [password],
         fields: [
@@ -468,7 +470,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(tr.commonRemoveName(u.member.displayName)),
+        title: Text(tr.commonRemoveName(u.member.name)),
         content: Text(tr.adminAccountDeletedSignedOut),
         actions: [
           TextButton(
@@ -500,3 +502,49 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
 }
 
 // --- settings ---------------------------------------------------------------
+
+/// How the family calls a member („Oma“), with suggestions to tap (#623).
+class _RelationField extends StatelessWidget {
+  const _RelationField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final suggestions = tr.adminRelationSuggestions
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty);
+    return ValueListenableBuilder(
+      valueListenable: controller,
+      builder: (context, value, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: controller,
+            textCapitalization: TextCapitalization.words,
+            maxLength: FamilyMember.maxRelationLength,
+            decoration: InputDecoration(
+              labelText: tr.adminRelation,
+              helperText: tr.adminRelationHelp,
+              helperMaxLines: 3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final s in suggestions)
+                ChoiceChip(
+                  label: Text(s),
+                  selected: value.text.trim() == s,
+                  onSelected: (on) => controller.text = on ? s : '',
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

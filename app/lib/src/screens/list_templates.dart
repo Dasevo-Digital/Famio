@@ -150,7 +150,7 @@ class PackingListTile extends StatelessWidget {
                   for (final m in people)
                     FilterChip(
                       avatar: MemberAvatar(m, radius: 10),
-                      label: Text(m.displayName),
+                      label: Text(m.name),
                       selected: chosen.contains(m.id),
                       onSelected: (on) => setState(
                         () => on ? chosen.add(m.id) : chosen.remove(m.id),

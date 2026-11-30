@@ -39,7 +39,7 @@ class _LocationHistoryScreenState extends State<LocationHistoryScreen> {
     return SectionPage(
       section: FamioSection.location,
       title: tr.pregnancyHistory,
-      subtitle: tr.historyNameLast7Days(widget.member.displayName),
+      subtitle: tr.historyNameLast7Days(widget.member.name),
       bodyPadding: EdgeInsets.zero,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

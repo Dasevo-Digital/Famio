@@ -144,7 +144,7 @@ class _DoseTile extends StatelessWidget {
         : tr.medsTakenTime(
             timeLabel(intake.at),
             intake.byId != engine.memberId
-                ? ' · ${engine.member(intake.byId)?.displayName ?? ''}'
+                ? ' · ${engine.member(intake.byId)?.name ?? ''}'
                 : '',
           );
     return SoftCard(
@@ -562,7 +562,7 @@ class _MedicationEditorState extends State<_MedicationEditor> {
     final tint = c.tint(FamioSection.health);
     final day = DateFormat.yMd(appLanguage);
     final people = {
-      for (final m in engine.members.where((m) => !m.isGuest)) m.displayName,
+      for (final m in engine.members.where((m) => !m.isGuest)) m.name,
       for (final child in engine.children) child.name,
     }.toList();
     return SectionPage(
@@ -792,7 +792,7 @@ class _MedicationEditorState extends State<_MedicationEditor> {
                 ))
                   FilterChip(
                     avatar: MemberAvatar(m, radius: 10),
-                    label: Text(m.displayName),
+                    label: Text(m.name),
                     selectedColor: tint,
                     selected: _careIds.contains(m.id),
                     // Someone has to stay: nobody chosen is not "everyone".
@@ -838,7 +838,7 @@ class _MedicationEditorState extends State<_MedicationEditor> {
                         ? tr.medsSkippedTime(timeLabel(i.scheduled ?? i.at))
                         : tr.medsTakenTime2(dateTimeLabel(i.at)),
                   ),
-                  subtitle: Text(engine.member(i.byId)?.displayName ?? ''),
+                  subtitle: Text(engine.member(i.byId)?.name ?? ''),
                 ),
             ],
           ],

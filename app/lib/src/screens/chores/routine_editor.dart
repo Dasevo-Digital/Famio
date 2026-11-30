@@ -134,7 +134,7 @@ class _RoutineEditorState extends State<_RoutineEditor> {
                 for (final m in engine.pointCollectors)
                   ChoiceChip(
                     avatar: MemberAvatar(m, radius: 10),
-                    label: Text(m.displayName),
+                    label: Text(m.name),
                     selected: _memberId == m.id,
                     selectedColor: tint,
                     onSelected: (_) => setState(() => _memberId = m.id),

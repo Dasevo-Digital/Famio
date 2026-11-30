@@ -119,7 +119,7 @@ class WasteScreen extends StatelessWidget {
                     for (final m in people)
                       FilterChip(
                         avatar: MemberAvatar(m, radius: 10),
-                        label: Text(m.displayName),
+                        label: Text(m.name),
                         selected: s.memberIds.contains(m.id),
                         onSelected: mayEdit
                             ? (on) => save(
@@ -199,7 +199,7 @@ class WasteScreen extends StatelessWidget {
                       date.format(p.day),
                       if (engine.wasteResponsible(p) case final who
                           when who.isNotEmpty && s.memberIds.isNotEmpty)
-                        who.map((m) => m.displayName).join(', '),
+                        who.map((m) => m.name).join(', '),
                     ].join(' · '),
                   ),
                 ),

@@ -34,7 +34,7 @@ class _MemberList extends StatelessWidget {
           final shares =
               (locations.containsKey(b.id) ? 1 : 0) -
               (locations.containsKey(a.id) ? 1 : 0);
-          return shares != 0 ? shares : a.displayName.compareTo(b.displayName);
+          return shares != 0 ? shares : a.name.compareTo(b.name);
         });
     return ListView(
       primary: scrollable,
@@ -76,14 +76,14 @@ class _MemberList extends StatelessWidget {
                   me.isAdult
                       ? ActionChip(
                           avatar: MemberAvatar(m, radius: 10),
-                          label: Text(m.displayName),
-                          tooltip: tr.locationShowMember(m.displayName),
+                          label: Text(m.name),
+                          tooltip: tr.locationShowMember(m.name),
                           onPressed: () =>
                               engine.setHiddenInLocation(m.id, false),
                         )
                       : Chip(
                           avatar: MemberAvatar(m, radius: 10),
-                          label: Text(m.displayName),
+                          label: Text(m.name),
                         ),
               ],
             ),
@@ -145,7 +145,7 @@ class _MemberTile extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
       leading: MemberAvatar(member, radius: 20),
-      title: Text(isMe ? '${member.displayName} (ich)' : member.displayName),
+      title: Text(isMe ? '${member.name} (ich)' : member.name),
       subtitle: Text(
         [
           if (trip case final t?) tripLabel(t),
@@ -223,7 +223,7 @@ class _MemberTile extends StatelessWidget {
       ..showSnackBar(
         SnackBar(
           persist: false,
-          content: Text(tr.locationNameHidden(member.displayName)),
+          content: Text(tr.locationNameHidden(member.name)),
           action: SnackBarAction(
             label: tr.commonUndo,
             onPressed: () => engine.setHiddenInLocation(member.id, false),
@@ -237,7 +237,7 @@ class _MemberTile extends StatelessWidget {
     try {
       await AppScope.read(context).engine!.api.requestCheckIn(member.id);
       messenger.showSnackBar(
-        SnackBar(content: Text(tr.locationNameWasAsked(member.displayName))),
+        SnackBar(content: Text(tr.locationNameWasAsked(member.name))),
       );
     } on ApiError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -257,8 +257,8 @@ class _MemberTile extends StatelessWidget {
         SnackBar(
           content: Text(
             reach == null || reach.reachable
-                ? tr.locationNameSPhoneRings(member.displayName)
-                : tr.locationSentButNameS(member.displayName),
+                ? tr.locationNameSPhoneRings(member.name)
+                : tr.locationSentButNameS(member.name),
           ),
         ),
       );

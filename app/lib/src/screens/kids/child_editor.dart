@@ -227,7 +227,7 @@ class _ChildEditorState extends State<_ChildEditor> {
               for (final m in engine.members)
                 FilterChip(
                   avatar: MemberAvatar(m, radius: 10),
-                  label: Text(m.displayName),
+                  label: Text(m.name),
                   selected: _guardians.contains(m.id),
                   onSelected: (on) => setState(
                     () => on ? _guardians.add(m.id) : _guardians.remove(m.id),

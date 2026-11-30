@@ -91,11 +91,8 @@ class _PendingTile extends StatelessWidget {
               children: [
                 Text(
                   entry.kind == PointKind.reward
-                      ? tr.choresNameWishesTitle(
-                          who?.displayName ?? '?',
-                          entry.title,
-                        )
-                      : '${who?.displayName ?? '?'}: ${entry.title}',
+                      ? tr.choresNameWishesTitle(who?.name ?? '?', entry.title)
+                      : '${who?.name ?? '?'}: ${entry.title}',
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 Text(
@@ -171,7 +168,7 @@ class _PersonToday extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      person.displayName,
+                      person.name,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     if (absence != null)
@@ -179,9 +176,7 @@ class _PersonToday extends StatelessWidget {
                         absence.substituteId == null
                             ? tr.absenceAway
                             : tr.absenceRepresentedBy(
-                                engine
-                                        .member(absence.substituteId!)
-                                        ?.displayName ??
+                                engine.member(absence.substituteId!)?.name ??
                                     tr.absenceUnknownMember,
                               ),
                         style: Theme.of(context).textTheme.bodySmall,
@@ -287,7 +282,7 @@ class _ChoreTile extends StatelessWidget {
       PointStatus.pending => tr.choresWaitingConfirmation2,
       PointStatus.approved => tr.choresDone(
         done!.memberId != forMember
-            ? tr.choresName(engine.member(done.memberId)?.displayName ?? '?')
+            ? tr.choresName(engine.member(done.memberId)?.name ?? '?')
             : '',
       ),
       PointStatus.rejected => tr.choresDeclined,
@@ -352,7 +347,7 @@ Future<String?> _pickMember(
             children: [
               MemberAvatar(m),
               const SizedBox(width: 12),
-              Text(m.displayName),
+              Text(m.name),
             ],
           ),
         ),
@@ -377,7 +372,7 @@ String _choreSchedule(Chore chore, SyncEngine engine) {
                 .join(', '),
   };
   final names = [
-    for (final id in chore.memberIds) engine.member(id)?.displayName ?? '?',
+    for (final id in chore.memberIds) engine.member(id)?.name ?? '?',
   ];
   final who = names.isEmpty
       ? tr.commonEveryoneLower

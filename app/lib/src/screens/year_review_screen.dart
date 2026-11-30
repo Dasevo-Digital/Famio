@@ -192,7 +192,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
                       for (final c in review.chores.take(5))
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: Text(c.member.displayName),
+                          title: Text(c.member.name),
                           trailing: Text(
                             '${c.count}',
                             style: theme.textTheme.titleMedium,
@@ -332,9 +332,7 @@ Future<Uint8List> yearReviewPdf(YearReview review, {FileCache? files}) async {
         if (review.chores.isNotEmpty) ...[
           heading(tr.yearReviewChoreChampions),
           for (final c in review.chores.take(5))
-            pw.Bullet(
-              text: '${withoutEmoji(c.member.displayName)}: ${c.count}',
-            ),
+            pw.Bullet(text: '${withoutEmoji(c.member.name)}: ${c.count}'),
         ],
       ],
     ),

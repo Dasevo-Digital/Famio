@@ -275,7 +275,7 @@ Future<bool> showPauseDialog(
       builder: (context, setState) => FormDialog(
         title: stopOnThisDevice
             ? tr.locationEndLocationSharing
-            : tr.locationPauseNameSLocation(member.displayName),
+            : tr.locationPauseNameSLocation(member.name),
         submitLabel: stopOnThisDevice ? tr.commonEnd2 : tr.locationPause,
         controllers: [code],
         fields: [

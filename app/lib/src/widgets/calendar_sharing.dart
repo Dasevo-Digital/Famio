@@ -10,7 +10,7 @@ String sharingLabel(SyncEngine engine, CalendarSharing sharing) {
   if (sharing.family) return tr.commonWholeFamily;
   final names = [
     for (final id in sharing.members!)
-      if (id != engine.memberId) ?engine.member(id)?.displayName,
+      if (id != engine.memberId) ?engine.member(id)?.name,
   ];
   return names.isEmpty ? tr.docsOnlyMe : tr.sharingMeNames(names.join(', '));
 }
@@ -74,7 +74,7 @@ class CalendarSharingPicker extends StatelessWidget {
               for (final m in others)
                 FilterChip(
                   avatar: MemberAvatar(m, radius: 10),
-                  label: Text(m.displayName),
+                  label: Text(m.name),
                   selected: chosen.contains(m.id),
                   onSelected: (on) => onChanged(
                     CalendarSharing.only([

@@ -188,7 +188,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
           final stats = SubscriptionStats(all, now);
           String who(String? id) => id == null
               ? tr.subscriptionsTogether
-              : engine.member(id)?.displayName ?? tr.subscriptionsTogether;
+              : engine.member(id)?.name ?? tr.subscriptionsTogether;
           return ListView(
             padding: EdgeInsets.only(
               top: 4,
@@ -753,7 +753,7 @@ class _EditorState extends State<_Editor> {
                   if (m.role == MemberRole.adult)
                     ChoiceChip(
                       avatar: MemberAvatar(m, radius: 10),
-                      label: Text(m.displayName),
+                      label: Text(m.name),
                       selected: _memberId == m.id,
                       onSelected: (on) =>
                           setState(() => _memberId = on ? m.id : null),

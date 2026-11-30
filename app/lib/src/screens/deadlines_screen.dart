@@ -561,7 +561,7 @@ class _DeadlineEditorState extends State<_DeadlineEditor> {
                     child: Text(tr.deadlinesAdults),
                   ),
                   for (final m in adults)
-                    DropdownMenuItem(value: m.id, child: Text(m.displayName)),
+                    DropdownMenuItem(value: m.id, child: Text(m.name)),
                 ],
                 onChanged: (v) => setState(() => _assignee = v),
               ),

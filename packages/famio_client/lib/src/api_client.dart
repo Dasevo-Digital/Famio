@@ -636,8 +636,12 @@ class FamioApiClient {
     MemberRole? role,
     ServiceAccess? serviceAccess,
     String? password,
+
+    /// How the family calls the member („Oma“); '' removes it.
+    String? relation,
   }) async => FamilyMember.fromJson(
     await _send('PATCH', 'api/admin/users/$id', {
+      'relation': ?relation,
       'password': ?password,
       'username': ?username,
       'displayName': ?displayName,

@@ -260,6 +260,7 @@ class Accounts {
     Object? birthday = _keep,
     MemberRole? role,
     ServiceAccess? serviceAccess,
+    Object? relation = _keep,
   }) {
     final current = byId(userId);
     if (current == null) {
@@ -301,6 +302,27 @@ class Accounts {
       }
       _db.execute('UPDATE users SET birthday = ? WHERE id = ?', [
         parsed?.toString(),
+        userId,
+      ]);
+    }
+    if (relation != _keep) {
+      if (relation != null && relation is! String) {
+        throw ApiException.badRequest(
+          'invalid_relation',
+          t('Die Beziehung muss ein Text sein'),
+        );
+      }
+      if (relation is String &&
+          relation.trim().length > FamilyMember.maxRelationLength) {
+        throw ApiException.badRequest(
+          'invalid_relation',
+          t('Die Beziehung ist zu lang (höchstens {count} Zeichen)', {
+            'count': '${FamilyMember.maxRelationLength}',
+          }),
+        );
+      }
+      _db.execute('UPDATE users SET relation = ? WHERE id = ?', [
+        FamilyMember.cleanRelation(relation),
         userId,
       ]);
     }
@@ -970,6 +992,7 @@ class Accounts {
     birthday: Birthday.tryParse(row['birthday']),
     role: MemberRole.parse(row['role']),
     serviceAccess: ServiceAccess.parse(row['service_access']),
+    relation: FamilyMember.cleanRelation(row['relation']),
   );
 
   /// Default of [update]'s birthday: leave it as it is.

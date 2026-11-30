@@ -436,6 +436,10 @@ const _migrations = [
   -- token, as in token_hash; empty for older tokens.
   ALTER TABLE sessions ADD COLUMN origin TEXT;
   ''',
+  '''
+  -- How the family calls a member („Oma“), shown with the name (#623).
+  ALTER TABLE users ADD COLUMN relation TEXT;
+  ''',
 ];
 
 /// Opens (and migrates) the SQLite database at [path]; `:memory:` for tests.

@@ -42,7 +42,7 @@ class _AccountsTab extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          m.displayName,
+                          m.name,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         if (!guest)
@@ -104,7 +104,7 @@ class MemberAccountScreen extends StatelessWidget {
         return SectionPage(
           maxBodyWidth: 720,
           section: FamioSection.chores,
-          title: member?.displayName ?? tr.settingsAccount,
+          title: member?.name ?? tr.settingsAccount,
           subtitle: _allowanceLabel(allowance),
           body: ListView(
             padding: EdgeInsets.only(bottom: listBottomPadding(context)),

@@ -220,7 +220,7 @@ class _PaperlessDialogState extends State<_PaperlessDialog> {
                       children: [
                         for (final m in engine.members)
                           FilterChip(
-                            label: Text(m.displayName),
+                            label: Text(m.name),
                             selected: _members.contains(m.id),
                             onSelected: (on) => setState(
                               () => on

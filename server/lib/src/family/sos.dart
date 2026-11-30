@@ -108,13 +108,13 @@ class SosService {
     _notify(
       record,
       to: {for (final a in adults) a.id},
-      title: () => t('🚨 SOS von {name}', {'name': member.displayName}),
+      title: () => t('🚨 SOS von {name}', {'name': member.name}),
       body: () => position
           ? t('{name} braucht Hilfe. Standort in Famio ansehen.', {
-              'name': member.displayName,
+              'name': member.name,
             })
           : t('{name} braucht Hilfe. Der Standort ist noch unbekannt.', {
-              'name': member.displayName,
+              'name': member.name,
             }),
     );
     return alert;
@@ -208,9 +208,9 @@ class SosService {
     _notify(
       record,
       to: {alert.memberId, for (final a in _adults(adult.id)) a.id},
-      title: () => t('{name} kommt', {'name': adult.displayName}),
+      title: () => t('{name} kommt', {'name': adult.name}),
       body: () => t('{name} hat den Notfall gesehen und ist unterwegs.', {
-        'name': adult.displayName,
+        'name': adult.name,
       }),
     );
     return updated;
@@ -234,7 +234,7 @@ class SosService {
     );
     final updated = SosAlert.fromRecord(record);
     final who = accounts.members().where((m) => m.id == alert.memberId);
-    final name = who.isEmpty ? t('Jemand') : who.first.displayName;
+    final name = who.isEmpty ? t('Jemand') : who.first.name;
     push?.deliver(
       () => PushNotice(
         to: {
@@ -244,7 +244,7 @@ class SosService {
         title: t('Notfall beendet'),
         body: t('Der Notfall von {name} ist beendet ({by}).', {
           'name': name,
-          'by': member.displayName,
+          'by': member.name,
         }),
         brief: t('Notfall beendet'),
         tag: 'white_check_mark',
@@ -280,9 +280,9 @@ class SosService {
     push?.deliver(
       () => PushNotice(
         to: {memberId},
-        title: t('🔔 {name} sucht dich', {'name': adult.displayName}),
-        body: t('Bitte melde dich bei {name}.', {'name': adult.displayName}),
-        brief: t('🔔 {name} sucht dich', {'name': adult.displayName}),
+        title: t('🔔 {name} sucht dich', {'name': adult.name}),
+        body: t('Bitte melde dich bei {name}.', {'name': adult.name}),
+        brief: t('🔔 {name} sucht dich', {'name': adult.name}),
         tag: ringTag,
         urgent: true,
       ),
@@ -375,12 +375,10 @@ class SosService {
     push?.deliver(
       () => PushNotice(
         to: {memberId},
-        title: t('{name} bittet um einen Check-in', {
-          'name': adult.displayName,
-        }),
+        title: t('{name} bittet um einen Check-in', {'name': adult.name}),
         body: t(
           'Tippe in Famio auf „Check-in“, damit {name} weiß, wo du bist und dass alles ok ist.',
-          {'name': adult.displayName},
+          {'name': adult.name},
         ),
         brief: t('Bitte um einen Check-in'),
         tag: 'wave',
@@ -472,11 +470,11 @@ class SosService {
       () => PushNotice(
         to: to,
         title: t('🔋 {name}s Handy hat {battery} % Akku', {
-          'name': member.displayName,
+          'name': member.name,
           'battery': now,
         }),
         body: t('Bald kann Famio {name}s Standort nicht mehr zeigen.', {
-          'name': member.displayName,
+          'name': member.name,
         }),
         brief: t('Akku fast leer'),
         tag: 'battery',
@@ -495,9 +493,7 @@ class SosService {
     push?.deliver(
       () => PushNotice(
         to: {for (final a in _adults(member.id)) a.id},
-        title: t('{name}s Handy meldet sich nicht', {
-          'name': member.displayName,
-        }),
+        title: t('{name}s Handy meldet sich nicht', {'name': member.name}),
         body: t(
           'Seit {days} Tagen kommt kein Standort, obwohl das Teilen an ist. '
           'Bitte Famio auf dem Handy einmal öffnen: Nach einem Neustart oder '

@@ -381,10 +381,10 @@ class _ChoresTile extends StatelessWidget {
               ];
               return _Line(
                 away
-                    ? '${p.displayName}: ${tr.absenceAway}'
+                    ? '${p.name}: ${tr.absenceAway}'
                     : open.isEmpty
-                    ? tr.homeNameAllDone(p.displayName)
-                    : '${p.displayName}: ${open.map((c) => '${c.emoji} ${c.title}').join(', ')}',
+                    ? tr.homeNameAllDone(p.name)
+                    : '${p.name}: ${open.map((c) => '${c.emoji} ${c.title}').join(', ')}',
                 leading: MemberAvatar(p, radius: 11),
                 // Guests receive no points.
                 trailing: engine.iAmGuest
@@ -767,7 +767,7 @@ class _WasteTile extends StatelessWidget {
             _Line(
               mine
                   ? tr.homeSTurn
-                  : tr.homeNamesSTurn(who.map((m) => m.displayName).join(', ')),
+                  : tr.homeNamesSTurn(who.map((m) => m.name).join(', ')),
               leading: MemberAvatar(who.first, radius: 10),
               dim: true,
             ),
@@ -1008,7 +1008,7 @@ class _WhereTile extends StatelessWidget {
             _Line(tr.homeNobodySharesTheirLocation, dim: true),
           for (final (m, l) in sharing.take(5))
             _Line(
-              '${m.displayName}: '
+              '${m.name}: '
               '${sharingLabel(l, engine.place(l.placeId))}',
               leading: MemberAvatar(m, radius: 12),
               dim: l.state != SharingState.active,

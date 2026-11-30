@@ -494,7 +494,7 @@ class ReminderService {
     final state = WidgetsBinding.instance.lifecycleState;
     if (state == AppLifecycleState.resumed) return;
     for (final m in fresh.take(3)) {
-      final author = engine.member(m.authorId)?.displayName ?? 'Famio';
+      final author = engine.member(m.authorId)?.name ?? 'Famio';
       _plugin.show(
         id: DueReminder(
           key: 'chat:${m.id}',
@@ -538,9 +538,7 @@ class ReminderService {
       await _plugin.show(
         id: int.tryParse(a.id.substring(0, 7), radix: 16) ?? a.id.hashCode,
         title: AppEnv.appName,
-        body: a.text(
-          engine.member(a.memberId)?.displayName ?? tr.commonSomeone,
-        ),
+        body: a.text(engine.member(a.memberId)?.name ?? tr.commonSomeone),
         notificationDetails: _quiet(place: true)
             ? _quietDetails
             : _placeDetails,

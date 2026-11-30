@@ -183,8 +183,8 @@ class _ChoreEditorState extends State<_ChoreEditor> {
                     avatar: MemberAvatar(m, radius: 10),
                     label: Text(
                       _members.contains(m.id)
-                          ? '${_members.indexOf(m.id) + 1}. ${m.displayName}'
-                          : m.displayName,
+                          ? '${_members.indexOf(m.id) + 1}. ${m.name}'
+                          : m.name,
                     ),
                     selected: _members.contains(m.id),
                     selectedColor: tint,

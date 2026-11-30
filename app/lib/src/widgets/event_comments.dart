@@ -86,7 +86,7 @@ class _EventCommentsState extends State<EventComments> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${engine.member(comment.authorId)?.displayName ?? '?'}'
+                                '${engine.member(comment.authorId)?.name ?? '?'}'
                                 ' · ${dateTimeLabel(comment.at)}',
                                 style: theme.textTheme.labelSmall,
                               ),

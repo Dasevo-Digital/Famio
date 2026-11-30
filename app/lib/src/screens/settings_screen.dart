@@ -76,7 +76,7 @@ class SettingsScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        me.displayName,
+                        me.name,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       Text(
@@ -383,7 +383,7 @@ class SettingsScreen extends StatelessWidget {
                 for (final m in engine.members)
                   ListTile(
                     leading: MemberAvatar(m),
-                    title: Text(m.displayName),
+                    title: Text(m.name),
                     subtitle: Text(
                       [
                         '@${m.username}',

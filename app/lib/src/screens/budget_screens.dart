@@ -216,7 +216,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                     ),
                             )
                           : DateFormat.Md(appLanguage).format(e.date),
-                      ?engine.member(e.memberId)?.displayName,
+                      ?engine.member(e.memberId)?.name,
                     ].join(' · '),
                   ),
                   trailing: Text(
@@ -236,7 +236,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     : tr.budgetVisibleNames(
                         [
                           for (final id in settings.memberIds)
-                            ?engine.member(id)?.displayName,
+                            ?engine.member(id)?.name,
                         ].join(', '),
                       ),
                 style: theme.textTheme.bodySmall,
@@ -586,7 +586,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                 for (final m in engine.members)
                   ChoiceChip(
                     avatar: MemberAvatar(m, radius: 10),
-                    label: Text(m.displayName),
+                    label: Text(m.name),
                     selected: _member == m.id,
                     onSelected: (on) =>
                         setState(() => _member = on ? m.id : null),
@@ -714,7 +714,7 @@ class _BudgetSettingsState extends State<_BudgetSettings> {
               for (final m in engine.members)
                 FilterChip(
                   avatar: MemberAvatar(m, radius: 10),
-                  label: Text(m.displayName),
+                  label: Text(m.name),
                   selected: _members.contains(m.id),
                   onSelected: (on) => setState(
                     () => on ? _members.add(m.id) : _members.remove(m.id),

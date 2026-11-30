@@ -248,9 +248,7 @@ class RecentCheckIns extends StatelessWidget {
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             leading: const Icon(AppIcons.mapPin),
             title: Text(
-              a.text(
-                engine.member(a.memberId)?.displayName ?? tr.commonSomeone,
-              ),
+              a.text(engine.member(a.memberId)?.name ?? tr.commonSomeone),
             ),
             subtitle: Text(tr.commonClock(time.format(a.at))),
             trailing: a.latitude == null
@@ -506,7 +504,7 @@ class _SosActiveScreenState extends State<SosActiveScreen> with OverLock {
               : engine.record(Collections.sosAlerts, id);
           final alert = record == null ? null : SosAlert.fromRecord(record);
           final coming = alert?.state == SosState.coming
-              ? engine.member(alert!.comingBy)?.displayName
+              ? engine.member(alert!.comingBy)?.name
               : null;
           final (title, text) = switch (_c.step) {
             SosStep.starting => (tr.sosSendingAlarm, tr.sosOneMoment),
@@ -659,7 +657,7 @@ class SosBanner extends StatelessWidget {
                       a.memberId == engine.memberId
                           ? tr.sosEmergencyCallRunning
                           : tr.sosFrom(
-                              engine.member(a.memberId)?.displayName ??
+                              engine.member(a.memberId)?.name ??
                                   tr.commonSomeone,
                             ),
                       style: const TextStyle(fontWeight: FontWeight.w800),
@@ -671,8 +669,7 @@ class SosBanner extends StatelessWidget {
                         ),
                         if (a.state == SosState.coming)
                           tr.sosNameComing(
-                            engine.member(a.comingBy)?.displayName ??
-                                tr.commonSomeone,
+                            engine.member(a.comingBy)?.name ?? tr.commonSomeone,
                           ),
                       ].join(' · '),
                     ),
@@ -733,7 +730,7 @@ class _ReachabilityState extends State<_Reachability> {
                     r.reachable ? AppIcons.bellRing : AppIcons.warningCircle,
                     color: r.reachable ? null : c.danger,
                   ),
-                  title: Text(m.displayName),
+                  title: Text(m.name),
                   subtitle: Text(
                     r.reachable
                         ? [
@@ -827,7 +824,7 @@ class SosSettingsScreen extends StatelessWidget {
               for (final m in others)
                 ListTile(
                   leading: const Icon(AppIcons.phone),
-                  title: Text(m.displayName),
+                  title: Text(m.name),
                   subtitle: Text(s.phones[m.id] ?? tr.sosNoNumber),
                   trailing: mayEdit ? const Icon(AppIcons.pencilSimple) : null,
                   onTap: !mayEdit
@@ -835,7 +832,7 @@ class SosSettingsScreen extends StatelessWidget {
                       : () async {
                           final number = await _askNumber(
                             context,
-                            m.displayName,
+                            m.name,
                             s.phones[m.id] ?? '',
                           );
                           if (number == null) return;
@@ -852,7 +849,7 @@ class SosSettingsScreen extends StatelessWidget {
               ListHeading(tr.sosWhomDoesButtonCall, color: accent),
               for (final m in others)
                 ListTile(
-                  title: Text(m.displayName),
+                  title: Text(m.name),
                   trailing: DropdownButton<String>(
                     value: s.call[m.id] ?? '',
                     onChanged: !mayEdit
@@ -874,17 +871,14 @@ class SosSettingsScreen extends StatelessWidget {
                           tr.sosParentName(
                             engine
                                     .member(s.defaultCallMember(m.id, adults))
-                                    ?.displayName ??
+                                    ?.name ??
                                 tr.sosNobodyNumber,
                           ),
                         ),
                       ),
                       for (final a in adults)
                         if (a.id != m.id && s.phones.containsKey(a.id))
-                          DropdownMenuItem(
-                            value: a.id,
-                            child: Text(a.displayName),
-                          ),
+                          DropdownMenuItem(value: a.id, child: Text(a.name)),
                       DropdownMenuItem(
                         value: SosSettings.emergency,
                         child: Text(tr.sosEmergency112),

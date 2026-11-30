@@ -7416,5 +7416,8 @@
   "appUpToDateText": "Auf diesem Gerät läuft Famio {app}, auf dem Server {server}. Eine neuere Version gibt es nicht.",
   "@appUpToDateText": {"placeholders": {"app": {"type": "String"}, "server": {"type": "String"}}},
   "appUpdateCheckFailedTitle": "Suche nicht möglich",
-  "appUpdateServerUnreachable": "Der Famio-Server ist gerade nicht erreichbar. Bitte später noch einmal versuchen."
+  "appUpdateServerUnreachable": "Der Famio-Server ist gerade nicht erreichbar. Bitte später noch einmal versuchen.",
+  "adminRelation": "Beziehung (optional)",
+  "adminRelationHelp": "So nennt euch die Familie, z. B. Oma. Famio zeigt es vor dem Namen. Die Rechte ändern sich dadurch nicht.",
+  "adminRelationSuggestions": "Mama, Papa, Oma, Opa, Tante, Onkel, Patentante, Patenonkel, Babysitter, Tagesmutter"
 }

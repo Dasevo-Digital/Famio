@@ -258,7 +258,7 @@ class _ChildCard extends StatelessWidget {
                         text: tr.kidsOnlyVisibleTo(
                           [
                             for (final id in child.guardianIds)
-                              ?engine.member(id)?.displayName,
+                              ?engine.member(id)?.name,
                           ].join(', '),
                         ),
                         color: c.inkSoft,

@@ -2972,5 +2972,8 @@
   "appUpToDateTitle": "Famio está actualizado",
   "appUpToDateText": "Este dispositivo usa Famio {app} y el servidor la {server}. No hay una versión más nueva.",
   "appUpdateCheckFailedTitle": "No se pudo buscar",
-  "appUpdateServerUnreachable": "El servidor de Famio no está accesible ahora. Vuelve a intentarlo más tarde."
+  "appUpdateServerUnreachable": "El servidor de Famio no está accesible ahora. Vuelve a intentarlo más tarde.",
+  "adminRelation": "Relación (opcional)",
+  "adminRelationHelp": "Cómo llama la familia a esta persona, p. ej. Abuela. Famio lo muestra delante del nombre. No cambia ningún permiso.",
+  "adminRelationSuggestions": "Mamá, Papá, Abuela, Abuelo, Tía, Tío, Madrina, Padrino, Niñera, Cuidadora"
 }

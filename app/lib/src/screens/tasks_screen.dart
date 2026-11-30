@@ -336,8 +336,7 @@ class _TaskTile extends StatelessWidget {
                           Tooltip(
                             message: tr.caldavVisibleWho(
                               [
-                                for (final id in ids)
-                                  ?engine.member(id)?.displayName,
+                                for (final id in ids) ?engine.member(id)?.name,
                               ].join(', '),
                             ),
                             child: Icon(
@@ -396,7 +395,7 @@ class _Assignees extends StatelessWidget {
   Widget build(BuildContext context) {
     final shown = members.take(3).toList();
     return Semantics(
-      label: members.map((m) => m.displayName).join(', '),
+      label: members.map((m) => m.name).join(', '),
       child: ExcludeSemantics(
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -822,7 +821,7 @@ class _TaskEditorState extends State<_TaskEditor> {
                 for (final m in engine.members)
                   FilterChip(
                     avatar: MemberAvatar(m, radius: 10),
-                    label: Text(m.displayName),
+                    label: Text(m.name),
                     selected: _assignees.contains(m.id),
                     selectedColor: c.tint(FamioSection.tasks),
                     onSelected: (on) => setState(
@@ -971,7 +970,7 @@ class _TaskEditorState extends State<_TaskEditor> {
                         if (m.id != engine.memberId)
                           FilterChip(
                             avatar: MemberAvatar(m, radius: 10),
-                            label: Text(m.displayName),
+                            label: Text(m.name),
                             selected:
                                 _seers.contains(m.id) ||
                                 _assignees.contains(m.id),

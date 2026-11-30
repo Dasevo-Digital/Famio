@@ -104,7 +104,7 @@ class _FreeTimeScreenState extends State<FreeTimeScreen> {
                   for (final m in people)
                     FilterChip(
                       avatar: MemberAvatar(m, radius: 12),
-                      label: Text(m.displayName),
+                      label: Text(m.name),
                       selected: who.contains(m.id),
                       onSelected: (on) =>
                           setState(() => _who = {...who}..toggle(m.id, on)),

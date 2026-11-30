@@ -46,7 +46,7 @@ List<FamilyBirthday> familyBirthdays(SyncEngine engine) => [
       FamilyBirthday(
         of: BirthdayOf.member,
         id: m.id,
-        name: m.displayName,
+        name: m.name,
         birthday: b,
         color: m.color,
       ),

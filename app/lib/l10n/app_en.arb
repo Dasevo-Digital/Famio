@@ -2972,5 +2972,8 @@
   "appUpToDateTitle": "Famio is up to date",
   "appUpToDateText": "This device runs Famio {app}, the server {server}. There is no newer version.",
   "appUpdateCheckFailedTitle": "Could not look for updates",
-  "appUpdateServerUnreachable": "The Famio server cannot be reached right now. Please try again later."
+  "appUpdateServerUnreachable": "The Famio server cannot be reached right now. Please try again later.",
+  "adminRelation": "Relationship (optional)",
+  "adminRelationHelp": "What your family calls this person, e.g. Grandma. Famio shows it before the name. It does not change any rights.",
+  "adminRelationSuggestions": "Mom, Dad, Grandma, Grandpa, Aunt, Uncle, Godmother, Godfather, Babysitter, Nanny"
 }

@@ -115,14 +115,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _ChatTile(
                     chatId: ChatIds.direct(engine.memberId, m.id),
-                    title: m.displayName,
+                    title: m.name,
                     leading: MemberAvatar(m, radius: 26),
                     engine: engine,
                     selected: selected == ChatIds.direct(engine.memberId, m.id),
-                    onTap: () => open(
-                      ChatIds.direct(engine.memberId, m.id),
-                      m.displayName,
-                    ),
+                    onTap: () =>
+                        open(ChatIds.direct(engine.memberId, m.id), m.name),
                   ),
                 ),
               for (final m in services)
@@ -130,7 +128,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _ChatTile(
                     chatId: ChatIds.direct(engine.memberId, m.id),
-                    title: m.displayName,
+                    title: m.name,
                     leading: IconBlob(
                       AppIcons.bot,
                       color: c.strong(FamioSection.chat),
@@ -138,10 +136,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     ),
                     engine: engine,
                     selected: selected == ChatIds.direct(engine.memberId, m.id),
-                    onTap: () => open(
-                      ChatIds.direct(engine.memberId, m.id),
-                      m.displayName,
-                    ),
+                    onTap: () =>
+                        open(ChatIds.direct(engine.memberId, m.id), m.name),
                   ),
                 ),
               if (others.isEmpty)
@@ -186,7 +182,7 @@ class _ChatTile extends StatelessWidget {
     final author = last == null ? null : engine.member(last.authorId);
     final preview = last == null
         ? tr.chatNoMessagesYetSay
-        : '${last.authorId == engine.memberId ? tr.chatYou : (ChatIds.isDirect(chatId) ? '' : '${author?.displayName ?? '?'}: ')}'
+        : '${last.authorId == engine.memberId ? tr.chatYou : (ChatIds.isDirect(chatId) ? '' : '${author?.name ?? '?'}: ')}'
               '${last.poll != null
                   ? '📊 ${last.poll!.question}'
                   : last.text.isNotEmpty
@@ -263,7 +259,7 @@ String chatTitle(SyncEngine engine, String chatId) {
   if (chatId == ChatIds.family) return tr.settingsFamily;
   for (final m in engine.members) {
     if (ChatIds.direct(engine.memberId, m.id) == chatId) {
-      return m.displayName;
+      return m.name;
     }
   }
   return tr.sectionChat;
@@ -604,7 +600,7 @@ class _Bubble extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
-                  author!.displayName,
+                  author!.name,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: Color(author!.color ?? 0xFF636A8A),
                   ),
@@ -880,7 +876,7 @@ class _PollView extends StatelessWidget {
               final names = [
                 for (final v in votes)
                   if (v.optionIds.contains(o.id))
-                    engine.member(v.memberId)?.displayName ?? '?',
+                    engine.member(v.memberId)?.name ?? '?',
               ];
               return InkWell(
                 borderRadius: BorderRadius.circular(12),

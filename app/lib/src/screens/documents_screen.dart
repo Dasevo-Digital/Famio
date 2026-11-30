@@ -250,7 +250,7 @@ class _DocumentCard extends StatelessWidget {
   }
 
   static String _names(SyncEngine engine, List<String> ids) =>
-      [for (final id in ids) engine.member(id)?.displayName ?? '?'].join(', ');
+      [for (final id in ids) engine.member(id)?.name ?? '?'].join(', ');
 
   void _showDetails(BuildContext context) {
     final file = document.file;
@@ -650,7 +650,7 @@ class _DocumentEditorState extends State<DocumentEditor> {
               for (final m in engine.members)
                 FilterChip(
                   avatar: MemberAvatar(m, radius: 10),
-                  label: Text(m.displayName),
+                  label: Text(m.name),
                   selected: _about.contains(m.id),
                   onSelected: (on) => setState(
                     () => on ? _about.add(m.id) : _about.remove(m.id),
@@ -740,7 +740,7 @@ class _DocumentEditorState extends State<DocumentEditor> {
                   for (final m in others)
                     FilterChip(
                       avatar: MemberAvatar(m, radius: 10),
-                      label: Text(m.displayName),
+                      label: Text(m.name),
                       selected: _audience.contains(m.id),
                       onSelected: (on) => setState(
                         () => on ? _audience.add(m.id) : _audience.remove(m.id),

@@ -861,6 +861,9 @@ const sharedEn = <String, String>{
       "There must be at least one administrator",
   "Server|Geburtstag als JJJJ-MM-TT oder --MM-TT angeben":
       "Enter the birthday as YYYY-MM-DD or --MM-DD",
+  "Server|Die Beziehung muss ein Text sein": "The relationship must be text",
+  "Server|Die Beziehung ist zu lang (höchstens {count} Zeichen)":
+      "The relationship is too long (at most {count} characters)",
   "Server|Gäste können keine Administratoren sein":
       "Guests cannot be administrators",
   "Server|Dienstkonten können keine Administratoren sein":

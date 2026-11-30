@@ -63,10 +63,7 @@ class _RewardsTab extends StatelessWidget {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            tr.rewardsNameOnlyHasBalance(
-              engine.member(who)?.displayName,
-              balance,
-            ),
+            tr.rewardsNameOnlyHasBalance(engine.member(who)?.name, balance),
           ),
         ),
       );

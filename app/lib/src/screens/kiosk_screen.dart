@@ -246,7 +246,7 @@ class _KioskScreenState extends State<KioskScreen> {
                                   if (engine.wasteSettings.memberIds.isNotEmpty)
                                     engine
                                         .wasteResponsible(pickup)
-                                        .map((m) => m.displayName)
+                                        .map((m) => m.name)
                                         .join(', '),
                                 ].join(' · '),
                                 style: theme.textTheme.titleLarge,
@@ -500,7 +500,7 @@ class _ChoresPanel extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                p.displayName,
+                p.name,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
@@ -516,7 +516,7 @@ class _ChoresPanel extends StatelessWidget {
           absence.substituteId == null
               ? tr.absenceAway
               : tr.absenceRepresentedBy(
-                  engine.member(absence.substituteId!)?.displayName ??
+                  engine.member(absence.substituteId!)?.name ??
                       tr.absenceUnknownMember,
                 ),
           dim: true,
@@ -790,7 +790,7 @@ class _PeopleBoard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  m.displayName,
+                  m.name,
                   style: theme.textTheme.titleLarge,
                   overflow: TextOverflow.ellipsis,
                 ),

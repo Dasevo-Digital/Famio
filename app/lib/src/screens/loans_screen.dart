@@ -202,7 +202,7 @@ Future<void> showLoanEditor(
                 items: [
                   DropdownMenuItem(value: null, child: Text(tr.loansAllAdults)),
                   for (final m in people)
-                    DropdownMenuItem(value: m.id, child: Text(m.displayName)),
+                    DropdownMenuItem(value: m.id, child: Text(m.name)),
                 ],
                 onChanged: (v) => setState(() => memberId = v),
               ),

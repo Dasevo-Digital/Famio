@@ -118,7 +118,7 @@ class SosController extends ChangeNotifier {
     try {
       smsSent = await SosDevice.sendSms(
         numbers,
-        smsText(engine.me?.displayName ?? 'Famio', position),
+        smsText(engine.me?.name ?? 'Famio', position),
       );
     } finally {
       _composing = false;

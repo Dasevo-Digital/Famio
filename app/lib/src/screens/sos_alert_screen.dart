@@ -40,7 +40,7 @@ class SosAlertScreen extends StatelessWidget {
           return Scaffold(body: Center(child: Text(tr.sosNotFound)));
         }
         final a = SosAlert.fromRecord(record);
-        final name = engine.member(a.memberId)?.displayName ?? tr.commonSomeone;
+        final name = engine.member(a.memberId)?.name ?? tr.commonSomeone;
         final phone = SosSettings.fromRecord(
           engine.record(Collections.sosSettings, SosSettings.recordId),
         ).phones[a.memberId];
@@ -67,11 +67,11 @@ class SosAlertScreen extends StatelessWidget {
               Text(switch (a.state) {
                 SosState.active => tr.sosNobodyHasReactedYet,
                 SosState.coming => tr.sosNameWay(
-                  engine.member(a.comingBy)?.displayName ?? tr.commonSomeone,
+                  engine.member(a.comingBy)?.name ?? tr.commonSomeone,
                 ),
                 SosState.resolved => tr.sosEndedTimeName(
                   time.format(a.resolvedAt ?? a.startedAt),
-                  engine.member(a.resolvedBy)?.displayName ?? tr.sosSomeone,
+                  engine.member(a.resolvedBy)?.name ?? tr.sosSomeone,
                 ),
               }, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 4),

@@ -177,7 +177,7 @@ class _ConflictCard extends StatelessWidget {
     final current = engine.record(c.collection, c.recordId);
     String who(String id) => id == engine.memberId
         ? tr.calendarYou
-        : engine.member(id)?.displayName ?? tr.conflictsSomeoneElse;
+        : engine.member(id)?.name ?? tr.conflictsSomeoneElse;
     final when = DateFormat.Md(appLanguage).add_jm();
     final title = conflictTitle(
       current?.data ?? (c.lost.isEmpty ? const {} : c.lost),

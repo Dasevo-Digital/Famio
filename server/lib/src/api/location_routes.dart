@@ -80,7 +80,7 @@ extension _LocationRoutes on FamioApi {
     // the app is closed. Check-ins come through the notifications (they
     // must not wait for the next position report).
     final since = (body['alertsSince'] as num?)?.toInt();
-    final names = {for (final m in accounts.members()) m.id: m.displayName};
+    final names = {for (final m in accounts.members()) m.id: m.name};
     return _json({
       ...result.toJson(),
       if (since != null)

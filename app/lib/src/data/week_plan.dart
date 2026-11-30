@@ -80,7 +80,7 @@ WeekPlan buildWeekPlan(SyncEngine engine, DateTime monday) {
       DateTime(monday.year, monday.month, monday.day + i),
   ];
   final end = DateTime(monday.year, monday.month, monday.day + 7);
-  String name(String id) => engine.member(id)?.displayName ?? '';
+  String name(String id) => engine.member(id)?.name ?? '';
   List<String> names(Iterable<String> ids) => [
     for (final id in ids)
       if (name(id) case final n when n.isNotEmpty) n,
@@ -203,10 +203,7 @@ WeekPlan buildWeekPlan(SyncEngine engine, DateTime monday) {
                     // Without names it is every adult: no need to print.
                     who: waste!.memberIds.isEmpty
                         ? const []
-                        : [
-                            for (final m in engine.wasteResponsible(p))
-                              m.displayName,
-                          ],
+                        : [for (final m in engine.wasteResponsible(p)) m.name],
                   ),
           ],
         ),

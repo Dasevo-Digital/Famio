@@ -53,7 +53,7 @@ class _MemberCalendarsState extends State<_MemberCalendars> {
   Widget build(BuildContext context) {
     final c = FamioColors.of(context);
     final engine = AppScope.of(context).engine!;
-    final name = widget.member.displayName;
+    final name = widget.member.name;
     return FutureBuilder(
       future: _calendars,
       builder: (context, snapshot) {
@@ -105,7 +105,7 @@ class _MemberCalendarsState extends State<_MemberCalendars> {
                     cal.ownerId == null
                         ? tr.memberCalendarsWholeFamily
                         : tr.memberCalendarsName(
-                            engine.member(cal.ownerId)?.displayName ??
+                            engine.member(cal.ownerId)?.name ??
                                 tr.memberCalendarsUnknown,
                           ),
                   ].join(' · '),

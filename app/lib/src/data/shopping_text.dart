@@ -19,7 +19,7 @@ String shoppingListText(SyncEngine engine, ShoppingList list) {
   ];
   String line(ShoppingItem i) {
     final owner = list.packing && i.memberId != null
-        ? engine.member(i.memberId!)?.displayName
+        ? engine.member(i.memberId!)?.name
         : null;
     return [
       '•',

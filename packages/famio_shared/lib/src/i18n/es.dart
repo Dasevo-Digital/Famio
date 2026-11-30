@@ -885,6 +885,9 @@ const sharedEs = <String, String>{
       "Tiene que haber al menos un administrador",
   "Server|Geburtstag als JJJJ-MM-TT oder --MM-TT angeben":
       "Indica el cumpleaños como AAAA-MM-DD o --MM-DD",
+  "Server|Die Beziehung muss ein Text sein": "La relación debe ser un texto",
+  "Server|Die Beziehung ist zu lang (höchstens {count} Zeichen)":
+      "La relación es demasiado larga (como máximo {count} caracteres)",
   "Server|Gäste können keine Administratoren sein":
       "Los invitados no pueden ser administradores",
   "Server|Dienstkonten können keine Administratoren sein":

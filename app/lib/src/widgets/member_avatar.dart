@@ -48,7 +48,7 @@ class MemberAvatar extends StatelessWidget {
         ? avatar
         : Semantics(
             button: true,
-            label: tooltip ?? member.displayName,
+            label: tooltip ?? member.name,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
@@ -56,6 +56,6 @@ class MemberAvatar extends StatelessWidget {
               child: Padding(padding: const EdgeInsets.all(2), child: avatar),
             ),
           );
-    return Tooltip(message: tooltip ?? member.displayName, child: child);
+    return Tooltip(message: tooltip ?? member.name, child: child);
   }
 }

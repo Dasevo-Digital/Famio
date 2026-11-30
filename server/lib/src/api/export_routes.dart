@@ -70,7 +70,7 @@ extension _ExportRoutes on FamioApi {
         title: t('Daten der Familie exportiert'),
         body: t(
           '{name} hat alle Daten der Familie exportiert, auch private Einträge.',
-          {'name': admin.displayName},
+          {'name': admin.name},
         ),
         brief: t('Daten der Familie exportiert'),
         tag: 'package',

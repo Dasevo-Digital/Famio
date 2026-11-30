@@ -246,8 +246,8 @@ extension FamilyData on SyncEngine {
 
   /// "🚗 Papa bringt · Mama holt ab", or null without lifts.
   String? liftsLabel(CalendarEvent e) {
-    final bring = member(e.bringerId)?.displayName;
-    final pick = member(e.pickerId)?.displayName;
+    final bring = member(e.bringerId)?.name;
+    final pick = member(e.pickerId)?.name;
     if (bring == null && pick == null) return null;
     if (bring != null && bring == pick) {
       return tr.familyNameDropsOffPicks(bring);

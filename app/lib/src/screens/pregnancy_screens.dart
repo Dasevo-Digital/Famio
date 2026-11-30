@@ -878,7 +878,7 @@ class _PregnancyEditorState extends State<_PregnancyEditor> {
               for (final m in engine.members)
                 ChoiceChip(
                   avatar: MemberAvatar(m, radius: 10),
-                  label: Text(m.displayName),
+                  label: Text(m.name),
                   selected: _mother == m.id,
                   onSelected: (on) =>
                       setState(() => _mother = on ? m.id : null),
@@ -893,7 +893,7 @@ class _PregnancyEditorState extends State<_PregnancyEditor> {
               for (final m in engine.members)
                 FilterChip(
                   avatar: MemberAvatar(m, radius: 10),
-                  label: Text(m.displayName),
+                  label: Text(m.name),
                   selected: _guardians.contains(m.id),
                   onSelected: (on) => setState(
                     () => on ? _guardians.add(m.id) : _guardians.remove(m.id),

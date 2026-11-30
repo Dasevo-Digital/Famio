@@ -310,7 +310,7 @@ class _PhotoVaultDialogState extends State<_PhotoVaultDialog> {
           for (final m in engine.allMembers)
             if (!m.isGuest)
               FilterChip(
-                label: Text(m.displayName),
+                label: Text(m.name),
                 selected: _members.contains(m.id),
                 onSelected: (on) => setState(
                   () => on ? _members.add(m.id) : _members.remove(m.id),

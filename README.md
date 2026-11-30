@@ -478,6 +478,12 @@ jedem Sync durchsetzt:
   nur das Abhaken; anderen Programmen als der Famio-App meldet der Server
   (`partly_kept`), wenn er mehr verworfen hat.
 
+Zusätzlich kann ein Administrator jedem Mitglied eine **Beziehung** geben,
+etwa „Oma“, „Onkel“ oder „Patentante“. Famio zeigt sie vor dem Namen
+(„Oma Ute“) in Auswahllisten, im Chat, beim Bringen und Abholen und in
+Mitteilungen. Sie ist nur eine Bezeichnung: Was jemand sehen und ändern darf,
+folgt weiter der Rolle.
+
 Vertrauliche Termine erreichen Gäste und Kinder nur, wenn sie beteiligt sind.
 Widget, Wandanzeige und Erinnerungen nennen sie nur als „Belegt“ bzw. „Termin“.
 
@@ -679,7 +685,7 @@ Administratoren verwalten den Server aus jeder angemeldeten App heraus
   geprüft, Bundesland bzw. Kanton für Feiertage; jeweils mit dem Ort, an dem es sich
   ändern lässt (`GET /api/admin/setup`).
 
-- **Benutzer:** anlegen, Name/Benutzername/Farbe ändern, Admin-Rolle vergeben
+- **Benutzer:** anlegen, Name/Benutzername/Farbe/Beziehung ändern, Admin-Rolle vergeben
   (mindestens ein Admin bleibt immer), Passwort zurücksetzen (meldet die
   Geräte des Mitglieds ab), einzelne Geräte oder alle abmelden, entfernen.
 - **Einstellungen:** öffentliche Adresse, Zeitzone und maximale Dateigröße

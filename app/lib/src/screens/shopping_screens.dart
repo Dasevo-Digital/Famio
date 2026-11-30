@@ -548,7 +548,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                 label: Text(
                                   m.id == engine.memberId
                                       ? tr.shoppingMe
-                                      : m.displayName,
+                                      : m.name,
                                 ),
                                 selected: who == m.id,
                                 onSelected: (_) => setState(() => _who = m.id),
@@ -632,7 +632,7 @@ List<(String?, List<ShoppingItem>)> _packingGroups(
     ),
     for (final m in engine.members)
       (
-        m.id == engine.memberId ? tr.shoppingMyThings : m.displayName,
+        m.id == engine.memberId ? tr.shoppingMyThings : m.name,
         [
           for (final i in open)
             if (i.memberId == m.id) i,
@@ -1072,7 +1072,7 @@ class _VisibleTo extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodySmall;
     final names = [
-      for (final id in ids) engine.member(id)?.displayName ?? '?',
+      for (final id in ids) engine.member(id)?.name ?? '?',
     ].join(', ');
     return Padding(
       padding: const EdgeInsets.only(top: 2),
@@ -1166,7 +1166,7 @@ class _AudienceDialogState extends State<_AudienceDialog> {
                   for (final m in others)
                     FilterChip(
                       avatar: MemberAvatar(m, radius: 10),
-                      label: Text(m.displayName),
+                      label: Text(m.name),
                       selected: _chosen.contains(m.id),
                       onSelected: (on) => setState(
                         () => on ? _chosen.add(m.id) : _chosen.remove(m.id),

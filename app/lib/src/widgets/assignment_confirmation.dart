@@ -104,8 +104,7 @@ class AssignmentPanel extends StatelessWidget {
                         ?.dirty ??
                     false;
                 final who =
-                    engine.member(request.memberId)?.displayName ??
-                    tr.commonMember;
+                    engine.member(request.memberId)?.name ?? tr.commonMember;
                 final kind = switch (request.kind) {
                   AssignmentKind.task => tr.assignmentTask,
                   AssignmentKind.bring => tr.eventDropsOff,

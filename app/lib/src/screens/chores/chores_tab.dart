@@ -47,9 +47,7 @@ class _ChoresTab extends StatelessWidget {
                             if (chore.dueOn(today) &&
                                 chore.assigneeOn(today) != null)
                               tr.choresTodayName(
-                                engine
-                                        .member(chore.assigneeOn(today))
-                                        ?.displayName ??
+                                engine.member(chore.assigneeOn(today))?.name ??
                                     '?',
                               ),
                           ].join(' · '),

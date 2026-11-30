@@ -304,7 +304,7 @@ class PushService {
   /// one chat in one sync (a phone that was offline) become one notice, and
   /// nobody gets more than [noticesPerSync] for one sync (#475).
   void stored(String userId, List<(SyncRecord, SyncRecord?)> changes) {
-    final names = {for (final m in accounts.members()) m.id: m.displayName};
+    final names = {for (final m in accounts.members()) m.id: m.name};
     String name(String? id) => names[id] ?? t('Jemand');
     final budget = NoticeBudget(noticesPerSync);
     final chats = <String, List<SyncRecord>>{};
@@ -587,7 +587,7 @@ class PushService {
 
   /// Records the server wrote itself (arrival notices).
   void serverStored(Iterable<SyncRecord> changes) {
-    final names = {for (final m in accounts.members()) m.id: m.displayName};
+    final names = {for (final m in accounts.members()) m.id: m.name};
     for (final r in changes) {
       if (r.deleted || r.collection != Collections.locationAlerts) continue;
       final alert = LocationAlert.fromRecord(r);

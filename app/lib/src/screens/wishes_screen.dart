@@ -88,7 +88,7 @@ class _WishesScreenState extends State<WishesScreen> {
           for (final w in engine.wishes)
             if (w.ownerId == selected && w.isIdea && !mine) w,
         ];
-        final name = engine.member(selected)?.displayName ?? '';
+        final name = engine.member(selected)?.name ?? '';
         final claims = engine.wishClaims;
         final c = FamioColors.of(context);
         final accent = c.strong(FamioSection.home);
@@ -124,9 +124,7 @@ class _WishesScreenState extends State<WishesScreen> {
                         child: ChoiceChip(
                           avatar: MemberAvatar(m, radius: 10),
                           label: Text(
-                            m.id == engine.memberId
-                                ? tr.shoppingMe
-                                : m.displayName,
+                            m.id == engine.memberId ? tr.shoppingMe : m.name,
                           ),
                           selected: m.id == selected,
                           onSelected: (_) => setState(() => _member = m.id),
@@ -211,9 +209,7 @@ class _WishesScreenState extends State<WishesScreen> {
           title: Text(
             idea
                 ? (w == null
-                      ? tr.wishesNewIdea(
-                          engine.member(owner)?.displayName ?? '',
-                        )
+                      ? tr.wishesNewIdea(engine.member(owner)?.name ?? '')
                       : tr.wishesEditIdea)
                 : (w == null ? tr.wishesNewWish : tr.wishesEditWish),
           ),
@@ -355,8 +351,7 @@ class _WishCard extends StatelessWidget {
               wish.ideaBy == engine.memberId
                   ? tr.wishesYourIdea
                   : tr.wishesIdeaBy(
-                      engine.member(wish.ideaBy!)?.displayName ??
-                          tr.commonSomeone,
+                      engine.member(wish.ideaBy!)?.name ?? tr.commonSomeone,
                     ),
               style: theme.textTheme.bodySmall?.copyWith(color: c.inkSoft),
             ),
@@ -389,7 +384,7 @@ class _WishCard extends StatelessWidget {
                     byMe
                         ? tr.wishesYouReGetting
                         : tr.wishesNameGetting(
-                            engine.member(claim!.claimedBy)?.displayName ??
+                            engine.member(claim!.claimedBy)?.name ??
                                 tr.commonSomeone,
                           ),
                     style: TextStyle(color: c.inkSoft),

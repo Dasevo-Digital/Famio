@@ -381,7 +381,7 @@ class _UserList extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      u.member.displayName,
+                      u.member.name,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Text(

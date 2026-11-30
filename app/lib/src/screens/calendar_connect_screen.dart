@@ -586,8 +586,7 @@ class _SubscriptionsSection extends StatelessWidget {
                     ? null
                     : sub.ownerId == engine.memberId
                     ? tr.calendarYou
-                    : engine.member(sub.ownerId)?.displayName ??
-                          tr.calendarSomeone;
+                    : engine.member(sub.ownerId)?.name ?? tr.calendarSomeone;
                 final who = owner == null
                     ? tr.calendarWholeFamily
                     : tr.calendarOwnerVisibleWho(

@@ -38,7 +38,7 @@ class MemberEmergencyScreen extends StatelessWidget {
       },
       builder: (context, engine) {
         final own = memberId == engine.memberId;
-        final name = engine.member(memberId)?.displayName ?? tr.commonSomeone;
+        final name = engine.member(memberId)?.name ?? tr.commonSomeone;
         final e =
             engine.memberEmergency(memberId) ??
             MemberEmergency(memberId: memberId);

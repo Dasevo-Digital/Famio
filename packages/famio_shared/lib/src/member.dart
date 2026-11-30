@@ -62,6 +62,7 @@ class FamilyMember {
     this.birthday,
     this.role = MemberRole.adult,
     this.serviceAccess = ServiceAccess.full,
+    this.relation,
   });
 
   factory FamilyMember.fromJson(Map<String, Object?> json) => FamilyMember(
@@ -73,7 +74,25 @@ class FamilyMember {
     birthday: Birthday.tryParse(json['birthday']),
     role: MemberRole.parse(json['role']),
     serviceAccess: ServiceAccess.parse(json['serviceAccess']),
+    relation: cleanRelation(json['relation']),
   );
+
+  /// Longest [relation] the server keeps.
+  static const maxRelationLength = 30;
+
+  /// [value] as a [relation]: trimmed, without control characters, null
+  /// when empty; longer text than [maxRelationLength] is cut.
+  static String? cleanRelation(Object? value) {
+    if (value is! String) return null;
+    final text = value
+        .replaceAll(RegExp(r'[\u0000-\u001F\u007F-\u009F]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (text.isEmpty) return null;
+    return text.length <= maxRelationLength
+        ? text
+        : text.substring(0, maxRelationLength).trimRight();
+  }
 
   final String id;
   final String username;
@@ -90,6 +109,22 @@ class FamilyMember {
 
   /// Only meaningful for service accounts.
   final ServiceAccess serviceAccess;
+
+  /// How the family calls this person, e.g. „Oma“ or „Patentante“. Only
+  /// shown; what someone may see and change follows the [role].
+  final String? relation;
+
+  /// The name to show: [displayName] with the [relation] in front
+  /// („Oma Ute“), unless the name says it already („Oma“, „Oma Ute“).
+  String get name {
+    final relation = this.relation;
+    if (relation == null) return displayName;
+    String words(String text) =>
+        ' ${text.toLowerCase().replaceAll(RegExp(r'[\s\-]+'), ' ')} ';
+    // „Thomas“ has „oma“ in it but is no grandmother: whole words only.
+    if (words(displayName).contains(words(relation))) return displayName;
+    return '$relation $displayName';
+  }
 
   /// A service account that may not change everything.
   bool get isLimited => isService && serviceAccess != ServiceAccess.full;
@@ -110,5 +145,6 @@ class FamilyMember {
     'birthday': ?birthday?.toString(),
     'role': role.name,
     if (isService) 'serviceAccess': serviceAccess.name,
+    'relation': ?relation,
   };
 }
