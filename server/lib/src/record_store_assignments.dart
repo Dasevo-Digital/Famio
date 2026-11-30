@@ -87,6 +87,7 @@ extension RecordAssignments on RecordStore {
       _put(
         reply.copyWith(data: {...reply.data, 'fingerprint': next.fingerprint}),
         previous: reply,
+        rewrite: true,
       );
     }
   }
@@ -130,6 +131,8 @@ extension RecordAssignments on RecordStore {
           updatedBy: valid ? old.updatedBy : RecordStore.serverMemberId,
         ),
         previous: old,
+        // Only who sees it changes, unless the server deletes it.
+        rewrite: valid,
       );
     }
   }

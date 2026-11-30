@@ -1630,6 +1630,7 @@ class RecordStore {
         _put(
           r.copyWith(data: {...r.data, SyncRecord.visibilityKey: wanted}),
           previous: r,
+          rewrite: true,
         );
       }
     }
@@ -1677,7 +1678,7 @@ class RecordStore {
           ..remove(SyncRecord.visibilityKey)
           ..remove(_standInAudience),
       );
-      _put(open, previous: list);
+      _put(open, previous: list, rewrite: true);
       _itemsFollowList(open, list);
     }
   }
@@ -1712,7 +1713,7 @@ class RecordStore {
           data: {...list.data, SyncRecord.visibilityKey: kept},
         );
       }
-      _put(pinned, previous: list);
+      _put(pinned, previous: list, rewrite: true);
       _itemsFollowList(pinned, list);
     }
   }
