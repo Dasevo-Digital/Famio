@@ -28,7 +28,10 @@ class Accounts {
   /// its pending pairing approvals by signing the account out everywhere.
   void invalidateIngressPairings(String userId) =>
       _ingressPairingEpochs[userId] = (_ingressPairingEpochs[userId] ?? 0) + 1;
-  Accounts(this._db);
+
+  /// [iterations]: PBKDF2 rounds for new hashes, [defaultIterations] unless
+  /// a test server asks for fewer.
+  Accounts(this._db, {this.iterations = defaultIterations});
 
   final Database _db;
   final _random = Random.secure();
@@ -42,8 +45,11 @@ class Accounts {
   /// name, [by] the member who signed it out.
   LocationSessionEnded? onLocationSessionEnded;
 
-  /// PBKDF2 rounds for new hashes; older hashes are upgraded at login.
-  static const iterations = 310000;
+  /// PBKDF2 rounds of a real server.
+  static const defaultIterations = 310000;
+
+  /// PBKDF2 rounds for new hashes; hashes with fewer are upgraded at login.
+  final int iterations;
 
   /// Sessions unused for this long are signed out.
   static const sessionIdleTimeout = Duration(days: 90);

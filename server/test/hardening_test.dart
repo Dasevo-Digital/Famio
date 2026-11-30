@@ -179,10 +179,13 @@ void main() {
   });
 
   test('old password hashes are upgraded at login', () async {
+    // A real server, unlike a test server (see below), hashes with the
+    // full rounds.
+    expect(app.accounts.iterations, Accounts.defaultIterations);
     final stored =
         app.db.select('SELECT password_hash FROM users').first.columnAt(0)
             as String;
-    expect(stored, contains('\$${Accounts.iterations}\$'));
+    expect(stored, contains('\$${Accounts.defaultIterations}\$'));
     // Simulate a hash from an older version with fewer rounds.
     final id = app.accounts.members().single.id;
     app.db.execute('UPDATE users SET password_hash = ? WHERE id = ?', [
@@ -195,8 +198,45 @@ void main() {
     final upgraded =
         app.db.select('SELECT password_hash FROM users').first.columnAt(0)
             as String;
-    expect(upgraded, contains('\$${Accounts.iterations}\$'));
+    expect(upgraded, contains('\$${Accounts.defaultIterations}\$'));
     await login('mama', 'geheim123');
+  });
+
+  // #616: test servers hash with far fewer rounds, so that the tests do
+  // not spend their time on it; a real server never does.
+  test('only a test server hashes passwords with fewer rounds', () async {
+    expect(Accounts.defaultIterations, greaterThanOrEqualTo(310000));
+    expect(
+      FamioServerApp.testPasswordRounds,
+      lessThan(Accounts.defaultIterations),
+    );
+    final testServer = FamioServerApp.inMemory();
+    addTearDown(() async {
+      await testServer.close();
+      Directory(testServer.dataDir).deleteSync(recursive: true);
+    });
+    expect(testServer.accounts.iterations, FamioServerApp.testPasswordRounds);
+    final oma = testServer.accounts.create(username: 'oma', displayName: 'Oma');
+    await testServer.accounts.setPassword(oma.id, 'birke-anker-41');
+    final hash =
+        testServer.db
+                .select('SELECT password_hash FROM users WHERE id = ?', [
+                  oma.id,
+                ])
+                .first
+                .columnAt(0)
+            as String;
+    expect(hash, contains('\$${FamioServerApp.testPasswordRounds}\$'));
+    expect(
+      await testServer.accounts.checkPassword(oma.id, 'birke-anker-41'),
+      isTrue,
+    );
+    // A server started by bin/server.dart keeps the full rounds, the
+    // default of [FamioServerApp] (checked above).
+    expect(
+      File('bin/server.dart').readAsStringSync(),
+      isNot(contains('passwordRounds')),
+    );
   });
 
   test('admin actions are audited', () async {

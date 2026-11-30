@@ -81,6 +81,7 @@ class FamioServerApp {
     String releaseKey = famioReleaseKey,
     LoginThrottle? throttle,
     String? testListServices,
+    int passwordRounds = Accounts.defaultIterations,
   }) : dataDir = dataDir,
        trustProxy = trustProxy,
        ingressAuth = ingressAuth {
@@ -93,7 +94,7 @@ class FamioServerApp {
         locationHistoryDays: locationHistoryDays,
       ),
     );
-    accounts = Accounts(db);
+    accounts = Accounts(db, iterations: passwordRounds);
     records = RecordStore(
       db,
       memberIds: () => [for (final m in accounts.members()) m.id],
@@ -356,6 +357,9 @@ class FamioServerApp {
   /// says otherwise: public for the address checks, but nothing to connect
   /// to (tests that send pass an [httpClient]). Tests must not depend on
   /// (or hang in) a real resolver.
+  ///
+  /// Passwords are hashed with [testPasswordRounds]: with the rounds of a
+  /// real server, hashing took most of the time of the tests (#616).
   factory FamioServerApp.inMemory({
     http.Client? httpClient,
     HostLookup hostLookup = _testHosts,
@@ -380,8 +384,13 @@ class FamioServerApp {
       googleBase: googleBase,
       webApp: webApp,
       throttle: throttle,
+      passwordRounds: testPasswordRounds,
     );
   }
+
+  /// PBKDF2 rounds of [FamioServerApp.inMemory]: enough to run the same
+  /// code, far too few for a real server.
+  static const testPasswordRounds = 1000;
 
   /// Every name: 203.0.113.10 (TEST-NET-3, RFC 5737).
   static Future<List<InternetAddress>> _testHosts(String host) async => [
