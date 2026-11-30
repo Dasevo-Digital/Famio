@@ -4,6 +4,22 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.64 – Compartir ubicación, llamada de emergencia en iPhone y conexiones
+
+- Una contraseña nueva termina la ubicación compartida en todos los demás
+  dispositivos. El dispositivo en el que se cambia la contraseña sigue
+  compartiendo. El registro muestra que terminó.
+- Si se cierra la sesión de un móvil desde otro dispositivo, sigue
+  compartiendo. En su página de inicio de sesión se puede terminar, con el
+  código de los padres si hay uno.
+- Alarma de emergencia sin internet en iPhone: primero la llamada, después
+  el SMS preparado.
+- Android: los datos de acceso se conservan si falla el guardado cifrado; la
+  app informa del error.
+- Servidor: las consultas a otros sitios cierran las conexiones que no
+  responden. Ya no hay copias de conflicto sin motivo en el libro de gastos
+  ni en las listas de equipaje.
+
 ## 2.0.63 – Más protección para los datos en Android y tras el proxy
 
 - Android: el widget «Famio hoy» guarda sus filas cifradas, y solo mientras

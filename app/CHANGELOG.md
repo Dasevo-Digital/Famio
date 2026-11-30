@@ -4,6 +4,21 @@ Je Version das Wichtigste in wenigen Zeilen. Die App zeigt den Abschnitt
 ihrer Version nach einem Update einmal an; die ausführlichen Release-Texte
 stehen bei den Releases.
 
+## 2.0.64 – Standortfreigabe, Notruf auf dem iPhone und Verbindungen
+
+- Ein neues Passwort beendet die Standortfreigabe auf allen anderen Geräten.
+  Das Gerät, auf dem das Passwort geändert wird, teilt weiter. Das Ende
+  steht im Protokoll.
+- Wird ein Handy an einem anderen Gerät abgemeldet, teilt es weiter. Auf
+  seiner Anmeldeseite lässt sich das Teilen beenden, mit dem Eltern-Code,
+  falls einer festgelegt ist.
+- Notruf ohne Internet auf dem iPhone: zuerst der Anruf, danach die fertige
+  SMS.
+- Android: Zugangsdaten bleiben erhalten, wenn das verschlüsselte Speichern
+  scheitert; die App meldet den Fehler.
+- Server: Abrufe nach außen schließen Verbindungen, die nicht antworten.
+  Keine Konfliktkopien ohne Grund mehr bei Haushaltsbuch und Packlisten.
+
 ## 2.0.63 – Mehr Schutz für Daten auf Android und hinter dem Proxy
 
 - Android: Das Widget „Famio heute“ speichert seine Zeilen verschlüsselt

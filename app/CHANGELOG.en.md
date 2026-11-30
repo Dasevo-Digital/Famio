@@ -4,6 +4,20 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.64 – Location sharing, emergency call on iPhone and connections
+
+- A new password ends location sharing on all other devices. The device the
+  password is changed on keeps sharing. The log shows that it ended.
+- When a phone is signed out from another device, it keeps sharing. Its
+  sign-in page can end sharing, with the parents' code if one is set.
+- Emergency alarm without internet on iPhone: the call first, then the
+  prepared text message.
+- Android: access details stay when saving them encrypted fails; the app
+  reports the error.
+- Server: requests to other sites close connections that do not answer. No
+  more conflict copies without a reason for the household book and packing
+  lists.
+
 ## 2.0.63 – More protection for data on Android and behind the proxy
 
 - Android: the widget "Famio today" keeps its rows encrypted, and only
