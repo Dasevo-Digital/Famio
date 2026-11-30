@@ -384,6 +384,8 @@ void main() {
       expect(phone.stops, 0);
       expect(phone.started?['token'], 'loc-old');
       expect(server.loggedOut, isEmpty);
+      // Closes the device database: Windows deletes no open file.
+      await state.signOut();
     });
 
     test(
@@ -402,6 +404,7 @@ void main() {
           )?.memberId,
           'm1',
         );
+        await state.signOut();
       },
     );
   });
