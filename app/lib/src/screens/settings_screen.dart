@@ -21,6 +21,7 @@ import '../data/ocr.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import 'location/pause_dialog.dart';
+import '../widgets/app_update_banner.dart';
 import '../widgets/sign_out.dart';
 import '../widgets/dispose_with.dart';
 import '../widgets/data_builder.dart';
@@ -435,6 +436,14 @@ class SettingsScreen extends StatelessWidget {
             ),
           ListHeading(context.l10n.settingsAbout, color: accent),
           VersionTile(api: engine.api),
+          // The web app comes with the server and is never older.
+          if (!kIsWeb)
+            ListTile(
+              leading: const Icon(AppIcons.cloudArrowDown),
+              title: Text(tr.settingsCheckUpdates),
+              subtitle: Text(tr.settingsCheckUpdatesSubtitle),
+              onTap: () => checkForAppUpdate(context),
+            ),
           ListTile(
             leading: const Icon(AppIcons.calendarHeart),
             title: Text(tr.yearReviewMenu),

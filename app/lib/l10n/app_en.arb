@@ -2965,5 +2965,12 @@
   "locationSharingNotEnded": "Location sharing could not be ended on this phone. Please try again.",
   "devicesLocationSession": "Location sharing only",
   "devicesLocationSignOutBody": "After that, {device} no longer shares its location. This needs the parents' code.",
-  "connectPhoneStillShares": "This phone is still sharing its location, even though nobody is signed in here."
+  "connectPhoneStillShares": "This phone is still sharing its location, even though nobody is signed in here.",
+  "settingsCheckUpdates": "Check for updates",
+  "settingsCheckUpdatesSubtitle": "Asks the Famio server for a newer version for this device",
+  "appUpdateChecking": "Looking for updates …",
+  "appUpToDateTitle": "Famio is up to date",
+  "appUpToDateText": "This device runs Famio {app}, the server {server}. There is no newer version.",
+  "appUpdateCheckFailedTitle": "Could not look for updates",
+  "appUpdateServerUnreachable": "The Famio server cannot be reached right now. Please try again later."
 }

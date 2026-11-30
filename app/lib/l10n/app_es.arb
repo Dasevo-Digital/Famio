@@ -2965,5 +2965,12 @@
   "locationSharingNotEnded": "No se pudo terminar el uso compartido de la ubicación en este móvil. Inténtalo de nuevo.",
   "devicesLocationSession": "Solo para compartir la ubicación",
   "devicesLocationSignOutBody": "Después, {device} ya no compartirá la ubicación. Para ello hace falta el código de los padres.",
-  "connectPhoneStillShares": "Este móvil sigue compartiendo su ubicación, aunque aquí no haya nadie con la sesión iniciada."
+  "connectPhoneStillShares": "Este móvil sigue compartiendo su ubicación, aunque aquí no haya nadie con la sesión iniciada.",
+  "settingsCheckUpdates": "Buscar actualizaciones",
+  "settingsCheckUpdatesSubtitle": "Pregunta al servidor de Famio por una versión más nueva para este dispositivo",
+  "appUpdateChecking": "Buscando actualizaciones …",
+  "appUpToDateTitle": "Famio está actualizado",
+  "appUpToDateText": "Este dispositivo usa Famio {app} y el servidor la {server}. No hay una versión más nueva.",
+  "appUpdateCheckFailedTitle": "No se pudo buscar",
+  "appUpdateServerUnreachable": "El servidor de Famio no está accesible ahora. Vuelve a intentarlo más tarde."
 }

@@ -45,6 +45,8 @@ void main() {
     expect(first, {mama});
     expect(told.single.$1, [mama]);
     expect(told.single.$2.title, 'Famio 2.1.0 ist da');
+    // Tapped, it leads to the search and the install (#622).
+    expect(told.single.$2.target, const NoticeTarget.page(NoticeTarget.update));
 
     // A restart does not repeat it; a new package type reaches the rest.
     expect(notices().announce({AppPlatform.android}), isEmpty);

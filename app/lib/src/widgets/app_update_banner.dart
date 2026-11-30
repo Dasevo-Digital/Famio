@@ -259,3 +259,122 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
     );
   }
 }
+
+/// Settings → "Nach Updates suchen" and the notice "Famio … ist da" (#622):
+/// asks the family's server for this device's package and offers to install
+/// it (Android, Windows, Linux); otherwise says whether Famio here is as
+/// new as the server.
+Future<void> checkForAppUpdate(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (_) => const _UpdateCheckDialog(),
+);
+
+/// What the search found: a package to install, or the versions to compare
+/// (no server version: not reachable).
+typedef _Found = ({
+  AppUpdateOffer? offer,
+  AppPlatform? platform,
+  String? app,
+  String? server,
+});
+
+class _UpdateCheckDialog extends StatefulWidget {
+  const _UpdateCheckDialog();
+
+  @override
+  State<_UpdateCheckDialog> createState() => _UpdateCheckDialogState();
+}
+
+class _UpdateCheckDialogState extends State<_UpdateCheckDialog> {
+  late final Future<_Found> _found = _check();
+
+  Future<_Found> _check() async {
+    final api = AppScope.read(context).engine?.api;
+    String? app;
+    try {
+      app = (await PackageInfo.fromPlatform()).version;
+    } catch (_) {
+      // Unknown here: compared as nothing below.
+    }
+    _Found found({String? server, AppUpdateOffer? offer, AppPlatform? on}) =>
+        (offer: offer, platform: on, app: app, server: server);
+    if (api == null) return found();
+    final String server;
+    try {
+      server = (await api.health()).version;
+    } catch (_) {
+      return found();
+    }
+    final own = selfUpdatePlatform;
+    if (own != null) {
+      try {
+        final offer = await availableUpdate(api, appVersion: app);
+        if (offer != null) {
+          return found(
+            server: server,
+            offer: offer,
+            on: updatePlatformOf(offer) ?? own,
+          );
+        }
+      } catch (_) {
+        // An older server without packages: compare the versions.
+      }
+    }
+    return found(server: server);
+  }
+
+  Widget _answer(String title, String text) => AlertDialog(
+    title: Text(title),
+    content: Text(text),
+    actions: [
+      FilledButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(tr.commonOk),
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<_Found>(
+    future: _found,
+    builder: (context, snapshot) {
+      final found = snapshot.data;
+      if (found == null) {
+        return AlertDialog(
+          content: Row(
+            children: [
+              const SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(strokeWidth: 3),
+              ),
+              const SizedBox(width: 16),
+              Expanded(child: Text(tr.appUpdateChecking)),
+            ],
+          ),
+        );
+      }
+      final (:offer, :platform, :app, :server) = found;
+      if (offer != null && platform != null) {
+        return _AppUpdateDialog(offer: offer, platform: platform);
+      }
+      if (server == null) {
+        return _answer(
+          tr.appUpdateCheckFailedTitle,
+          tr.appUpdateServerUnreachable,
+        );
+      }
+      if (app != null && compareVersions(app, server) < 0) {
+        return _answer(
+          tr.appOutdatedTitle,
+          AppEnv.appStoreOnIos
+              ? tr.appOutdatedTextStore(app, server)
+              : tr.appOutdatedText(app, server),
+        );
+      }
+      return _answer(
+        tr.appUpToDateTitle,
+        tr.appUpToDateText(app ?? '–', server),
+      );
+    },
+  );
+}

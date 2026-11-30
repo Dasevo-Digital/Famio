@@ -59,10 +59,12 @@ class UpdateNotices {
         to: behind,
         title: t('Famio {version} ist da', {'version': version}),
         body: t(
-          'Auf einem deiner Geräte läuft noch eine ältere Famio-Version. Famio dort öffnen und auf der Startseite „Aktualisieren“ antippen.',
+          'Auf einem deiner Geräte läuft noch eine ältere Famio-Version. Dort diese Mitteilung antippen oder in Famio unter Einstellungen → Über Famio „Nach Updates suchen“ wählen.',
         ),
         brief: t('Famio {version} ist da', {'version': version}),
         tag: 'arrow_up',
+        // Tapped, the app looks for its update and installs it.
+        target: const NoticeTarget.page(NoticeTarget.update),
       ),
       null,
     );

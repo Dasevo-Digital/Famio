@@ -16,6 +16,7 @@ import 'loans_screen.dart';
 import 'settings_screen.dart';
 import 'tasks_screen.dart';
 import 'waste_screen.dart';
+import '../widgets/app_update_banner.dart';
 
 /// Opens what a tapped notification is about (#385): its section, there
 /// the task or appointment, the chat, the child or the page. What no
@@ -145,6 +146,14 @@ Future<void> openNoticeTarget(
           .firstOrNull;
       if (section != null) await at(section);
     case NoticeTarget.pageKind:
+      if (target.id == NoticeTarget.update) {
+        // "Famio … ist da": straight to the search and the install (#622),
+        // over the settings, where "Nach Updates suchen" stays.
+        final navigator = await at(FamioSection.settings);
+        final over = navigator?.context ?? context;
+        if (over.mounted) await checkForAppUpdate(over);
+        return;
+      }
       final (section, page) = switch (target.id) {
         NoticeTarget.deadlines => (
           FamioSection.home,

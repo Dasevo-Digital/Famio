@@ -26,7 +26,8 @@ class NoticeTarget {
   const NoticeTarget.section(String name) : this(sectionKind, name);
 
   /// A page of a section: [devices], [deadlines], [loans], [waste],
-  /// [subscriptions].
+  /// [subscriptions]; [update] looks for a newer Famio for this device and
+  /// installs it where the app can.
   const NoticeTarget.page(String name) : this(pageKind, name);
 
   /// The calendar on that day (only its date counts).
@@ -52,6 +53,7 @@ class NoticeTarget {
   static const loans = 'loans';
   static const waste = 'waste';
   static const subscriptions = 'subscriptions';
+  static const update = 'update';
 
   final String kind;
   final String id;

@@ -34,9 +34,14 @@ AppPlatform androidUpdatePlatform({
   required bool builtInModels,
 }) => arm64 && !builtInModels ? AppPlatform.androidArm64 : AppPlatform.android;
 
+/// Tests act as a device that installs this package itself.
+@visibleForTesting
+AppPlatform? debugUpdatePlatform;
+
 /// The packages this app installs itself. iOS and macOS follow with signed
 /// builds (Apple developer account); the web app comes with the server.
 AppPlatform? get selfUpdatePlatform {
+  if (debugUpdatePlatform case final platform?) return platform;
   if (kIsWeb) return null;
   if (Platform.isAndroid) {
     return androidUpdatePlatform(

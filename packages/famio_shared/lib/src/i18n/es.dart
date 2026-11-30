@@ -1233,8 +1233,8 @@ const sharedEs = <String, String>{
   "Server|Auf „{device}“ von {name} öffnet sich Famio ab {when} nicht mehr. Das iPhone an den Mac anschließen und Famio neu installieren.":
       "En «{device}» de {name}, Famio dejará de abrirse a partir del {when}. Conecta el iPhone al Mac y vuelve a instalar Famio.",
   "Server|Famio {version} ist da": "Ya está aquí Famio {version}",
-  "Server|Auf einem deiner Geräte läuft noch eine ältere Famio-Version. Famio dort öffnen und auf der Startseite „Aktualisieren“ antippen.":
-      "En uno de tus dispositivos todavía funciona una versión anterior de Famio. Abre Famio allí y toca «Actualizar» en la página de inicio.",
+  "Server|Auf einem deiner Geräte läuft noch eine ältere Famio-Version. Dort diese Mitteilung antippen oder in Famio unter Einstellungen → Über Famio „Nach Updates suchen“ wählen.":
+      "Uno de tus dispositivos todavía usa una versión anterior de Famio. Toca allí este aviso o elige «Buscar actualizaciones» en Famio, en Ajustes → Acerca de Famio.",
   "Server|{name} ist unterwegs nach {place}, ca. {time} da":
       "{name} va de camino a {place}, llega hacia las {time}",
   "Server|Jemand ist unterwegs": "Alguien va de camino",

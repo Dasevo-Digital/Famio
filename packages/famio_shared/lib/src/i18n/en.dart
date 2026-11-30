@@ -1201,8 +1201,8 @@ const sharedEn = <String, String>{
   "Server|Auf „{device}“ von {name} öffnet sich Famio ab {when} nicht mehr. Das iPhone an den Mac anschließen und Famio neu installieren.":
       "On “{device}” of {name}, Famio no longer opens from {when}. Connect the iPhone to the Mac and reinstall Famio.",
   "Server|Famio {version} ist da": "Famio {version} is here",
-  "Server|Auf einem deiner Geräte läuft noch eine ältere Famio-Version. Famio dort öffnen und auf der Startseite „Aktualisieren“ antippen.":
-      "One of your devices still runs an older Famio version. Open Famio there and tap “Update” on the home screen.",
+  "Server|Auf einem deiner Geräte läuft noch eine ältere Famio-Version. Dort diese Mitteilung antippen oder in Famio unter Einstellungen → Über Famio „Nach Updates suchen“ wählen.":
+      "One of your devices still runs an older Famio version. Tap this notice there, or choose “Check for updates” in Famio under Settings → About Famio.",
   "Server|{name} ist unterwegs nach {place}, ca. {time} da":
       "{name} is on the way to {place}, there at about {time}",
   "Server|Jemand ist unterwegs": "Someone is on the way",
