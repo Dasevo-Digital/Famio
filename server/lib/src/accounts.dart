@@ -18,6 +18,7 @@ typedef LocationSessionEnded =
       String sessionId, {
       String? device,
       required String by,
+      bool expired,
     });
 
 /// User accounts and login sessions.
@@ -39,10 +40,11 @@ class Accounts {
   /// The scope of a phone's location-only token (see [createSession]).
   static const locationScope = 'location';
 
-  /// Hears that a phone's location-only session ended in [deleteSession] or
-  /// [deleteSessions]: sharing ended on that phone, whoever signed it out
-  /// (#594). [sessionId] as in [DeviceSession.id], [device] its stored
-  /// name, [by] the member who signed it out.
+  /// Hears that a phone's location-only session ended in [deleteSession],
+  /// [deleteSessions] or [deleteExpiredSessions]: sharing ended on that
+  /// phone, whoever signed it out (#594) or because it went unused (#614).
+  /// [sessionId] as in [DeviceSession.id], [device] its stored name, [by]
+  /// the member who signed it out, [expired] when nobody did.
   LocationSessionEnded? onLocationSessionEnded;
 
   /// PBKDF2 rounds of a real server.
@@ -462,38 +464,43 @@ class Accounts {
       _db.select('SELECT COUNT(*) FROM sessions').first.columnAt(0) as int;
 
   /// Signs a member out on one device ([sessionId]) or on all devices,
-  /// optionally keeping the session of [exceptToken] and, with
-  /// [keepLocation], the phones' location-only tokens. Returns the count.
-  /// [by] signs them out, the member themselves if null (see
-  /// [onLocationSessionEnded]).
+  /// optionally keeping the session of [exceptToken] and the phone's
+  /// location-only token that the session of [keepLocationOf] set up or
+  /// claimed ([claimLocationSession]); with [onlyLocation] just the
+  /// location-only tokens. Returns the count. [by] signs them out, the
+  /// member themselves if null (see [onLocationSessionEnded]).
   int deleteSessions(
     String userId, {
     String? sessionId,
     String? exceptToken,
-    bool keepLocation = false,
+    String? keepLocationOf,
+    bool onlyLocation = false,
     String? by,
   }) {
-    if (sessionId == null) invalidateIngressPairings(userId);
+    if (sessionId == null && !onlyLocation) invalidateIngressPairings(userId);
     final except = exceptToken == null ? null : _tokenHash(exceptToken);
+    final keep = keepLocationOf == null ? null : _tokenHash(keepLocationOf);
     final where =
         'user_id = ? AND (? IS NULL OR substr(token_hash, 1, 16) = ?)'
         ' AND (? IS NULL OR token_hash != ?)'
-        '${keepLocation ? ' AND scope IS NOT ?' : ''}';
+        ' AND (? IS NULL OR scope IS NOT ? OR origin IS NOT ?)'
+        '${onlyLocation ? ' AND scope = ?' : ''}';
     final args = [
       userId,
       sessionId,
       sessionId,
       except,
       except,
-      if (keepLocation) locationScope,
+      keep,
+      locationScope,
+      keep,
+      if (onlyLocation) locationScope,
     ];
-    final ended = keepLocation
-        ? const <Row>[]
-        : _db.select(
-            'SELECT substr(token_hash, 1, 16) AS id, device FROM sessions'
-            ' WHERE $where AND scope = ?',
-            [...args, locationScope],
-          );
+    final ended = _db.select(
+      'SELECT substr(token_hash, 1, 16) AS id, device FROM sessions'
+      ' WHERE $where AND scope = ?',
+      [...args, locationScope],
+    );
     _db.execute('DELETE FROM sessions WHERE $where', args);
     final count = _db.updatedRows;
     for (final row in ended) {
@@ -505,6 +512,29 @@ class Accounts {
       );
     }
     return count;
+  }
+
+  /// Ties the location-only token [locationToken] of [userId] to the app
+  /// session of [originToken] on the same phone (#610): a new password
+  /// changed with that session keeps it (see [deleteSessions]). False if
+  /// [userId] has no such location token.
+  bool claimLocationSession(
+    String userId,
+    String locationToken,
+    String originToken,
+  ) {
+    _db.execute(
+      'UPDATE sessions SET origin = ? WHERE token_hash = ? AND user_id = ?'
+      ' AND scope = ? AND last_seen > ?',
+      [
+        _tokenHash(originToken),
+        _tokenHash(locationToken),
+        userId,
+        locationScope,
+        _idleCutoff,
+      ],
+    );
+    return _db.updatedRows > 0;
   }
 
   /// Whether [sessionId] of [userId] is a phone's location-only token.
@@ -585,21 +615,32 @@ class Accounts {
     [userId, _idleCutoff],
   ).isNotEmpty;
 
+  /// [originToken]: the app session that sets up a phone's location-only
+  /// token (see [claimLocationSession]).
   String createSession(
     String userId, {
     String? device,
     String? scope,
     String? method,
+    String? originToken,
   }) {
     final token = base64Url
         .encode(List<int>.generate(32, (_) => _random.nextInt(256)))
         .replaceAll('=', '');
     final now = DateTime.now().millisecondsSinceEpoch;
     _db.execute(
-      'INSERT INTO sessions'
-      ' (token_hash, user_id, device, created_at, last_seen, scope, method)'
-      ' VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [_tokenHash(token), userId, device, now, now, scope, method],
+      'INSERT INTO sessions (token_hash, user_id, device, created_at,'
+      ' last_seen, scope, method, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        _tokenHash(token),
+        userId,
+        device,
+        now,
+        now,
+        scope,
+        method,
+        originToken == null ? null : _tokenHash(originToken),
+      ],
     );
     return token;
   }
@@ -687,11 +728,29 @@ class Accounts {
     [method, _tokenHash(token)],
   );
 
-  /// Removes sessions past [sessionIdleTimeout]; returns how many.
+  /// Removes sessions past [sessionIdleTimeout]; returns how many. A
+  /// phone's location token among them ended sharing there as if signed
+  /// out (#614), see [onLocationSessionEnded].
   int deleteExpiredSessions() {
-    _db.execute('DELETE FROM sessions WHERE last_seen <= ?', [_idleCutoff]);
+    final cutoff = _idleCutoff;
+    final ended = _db.select(
+      'SELECT user_id, substr(token_hash, 1, 16) AS id, device FROM sessions'
+      ' WHERE last_seen <= ? AND scope = ?',
+      [cutoff, locationScope],
+    );
+    _db.execute('DELETE FROM sessions WHERE last_seen <= ?', [cutoff]);
     final count = _db.updatedRows;
-    _db.execute('DELETE FROM ended_sessions WHERE at <= ?', [_idleCutoff]);
+    _db.execute('DELETE FROM ended_sessions WHERE at <= ?', [cutoff]);
+    for (final row in ended) {
+      final userId = row['user_id'] as String;
+      onLocationSessionEnded?.call(
+        userId,
+        row['id'] as String,
+        device: row['device'] as String?,
+        by: userId,
+        expired: true,
+      );
+    }
     return count;
   }
 

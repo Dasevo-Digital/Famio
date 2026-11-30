@@ -425,7 +425,12 @@ Standort-Sitzung unter „Meine Geräte“ – geht nur mit dem **Eltern-Code**
 (Einstellungen → Server-Verwaltung → Einstellungen). Ist keiner festgelegt
 oder der Standort ausgeblendet, lässt sich ein Handy ohne Code abmelden.
 Eltern, die ein Mitglied in der Server-Verwaltung abmelden, brauchen keinen
-Code; ein neues Passwort lässt das Teilen auf den Handys bestehen. Wie auch
+Code. Ein neues Passwort beendet das Teilen auf allen anderen Geräten; nur
+das Handy, auf dem es geändert wird, teilt weiter. Endet die Famio-Sitzung
+eines Handys anderswo (etwa unter „Meine Geräte“ am Laptop), teilt das Handy
+weiter, und die Anmeldeseite bietet „Beenden“ an – wieder mit dem Eltern-Code.
+Das Teilen endet auch, wenn ein Handy 90 Tage lang nichts gemeldet hat oder
+das Mitglied zum Gast wird. Wie auch
 immer ein Handy abgemeldet wird: Was es gemessen hat, ist danach nicht mehr
 zu sehen, und ein anderes Handy des Mitglieds zählt sofort, ohne Hinweise
 auf eine Ankunft oder ein Verlassen, die es nicht gab.

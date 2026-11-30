@@ -535,6 +535,11 @@ extension _AdminRoutes on FamioApi {
         admin,
         'hat ${_who(updated)} die Rolle ${updated.role.label} gegeben',
       );
+      // Guests share no location: their phones stop at their next report,
+      // and what they measured is no longer shown (#614).
+      if (updated.isGuest) {
+        accounts.deleteSessions(id, onlyLocation: true, by: admin.id);
+      }
       // Who sees shared calendars, Paperless documents and PhotoVault
       // pictures depends on the roles.
       // Applied at once from what is stored; the services may be

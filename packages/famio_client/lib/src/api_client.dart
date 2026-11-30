@@ -1323,6 +1323,12 @@ class FamioApiClient {
           }))['token']
           as String;
 
+  /// Claims the phone's location [token] for this app session (#610): a
+  /// new password changed with this session keeps it then. Older servers
+  /// answer 404.
+  Future<void> linkLocationToken(String token) =>
+      _send('POST', 'api/location/device-token/link', {'token': token});
+
   Future<LocationReportResult> reportLocation(
     List<LocationFix> fixes, {
     SharingState state = SharingState.active,

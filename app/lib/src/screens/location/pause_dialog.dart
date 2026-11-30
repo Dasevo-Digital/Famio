@@ -18,6 +18,7 @@ Future<void> refreshLocationService(AppState state) => LocationSharing.refresh(
   serverUrl: state.serverUrl!,
   certificatePin: state.certificatePin,
   device: AppState.deviceName,
+  memberId: state.me?.id,
   places: state.engine!.places,
 );
 
@@ -137,6 +138,65 @@ Future<bool> endSharingAsking(BuildContext context) async {
   await stopSharingOnThisPhone(engine.api);
   unawaited(engine.sync());
   return true;
+}
+
+/// Nobody is signed in on this phone, but it still shares its location:
+/// its session ended elsewhere (#611). "Beenden" on the sign-in page asks
+/// the server with the phone's own location token whether the parents'
+/// code is needed, and for it if so. Returns whether sharing ended; throws
+/// [ApiError] when the server cannot be asked now.
+Future<bool> endSharingWithoutSession(BuildContext context) async {
+  final state = AppScope.read(context);
+  final api = await LocationSharing.phoneApi(fallbackServer: state.serverUrl);
+  if (api == null) {
+    // Nothing runs any more.
+    await state.checkSharingWithoutSession();
+    return true;
+  }
+  try {
+    var ended = false;
+    try {
+      await _checkWithPhoneToken(api, '');
+      await stopSharingOnThisPhone(api);
+      ended = true;
+    } on ApiError catch (e) {
+      if (e.code != 'wrong_code') rethrow;
+      if (!context.mounted) return false;
+      final code = TextEditingController();
+      await showDialog<void>(
+        context: context,
+        builder: (context) => FormDialog(
+          title: tr.locationEndLocationSharing,
+          submitLabel: tr.commonEnd2,
+          controllers: [code],
+          fields: [Text(tr.locationLocationNoLongerShared), _CodeField(code)],
+          onSubmit: () async {
+            await _checkWithPhoneToken(api, code.text);
+            await stopSharingOnThisPhone(api);
+            ended = true;
+          },
+        ),
+      );
+    }
+    await state.checkSharingWithoutSession();
+    return ended;
+  } finally {
+    api.close();
+  }
+}
+
+/// Checks the parents' [code] with the phone's location token ([api]):
+/// returns normally when sharing may end, the code is right or none is
+/// needed. A token the server no longer knows stops its service at the
+/// next report anyway, and older servers cannot check a code with it:
+/// nothing to protect or to check then.
+Future<void> _checkWithPhoneToken(FamioApiClient api, String code) async {
+  try {
+    await api.checkLocationCode(code);
+  } on ApiError catch (e) {
+    if (_noCode(e) || e.status == 401 || e.status == 404) return;
+    rethrow;
+  }
 }
 
 /// Signs another phone's location sharing out with the parents' code

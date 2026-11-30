@@ -2811,7 +2811,7 @@
   "remindersSubscription": "{name}: cargo {count, plural, =1{mañana} other{en {count} días}}",
   "accountPasswordTitle": "Confirmar contraseña",
   "accountPasswordHint": "Para que nadie pueda configurar un acceso duradero desde un dispositivo ajeno o desbloqueado.",
-  "settingsPasswordChangeNote": "Las contraseñas de aplicaciones de calendario dejan de funcionar y hay que crearlas de nuevo.",
+  "settingsPasswordChangeNote": "Las contraseñas de aplicaciones de calendario dejan de funcionar y hay que crearlas de nuevo. Los demás dispositivos cierran sesión y también dejan de compartir la ubicación.",
   "adminRoleChangeTitle": "¿Cambiar el rol?",
   "adminRoleChangeBody": "{name} recibe el rol «{role}». Lo que {name} ve y puede hacer cambia al momento en todos los dispositivos.",
   "adminRoleChangeOwnBody": "Te das a ti el rol «{role}». Lo que ves y puedes hacer cambia al momento. Si así pierdes los derechos de administrador, solo otro administrador puede deshacerlo.",
@@ -2964,5 +2964,6 @@
   "sourcesSwitzerland": "Suiza: números de emergencia y festivos",
   "locationSharingNotEnded": "No se pudo terminar el uso compartido de la ubicación en este móvil. Inténtalo de nuevo.",
   "devicesLocationSession": "Solo para compartir la ubicación",
-  "devicesLocationSignOutBody": "Después, {device} ya no compartirá la ubicación. Para ello hace falta el código de los padres."
+  "devicesLocationSignOutBody": "Después, {device} ya no compartirá la ubicación. Para ello hace falta el código de los padres.",
+  "connectPhoneStillShares": "Este móvil sigue compartiendo su ubicación, aunque aquí no haya nadie con la sesión iniciada."
 }

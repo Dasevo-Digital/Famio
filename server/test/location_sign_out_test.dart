@@ -170,21 +170,34 @@ void main() {
           .id;
     }
 
-    test('a password change keeps the phone sharing', () async {
-      final phone = await deviceToken('Pixel');
+    test('a password change keeps sharing on the phone it is changed on, '
+        'not on others (#610)', () async {
+      // The phone's app session set up its location token.
+      final (_, created) = await call(
+        'POST',
+        teenApp,
+        'api/location/device-token',
+        {'device': 'Pixel'},
+      );
+      final phone = created['token'] as String;
       expect(await report(phone, home), 200);
+      final tablet = await deviceToken('Tablet');
+      expect(await report(tablet, home, device: 'Tablet'), 200);
       final other = app.accounts.createSession(teen.id, device: 'Tablet');
       final (status, body) = await call('PUT', teenApp, 'api/me/password', {
         'currentPassword': 'alt-Kennwort-17',
         'newPassword': 'Fahrrad-Wolke-93',
       });
       expect(status, 200);
-      expect(body['signedOut'], 1, reason: 'the tablet only');
+      expect(body['signedOut'], 2, reason: 'the tablet, its location token');
       expect(app.accounts.userForToken(other), isNull);
-      // The location token goes on reporting; nothing was taken away.
+      expect(await report(tablet, school, device: 'Tablet'), 401);
+      // This phone's location token goes on reporting.
       expect(await report(phone, school), 200);
       expect(locationOf(teen.id)?.hasPosition, isTrue);
-      expect(sharingEnded(), isEmpty);
+      expect(sharingEnded(), [
+        '[audit] @teen hat das Teilen des Standorts auf Tablet beendet',
+      ]);
     });
 
     test('"Meine Geräte" ends sharing on a phone with the parents code, '

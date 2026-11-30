@@ -429,6 +429,13 @@ const _migrations = [
   ALTER TABLE records ADD COLUMN content_rev INTEGER;
   ALTER TABLE records ADD COLUMN session TEXT;
   ''',
+  '''
+  -- The app session that set up a phone's location-only token, or claimed
+  -- it later on the same phone: a new password keeps only the location
+  -- token of the device it is changed on (#610). The hash of that session's
+  -- token, as in token_hash; empty for older tokens.
+  ALTER TABLE sessions ADD COLUMN origin TEXT;
+  ''',
 ];
 
 /// Opens (and migrates) the SQLite database at [path]; `:memory:` for tests.

@@ -403,6 +403,7 @@ class FamioApi {
       ..post('/api/trash/<id>/restore', _trashRestore)
       ..post('/api/location/report', _locationReport)
       ..post('/api/location/device-token', _locationDeviceToken)
+      ..post('/api/location/device-token/link', _locationClaimDeviceToken)
       ..post('/api/location/pause', _locationPause)
       ..post('/api/location/code', _locationCheckCode)
       ..post('/api/location/resume', _locationResume)
@@ -552,18 +553,27 @@ class FamioApi {
 
   /// A phone's location-only session ended, however it was signed out
   /// (see [Accounts.onLocationSessionEnded]): sharing ended on that phone,
-  /// nothing it measured stays visible (#594).
+  /// nothing it measured stays visible (#594). Also when it went unused
+  /// for [Accounts.sessionIdleTimeout] ([expired], #614).
   void locationSessionEnded(
     String userId,
     String sessionId, {
     String? device,
     required String by,
+    bool expired = false,
   }) {
     final name = locations?.deviceSignedOut(userId, 's:$sessionId');
     final member = accounts.byId(userId);
     final actor = accounts.byId(by) ?? member;
     if (actor == null) return;
     final on = name ?? device ?? '?';
+    if (expired) {
+      auditLog?.call(
+        '[audit] Die Standortfreigabe von ${_who(member)} auf $on ist '
+        'abgelaufen (${Accounts.sessionIdleTimeout.inDays} Tage ohne Meldung)',
+      );
+      return;
+    }
     _audit(
       actor,
       actor.id == userId

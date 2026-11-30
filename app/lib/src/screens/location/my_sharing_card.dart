@@ -95,6 +95,7 @@ class _MySharingCardState extends State<MySharingCard>
       serverUrl: state.serverUrl!,
       certificatePin: state.certificatePin,
       device: AppState.deviceName,
+      memberId: state.me!.id,
       places: state.engine!.places,
     );
     status = await LocationSharing.status();

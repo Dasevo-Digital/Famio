@@ -231,13 +231,17 @@ extension _AccountRoutes on FamioApi {
     throttle.succeeded(address, '#pw:${member.id}');
     await accounts.setPassword(member.id, body['newPassword'] as String? ?? '');
     // A new password also locks out whoever may know the old one, on the
-    // calendar apps as well. The phones' location tokens stay: they only
-    // report positions, belong to the phone and not to the password, and
-    // ending sharing there takes the parents' code (#594).
+    // calendar apps and on the phones as well: of the location tokens only
+    // the one of this device stays, the one this session set up or claimed
+    // (#610). Ending sharing otherwise still takes the parents' code
+    // ("Meine Geräte", pauses, #594); a new password ends the location
+    // tokens of all other devices, and the family sees that it ended (see
+    // [FamioApi.locationSessionEnded]).
+    final session = _bearer(request);
     final signedOut = accounts.deleteSessions(
       member.id,
-      exceptToken: _bearer(request),
-      keepLocation: true,
+      exceptToken: session,
+      keepLocationOf: session,
       by: member.id,
     );
     accounts.deleteAppPasswords(member.id);

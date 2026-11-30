@@ -292,6 +292,11 @@ class AppState extends ChangeNotifier {
   /// tells about them.
   WaitingChanges? waitingChanges;
 
+  /// Nobody is signed in here, but this phone still shares its location:
+  /// its session ended elsewhere, and ending sharing takes the parents'
+  /// code there as well (#611). The sign-in page offers it.
+  bool sharingWithoutSession = false;
+
   /// The session being ended: a second sign-out for it (the server's
   /// "expired" during a sign-out, say) does nothing.
   SyncEngine? _ending;
@@ -307,9 +312,13 @@ class AppState extends ChangeNotifier {
   /// The server's HTTPS port for the home network (FAMIO_TLS_PORT).
   static const defaultTlsPort = AppEnv.tlsPort;
 
-  /// Back in the foreground: catch up with changes made meanwhile.
+  /// Back in the foreground: catch up with changes made meanwhile; signed
+  /// out, see whether the phone still shares.
   late final _lifecycle = AppLifecycleListener(
-    onResume: () => engine?.resumed(),
+    onResume: () {
+      engine?.resumed();
+      if (engine == null) unawaited(checkSharingWithoutSession());
+    },
   );
 
   /// Web app: the Famio server (or Home Assistant's proxy for it) the page
@@ -354,6 +363,25 @@ class AppState extends ChangeNotifier {
       return;
     }
     await _restoreSession();
+    if (engine == null) await checkSharingWithoutSession();
+  }
+
+  /// Signed out: whether this phone still shares its location (see
+  /// [sharingWithoutSession]).
+  Future<void> checkSharingWithoutSession() async {
+    var sharing = false;
+    if (!kIsWeb && engine == null && LocationSharing.supported) {
+      try {
+        sharing =
+            (await LocationSharing.status()).enabled &&
+            await LocationSharing.token() != null;
+      } catch (_) {
+        // The phone cannot tell.
+      }
+    }
+    if (sharing == sharingWithoutSession) return;
+    sharingWithoutSession = sharing && engine == null;
+    notifyListeners();
   }
 
   /// Sent with every request: the administration shows which devices
@@ -860,12 +888,18 @@ class AppState extends ChangeNotifier {
   /// device, "Überall abmelden"): what was not sent yet is kept for the
   /// same account's next sign-in here (#337). Of an account the server
   /// removed nothing is kept (#560).
+  ///
+  /// The phone's location sharing goes on: it has its own token, and
+  /// ending it on the phone takes the parents' code, also when its app
+  /// session was signed out on another device (#611). If that token ended
+  /// too, the service stops at its next report by itself.
   Future<void> _endedElsewhere(SyncEngine engine) {
     final removed = engine.lastError?.code == 'account_removed';
     return _endSession(
       engine,
       notice: removed ? tr.appAccountRemoved : tr.appSessionHasExpiredPlease,
       keepUnsent: !removed,
+      keepSharing: !removed,
     );
   }
 
@@ -874,6 +908,7 @@ class AppState extends ChangeNotifier {
     String? notice,
     bool logout = false,
     bool keepUnsent = false,
+    bool keepSharing = false,
   }) async {
     _ending = engine;
     final member = me;
@@ -923,9 +958,12 @@ class AppState extends ChangeNotifier {
       engine.store.keepInBrowser(false);
       await _prefs.remove('web.keepData');
     }
-    // Signing out ends location sharing on this phone as well.
+    // Signing out ends location sharing on this phone as well, not a
+    // session that ended elsewhere (see [_endedElsewhere]).
     try {
-      if (!kIsWeb) await LocationSharing.disable(api: engine.api);
+      if (!kIsWeb && !keepSharing) {
+        await LocationSharing.disable(api: engine.api);
+      }
     } catch (_) {
       // Not available on this platform.
     }
@@ -958,6 +996,7 @@ class AppState extends ChangeNotifier {
     twoFactorGate = null;
     if (identical(_ending, engine)) _ending = null;
     notifyListeners();
+    if (keepSharing) await checkSharingWithoutSession();
   }
 
   /// Kept changes (#337) at the start: older than [WaitingChanges.keptFor],
@@ -1165,6 +1204,9 @@ class AppState extends ChangeNotifier {
     if (fresh) lock.signedIn();
     me = member;
     notice = null;
+    // Signed in: the sharing of this phone goes with the session again
+    // (see [LocationSharing.refresh] below).
+    sharingWithoutSession = false;
     this.engine = engine..start();
     notifyListeners();
     // After the first sync, move older child records to guardian-only.
@@ -1239,11 +1281,14 @@ class AppState extends ChangeNotifier {
     _loadConfig(api);
     refreshTwoFactor();
     HomeWidgetSync.attach(engine);
-    // A sharing phone follows the server address (e.g. after "encrypt").
+    // A sharing phone follows the server address (e.g. after "encrypt")
+    // and this session (#610); of another account it ends (#611).
     LocationSharing.refresh(
       serverUrl: normalized,
       certificatePin: pin,
       device: deviceName,
+      memberId: member.id,
+      api: api,
       places: engine.places,
     ).catchError((Object _) {});
   }

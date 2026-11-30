@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Permission level for location on this device.
 enum LocationPermission {
@@ -85,6 +88,35 @@ DateTime? _time(Object? value) {
       : DateTime.fromMillisecondsSinceEpoch(milliseconds);
 }
 
+/// Whose positions this phone's service sends: the server and member it was
+/// switched on for, with the server's pinned certificate. Kept by the app,
+/// as the service goes on when the app's session ends elsewhere (#611).
+@immutable
+class SharingOwner {
+  const SharingOwner({required this.server, required this.memberId, this.pin});
+
+  static SharingOwner? tryParse(String? json) {
+    if (json == null) return null;
+    try {
+      final map = (jsonDecode(json) as Map).cast<String, Object?>();
+      return SharingOwner(
+        server: map['server'] as String,
+        memberId: map['member'] as String,
+        pin: map['pin'] as String?,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  final String server;
+  final String memberId;
+  final String? pin;
+
+  String toJson() =>
+      jsonEncode({'server': server, 'member': memberId, 'pin': ?pin});
+}
+
 /// Location sharing of this phone. The positions are measured and sent by a
 /// native service (Android: `LocationService.kt`, iOS: `LocationReporter`
 /// in `AppDelegate.swift`), so sharing continues with the app closed; the
@@ -94,12 +126,28 @@ class LocationSharing {
 
   static const _channel = MethodChannel('famio/location');
 
+  /// Where [SharingOwner] is kept, in the app's preferences.
+  static const ownerKey = 'location.owner';
+
   static bool get supported =>
       debugSupported ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
 
   /// Tests act as a phone with it (the channel answered by a mock).
   @visibleForTesting
   static bool? debugSupported;
+
+  /// Tests answer the requests made with the service's token with it.
+  @visibleForTesting
+  static http.Client? debugHttpClient;
+
+  /// A client with the service's [token] at [server].
+  static FamioApiClient _client(String server, String token, String? pin) =>
+      FamioApiClient(
+        server,
+        token: token,
+        pinnedCertificate: pin,
+        httpClient: debugHttpClient,
+      );
 
   static Future<DeviceSharingStatus> status() async {
     if (!supported) return const DeviceSharingStatus();
@@ -118,13 +166,14 @@ class LocationSharing {
     return DeviceSharingStatus.fromMap(map ?? const {});
   }
 
-  /// Starts sharing: the phone gets its own token that can only report
-  /// positions, and sharing is resumed on the server.
+  /// Starts sharing for [memberId]: the phone gets its own token that can
+  /// only report positions, and sharing is resumed on the server.
   static Future<void> enable({
     required FamioApiClient api,
     required String serverUrl,
     required String? certificatePin,
     required String device,
+    required String memberId,
     Iterable<Place> places = const [],
   }) async {
     final token = await api.locationDeviceToken(device);
@@ -135,27 +184,113 @@ class LocationSharing {
       'pin': certificatePin,
       'device': device,
     });
+    await _setOwner(
+      SharingOwner(server: serverUrl, memberId: memberId, pin: certificatePin),
+    );
     await updateRegions(places);
+  }
+
+  /// The token of the running service, null if none runs.
+  static Future<String?> token() async =>
+      supported ? await _channel.invokeMethod<String>('token') : null;
+
+  /// For whom the service was switched on, if the app knows.
+  static Future<SharingOwner?> owner() async => SharingOwner.tryParse(
+    (await SharedPreferences.getInstance()).getString(ownerKey),
+  );
+
+  static Future<void> _setOwner(SharingOwner? owner) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (owner == null) {
+      await prefs.remove(ownerKey);
+    } else {
+      await prefs.setString(ownerKey, owner.toJson());
+    }
   }
 
   /// Makes sure a switched-on service runs with the current server address
   /// (e.g. after switching to HTTPS).
+  ///
+  /// With [memberId] (signed in on this phone): a service still running
+  /// for another account ends, as it would send that account's positions
+  /// (#611). Member ids are random, so the same id at another address is
+  /// the same server reached otherwise (HTTPS, a moved server). A service
+  /// of the same account follows this session, which claims its token
+  /// with [api]: a new password changed here keeps it (#610).
   static Future<void> refresh({
     required String serverUrl,
     required String? certificatePin,
     required String device,
+    String? memberId,
+    FamioApiClient? api,
     Iterable<Place> places = const [],
   }) async {
     if (!supported) return;
     final token = await _channel.invokeMethod<String>('token');
     if (token == null) return;
+    if (memberId != null) {
+      final owner = await LocationSharing.owner();
+      if (owner != null && owner.memberId != memberId) {
+        await _end(token, server: owner.server, pin: owner.pin);
+        return;
+      }
+    }
     await _channel.invokeMethod('start', {
       'url': serverUrl,
       'token': token,
       'pin': certificatePin,
       'device': device,
     });
+    if (memberId != null) {
+      // Also a service started by an older app, which ended sharing with
+      // every session: it belongs to the account signed in now.
+      await _setOwner(
+        SharingOwner(
+          server: serverUrl,
+          memberId: memberId,
+          pin: certificatePin,
+        ),
+      );
+    }
+    if (api != null) {
+      try {
+        await api.linkLocationToken(token);
+      } catch (_) {
+        // An older server, offline: the next start claims it.
+      }
+    }
     await updateRegions(places);
+  }
+
+  /// A client with the service's own location token, at the server it
+  /// reports to ([fallbackServer] if the app does not know it), or null if
+  /// no service runs. For when no session is signed in (#611); close it
+  /// after use.
+  static Future<FamioApiClient?> phoneApi({String? fallbackServer}) async {
+    final token = await LocationSharing.token();
+    if (token == null) return null;
+    final owner = await LocationSharing.owner();
+    final server = owner?.server ?? fallbackServer;
+    if (server == null) return null;
+    return _client(server, token, owner?.pin);
+  }
+
+  /// Stops the service and signs [token] out at [server].
+  static Future<void> _end(
+    String token, {
+    required String server,
+    String? pin,
+  }) async {
+    await _channel.invokeMethod('stop');
+    await _setOwner(null);
+    final api = _client(server, token, pin);
+    try {
+      await api.logout();
+    } on ApiError {
+      // Offline: the token expires unused after 90 days.
+    } finally {
+      api.close();
+    }
   }
 
   /// Keeps iOS geofences in sync with the family's saved places. Android
@@ -176,22 +311,20 @@ class LocationSharing {
     });
   }
 
-  /// Stops sharing on this device and signs its token out.
+  /// Stops sharing on this device and signs its token out at the server of
+  /// [api].
   static Future<void> disable({FamioApiClient? api}) async {
     if (!supported) return;
     final token = await _channel.invokeMethod<String>('token');
-    await _channel.invokeMethod('stop');
     if (token != null && api != null) {
-      try {
-        await FamioApiClient(
-          api.baseUrl.toString(),
-          token: token,
-          pinnedCertificate: api.pinnedCertificate,
-        ).logout();
-      } on ApiError {
-        // Offline: the token expires unused after 90 days.
-      }
+      return _end(
+        token,
+        server: api.baseUrl.toString(),
+        pin: api.pinnedCertificate,
+      );
     }
+    await _channel.invokeMethod('stop');
+    await _setOwner(null);
   }
 
   static Future<void> openBatterySettings() =>

@@ -11,16 +11,14 @@ extension _LocationRoutes on FamioApi {
       locations ??
       (throw ApiException(404, 'not_found', t('Standort nicht verfügbar')));
 
-  /// A phone reports its positions. Works with the app's session and with
-  /// the phone's location-only token (see [_locationDeviceToken]).
-  Future<Response> _locationReport(Request request) async {
-    final token = _bearer(request);
-    final member =
-        _ingressMember(request) ??
-        (token == null
-            ? null
-            : accounts.userForToken(token) ??
-                  accounts.userForToken(token, scope: _locationScope));
+  /// Who reports positions: with a token its session (the app's or the
+  /// phone's location-only token, see [_locationDeviceToken]), never Home
+  /// Assistant's ingress then; without one the ingress user.
+  FamilyMember _reporter(Request request, String? token) {
+    final member = token == null
+        ? _ingressMember(request)
+        : accounts.userForToken(token) ??
+              accounts.userForToken(token, scope: _locationScope);
     if (member == null) {
       throw ApiException(401, 'unauthorized', t('Nicht angemeldet'));
     }
@@ -28,6 +26,14 @@ extension _LocationRoutes on FamioApi {
       throw ApiException(403, 'forbidden', t('Für Gäste nicht verfügbar'));
     }
     _checkWriter(member);
+    return member;
+  }
+
+  /// A phone reports its positions. Works with the app's session and with
+  /// the phone's location-only token (see [_locationDeviceToken]).
+  Future<Response> _locationReport(Request request) async {
+    final token = _bearer(request);
+    _reporter(request, token);
     final body = await _body(request);
     final List<LocationFix> fixes;
     try {
@@ -46,8 +52,15 @@ extension _LocationRoutes on FamioApi {
         SharingState.values.where((s) => s.name == body['state']).firstOrNull ??
         SharingState.active;
     final device = (body['device'] as String?)?.trim();
+    // The session may have ended while the body was on its way (signed out
+    // in "Meine Geräte", say): then this phone reports nothing any more
+    // (#612). Checked again here, and nothing waits from here on.
+    final member = _reporter(request, token);
     // Which of the member's devices this is: its session (#576).
     final session = token == null ? null : accounts.sessionDevice(token);
+    if (token != null && session == null) {
+      throw ApiException(401, 'unauthorized', t('Nicht angemeldet'));
+    }
     final result = _locations.report(
       member,
       fixes: fixes,
@@ -91,6 +104,7 @@ extension _LocationRoutes on FamioApi {
   /// service: it never unlocks family data if the phone is compromised.
   Future<Response> _locationDeviceToken(Request request) async {
     final member = _member(request);
+    final session = _appSession(request);
     final body = await _body(request);
     final device = (body['device'] as String? ?? 'Telefon').trim();
     final token = accounts.createSession(
@@ -99,8 +113,51 @@ extension _LocationRoutes on FamioApi {
         'device': device.isEmpty ? t('Telefon') : device,
       }),
       scope: _locationScope,
+      // A new password changed on this phone keeps it (#610).
+      originToken: session,
     );
     return _json({'token': token}, status: 201);
+  }
+
+  /// The app session token the request signed in with; null through Home
+  /// Assistant's ingress.
+  String? _appSession(Request request) =>
+      _ingressMember(request) == null ? _bearer(request) : null;
+
+  /// The app claims the location token of the phone's running service for
+  /// its own session after signing in again there (#610): a new password
+  /// changed on this phone keeps it then, those of other devices end. An
+  /// unknown token and one of another member get the same answer.
+  Future<Response> _locationClaimDeviceToken(Request request) async {
+    final member = _member(request);
+    final session = _appSession(request);
+    final body = await _body(request);
+    final token = body['token'];
+    if (session == null ||
+        token is! String ||
+        token.isEmpty ||
+        !accounts.claimLocationSession(member.id, token, session)) {
+      throw ApiException(
+        404,
+        'not_found',
+        t('Standortfreigabe nicht gefunden'),
+      );
+    }
+    return _json({'ok': true});
+  }
+
+  /// The member of the phone's location-only token, for asking whether
+  /// ending sharing needs the parents' code once the app's session ended
+  /// elsewhere (#611). Accepted only there.
+  FamilyMember? _locationTokenMember(Request request) {
+    final token = _bearer(request);
+    if (token == null) return null;
+    final member = accounts.userForToken(token, scope: _locationScope);
+    if (member == null) return null;
+    if (member.isGuest) {
+      throw ApiException(403, 'forbidden', t('Für Gäste nicht verfügbar'));
+    }
+    return member;
   }
 
   /// The parents' code of [body], throttled per member and address. A
@@ -136,9 +193,10 @@ extension _LocationRoutes on FamioApi {
   /// too, but pauses nobody: the phone signs its location token out after
   /// this, and another phone of the member goes on sharing (#587). Without
   /// a code set, or with location hidden, nothing to check: the phone can
-  /// always be signed out (#595).
+  /// always be signed out (#595). Also with the phone's location-only token,
+  /// when its app session ended elsewhere and sharing went on (#611).
   Future<Response> _locationCheckCode(Request request) async {
-    final member = _member(request);
+    final member = _locationTokenMember(request) ?? _member(request);
     final body = await _body(request);
     if (!_sharingNeedsCode) return _json({'ok': true, 'noCode': true});
     await _checkLocationCode(request, member, body);

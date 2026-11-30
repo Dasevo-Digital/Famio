@@ -16,6 +16,7 @@ import '../widgets/famio_glyph.dart';
 import '../widgets/trust_certificate.dart';
 import '../environment.dart';
 import '../widgets/password_reveal.dart';
+import 'location/pause_dialog.dart';
 import 'security_screens.dart';
 import '../l10n.dart';
 
@@ -39,6 +40,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
   ServerInfo? get _server => _resolved?.info;
   var _busy = false;
   String? _error;
+
+  /// "Beenden" of the sharing without a session runs (see [_endSharing]).
+  var _endingSharing = false;
 
   /// Shown below the form, e.g. to check which build is installed.
   late final Future<PackageInfo?> _app = PackageInfo.fromPlatform()
@@ -223,6 +227,21 @@ class _ConnectScreenState extends State<ConnectScreen> {
       ),
     );
     if (discard ?? false) await state.discardWaitingChanges();
+  }
+
+  /// "Beenden" for the sharing that went on without a session (#611).
+  Future<void> _endSharing() async {
+    setState(() {
+      _endingSharing = true;
+      _error = null;
+    });
+    try {
+      await endSharingWithoutSession(context);
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _endingSharing = false);
+    }
   }
 
   @override
@@ -455,6 +474,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
                             waiting,
                             onDiscard: _busy ? null : _discardWaiting,
                           ),
+                        if (state.sharingWithoutSession &&
+                            state.webServer == null)
+                          _StillSharingNote(
+                            onEnd: _busy || _endingSharing ? null : _endSharing,
+                          ),
                         const SizedBox(height: 24),
                         _busy
                             ? const Center(child: CircularProgressIndicator())
@@ -548,6 +572,55 @@ class _WaitingChangesNote extends StatelessWidget {
               onPressed: onDiscard,
               child: Text(tr.connectDiscardWaiting),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// This phone still shares its location although its session ended
+/// elsewhere (#611): ending it takes the parents' code here as well.
+class _StillSharingNote extends StatelessWidget {
+  const _StillSharingNote({required this.onEnd});
+
+  final VoidCallback? onEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                AppIcons.mapPin,
+                size: 20,
+                color: theme.colorScheme.onSecondaryContainer,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr.connectPhoneStillShares,
+                  style: TextStyle(
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(onPressed: onEnd, child: Text(tr.commonEnd2)),
           ),
         ],
       ),

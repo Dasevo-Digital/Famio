@@ -2811,7 +2811,7 @@
   "remindersSubscription": "{name}: charge {count, plural, =1{tomorrow} other{in {count} days}}",
   "accountPasswordTitle": "Confirm password",
   "accountPasswordHint": "So nobody can set up lasting access from someone else's or an unlocked device.",
-  "settingsPasswordChangeNote": "Calendar app passwords stop working and have to be created again.",
+  "settingsPasswordChangeNote": "Calendar app passwords stop working and have to be created again. Other devices are signed out, and their location sharing ends too.",
   "adminRoleChangeTitle": "Change role?",
   "adminRoleChangeBody": "{name} gets the role “{role}”. What {name} sees and may do changes at once on all devices.",
   "adminRoleChangeOwnBody": "You give yourself the role “{role}”. What you see and may do changes at once. If you lose your admin rights with it, only another admin can undo it.",
@@ -2964,5 +2964,6 @@
   "sourcesSwitzerland": "Switzerland: emergency numbers and public holidays",
   "locationSharingNotEnded": "Location sharing could not be ended on this phone. Please try again.",
   "devicesLocationSession": "Location sharing only",
-  "devicesLocationSignOutBody": "After that, {device} no longer shares its location. This needs the parents' code."
+  "devicesLocationSignOutBody": "After that, {device} no longer shares its location. This needs the parents' code.",
+  "connectPhoneStillShares": "This phone is still sharing its location, even though nobody is signed in here."
 }

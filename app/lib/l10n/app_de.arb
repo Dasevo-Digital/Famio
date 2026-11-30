@@ -7204,7 +7204,7 @@
   },
   "accountPasswordTitle": "Passwort bestätigen",
   "accountPasswordHint": "Damit niemand mit einem fremden oder entsperrten Gerät dauerhaft Zugang einrichten kann.",
-  "settingsPasswordChangeNote": "Kalender-App-Passwörter werden dabei ungültig und müssen neu angelegt werden.",
+  "settingsPasswordChangeNote": "Kalender-App-Passwörter werden dabei ungültig und müssen neu angelegt werden. Andere Geräte werden abgemeldet, auch ihre Standortfreigabe endet.",
   "adminRoleChangeTitle": "Rolle ändern?",
   "adminRoleChangeBody": "{name} bekommt die Rolle „{role}“. Was {name} sieht und darf, ändert sich sofort auf allen Geräten.",
   "@adminRoleChangeBody": {"placeholders": {"name": {"type": "Object?"}, "role": {"type": "Object?"}}},
@@ -7407,5 +7407,6 @@
   "locationSharingNotEnded": "Die Standortfreigabe ließ sich auf diesem Handy nicht beenden. Bitte noch einmal versuchen.",
   "devicesLocationSession": "Nur Standortfreigabe",
   "devicesLocationSignOutBody": "Danach teilt {device} keinen Standort mehr. Dafür braucht es den Eltern-Code.",
-  "@devicesLocationSignOutBody": {"placeholders": {"device": {"type": "String"}}}
+  "@devicesLocationSignOutBody": {"placeholders": {"device": {"type": "String"}}},
+  "connectPhoneStillShares": "Dieses Telefon teilt weiter seinen Standort, auch wenn hier niemand angemeldet ist."
 }
