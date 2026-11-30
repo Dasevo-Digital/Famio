@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:famio_client/famio_client.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../data/family_extras.dart';
 import 'sos_device.dart';
@@ -20,7 +20,13 @@ class SosController extends ChangeNotifier {
     this.serverUrl,
     this.pin,
     String? device,
+    this.callLeaveWait = const Duration(seconds: 3),
   }) : device = device ?? tr.contactsPhone;
+
+  /// iPhone without internet: how long the call may take to send Famio to
+  /// the background (the phone app, or iOS asking whether to call) before
+  /// the prepared text opens anyway.
+  final Duration callLeaveWait;
 
   /// For the background service (Android).
   final String? serverUrl;
@@ -48,6 +54,13 @@ class SosController extends ChangeNotifier {
   /// the service) starts nothing any more.
   bool _stopped = false;
 
+  /// Completes with [stop]: an iPhone waiting to show the prepared text
+  /// shows none.
+  final _ended = Completer<void>();
+
+  /// An iPhone shows the prepared text (until it is sent or cancelled).
+  bool _composing = false;
+
   SosSettings get settings => SosSettings.fromRecord(
     engine.record(Collections.sosSettings, SosSettings.recordId),
   );
@@ -66,6 +79,7 @@ class SosController extends ChangeNotifier {
     if (s.siren) await siren(true);
     callNumber = s.callNumber(_me, adults);
     final fix = SosDevice.currentFix(timeout: const Duration(seconds: 15));
+    Future<void> Function()? text;
     try {
       alertId = await engine.api.raiseSos();
       step = SosStep.sent;
@@ -76,16 +90,54 @@ class SosController extends ChangeNotifier {
       step = e.code == 'network' ? SosStep.offline : SosStep.failed;
       _notify();
       if (s.sms && SosDevice.canSms) {
-        final position = await fix;
-        smsSent = await SosDevice.sendSms(
-          s.smsNumbers(_me, adults),
-          smsText(engine.me?.displayName ?? 'Famio', position),
-        );
-        _notify();
+        final numbers = s.smsNumbers(_me, adults);
+        text = () => _text(numbers, fix);
       }
     }
-    final number = callNumber;
-    if (call && number != null) await SosDevice.call(number);
+    final number = call ? callNumber : null;
+    if (text == null) {
+      if (number != null) await SosDevice.call(number);
+    } else if (!SosDevice.smsNeedsTap) {
+      // Android texts on its own and calls right after.
+      await text();
+      if (number != null) await SosDevice.call(number);
+    } else {
+      // An iPhone's text waits for a tap on "Send", which nobody must have
+      // to understand before the call goes out: first the call, then the
+      // prepared text, once Famio is back in front (#605).
+      if (number != null) await _callFirst(number);
+      if (!_stopped) await text();
+    }
+  }
+
+  /// The text without internet, with the position once it is there.
+  Future<void> _text(List<String> numbers, Future<SosFix?> fix) async {
+    final position = await fix;
+    if (SosDevice.smsNeedsTap && _stopped) return;
+    _composing = SosDevice.smsNeedsTap;
+    try {
+      smsSent = await SosDevice.sendSms(
+        numbers,
+        smsText(engine.me?.displayName ?? 'Famio', position),
+      );
+    } finally {
+      _composing = false;
+    }
+    _notify();
+  }
+
+  /// iPhone: calls [number] and returns once the call has given Famio back:
+  /// it went to the background (the phone app) and is in front again; or
+  /// [callLeaveWait] passed without that (the call did not go out); or at
+  /// once if the call could not be started. Also with [stop].
+  Future<void> _callFirst(String number) async {
+    final watch = _ForegroundWatch();
+    try {
+      if (!await SosDevice.call(number)) return;
+      await watch.back(callLeaveWait, _ended.future);
+    } finally {
+      watch.dispose();
+    }
   }
 
   /// Shows an alarm already running, raised earlier or on another device:
@@ -205,13 +257,17 @@ class SosController extends ChangeNotifier {
     if (id != null) await engine.api.sosResolve(id);
   }
 
-  /// Stops siren and position updates on this device.
+  /// Stops siren and position updates on this device. An iPhone's prepared
+  /// text (name, position, numbers) closes unsent: with no alarm running
+  /// it would stay over the app lock.
   void stop() {
     _stopped = true;
+    if (!_ended.isCompleted) _ended.complete();
     _live?.cancel();
     _live = null;
     unawaited(SosDevice.stopLiveService());
     if (sirenOn) unawaited(siren(false));
+    if (_composing) unawaited(SosDevice.dismissSms());
   }
 
   void _notify() {
@@ -224,4 +280,41 @@ class SosController extends ChangeNotifier {
     stop();
     super.dispose();
   }
+}
+
+/// Watches whether Famio leaves the foreground and comes back (an iPhone's
+/// call: the phone app takes over, then Famio is in front again).
+class _ForegroundWatch with WidgetsBindingObserver {
+  _ForegroundWatch() {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  final _left = Completer<bool>();
+  final _back = Completer<void>();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      if (!_left.isCompleted) _left.complete(true);
+    } else if (_left.isCompleted && !_back.isCompleted) {
+      _back.complete();
+    }
+  }
+
+  /// Returns when Famio is back in front, after [leaveWait] if it never
+  /// left, or when [ended] completes.
+  Future<void> back(Duration leaveWait, Future<void> ended) async {
+    final timer = Timer(leaveWait, () {
+      if (!_left.isCompleted) _left.complete(false);
+    });
+    final stop = ended.then((_) => false);
+    try {
+      if (!await Future.any([_left.future, stop])) return;
+      await Future.any([_back.future, stop]);
+    } finally {
+      timer.cancel();
+    }
+  }
+
+  void dispose() => WidgetsBinding.instance.removeObserver(this);
 }

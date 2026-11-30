@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/l10n.dart';
@@ -13,16 +15,238 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 const _members =
     '[{"id":"m1","username":"mama","displayName":"Mama","isAdmin":true},'
     '{"id":"m2","username":"papa","displayName":"Papa"},'
     '{"id":"k1","username":"mia","displayName":"Mia","role":"child"}]';
 
+/// Records the calls (tel:) among the channel's methods.
+class _Phone extends UrlLauncherPlatform {
+  _Phone(this.events);
+
+  final List<String> events;
+
+  /// Whether the phone app takes the call.
+  bool starts = true;
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> canLaunch(String url) async => true;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    events.add(url);
+    return starts;
+  }
+}
+
 /// The emergency text without internet: Android sends it, an iPhone opens
 /// it ready to send (#605).
 void main() {
   setUpAll(() => initializeDateFormatting('de'));
+
+  group('an iPhone without internet calls first (#605)', () {
+    const channel = MethodChannel('famio/sos');
+    late List<String> events;
+    late Completer<bool> composer;
+    late _Phone phone;
+    late UrlLauncherPlatform before;
+
+    void lifecycle(List<AppLifecycleState> states) {
+      for (final state in states) {
+        TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+          state,
+        );
+      }
+    }
+
+    Future<void> moment([int ms = 20]) =>
+        Future<void>.delayed(Duration(milliseconds: ms));
+
+    setUp(() {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      lifecycle([AppLifecycleState.resumed]);
+      events = [];
+      // The text stays open until the person taps Send or Cancel, or
+      // Famio closes it.
+      composer = Completer<bool>();
+      before = UrlLauncherPlatform.instance;
+      UrlLauncherPlatform.instance = phone = _Phone(events);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            events.add(call.method);
+            switch (call.method) {
+              case 'composeSms':
+                return composer.future;
+              case 'sendSms':
+                return true;
+              case 'dismissSms':
+                if (!composer.isCompleted) composer.complete(false);
+            }
+            return null;
+          });
+    });
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      UrlLauncherPlatform.instance = before;
+      lifecycle([AppLifecycleState.resumed]);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    SosController offline({
+      Duration callLeaveWait = const Duration(milliseconds: 60),
+    }) {
+      final engine = SyncEngine(
+        store: LocalStore.open(':memory:')..setMeta('members', _members),
+        api: FamioApiClient(
+          'https://famio.test',
+          httpClient: MockClient(
+            (r) async => throw http.ClientException('offline', r.url),
+          ),
+        ),
+        memberId: 'k1',
+      );
+      engine.put(
+        Collections.sosSettings,
+        SosSettings.recordId,
+        SosSettings(
+          siren: false,
+          sms: true,
+          call: const {'k1': SosSettings.emergency},
+          phones: const {'m1': '0151 111', 'm2': '+49 152 222'},
+        ).toData(),
+      );
+      return SosController(
+        engine,
+        device: 'Telefon',
+        callLeaveWait: callLeaveWait,
+      );
+    }
+
+    test(
+      'the call goes out first, the text opens once Famio is back',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        final sos = offline();
+        var changes = 0;
+        sos.addListener(() => changes++);
+        final done = sos.trigger();
+        await moment();
+        expect(events, ['tel:112']);
+        // The phone app takes over; while it has the screen, no text.
+        lifecycle([
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+        ]);
+        await moment(150);
+        expect(events, ['tel:112']);
+        lifecycle([
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]);
+        await moment();
+        expect(events, ['tel:112', 'composeSms']);
+        expect(sos.smsSent, isFalse);
+        // Sent after the call: the screen hears of it.
+        final seen = changes;
+        composer.complete(true);
+        await done;
+        expect(sos.smsSent, isTrue);
+        expect(changes, greaterThan(seen));
+      },
+    );
+
+    test('a text nobody answers does not hold up the call', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final sos = offline();
+      unawaited(sos.trigger());
+      await moment(200);
+      // The text is open and unanswered; the call went out before it.
+      expect(events, ['tel:112', 'composeSms']);
+      sos.stop();
+    });
+
+    test(
+      'without the phone app coming up the text opens after a while',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        final sos = offline(callLeaveWait: const Duration(milliseconds: 100));
+        final done = sos.trigger();
+        await moment();
+        expect(events, ['tel:112']);
+        await moment(200);
+        expect(events, ['tel:112', 'composeSms']);
+        composer.complete(false);
+        await done;
+        expect(sos.smsSent, isFalse);
+      },
+    );
+
+    test('a call that cannot start opens the text at once', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      phone.starts = false;
+      final sos = offline(callLeaveWait: const Duration(seconds: 30));
+      final done = sos.trigger();
+      await moment();
+      expect(events, ['tel:112', 'composeSms']);
+      composer.complete(true);
+      await done;
+      expect(sos.smsSent, isTrue);
+    });
+
+    test('ending the alarm closes the open text', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final sos = offline();
+      final done = sos.trigger();
+      await moment(200);
+      expect(events, ['tel:112', 'composeSms']);
+      sos.stop();
+      await done;
+      expect(events, ['tel:112', 'composeSms', 'dismissSms']);
+      expect(sos.smsSent, isFalse);
+    });
+
+    test('an alarm ended during the call opens no text afterwards', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final sos = offline();
+      final done = sos.trigger();
+      await moment();
+      lifecycle([AppLifecycleState.inactive, AppLifecycleState.hidden]);
+      sos.stop();
+      await done;
+      lifecycle([AppLifecycleState.inactive, AppLifecycleState.resumed]);
+      await moment(150);
+      expect(events, ['tel:112']);
+    });
+
+    test('without a call the text opens right away', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final sos = offline(callLeaveWait: const Duration(seconds: 30));
+      final done = sos.trigger(call: false);
+      await moment();
+      expect(events, ['composeSms']);
+      composer.complete(true);
+      await done;
+    });
+
+    test('Android still texts on its own and calls right after', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final sos = offline(callLeaveWait: const Duration(seconds: 30));
+      await sos.trigger();
+      expect(events, ['sendSms', 'tel:112']);
+      expect(sos.smsSent, isTrue);
+      sos.stop();
+      expect(events, isNot(contains('dismissSms')));
+    });
+  });
 
   group('an alarm without internet', () {
     const channel = MethodChannel('famio/sos');

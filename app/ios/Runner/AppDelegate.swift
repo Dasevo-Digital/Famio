@@ -422,7 +422,8 @@ final class OpenedFiles: NSObject, FlutterSceneLifeCycleDelegate {
 /// a siren that also sounds with the ring/silent switch on silent (the
 /// "playback" audio category). Calls go through the phone app (tel:) in
 /// Dart. iOS lets no app text on its own: without internet `composeSms`
-/// shows the prepared text and the person taps "Send" (#605).
+/// shows the prepared text and the person taps "Send" (#605); Dart opens it
+/// after the call and closes it with `dismissSms` when the alarm ends.
 final class SosBridge: NSObject, CLLocationManagerDelegate,
   MFMessageComposeViewControllerDelegate
 {
@@ -434,6 +435,8 @@ final class SosBridge: NSObject, CLLocationManagerDelegate,
   private var player: AVAudioPlayer?
   /// Answered when the person sent or cancelled the emergency text.
   private var smsResult: FlutterResult?
+  /// The emergency text on screen.
+  private var composer: MFMessageComposeViewController?
 
   func register(with registrar: FlutterPluginRegistrar) {
     manager.delegate = self
@@ -458,6 +461,9 @@ final class SosBridge: NSObject, CLLocationManagerDelegate,
         self.composeSms(
           numbers: args?["numbers"] as? [String] ?? [], text: args?["text"] as? String ?? "",
           result: result)
+      case "dismissSms":
+        self.dismissSms()
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -468,7 +474,8 @@ final class SosBridge: NSObject, CLLocationManagerDelegate,
   /// false when cancelled, failed or not possible here (no SIM or iMessage,
   /// the simulator, a text already open).
   private func composeSms(numbers: [String], text: String, result: @escaping FlutterResult) {
-    guard smsResult == nil, !numbers.isEmpty, MFMessageComposeViewController.canSendText(),
+    guard smsResult == nil, composer == nil, !numbers.isEmpty,
+      MFMessageComposeViewController.canSendText(),
       let top = DocumentScanner.topController()
     else {
       result(false)
@@ -479,16 +486,38 @@ final class SosBridge: NSObject, CLLocationManagerDelegate,
     composer.recipients = numbers
     composer.body = text
     smsResult = result
-    top.present(composer, animated: true)
+    self.composer = composer
+    top.present(composer, animated: true) { [weak self] in
+      // Ended while it was still coming up: it goes now.
+      if self?.composer !== composer { composer.dismiss(animated: true) }
+    }
   }
 
   func messageComposeViewController(
     _ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult
   ) {
     controller.dismiss(animated: true)
+    // One closed by dismissSms has answered already.
+    guard composer === controller else { return }
+    composer = nil
+    finishSms(result == .sent)
+  }
+
+  /// The alarm ended on this device while its text was open: the text
+  /// (name, position, numbers) closes unsent instead of staying over the
+  /// app lock.
+  private func dismissSms() {
+    guard let composer else { return }
+    self.composer = nil
+    finishSms(false)
+    // Still coming up: the presentation's completion closes it.
+    if !composer.isBeingPresented { composer.dismiss(animated: true) }
+  }
+
+  private func finishSms(_ sent: Bool) {
     let answer = smsResult
     smsResult = nil
-    answer?(result == .sent)
+    answer?(sent)
   }
 
   private func currentFix(timeoutMs: Int, result: @escaping FlutterResult) {
@@ -1465,8 +1494,9 @@ final class PrivacyCover: NSObject {
   /// The camera, the scanner, the photo and the file picker: they show
   /// nothing of Famio's, and they answer Famio only when the person is
   /// done with them. Closed from here, they would not answer at all, and
-  /// Famio would wait for good (#568). The same holds for the emergency
-  /// text: the call waits for its answer (#605).
+  /// Famio would wait for good (#568). The emergency text belongs to the
+  /// running alarm, like the emergency screen over the lock; it closes
+  /// (answering Dart) when the alarm ends (#605).
   static func isPicker(_ controller: UIViewController) -> Bool {
     controller is UIImagePickerController || controller is VNDocumentCameraViewController
       || controller is PHPickerViewController || controller is UIDocumentPickerViewController

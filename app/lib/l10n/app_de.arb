@@ -7236,7 +7236,7 @@
   "calendarAppleCalendarApple": "Apple Kalender auf iPhone, iPad und Mac zeigt die Famio-Termine an – und du kannst sie dort auch anlegen und ändern (CalDAV).",
   "push1InstallFreeAppStore": "1. Die kostenlose App „ntfy“ aus dem App Store installieren.\n2. Hier ein Gerät hinzufügen – Famio erzeugt ein geheimes Thema.\n3. Dieses Thema in ntfy abonnieren.\n\nFamio meldet dann neue Nachrichten, Aufgaben für dich, Termin-Kommentare, Ämter-Anfragen und Ortsmeldungen. Ohne „Details“ erfährt der Push-Server nur „Neue Nachricht“ o. Ä. – nie Namen oder Inhalte.",
   "sosTextMessageWithoutInternetShort": "SMS ohne Internet",
-  "sosIfPhoneOfflineTextApple": "Ist das iPhone beim Notruf offline, öffnet sich eine fertige SMS mit dem Standort an die Eltern. Man tippt nur noch auf „Senden“, danach kommt der Anruf.",
+  "sosIfPhoneOfflineTextApple": "Ist das iPhone beim Notruf offline, kommt zuerst der Anruf. Danach öffnet sich eine fertige SMS mit dem Standort an die Eltern; man tippt nur noch auf „Senden“.",
   "sosAppleEmergencySos": "Zusätzlich: „Notruf SOS“ von Apple",
   "sosAppleEmergencySosHow": "Seitentaste und eine Lautstärketaste gedrückt halten: Das iPhone ruft den Notruf und schickt danach den Notfallkontakten eine SMS mit dem Standort, ohne Tippen und auch ohne Famio. Die Notfallkontakte legt man in der Health-App im Notfallpass fest.",
   "appLockSubtitleApple": "Nach der gewählten Zeit im Hintergrund fragt Famio nach Face ID, Touch ID oder dem Code dieses Geräts. In der App-Übersicht bleibt Famio verdeckt.",

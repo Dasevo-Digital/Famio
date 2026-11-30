@@ -149,17 +149,22 @@ class SosDevice {
   }
 
   /// Calls [number] right away (Android, after a one-time permission) or
-  /// opens the phone app with it.
-  static Future<void> call(String number) async {
+  /// opens the phone app with it. False if the call could not be started
+  /// at all (no phone app, an empty number).
+  static Future<bool> call(String number) async {
     final clean = number.replaceAll(RegExp(r'[^0-9+*#]'), '');
-    if (clean.isEmpty) return;
+    if (clean.isEmpty) return false;
     if (!kIsWeb && Platform.isAndroid) {
       try {
         final ok = await _channel.invokeMethod<bool>('call', {'number': clean});
-        if (ok ?? false) return;
+        if (ok ?? false) return true;
       } catch (_) {}
     }
-    await launchUrl(Uri(scheme: 'tel', path: clean));
+    try {
+      return await launchUrl(Uri(scheme: 'tel', path: clean));
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Texts [text] to [numbers]: Android sends it, an iPhone shows it ready
@@ -182,6 +187,15 @@ class SosDevice {
       debugPrint(tr.sosTextMessageNotPossible(e));
       return false;
     }
+  }
+
+  /// Closes the prepared text an iPhone still shows ([sendSms]); its
+  /// answer is then "not sent". Nothing elsewhere.
+  static Future<void> dismissSms() async {
+    if (!smsNeedsTap) return;
+    try {
+      await _channel.invokeMethod('dismissSms');
+    } catch (_) {}
   }
 
   /// A one-second siren sweep (WAV, 16-bit mono) the phone plays in a loop.
