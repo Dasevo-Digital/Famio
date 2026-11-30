@@ -139,10 +139,14 @@ class LocationService : Service(), LocationListener {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /** No access to the encrypted store (the keystore): nothing to send with. */
+    private var noSecrets = false
+
     override fun onCreate() {
         super.onCreate()
-        LocationSecrets.migrate(this)
-        loadQueue()
+        // Plain values it could not write stay for the next start.
+        noSecrets = runCatching { LocationSecrets.migrate(this) }.isFailure
+        if (!noSecrets) loadQueue()
         locations = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
@@ -164,7 +168,13 @@ class LocationService : Service(), LocationListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!prefs.getBoolean("enabled", false)) {
+        if (!prefs.getBoolean("enabled", false) || noSecrets) {
+            // A start asked for with startForegroundService must reach
+            // startForeground first, or Android ends the whole app (as in
+            // SosLocationService).
+            if (runCatching { enterForeground() }.isSuccess) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            }
             stopSelf()
             return START_NOT_STICKY
         }
@@ -177,15 +187,7 @@ class LocationService : Service(), LocationListener {
         // queue is the one that counts (the app drops it then).
         if (!fromAlarm) loadQueue()
         try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification(),
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
-                )
-            } else {
-                startForeground(NOTIFICATION_ID, notification())
-            }
+            enterForeground()
         } catch (e: Exception) {
             // Started from the background without "always" permission (an
             // alarm of a stopped service says nothing about the permission).
@@ -198,6 +200,18 @@ class LocationService : Service(), LocationListener {
         handler.removeCallbacks(heartbeat)
         handler.post(heartbeat)
         return START_STICKY
+    }
+
+    private fun enterForeground() {
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification())
+        }
     }
 
     override fun onDestroy() {

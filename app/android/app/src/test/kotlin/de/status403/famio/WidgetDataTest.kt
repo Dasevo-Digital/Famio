@@ -1,6 +1,7 @@
 package de.status403.famio
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,5 +71,63 @@ class WidgetDataTest {
         assertEquals(mapOf<String, Any?>("flutter.other" to "x"), legacy.values)
         WidgetData.dropLegacy(legacy)
         assertTrue(legacy.contains("flutter.other"))
+    }
+
+    /** home_widget's preferences as Famio 2.0.62 wrote them. */
+    private fun olderFamio() = FakePrefs(
+        mapOf(
+            "date" to "Mi., 25. Nov.",
+            "kind0" to "event",
+            "lead0" to "17:30",
+            "text0" to "Fußballtraining",
+            "line1" to "🍽 Pfannkuchen",
+        ),
+    )
+
+    @Test
+    fun aFailedWriteKeepsThePlainRowsForTheNextStart() {
+        // #607: the encrypted store could not write (full storage, keystore).
+        val legacy = olderFamio()
+        val store = FakePrefs(failWrites = true)
+        val moved = WidgetData.migrate(legacy, store, shown = true)
+        assertEquals("Fußballtraining", legacy.disk["text0"])
+        assertEquals("Mi., 25. Nov.", legacy.disk["date"])
+        assertTrue(store.disk.isEmpty())
+        assertFalse(moved)
+
+        // The next try, in the same process: the rows the failed write left
+        // in memory reach the disk before the plain copy goes.
+        store.failWrites = false
+        assertTrue(WidgetData.migrate(legacy, store, shown = true))
+        assertEquals("Mi., 25. Nov.", store.disk["date"])
+        assertEquals("Fußballtraining", store.disk["text0"])
+        assertEquals("🍽 Pfannkuchen", store.disk["text1"])
+        assertTrue(legacy.disk.isEmpty())
+    }
+
+    @Test
+    fun theRowsMoveWhileAWidgetShowsThem() {
+        val legacy = olderFamio()
+        val store = FakePrefs()
+        assertTrue(WidgetData.migrate(legacy, store, shown = true))
+        val (date, rows) = WidgetData.read(store)
+        assertEquals("Mi., 25. Nov.", date)
+        assertEquals(
+            listOf(
+                WidgetData.Row("event", "17:30", "Fußballtraining"),
+                WidgetData.Row(null, null, "🍽 Pfannkuchen"),
+            ),
+            rows,
+        )
+        assertTrue(legacy.disk.isEmpty())
+    }
+
+    @Test
+    fun withoutAWidgetNothingIsKept() {
+        val legacy = olderFamio()
+        val store = FakePrefs()
+        assertTrue(WidgetData.migrate(legacy, store, shown = false))
+        assertTrue(store.disk.isEmpty())
+        assertTrue(legacy.disk.isEmpty())
     }
 }

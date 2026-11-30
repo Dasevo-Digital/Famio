@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:famio/src/l10n.dart';
 import 'package:famio/src/push/own_push.dart';
 import 'package:famio_client/famio_client.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -74,4 +76,94 @@ void main() {
       expect(shown, [2, 3]);
     },
   );
+
+  group('the Android service', () {
+    const channel = MethodChannel('famio/notify');
+    late List<String> calls;
+    late bool keeps;
+    late List<String> signedOut;
+    late List<String> requests;
+
+    setUp(() {
+      OwnPush.debugNative = true;
+      calls = [];
+      keeps = true;
+      signedOut = [];
+      requests = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call.method);
+            if (call.method == 'start' && !keeps) {
+              // MainActivity: the access did not reach the disk.
+              throw PlatformException(code: 'not_saved');
+            }
+            return null;
+          });
+      OwnPush.signOutClient = (url, {token, pinnedCertificate}) {
+        signedOut.add(token!);
+        return FamioApiClient(
+          url,
+          token: token,
+          httpClient: MockClient((r) async => _json({})),
+        );
+      };
+    });
+    tearDown(() {
+      OwnPush.debugNative = null;
+      OwnPush.signOutClient = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    Future<OwnPush> attached() async {
+      SharedPreferences.setMockInitialValues({});
+      final push = OwnPush(
+        await SharedPreferences.getInstance(),
+        show: (notice, {required details}) async {},
+      );
+      await push.attach(
+        FamioApiClient(
+          'https://famio.test',
+          token: 'session',
+          httpClient: MockClient((r) async {
+            requests.add('${r.method} ${r.url.path}');
+            return _json({'token': 'notify-token'});
+          }),
+        ),
+        serverUrl: 'https://famio.test',
+        pin: null,
+        device: 'Pixel',
+      );
+      return push;
+    }
+
+    test('an access the phone cannot keep is reported, not taken as on '
+        '(#607)', () async {
+      keeps = false;
+      final push = await attached();
+      await expectLater(
+        push.setEnabled(true),
+        throwsA(
+          isA<PlatformException>().having(
+            (e) => e.message,
+            'message',
+            tr.pushAccessNotSaved,
+          ),
+        ),
+      );
+      expect(calls, ['requestPermission', 'start']);
+      // Switched off again; the new token, which nothing uses, is gone.
+      expect(push.active, isFalse);
+      expect(requests, ['POST /api/notifications/device-token']);
+      expect(signedOut, ['notify-token']);
+    });
+
+    test('a kept access switches on as before', () async {
+      final push = await attached();
+      await push.setEnabled(true);
+      expect(calls, ['requestPermission', 'start']);
+      expect(push.active, isTrue);
+      expect(signedOut, isEmpty);
+    });
+  });
 }

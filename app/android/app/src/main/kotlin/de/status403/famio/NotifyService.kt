@@ -129,27 +129,18 @@ class NotifyService : Service() {
             return START_STICKY
         }
         if (!prefs.getBoolean("enabled", false)) {
-            stopSelf()
+            stopEarly()
             return START_NOT_STICKY
         }
         try {
+            // Plain values it could not write stay for the next start.
             NotifySecrets.migrate(this)
         } catch (e: Exception) {
             // No access to the encrypted store: nothing to connect with.
-            stopSelf()
+            stopEarly()
             return START_NOT_STICKY
         }
-        try {
-            if (Build.VERSION.SDK_INT >= 34) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    connectionNotification(),
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING,
-                )
-            } else {
-                startForeground(NOTIFICATION_ID, connectionNotification())
-            }
-        } catch (e: Exception) {
+        if (!enterForeground()) {
             // Not allowed from the background right now; the app starts it
             // again when opened.
             stopSelf()
@@ -163,6 +154,32 @@ class NotifyService : Service() {
             }
         }
         return START_STICKY
+    }
+
+    /** With the connection notification; false where Android refuses it now. */
+    private fun enterForeground(): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                NOTIFICATION_ID,
+                connectionNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING,
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, connectionNotification())
+        }
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    /**
+     * Ends a start that will not run. One asked for with
+     * startForegroundService must reach startForeground first, or Android
+     * ends the whole app (as in [SosLocationService]).
+     */
+    private fun stopEarly() {
+        if (enterForeground()) stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onDestroy() {

@@ -47,7 +47,11 @@ class OwnPush {
 
   static const _channel = MethodChannel('famio/notify');
 
-  static bool get native => !kIsWeb && Platform.isAndroid;
+  static bool get native => debugNative ?? (!kIsWeb && Platform.isAndroid);
+
+  /// For tests: the Android service without Android.
+  @visibleForTesting
+  static bool? debugNative;
 
   static const _enabledKey = 'ownPush.enabled';
   static const detailsKey = 'ownPush.details';
@@ -115,7 +119,17 @@ class OwnPush {
     if (native) {
       if (value) {
         await _channel.invokeMethod('requestPermission');
-        await _startNative(await api.noticeDeviceToken(_device));
+        final token = await api.noticeDeviceToken(_device);
+        try {
+          await _startNative(token);
+        } on PlatformException catch (e) {
+          if (e.code != 'not_saved') rethrow;
+          // Not kept on this phone: switched off again, and the new token,
+          // which nothing uses, is signed out.
+          await _prefs.setBool(_enabledKey, false);
+          await _signOut(api, token);
+          rethrow;
+        }
       } else {
         await _stopNative(api);
       }
@@ -132,28 +146,50 @@ class OwnPush {
     }
   }
 
-  Future<void> _startNative(String token) => _channel.invokeMethod('start', {
-    'url': _serverUrl,
-    'token': token,
-    'pin': _pin,
-    'details': _details,
-  });
+  /// Hands the access to the Android service. Fails if the phone could not
+  /// keep it (storage full, the keystore): the service would otherwise stay
+  /// off after the next restart without a word (#607).
+  Future<void> _startNative(String token) async {
+    try {
+      await _channel.invokeMethod('start', {
+        'url': _serverUrl,
+        'token': token,
+        'pin': _pin,
+        'details': _details,
+      });
+    } on PlatformException catch (e) {
+      if (e.code != 'not_saved') rethrow;
+      throw PlatformException(code: e.code, message: tr.pushAccessNotSaved);
+    }
+  }
 
   Future<void> _stopNative(FamioApiClient? api) async {
     final token = await _channel.invokeMethod<String>('token');
     await _channel.invokeMethod('stop');
-    if (token != null && api != null) {
-      try {
-        await FamioApiClient(
-          api.baseUrl.toString(),
-          token: token,
-          pinnedCertificate: api.pinnedCertificate,
-        ).logout();
-      } on ApiError {
-        // Offline: the token expires unused after 90 days.
-      }
+    if (token != null && api != null) await _signOut(api, token);
+  }
+
+  /// Signs the phone's own [token] out.
+  Future<void> _signOut(FamioApiClient api, String token) async {
+    try {
+      await (signOutClient ?? FamioApiClient.new)(
+        api.baseUrl.toString(),
+        token: token,
+        pinnedCertificate: api.pinnedCertificate,
+      ).logout();
+    } on ApiError {
+      // Offline: the token expires unused after 90 days.
     }
   }
+
+  /// For tests: the client that signs the phone's own token out.
+  @visibleForTesting
+  static FamioApiClient Function(
+    String url, {
+    String? token,
+    String? pinnedCertificate,
+  })?
+  signOutClient;
 
   /// Desktop: fetch while the app runs; a new generation ends older loops.
   Future<void> _loop() async {

@@ -854,6 +854,7 @@
   "pushWeekPreview": "Resumen semanal",
   "pushSundays6PM": "Los domingos a las 18:00: tus eventos, trayectos y cumpleaños de la semana siguiente",
   "pushNotPossible": "No es posible",
+  "pushAccessNotSaved": "Famio no pudo guardar el acceso para las notificaciones en este móvil (por ejemplo, porque el almacenamiento está lleno). Inténtalo de nuevo más tarde.",
   "pushNotificationsNotAvailableDevice": "Las notificaciones no están disponibles en este dispositivo.",
   "pushDirectlyThroughFamio": "Directamente a través de Famio",
   "pushFamioKeepsConnectionServer": "Famio mantiene en segundo plano una conexión con tu servidor, aunque la app esté cerrada. Sin ntfy ni Google; todo se queda en tu servidor. Por eso Android muestra siempre «Famio está listo»: mantenlo pulsado para ocultarlo.",

@@ -42,10 +42,68 @@ class SecurePrefsTest {
     }
 
     @Test
+    fun aFailedWriteKeepsThePlainCopyForTheNextStart() {
+        // #607: full storage or a keystore error while moving.
+        val plain = FakePrefs(
+            mapOf(
+                "enabled" to true,
+                "url" to "https://famio.example.de/",
+                "token" to "notify-token",
+                "pin" to "AB:CD",
+            ),
+        )
+        val secure = FakePrefs(failWrites = true)
+        val moved = SecurePrefs.move(plain, secure, listOf("url", "token", "pin"))
+        assertEquals("notify-token", plain.getString("token", null))
+        assertEquals("https://famio.example.de/", plain.getString("url", null))
+        assertEquals("AB:CD", plain.getString("pin", null))
+        assertEquals("notify-token", plain.disk["token"])
+        assertTrue(secure.disk.isEmpty())
+        assertFalse(moved)
+
+        // The next start, in the same process: the failed commit left the
+        // values in memory only; they reach the disk before the plain copy goes.
+        secure.failWrites = false
+        assertTrue(SecurePrefs.move(plain, secure, listOf("url", "token", "pin")))
+        assertEquals("notify-token", secure.disk["token"])
+        assertEquals("https://famio.example.de/", secure.disk["url"])
+        assertEquals("AB:CD", secure.disk["pin"])
+        assertFalse(plain.disk.containsKey("token"))
+        assertEquals(true, plain.disk["enabled"])
+    }
+
+    @Test
+    fun aPlainCopyThatStaysGoesNextTime() {
+        val plain = FakePrefs(mapOf("token" to "notify-token"), failWrites = true)
+        val secure = FakePrefs()
+        val moved = SecurePrefs.move(plain, secure, listOf("token"))
+        assertEquals("notify-token", secure.disk["token"])
+        assertEquals("notify-token", plain.disk["token"])
+        assertFalse(moved)
+        // After a restart the plain copy is read from disk again.
+        val restarted = FakePrefs(plain.disk)
+        assertTrue(SecurePrefs.move(restarted, secure, listOf("token")))
+        assertFalse(restarted.disk.containsKey("token"))
+        assertEquals("notify-token", secure.disk["token"])
+    }
+
+    @Test
+    fun theAccessFromTheAppSaysWhetherItIsOnDisk() {
+        val broken = FakePrefs(failWrites = true)
+        assertFalse(NotifySecrets.save(broken, "https://famio.example.de/", "notify-token", "AB:CD"))
+        assertTrue(broken.disk.isEmpty())
+        val secure = FakePrefs()
+        assertTrue(NotifySecrets.save(secure, "https://famio.example.de/", "notify-token", "AB:CD"))
+        assertEquals("notify-token", secure.disk["token"])
+        assertEquals("https://famio.example.de/", secure.disk["url"])
+        assertEquals("AB:CD", secure.disk["pin"])
+    }
+
+    @Test
     fun nothingToMove() {
         val plain = FakePrefs(mapOf("enabled" to true))
         val secure = FakePrefs()
-        SecurePrefs.move(plain, secure, listOf("url", "token", "pin"))
+        assertTrue(SecurePrefs.move(plain, secure, listOf("url", "token", "pin")))
         assertTrue(secure.values.isEmpty())
         assertEquals(mapOf<String, Any?>("enabled" to true), plain.values)
     }

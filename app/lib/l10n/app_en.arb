@@ -854,6 +854,7 @@
   "pushWeekPreview": "Week preview",
   "pushSundays6PM": "Sundays at 6 p.m.: your events, rides and birthdays of the coming week",
   "pushNotPossible": "Not possible",
+  "pushAccessNotSaved": "Famio could not keep the access for notifications on this phone (for example, because the storage is full). Please try again later.",
   "pushNotificationsNotAvailableDevice": "Notifications are not available on this device.",
   "pushDirectlyThroughFamio": "Directly through Famio",
   "pushFamioKeepsConnectionServer": "Famio keeps a connection to your server in the background – even when the app is closed. Without ntfy, without Google; everything stays on your server. For this, Android permanently shows “Famio is ready” – long-press it to hide it.",

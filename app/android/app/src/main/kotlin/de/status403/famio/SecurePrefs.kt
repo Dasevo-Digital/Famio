@@ -31,20 +31,21 @@ object SecurePrefs {
     /**
      * Moves the text values [keys] from [plain] (written by an older Famio)
      * to [secure], unless [secure] has them already, and removes them from
-     * [plain] – only after [secure] has them on disk.
+     * [plain] – only after [secure] has them on disk. True when the plain
+     * copy is gone; false when writing failed (full storage, the keystore):
+     * the plain copy stays and the next start tries again.
      */
-    fun move(plain: SharedPreferences, secure: SharedPreferences, keys: Collection<String>) {
+    fun move(plain: SharedPreferences, secure: SharedPreferences, keys: Collection<String>): Boolean {
         val found = keys.filter { plain.contains(it) }
-        if (found.isEmpty()) return
+        if (found.isEmpty()) return true
         val edit = secure.edit()
-        var changed = false
         for (key in found) {
-            if (!secure.contains(key)) {
-                edit.putString(key, plain.getString(key, null))
-                changed = true
-            }
+            if (!secure.contains(key)) edit.putString(key, plain.getString(key, null))
         }
-        if (changed) edit.commit()
-        plain.edit().apply { found.forEach { remove(it) } }.commit()
+        // Also with nothing new to put: a failed commit leaves its values in
+        // memory only, and this one writes them out again. Only what is on
+        // disk lets the plain copy go.
+        if (!edit.commit()) return false
+        return plain.edit().apply { found.forEach { remove(it) } }.commit()
     }
 }

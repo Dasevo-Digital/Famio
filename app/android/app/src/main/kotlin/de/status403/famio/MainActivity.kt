@@ -476,8 +476,11 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "famio/notify")
             .setMethodCallHandler { call, result ->
                 val notify = getSharedPreferences(NotifyService.PREFS, Context.MODE_PRIVATE)
-                NotifySecrets.migrate(this)
-                val secrets = NotifySecrets.prefs(this)
+                // Null without access to the encrypted store (the keystore).
+                val secrets = runCatching {
+                    NotifySecrets.migrate(this)
+                    NotifySecrets.prefs(this)
+                }.getOrNull()
                 when (call.method) {
                     "status" -> result.success(
                         mapOf(
@@ -497,12 +500,20 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(null)
                     }
                     "start" -> {
-                        val sameServer = secrets.getString("url", null) == call.argument<String>("url")
-                        secrets.edit()
-                            .putString("url", call.argument<String>("url"))
-                            .putString("token", call.argument<String>("token"))
-                            .putString("pin", call.argument<String>("pin"))
-                            .commit()
+                        val url = call.argument<String>("url")
+                        val sameServer = secrets?.getString("url", null) == url
+                        val saved = secrets != null && NotifySecrets.save(
+                            secrets,
+                            url,
+                            call.argument<String>("token"),
+                            call.argument<String>("pin"),
+                        )
+                        if (!saved) {
+                            // Not on disk: after a restart the service would
+                            // find nothing and stay off without a word.
+                            result.error("not_saved", null, null)
+                            return@setMethodCallHandler
+                        }
                         notify.edit()
                             .putBoolean("enabled", true)
                             .putBoolean("details", call.argument<Boolean>("details") ?: true)
@@ -516,11 +527,11 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "stop" -> {
                         notify.edit().clear().apply()
-                        secrets.edit().clear().apply()
+                        secrets?.edit()?.clear()?.apply()
                         NotifyService.stop(this)
                         result.success(null)
                     }
-                    "token" -> result.success(secrets.getString("token", null))
+                    "token" -> result.success(secrets?.getString("token", null))
                     else -> result.notImplemented()
                 }
             }

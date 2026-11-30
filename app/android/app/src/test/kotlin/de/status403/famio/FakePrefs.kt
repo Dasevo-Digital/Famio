@@ -2,9 +2,19 @@ package de.status403.famio
 
 import android.content.SharedPreferences
 
-/** SharedPreferences in memory: android.jar has only stubs in unit tests. */
-class FakePrefs(initial: Map<String, Any?> = emptyMap()) : SharedPreferences {
+/**
+ * SharedPreferences in memory: android.jar has only stubs in unit tests.
+ *
+ * Like Android's own, a commit changes [values] (memory) first and then
+ * writes them to [disk]; with [failWrites] that write fails and commit()
+ * says false, while memory keeps the change (full storage, an I/O error).
+ */
+class FakePrefs(initial: Map<String, Any?> = emptyMap(), var failWrites: Boolean = false) :
+    SharedPreferences {
     val values = HashMap(initial)
+
+    /** What a restart would find. */
+    val disk = HashMap(initial)
 
     override fun getAll(): MutableMap<String, *> = HashMap(values)
     override fun getString(key: String, defValue: String?) = values[key] as String? ?: defValue
@@ -39,6 +49,9 @@ class FakePrefs(initial: Map<String, Any?> = emptyMap()) : SharedPreferences {
             if (clear) values.clear()
             removed.forEach { values.remove(it) }
             values.putAll(put)
+            if (failWrites) return false
+            disk.clear()
+            disk.putAll(values)
             return true
         }
 

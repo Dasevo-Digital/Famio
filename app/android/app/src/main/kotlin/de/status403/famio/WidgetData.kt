@@ -57,32 +57,51 @@ object WidgetData {
      * After an update from Famio before 2.0.63: rows a widget shows move
      * into the encrypted store, the plain copy goes.
      */
-    fun migrate(context: Context) {
+    fun migrate(context: Context): Boolean {
         val legacy = legacy(context)
-        if (legacyKeys.none { legacy.contains(it) }) return
-        val store = store(context)
-        if (ids(context).isNotEmpty() && !store.contains("date")) {
-            val rows = (0 until ROWS).mapNotNull { i ->
-                val text = legacy.getString("text$i", null) ?: legacy.getString("line$i", null)
-                if (text.isNullOrEmpty()) {
-                    null
-                } else {
-                    Row(legacy.getString("kind$i", null), legacy.getString("lead$i", null), text)
-                }
-            }
-            write(store, legacy.getString("date", null) ?: "", rows, commit = true)
-        }
-        dropLegacy(legacy)
+        if (legacyKeys.none { legacy.contains(it) }) return true
+        return migrate(legacy, store(context), shown = ids(context).isNotEmpty())
     }
 
-    fun write(store: SharedPreferences, date: String, rows: List<Row>, commit: Boolean = false) {
+    /**
+     * The plain copy goes once the rows a widget shows ([shown]) are in
+     * [store] on disk; if writing fails, it stays for the next try. False
+     * then.
+     */
+    fun migrate(legacy: SharedPreferences, store: SharedPreferences, shown: Boolean): Boolean {
+        if (legacyKeys.none { legacy.contains(it) }) return true
+        if (shown) {
+            val saved = if (store.contains("date")) {
+                // Written already, perhaps only to memory by a commit that
+                // failed: this one writes it out again.
+                store.edit().commit()
+            } else {
+                val rows = (0 until ROWS).mapNotNull { i ->
+                    val text = legacy.getString("text$i", null) ?: legacy.getString("line$i", null)
+                    if (text.isNullOrEmpty()) {
+                        null
+                    } else {
+                        Row(legacy.getString("kind$i", null), legacy.getString("lead$i", null), text)
+                    }
+                }
+                write(store, legacy.getString("date", null) ?: "", rows, commit = true)
+            }
+            if (!saved) return false
+        }
+        return dropLegacy(legacy)
+    }
+
+    /** With [commit]: whether the rows reached the disk. */
+    fun write(store: SharedPreferences, date: String, rows: List<Row>, commit: Boolean = false): Boolean {
         val edit = store.edit().clear().putString("date", date)
         rows.take(ROWS).forEachIndexed { i, row ->
             edit.putString("kind$i", row.kind)
             edit.putString("lead$i", row.lead)
             edit.putString("text$i", row.text)
         }
-        if (commit) edit.commit() else edit.apply()
+        if (commit) return edit.commit()
+        edit.apply()
+        return true
     }
 
     fun read(store: SharedPreferences): Pair<String?, List<Row>> {
@@ -97,9 +116,9 @@ object WidgetData {
         return store.getString("date", null) to rows
     }
 
-    fun dropLegacy(legacy: SharedPreferences) {
-        if (legacyKeys.none { legacy.contains(it) }) return
-        legacy.edit().apply { legacyKeys.forEach { remove(it) } }.commit()
+    fun dropLegacy(legacy: SharedPreferences): Boolean {
+        if (legacyKeys.none { legacy.contains(it) }) return true
+        return legacy.edit().apply { legacyKeys.forEach { remove(it) } }.commit()
     }
 
     private fun store(context: Context) = SecurePrefs.open(context, PREFS)
