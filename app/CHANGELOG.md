@@ -4,6 +4,15 @@ Je Version das Wichtigste in wenigen Zeilen. Die App zeigt den Abschnitt
 ihrer Version nach einem Update einmal an; die ausführlichen Release-Texte
 stehen bei den Releases.
 
+## 2.0.66 – Beziehung der Mitglieder
+
+- In der Server-Verwaltung lässt sich bei jedem Mitglied eintragen, wie die
+  Familie es nennt, z. B. Oma, Onkel oder Babysitter. Famio zeigt das vor
+  dem Namen: „Oma Ute“ im Chat, in Auswahllisten, bei Fahrten und in
+  Mitteilungen.
+- Das ist nur eine Anzeige: Was jemand sehen und ändern darf, richtet sich
+  weiter nach der Rolle.
+
 ## 2.0.65 – Updates direkt aus der Mitteilung
 
 - Die Mitteilung „Famio … ist da“ führt beim Antippen direkt zum Update:

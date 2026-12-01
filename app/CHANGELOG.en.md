@@ -4,6 +4,13 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.66 – How the family calls its members
+
+- In the server administration you can enter for each member how the family
+  calls them, e.g. Grandma, Uncle or Babysitter. Famio shows it before the
+  name: “Grandma Ute” in chat, in pickers, for lifts and in notifications.
+- It is only shown: what someone may see and change still follows the role.
+
 ## 2.0.65 – Updates straight from the notification
 
 - Tapping the notification “Famio … is here” leads straight to the update:

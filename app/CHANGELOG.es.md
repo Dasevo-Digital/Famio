@@ -4,6 +4,15 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.66 – Cómo llama la familia a sus miembros
+
+- En la administración del servidor se puede indicar para cada miembro cómo
+  lo llama la familia, p. ej. Abuela, Tío o Niñera. Famio lo muestra delante
+  del nombre: «Abuela Ute» en el chat, en las listas de selección, en los
+  trayectos y en los avisos.
+- Solo se muestra: lo que alguien puede ver y cambiar sigue dependiendo del
+  rol.
+
 ## 2.0.65 – Actualizaciones directamente desde el aviso
 
 - Al tocar el aviso «Ya está Famio …» se va directamente a la actualización:
