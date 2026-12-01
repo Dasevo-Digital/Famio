@@ -4,6 +4,19 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.67 – More protection for calendar subscriptions and reminders
+
+- Private calendar subscriptions only work over encrypted connections.
+- Android: planned reminders are kept encrypted on the device. If the phone
+  cannot keep the access for location sharing, Famio says so instead of
+  switching sharing on silently.
+- Server: details from a reverse proxy only count from this computer, from
+  Docker or from listed addresses. If the proxy runs on another machine in
+  the home network, set `FAMIO_TRUSTED_PROXIES` before updating (add-on:
+  option `trusted_proxies`).
+- Device names stay on one line and short in the log and under “My
+  devices”.
+
 ## 2.0.66 – How the family calls its members
 
 - In the server administration you can enter for each member how the family

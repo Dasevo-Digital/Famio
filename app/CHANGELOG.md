@@ -4,6 +4,19 @@ Je Version das Wichtigste in wenigen Zeilen. Die App zeigt den Abschnitt
 ihrer Version nach einem Update einmal an; die ausführlichen Release-Texte
 stehen bei den Releases.
 
+## 2.0.67 – Mehr Schutz für Kalender-Abos und Erinnerungen
+
+- Private Kalender-Abos laufen nur noch über verschlüsselte Verbindungen.
+- Android: Geplante Erinnerungen liegen verschlüsselt auf dem Gerät. Kann
+  das Handy den Zugang für die Standortfreigabe nicht speichern, sagt Famio
+  das, statt die Freigabe still einzuschalten.
+- Server: Angaben eines Reverse-Proxys zählen nur noch von diesem Rechner,
+  aus Docker oder von eingetragenen Adressen. Steht der Proxy auf einem
+  anderen Rechner im Heimnetz, vor dem Update `FAMIO_TRUSTED_PROXIES`
+  setzen (Add-on: Option `trusted_proxies`).
+- Gerätenamen bleiben im Protokoll und unter „Meine Geräte“ einzeilig und
+  kurz.
+
 ## 2.0.66 – Beziehung der Mitglieder
 
 - In der Server-Verwaltung lässt sich bei jedem Mitglied eintragen, wie die

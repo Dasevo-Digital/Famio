@@ -4,6 +4,20 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.67 – Más protección para suscripciones de calendario y recordatorios
+
+- Las suscripciones privadas de calendario solo funcionan con conexiones
+  cifradas.
+- Android: los recordatorios programados se guardan cifrados en el
+  dispositivo. Si el móvil no puede guardar el acceso para compartir la
+  ubicación, Famio lo indica en lugar de activarlo sin avisar.
+- Servidor: los datos de un proxy inverso solo cuentan desde este equipo,
+  desde Docker o desde direcciones indicadas. Si el proxy está en otro
+  equipo de la red doméstica, configurar `FAMIO_TRUSTED_PROXIES` antes de
+  actualizar (complemento: opción `trusted_proxies`).
+- Los nombres de dispositivo quedan en una línea y cortos en el registro y
+  en «Mis dispositivos».
+
 ## 2.0.66 – Cómo llama la familia a sus miembros
 
 - En la administración del servidor se puede indicar para cada miembro cómo
