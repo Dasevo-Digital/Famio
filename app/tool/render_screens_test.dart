@@ -782,6 +782,14 @@ void _seed(SyncEngine e) {
     length: const Duration(minutes: 18),
     side: BreastSide.left,
   );
+  // On the first of a month the drinks below are all in the month before;
+  // one at midnight keeps the month's drinks card on every day.
+  log(
+    LogKind.drink,
+    now.difference(DateTime(now.year, now.month, now.day)),
+    ml: 60,
+    drink: DrinkKind.water,
+  );
   for (var d = 1; d < 7; d++) {
     log(
       LogKind.sleep,
