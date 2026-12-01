@@ -16,6 +16,8 @@
     <string name="channel_messages">Mensajes y avisos</string>
     <string name="channel_messages_description">Mensajes nuevos, tareas, eventos y solicitudes</string>
     <string name="channel_quiet">Horas de silencio</string>
+    <string name="channel_reminders">Recordatorios</string>
+    <string name="channel_reminders_description">Eventos, tareas y otros recordatorios</string>
     <string name="channel_quiet_description">Avisos durante tus horas de silencio, sin sonido</string>
     <string name="channel_sos">Emergencia (SOS)</string>
     <string name="channel_sos_description">Cuando alguien de la familia pulsa el botón de emergencia: con sonido, incluso en «No molestar»</string>

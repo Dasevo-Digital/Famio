@@ -2975,5 +2975,6 @@
   "appUpdateServerUnreachable": "The Famio server cannot be reached right now. Please try again later.",
   "adminRelation": "Relationship (optional)",
   "adminRelationHelp": "What your family calls this person, e.g. Grandma. Famio shows it before the name. It does not change any rights.",
-  "adminRelationSuggestions": "Mom, Dad, Grandma, Grandpa, Aunt, Uncle, Godmother, Godfather, Babysitter, Nanny"
+  "adminRelationSuggestions": "Mom, Dad, Grandma, Grandpa, Aunt, Uncle, Godmother, Godfather, Babysitter, Nanny",
+  "locationAccessNotSaved": "Famio could not keep the access for location sharing on this phone (for example, because the storage is full). Sharing is not switched on. Please try again later."
 }

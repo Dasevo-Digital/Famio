@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n.dart';
+
 /// Permission level for location on this device.
 enum LocationPermission {
   none,
@@ -178,12 +180,21 @@ class LocationSharing {
   }) async {
     final token = await api.locationDeviceToken(device);
     await api.resumeLocation();
-    await _channel.invokeMethod('start', {
-      'url': serverUrl,
-      'token': token,
-      'pin': certificatePin,
-      'device': device,
-    });
+    try {
+      await _channel.invokeMethod('start', {
+        'url': serverUrl,
+        'token': token,
+        'pin': certificatePin,
+        'device': device,
+      });
+    } on PlatformException catch (e) {
+      if (e.code != 'not_saved') rethrow;
+      // Not kept on this phone: sharing would stop with the next restart
+      // without a word. The new token, which nothing uses, is signed out
+      // (#621).
+      await _end(token, server: serverUrl, pin: certificatePin);
+      throw PlatformException(code: e.code, message: tr.locationAccessNotSaved);
+    }
     await _setOwner(
       SharingOwner(server: serverUrl, memberId: memberId, pin: certificatePin),
     );
@@ -235,12 +246,17 @@ class LocationSharing {
         return;
       }
     }
-    await _channel.invokeMethod('start', {
-      'url': serverUrl,
-      'token': token,
-      'pin': certificatePin,
-      'device': device,
-    });
+    try {
+      await _channel.invokeMethod('start', {
+        'url': serverUrl,
+        'token': token,
+        'pin': certificatePin,
+        'device': device,
+      });
+    } on PlatformException catch (e) {
+      // The service keeps what it had; the next start tries again.
+      if (e.code != 'not_saved') rethrow;
+    }
     if (memberId != null) {
       // Also a service started by an older app, which ended sharing with
       // every session: it belongs to the account signed in now.

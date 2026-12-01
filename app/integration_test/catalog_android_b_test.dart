@@ -260,6 +260,47 @@ void main() {
 
   // --- what lies readable in the app's preferences -------------------------
 
+  // Was a Befund (#609): a planned reminder lay with its title in the
+  // notification plugin's plain preferences until it was due.
+  androidTest('#609 a planned reminder shows its text but is not readable '
+      'before', (tester) async {
+    await hostOk('grant');
+    final state = await startApp(tester);
+    final engine = state.engine!;
+    try {
+      await clean(engine, {Collections.tasks});
+      final title = 'E2E Fiebersaft ${uid('m')}';
+      engine.saveTask(
+        Task(
+          id: uid('task'),
+          title: title,
+          remindAt: DateTime.now().add(const Duration(seconds: 75)),
+        ),
+      );
+      // Planned two seconds after the change.
+      await idle(tester, const Duration(seconds: 8));
+      final files = await hostOk('prefs-grep ${b64(title)}');
+      note('#609 plain text in shared_prefs before: "$files"');
+      expect(
+        files.split('|').first.split(',').where((f) => f.isNotEmpty),
+        isEmpty,
+      );
+      final n = await notification(
+        tester,
+        'the reminder',
+        (n) => n.title == title,
+        timeout: const Duration(minutes: 3),
+      );
+      note('#609 shown: ${n.title} / ${n.body}');
+      expect(n.channelId, 'reminders');
+      // Tapping it opens the task, as with the plugin before (#385).
+      await hostOk('tap-notification ${b64(title)} 30');
+      await waitUi(tester, find.widgetWithText(TextField, title));
+    } finally {
+      await clean(engine, {Collections.tasks});
+    }
+  });
+
   // Was a Befund (#607, #519): the rows of "Famio heute" (a sleeping child
   // among them) and the own push's server access lay in plain text in
   // Famio's preferences, the rows even without a widget.
@@ -321,11 +362,11 @@ void main() {
       await idle(tester, const Duration(seconds: 2));
       final files = await hostOk('prefs-grep ${b64('E2E Schlafkind')}');
       note('#607 plain text in shared_prefs: "$files"');
-      // Not the widget's: the notification plugin keeps planned reminders
-      // ("U6 für …") readable to plan them again after a restart (#609).
+      // Neither the widget's nor planned reminders ("U6 für …"), which
+      // the notification plugin kept readable until #609.
       expect(
         files.split('|').first.split(',').where((f) => f.isNotEmpty),
-        everyElement('scheduled_notifications.xml'),
+        isEmpty,
       );
 
       // #519: the own push's token, as the service uses it.

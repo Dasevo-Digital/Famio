@@ -363,6 +363,26 @@ class MainActivity : FlutterFragmentActivity() {
                         val prefs = prefs()
                         LocationSecrets.migrate(this)
                         val secrets = LocationSecrets.prefs(this)
+                        val url = call.argument<String>("url")
+                        val token = call.argument<String>("token")
+                        // Positions buffered for another server or account
+                        // must not go to this one.
+                        val sameSession = secrets.getString("url", null) == url &&
+                            secrets.getString("token", null) == token
+                        val saved = LocationSecrets.save(
+                            secrets,
+                            url,
+                            token,
+                            call.argument<String>("pin"),
+                            call.argument<String>("device"),
+                            keepPending = sameSession,
+                        )
+                        if (!saved) {
+                            // Not on disk: sharing would end with the next
+                            // restart without a word (#621).
+                            result.error("not_saved", null, null)
+                            return@setMethodCallHandler
+                        }
                         val wasEnabled = prefs.getBoolean("enabled", false)
                         prefs.edit()
                             .putBoolean("enabled", true)
@@ -372,19 +392,6 @@ class MainActivity : FlutterFragmentActivity() {
                                     for (key in locationDiagnosticKeys) remove(key)
                                 }
                             }
-                            .apply()
-                        val url = call.argument<String>("url")
-                        val token = call.argument<String>("token")
-                        // Positions buffered for another server or account
-                        // must not go to this one.
-                        val sameSession = secrets.getString("url", null) == url &&
-                            secrets.getString("token", null) == token
-                        secrets.edit()
-                            .putString("url", url)
-                            .putString("token", token)
-                            .putString("pin", call.argument<String>("pin"))
-                            .putString("device", call.argument<String>("device"))
-                            .apply { if (!sameSession) remove(LocationSecrets.PENDING) }
                             .apply()
                         LocationService.start(this)
                         result.success(null)
@@ -443,6 +450,36 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                 }
                 result.success(null)
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "famio/reminders")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "schedule" -> {
+                        val reminder = Reminder(
+                            id = call.argument<Int>("id") ?: 0,
+                            at = (call.argument<Number>("at") ?: 0).toLong(),
+                            title = call.argument<String>("title") ?: "",
+                            body = call.argument<String>("body") ?: "",
+                            target = call.argument<String>("target"),
+                            exact = call.argument<Boolean>("exact") ?: true,
+                        )
+                        result.success(ReminderAlarms.schedule(this, reminder))
+                    }
+                    "cancel" -> {
+                        ReminderAlarms.cancel(this, call.argument<Int>("id") ?: 0)
+                        result.success(null)
+                    }
+                    "cancelAll" -> {
+                        ReminderAlarms.cancelAll(this)
+                        result.success(null)
+                    }
+                    "planned" -> result.success(
+                        ReminderStore(ReminderAlarms.prefs(this)).all().map {
+                            mapOf("id" to it.id, "title" to it.title)
+                        },
+                    )
+                    else -> result.notImplemented()
+                }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "famio/widget")
             .setMethodCallHandler { call, result ->

@@ -3622,15 +3622,23 @@ void main() {
       );
       expect(state.reminders, isNotNull, reason: 'the reminder service runs');
       final prefs = await SharedPreferences.getInstance();
-      final plugin = FlutterLocalNotificationsPlugin();
       bool ours(String? text) => (text ?? '').contains('E2E Abmelden');
+      // Planned in Famio's encrypted store, not by the plugin (#609).
+      Future<List<String?>> planned() async => [
+        for (final r
+            in await const MethodChannel(
+                  'famio/reminders',
+                ).invokeListMethod<Map<Object?, Object?>>('planned') ??
+                const <Map<Object?, Object?>>[])
+          r['title'] as String?,
+      ];
       final pending = await untilAsync(
         tester,
         'the reminders planned',
         () async {
           state.remindersChanged();
-          final p = await plugin.pendingNotificationRequests();
-          return p.where((r) => ours(r.title)).length >= 2 ? p : null;
+          final p = await planned();
+          return p.where(ours).length >= 2 ? p : null;
         },
       );
       final alarms = int.parse(await hostOk('alarms'));
@@ -3685,8 +3693,12 @@ void main() {
       );
 
       expect(prefs.getString('reminders.scheduled'), isNull);
-      final after = await plugin.pendingNotificationRequests();
-      expect(after.map((r) => r.title), isEmpty);
+      final after = await planned();
+      expect(after, isEmpty);
+      expect(
+        await FlutterLocalNotificationsPlugin().pendingNotificationRequests(),
+        isEmpty,
+      );
       final alarmsAfter = int.parse(await hostOk('alarms'));
       expect(alarmsAfter, 0, reason: 'nothing left with AlarmManager');
       final cleared = await widget();

@@ -1,6 +1,6 @@
 # Privacy information for Famio
 
-As of: 25 November 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
+As of: 1 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
 
 This is a translation of the German version. If the two differ, the German
 version applies.
@@ -44,9 +44,6 @@ Not encrypted on the device are:
   notifications and the coordinates of the weather location;
 - the texts of notifications shown, if "Show contents" is switched on; for
   reminders about medication and children they include names;
-- on Android, the texts of planned reminders, so that Android can plan them
-  again after a restart; with "Show contents" they include names as well,
-  without it only "Famio";
 - on iPhone and iPad, what is sent to Famio from another app via "Share",
   until Famio takes it over, for one day at most.
 

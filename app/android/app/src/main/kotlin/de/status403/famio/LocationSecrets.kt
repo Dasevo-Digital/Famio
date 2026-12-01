@@ -1,6 +1,7 @@
 package de.status403.famio
 
 import android.content.Context
+import android.content.SharedPreferences
 
 /** Secrets needed by the native background location service.
  *
@@ -22,6 +23,28 @@ object LocationSecrets {
         prefs(context),
         keys,
     )
+
+    /**
+     * Keeps the access the app hands over; false if it did not reach the
+     * disk (then sharing must not start: after a restart the service would
+     * find no token and stay off without a word, #621). Positions buffered
+     * for another server or account go unless [keepPending].
+     */
+    fun save(
+        secure: SharedPreferences,
+        url: String?,
+        token: String?,
+        pin: String?,
+        device: String?,
+        keepPending: Boolean,
+    ): Boolean =
+        secure.edit()
+            .putString("url", url)
+            .putString("token", token)
+            .putString("pin", pin)
+            .putString("device", device)
+            .apply { if (!keepPending) remove(PENDING) }
+            .commit()
 
     fun clear(context: Context) = prefs(context).edit().clear().apply()
 }

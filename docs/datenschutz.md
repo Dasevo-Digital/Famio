@@ -1,6 +1,6 @@
 # Datenschutzinformationen für Famio
 
-Stand: 25. November 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
+Stand: 1. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
 
 ## Verantwortlichkeit
 
@@ -42,9 +42,6 @@ Unverschlüsselt auf dem Gerät bleiben:
   Ortsmeldungen und die Koordinaten des Wetterorts;
 - Texte angezeigter Mitteilungen, wenn „Inhalte anzeigen“ eingeschaltet ist;
   bei Erinnerungen an Medikamente und Kinder nennen sie Namen;
-- auf Android die Texte geplanter Erinnerungen, damit Android sie nach einem
-  Neustart wieder einplant; mit „Inhalte anzeigen“ nennen sie ebenfalls
-  Namen, ohne nur „Famio“;
 - auf iPhone und iPad, was über „Teilen“ aus einer anderen App an Famio geht,
   bis Famio es übernimmt, höchstens einen Tag.
 

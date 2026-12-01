@@ -10,6 +10,8 @@ class BootReceiver : BroadcastReceiver() {
         // After an update the emergency widgets get the button that starts
         // the alarm again (see MainActivity.isOwnSos).
         MainActivity.refreshSosWidgets(context)
+        // Planned reminders: the system forgot their alarms (#609).
+        runCatching { ReminderAlarms.rearm(context) }
         // "Famio heute" of an older Famio: its rows into the encrypted store.
         runCatching {
             WidgetData.migrate(context)

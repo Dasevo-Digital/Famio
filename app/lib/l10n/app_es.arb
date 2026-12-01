@@ -2975,5 +2975,6 @@
   "appUpdateServerUnreachable": "El servidor de Famio no está accesible ahora. Vuelve a intentarlo más tarde.",
   "adminRelation": "Relación (opcional)",
   "adminRelationHelp": "Cómo llama la familia a esta persona, p. ej. Abuela. Famio lo muestra delante del nombre. No cambia ningún permiso.",
-  "adminRelationSuggestions": "Mamá, Papá, Abuela, Abuelo, Tía, Tío, Madrina, Padrino, Niñera, Cuidadora"
+  "adminRelationSuggestions": "Mamá, Papá, Abuela, Abuelo, Tía, Tío, Madrina, Padrino, Niñera, Cuidadora",
+  "locationAccessNotSaved": "Famio no pudo guardar el acceso para compartir la ubicación en este móvil (por ejemplo, porque el almacenamiento está lleno). Compartir no está activado. Inténtalo de nuevo más tarde."
 }

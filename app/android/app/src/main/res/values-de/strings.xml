@@ -16,6 +16,8 @@
     <string name="channel_messages">Nachrichten &amp; Hinweise</string>
     <string name="channel_messages_description">Neue Nachrichten, Aufgaben, Termine und Anfragen</string>
     <string name="channel_quiet">Ruhezeit</string>
+    <string name="channel_reminders">Erinnerungen</string>
+    <string name="channel_reminders_description">Termine, Aufgaben und andere Erinnerungen</string>
     <string name="channel_quiet_description">Hinweise während der eigenen Ruhezeit, ohne Ton</string>
     <string name="channel_sos">Notfall (SOS)</string>
     <string name="channel_sos_description">Wenn jemand aus der Familie den Notfallknopf drückt – laut, auch bei „Nicht stören“</string>

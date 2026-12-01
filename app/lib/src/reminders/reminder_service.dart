@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:intl/intl.dart';
@@ -170,8 +171,49 @@ class ReminderService {
     required String body,
   }) async {
     if (!_canSchedule) return;
+    await _plan(id: 900000 + slot, at: at, title: title, body: body);
+  }
+
+  Future<void> cancelTimer(int slot) => _unplan(900000 + slot);
+
+  /// Android keeps what it plans in Famio's own encrypted store: the
+  /// plugin would put title and text – a child's name, a medicine – into
+  /// plain preferences (#609).
+  static const _native = MethodChannel('famio/reminders');
+  bool get _nativeAlarms =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static const _nativeKey = 'reminders.native';
+
+  /// Plans one notification at [at].
+  Future<void> _plan({
+    required int id,
+    required DateTime at,
+    required String title,
+    required String body,
+    String? payload,
+  }) async {
+    if (_nativeAlarms) {
+      try {
+        final kept = await _native.invokeMethod<bool>('schedule', {
+          'id': id,
+          'at': at.millisecondsSinceEpoch,
+          'title': title,
+          'body': body,
+          'target': payload,
+          'exact': _exactAlarms,
+        });
+        if (kept == true) return;
+      } on PlatformException catch (_) {
+      } on MissingPluginException catch (_) {}
+      // Not kept encrypted (storage full, the keystore): planned by the
+      // plugin after all, but without what it is about.
+      title = AppEnv.appName;
+      body = tr.remindersOpenFamioDetails;
+    }
     await _plugin.zonedSchedule(
-      id: 900000 + slot,
+      id: id,
+      // Plain UTC instants: we expand repetitions ourselves, so the
+      // platform never needs to know the local time zone.
       scheduledDate: tz.TZDateTime.from(at.toUtc(), tz.UTC),
       notificationDetails: _details,
       androidScheduleMode: _exactAlarms
@@ -179,10 +221,35 @@ class ReminderService {
           : AndroidScheduleMode.inexactAllowWhileIdle,
       title: title,
       body: body,
+      payload: payload,
     );
   }
 
-  Future<void> cancelTimer(int slot) => _plugin.cancel(id: 900000 + slot);
+  /// Takes a planned notification back, wherever it was planned.
+  Future<void> _unplan(int id) async {
+    if (_nativeAlarms) {
+      try {
+        await _native.invokeMethod<void>('cancel', {'id': id});
+      } on PlatformException catch (_) {
+      } on MissingPluginException catch (_) {}
+    }
+    await _plugin.cancel(id: id);
+  }
+
+  /// Once on Android: what an older Famio planned with the plugin (in
+  /// plain text) is taken back and planned again in the encrypted store.
+  Future<void> _moveToNative() async {
+    if (!_nativeAlarms || (_prefs.getBool(_nativeKey) ?? false)) return;
+    try {
+      for (final r in await _plugin.pendingNotificationRequests()) {
+        await _plugin.cancel(id: r.id);
+      }
+    } catch (_) {
+      return; // Next time.
+    }
+    await _prefs.remove(_prefsKey);
+    await _prefs.setBool(_nativeKey, true);
+  }
 
   /// The member's quiet time (see QuietHours); reminders the member set
   /// themselves stay loud.
@@ -257,7 +324,13 @@ class ReminderService {
     detach();
     await _pending;
     for (final id in _scheduled().keys) {
-      await _plugin.cancel(id: id);
+      await _unplan(id);
+    }
+    if (_nativeAlarms) {
+      try {
+        await _native.invokeMethod<void>('cancelAll');
+      } on PlatformException catch (_) {
+      } on MissingPluginException catch (_) {}
     }
     await _prefs.remove(_prefsKey);
   }
@@ -350,6 +423,7 @@ class ReminderService {
   }
 
   Future<void> _schedule(List<DueReminder> due) async {
+    await _moveToNative();
     final previous = _scheduled();
     final wanted = {for (final r in due) r.notificationId: _signature(r)};
     // One whose time has come is no longer due, but the system may still
@@ -364,20 +438,14 @@ class ReminderService {
 
     for (final id in previous.keys) {
       if (wanted[id] != previous[id] && !kept.containsKey(id)) {
-        await _plugin.cancel(id: id);
+        await _unplan(id);
       }
     }
     for (final r in due) {
       if (previous[r.notificationId] == wanted[r.notificationId]) continue;
-      await _plugin.zonedSchedule(
+      await _plan(
         id: r.notificationId,
-        // Plain UTC instants: we expand repetitions ourselves, so the
-        // platform never needs to know the local time zone.
-        scheduledDate: tz.TZDateTime.from(r.at.toUtc(), tz.UTC),
-        notificationDetails: _details,
-        androidScheduleMode: _exactAlarms
-            ? AndroidScheduleMode.exactAllowWhileIdle
-            : AndroidScheduleMode.inexactAllowWhileIdle,
+        at: r.at,
         title: _title(r),
         body: _text(r),
         payload: _payload(r),

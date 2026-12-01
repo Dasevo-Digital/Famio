@@ -100,6 +100,26 @@ class SecurePrefsTest {
     }
 
     @Test
+    fun theLocationAccessSaysWhetherItIsOnDisk() {
+        val broken = FakePrefs(mapOf("pending" to "[]"), failWrites = true)
+        assertFalse(
+            LocationSecrets.save(broken, "https://famio.example.de/", "loc-token", "AB:CD", "Pixel", keepPending = false),
+        )
+        assertFalse(broken.disk.containsKey("token"))
+        val secure = FakePrefs(mapOf("pending" to "[1]"))
+        assertTrue(
+            LocationSecrets.save(secure, "https://famio.example.de/", "loc-token", "AB:CD", "Pixel", keepPending = true),
+        )
+        assertEquals("loc-token", secure.disk["token"])
+        assertEquals("Pixel", secure.disk["device"])
+        assertEquals("[1]", secure.disk["pending"])
+        assertTrue(
+            LocationSecrets.save(secure, "https://other.example.de/", "other", null, "Pixel", keepPending = false),
+        )
+        assertFalse(secure.disk.containsKey("pending"))
+    }
+
+    @Test
     fun nothingToMove() {
         val plain = FakePrefs(mapOf("enabled" to true))
         val secure = FakePrefs()

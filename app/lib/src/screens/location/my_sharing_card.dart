@@ -72,6 +72,8 @@ class _MySharingCardState extends State<MySharingCard>
       await action();
     } on ApiError catch (e) {
       _snack(e.message);
+    } on PlatformException catch (e) {
+      _snack(e.message ?? e.code);
     } finally {
       await _refresh();
       if (mounted) setState(() => _busy = false);
