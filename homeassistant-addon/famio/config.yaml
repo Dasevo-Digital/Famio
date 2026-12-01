@@ -29,6 +29,7 @@ options:
   ingress_auth: true
   server_url: ""
   server_fingerprint: ""
+  trusted_proxies: ""
 schema:
   # server: Famio runs in Home Assistant. client: only the sidebar,
   # connected to the family's Famio server elsewhere (server_url).
@@ -36,3 +37,6 @@ schema:
   ingress_auth: bool
   server_url: str?
   server_fingerprint: str?
+  # Only for a reverse proxy on another machine (e.g. NPM in the home
+  # network): its address, so that its HTTPS and client addresses count.
+  trusted_proxies: str?

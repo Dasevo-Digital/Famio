@@ -10,6 +10,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'api_exception.dart';
 import 'auth/password_rules.dart';
 import 'i18n.dart';
+import 'security.dart';
 
 /// See [Accounts.onLocationSessionEnded].
 typedef LocationSessionEnded =
@@ -656,7 +657,7 @@ class Accounts {
       [
         _tokenHash(token),
         userId,
-        device,
+        cleanDeviceName(device),
         now,
         now,
         scope,

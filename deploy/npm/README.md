@@ -8,8 +8,8 @@ Google Kalender und iCloud können die Famio-Kalender abonnieren.
 | Betrieb | Ziel für NPM | `FAMIO_TRUST_PROXY` |
 |---|---|---|
 | Docker im selben Netz wie NPM ([docker-compose.yml](docker-compose.yml)) | `famio` : `8765` | `true` |
-| LXC ([../lxc/README.md](../lxc/README.md)) | `<LXC-IP>` : `8765` | wie oben |
-| Home-Assistant-Add-on | `<HA-IP>` : `8765` | – |
+| LXC ([../lxc/README.md](../lxc/README.md)) | `<LXC-IP>` : `8765` | `FAMIO_TRUSTED_PROXIES=<NPM-IP>` |
+| Home-Assistant-Add-on | `<HA-IP>` : `8765` | – (NPM auf einem anderen Rechner: Option `trusted_proxies`) |
 
 `FAMIO_PUBLIC_URL` auf die spätere Adresse setzen, z. B.
 `https://famio.example.de/`.
@@ -113,16 +113,17 @@ Heimnetz offen.
   jemand in den letzten 30 Tagen erfolgreich angemeldet hat, damit ein
   Fremder niemanden aussperren kann. Hinter NPM braucht es dafür
   `FAMIO_TRUST_PROXY=true`, sonst sähe Famio nur die IP von NPM.
-- `FAMIO_TRUST_PROXY` nur setzen, wenn Port 8765 **nicht** direkt erreichbar
-  ist – sonst könnten Clients ihre Adresse fälschen. Famio glaubt den
-  weitergeleiteten Angaben ohnehin nur von Proxys im Heimnetz, in Docker oder
-  auf demselben Rechner. Enger geht es mit `FAMIO_TRUSTED_PROXIES` (z. B.
-  `FAMIO_TRUSTED_PROXIES=192.168.1.50` für NPM im Heimnetz, mehrere mit
-  Komma, auch Netze wie `172.16.0.0/12`); Angaben anderer Absender ignoriert
-  Famio dann und nennt deren Adresse einmal im Protokoll.
-- Dass eine Anfrage über HTTPS kam, glaubt Famio einem Proxy im Heimnetz auch
-  ohne `FAMIO_TRUST_PROXY` (Home-Assistant-Add-on mit NPM), einem Absender
-  aus dem Internet nie.
+- Weitergeleitete Angaben (Client-Adresse, HTTPS) glaubt Famio nur einem
+  Proxy auf demselben Rechner oder in Docker (`FAMIO_TRUST_PROXY=true`) oder
+  einem ausdrücklich genannten: `FAMIO_TRUSTED_PROXIES=192.168.1.50` für NPM
+  im Heimnetz, mehrere mit Komma, auch Netze wie `172.16.0.0/12`. Sonst
+  könnte jeder im Heimnetz, der Port 8765 erreicht, eine fremde Adresse oder
+  HTTPS behaupten. Angaben anderer Absender ignoriert Famio und nennt deren
+  Adresse einmal im Protokoll; Anfragen über einen nicht genannten Proxy
+  lehnt es dann als unverschlüsselt ab.
+- Dass eine Anfrage über HTTPS kam, glaubt Famio dem Add-on „Nginx Proxy
+  Manager“ in Home Assistant auch ohne Einstellung (es läuft im Docker-Netz
+  von Home Assistant), einem anderen Rechner nur mit `trusted_proxies`.
 - Famio nimmt den letzten Eintrag aus `X-Forwarded-For`, also die Adresse,
   die NPM selbst angehängt hat; was der Client mitschickt, zählt nicht.
   Steht vor NPM noch ein weiterer Proxy (z. B. Cloudflare), sieht Famio

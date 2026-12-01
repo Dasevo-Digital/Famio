@@ -169,8 +169,30 @@ void main() {
     final refused = await http.get(remote.resolve('api/me'));
     expect(refused.statusCode, 403);
     expect(refused.body, contains('tls_required'));
-    final viaProxy = await http.get(
+    // Claiming HTTPS proves nothing from a machine that is no named proxy
+    // (#608) …
+    final claimed = await http.get(
       remote.resolve('api/me'),
+      headers: {'x-forwarded-proto': 'https'},
+    );
+    expect(claimed.statusCode, 403);
+
+    // … but from the reverse proxy in FAMIO_TRUSTED_PROXIES it counts.
+    final proxied = FamioServerApp(
+      db: openFamioDatabase(':memory:'),
+      location: tz.getLocation('Europe/Berlin'),
+      dataDir: Directory.systemTemp.createTempSync('famio_tls_').path,
+      blobs: sqlite3.openInMemory(),
+      requireTls: true,
+      trustProxy: true,
+      trustedProxies: [AddressRange.tryParse(lan.address)!],
+      tlsPort: 8766,
+    );
+    addTearDown(proxied.close);
+    final behind = await io.serve(proxied.handler, lan, 0);
+    addTearDown(() => behind.close(force: true));
+    final viaProxy = await http.get(
+      Uri.parse('http://${lan.address}:${behind.port}/api/me'),
       headers: {'x-forwarded-proto': 'https'},
     );
     expect(viaProxy.statusCode, 401); // Passed the guard, needs a login.

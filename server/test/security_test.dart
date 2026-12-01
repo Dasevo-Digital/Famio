@@ -508,9 +508,13 @@ void main() {
     });
 
     test('behind a proxy, the address the proxy appended counts', () {
-      // The proxy (Nginx Proxy Manager) in the home network.
+      // The proxy (Nginx Proxy Manager) in the home network, named as it
+      // has to be there (#608).
       String of(Map<String, String> headers, {bool trust = true}) =>
-          ClientAddress(trustProxy: trust).of(
+          ClientAddress(
+            trustProxy: trust,
+            proxies: [AddressRange.tryParse('192.168.10.50')!],
+          ).of(
             Request(
               'GET',
               Uri.parse('http://famio/'),

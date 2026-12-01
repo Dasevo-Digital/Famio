@@ -51,7 +51,7 @@ extension _LocationRoutes on FamioApi {
     final state =
         SharingState.values.where((s) => s.name == body['state']).firstOrNull ??
         SharingState.active;
-    final device = (body['device'] as String?)?.trim();
+    final device = cleanDeviceName(body['device']);
     // The session may have ended while the body was on its way (signed out
     // in "Meine Geräte", say): then this phone reports nothing any more
     // (#612). Checked again here, and nothing waits from here on.
@@ -106,12 +106,10 @@ extension _LocationRoutes on FamioApi {
     final member = _member(request);
     final session = _appSession(request);
     final body = await _body(request);
-    final device = (body['device'] as String? ?? 'Telefon').trim();
+    final device = cleanDeviceName(body['device']);
     final token = accounts.createSession(
       member.id,
-      device: t('{device} · Standort', {
-        'device': device.isEmpty ? t('Telefon') : device,
-      }),
+      device: t('{device} · Standort', {'device': device ?? t('Telefon')}),
       scope: _locationScope,
       // A new password changed on this phone keeps it (#610).
       originToken: session,

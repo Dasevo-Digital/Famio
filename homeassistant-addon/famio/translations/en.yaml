@@ -21,3 +21,10 @@ configuration:
       Only for home network servers with their own certificate (port 8766):
       the fingerprint from the server log. Leave empty with a Let's Encrypt
       certificate.
+  trusted_proxies:
+    name: Reverse proxy addresses
+    description: >-
+      Only in mode "server" with a reverse proxy on another machine in the
+      home network (e.g. Nginx Proxy Manager): its address, e.g.
+      192.168.1.50, several separated by commas. Leave empty for the
+      "Nginx Proxy Manager" add-on.

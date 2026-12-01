@@ -21,3 +21,10 @@ configuration:
       Nur für Server im Heimnetz mit eigenem Zertifikat (Port 8766): der
       Fingerabdruck aus dem Server-Log. Mit Let's-Encrypt-Zertifikat leer
       lassen.
+  trusted_proxies:
+    name: Reverse-Proxy-Adressen
+    description: >-
+      Nur Betriebsart „server“ mit einem Reverse-Proxy auf einem anderen
+      Rechner im Heimnetz (z. B. Nginx Proxy Manager): dessen Adresse, z. B.
+      192.168.1.50, mehrere mit Komma. Für das Add-on „Nginx Proxy Manager“
+      leer lassen.

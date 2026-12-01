@@ -21,3 +21,10 @@ configuration:
       Solo para servidores de la red doméstica con certificado propio (puerto
       8766): la huella del registro del servidor. Déjalo vacío con un
       certificado de Let's Encrypt.
+  trusted_proxies:
+    name: Direcciones del proxy inverso
+    description: >-
+      Solo en el modo «server» con un proxy inverso en otro equipo de la red
+      doméstica (p. ej. Nginx Proxy Manager): su dirección, p. ej.
+      192.168.1.50, varias separadas por comas. Dejar vacío para el
+      complemento «Nginx Proxy Manager».

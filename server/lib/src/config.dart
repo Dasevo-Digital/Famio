@@ -62,7 +62,12 @@ class ServerConfig {
       options = (jsonDecode(optionsFile.readAsStringSync()) as Map).cast();
     }
 
-    final proxies = AddressRange.parseList(env['FAMIO_TRUSTED_PROXIES']);
+    final proxies = AddressRange.parseList(
+      env['FAMIO_TRUSTED_PROXIES'] ??
+          (options['trusted_proxies'] is String
+              ? options['trusted_proxies'] as String
+              : null),
+    );
     return ServerConfig(
       port: int.parse(parsed.option('port') ?? env['FAMIO_PORT'] ?? '8765'),
       dataDir:

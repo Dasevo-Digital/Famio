@@ -40,7 +40,8 @@ services:
       # reverse proxy). Needed for Google Calendar to subscribe to Famio feeds;
       # Apple Calendar in the home network works without it.
       # FAMIO_PUBLIC_URL: https://famio.example.org/
-      # Behind a reverse proxy only (see deploy/npm/README.md):
+      # Behind a reverse proxy only (see deploy/npm/README.md); a proxy on
+      # another machine needs FAMIO_TRUSTED_PROXIES with its address:
       # FAMIO_TRUST_PROXY: "true"
       # FAMIO_MAX_UPLOAD_MB: "100"
       # Unkomprimierte Datenmenge pro Export (Standard 4096 MB).

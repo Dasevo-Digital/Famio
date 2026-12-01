@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:famio_server/famio_server.dart';
+import 'package:famio_shared/famio_shared.dart';
 import 'package:http/http.dart' as http;
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as io;
@@ -36,8 +37,13 @@ void main() {
       expect(inRange('::1', '::1'), isTrue);
       // IPv4 and IPv6 are different families …
       expect(inRange('fd00::/8', '10.0.0.1'), isFalse);
-      // … except an IPv4 peer on a dual-stack socket.
+      // … except an IPv4 peer on a dual-stack socket, also when the entry
+      // is written that way.
       expect(inRange('192.168.10.50', '::ffff:192.168.10.50'), isTrue);
+      expect(inRange('::ffff:192.168.10.50', '192.168.10.50'), isTrue);
+      expect(inRange('::ffff:192.168.10.50', '::ffff:192.168.10.50'), isTrue);
+      expect(inRange('::ffff:192.168.10.0/120', '192.168.10.7'), isTrue);
+      expect(inRange('::ffff:192.168.10.50', '192.168.10.51'), isFalse);
     });
 
     test('a list with commas or spaces, wrong entries named', () {
@@ -59,15 +65,24 @@ void main() {
   });
 
   group('which peer counts as the proxy', () {
-    test('without a list: this computer and private networks', () {
+    test('without a list: this computer and Docker', () {
       final ignored = <String>[];
       final address = ClientAddress(trustProxy: true, onIgnored: ignored.add);
       const headers = {'x-forwarded-for': '198.51.100.7'};
-      // Docker, the home network, this computer, Tailscale.
-      for (final proxy in ['172.18.0.2', '192.168.10.50', '127.0.0.1', '::1']) {
+      // Docker (also Home Assistant's add-on network) and this computer.
+      for (final proxy in [
+        '172.18.0.2',
+        '172.30.32.1',
+        '127.0.0.1',
+        '::1',
+        '::ffff:127.0.0.1',
+      ]) {
         expect(address.of(from(proxy, headers)), '198.51.100.7');
       }
-      expect(address.of(from('100.101.102.103', headers)), '198.51.100.7');
+      // Another machine in the home network or on Tailscale has to be
+      // named: it could be anyone who reaches the port (#608).
+      expect(address.of(from('192.168.10.50', headers)), '192.168.10.50');
+      expect(address.of(from('100.101.102.103', headers)), '100.101.102.103');
       // Someone on the internet who reached the port directly: their own
       // address counts, whatever they claim.
       expect(address.of(from('203.0.113.9', headers)), '203.0.113.9');
@@ -75,10 +90,15 @@ void main() {
         address.viaProxy(from('203.0.113.9', {'x-forwarded-proto': 'https'})),
         isFalse,
       );
-      expect(ignored, ['203.0.113.9', '203.0.113.9']);
-      // A request from outside without forwarded headers is no hint.
+      expect(ignored, [
+        '192.168.10.50',
+        '100.101.102.103',
+        '203.0.113.9',
+        '203.0.113.9',
+      ]);
+      // A request without forwarded headers is no hint.
       expect(address.of(from('203.0.113.10', const {})), '203.0.113.10');
-      expect(ignored, hasLength(2));
+      expect(ignored, hasLength(4));
     });
 
     test('with a list: only those, also in the home network', () {
@@ -102,13 +122,18 @@ void main() {
       expect(address.of(r), '192.168.10.50');
     });
 
-    test('HTTPS from a proxy: without trust only the private network', () {
+    test('HTTPS from a proxy: without trust only this computer and '
+        'Docker', () {
       const https = {'x-forwarded-proto': 'https'};
       // Home Assistant with the NPM add-on: no FAMIO_TRUST_PROXY.
-      const off = ClientAddress(trustProxy: false);
+      final ignored = <String>[];
+      final off = ClientAddress(trustProxy: false, onIgnored: ignored.add);
       expect(off.forwardedHttps(from('172.30.32.5', https)), isTrue);
-      expect(off.forwardedHttps(from('192.168.10.50', https)), isTrue);
+      expect(off.forwardedHttps(from('127.0.0.1', https)), isTrue);
+      // Anyone else in the home network could just claim it (#608).
+      expect(off.forwardedHttps(from('192.168.10.50', https)), isFalse);
       expect(off.forwardedHttps(from('203.0.113.9', https)), isFalse);
+      expect(ignored, ['192.168.10.50', '203.0.113.9']);
       expect(
         off.forwardedHttps(
           from('192.168.10.50', {'x-forwarded-proto': 'http'}),
@@ -196,6 +221,62 @@ void main() {
         expect(r.headers['strict-transport-security'], contains('max-age'));
       },
     );
+  });
+
+  group('calendar subscriptions (#625)', () {
+    late FamioServerApp app;
+    late String path;
+
+    setUp(() {
+      FamioServerApp.initTimeZones();
+      app = FamioServerApp(
+        db: openFamioDatabase(':memory:'),
+        location: tz.getLocation('Europe/Berlin'),
+        dataDir: Directory.systemTemp.createTempSync('famio_ical_').path,
+        requireTls: true,
+      );
+      final mama = app.accounts.create(username: 'mama', displayName: 'Mama');
+      path = app.api.feeds
+          .create(mama.id, name: 'Famio', scope: FeedScope.all)
+          .path;
+    });
+    tearDown(() => app.close());
+
+    Future<Response> feed(
+      String peer, {
+      bool tls = false,
+      Map<String, String> headers = const {},
+    }) async => app.handler(
+      Request(
+        'GET',
+        Uri.parse('http://famio.example.de/$path'),
+        headers: headers,
+        context: {
+          'shelf.io.connection_info': _Peer(peer),
+          if (tls) tlsConnectionKey: true,
+        },
+      ),
+    );
+
+    test('plain HTTP from the network is refused like the API', () async {
+      for (final peer in ['192.168.10.60', '203.0.113.9']) {
+        final r = await feed(peer);
+        expect(r.statusCode, 403, reason: peer);
+        expect(await r.readAsString(), contains('tls_required'));
+        final claimed = await feed(
+          peer,
+          headers: {'x-forwarded-proto': 'https'},
+        );
+        expect(claimed.statusCode, 403, reason: peer);
+      }
+    });
+
+    test('over HTTPS and from this computer it is served', () async {
+      final tls = await feed('192.168.10.60', tls: true);
+      expect(tls.statusCode, 200);
+      expect(tls.headers['content-type'], startsWith('text/calendar'));
+      expect((await feed('127.0.0.1')).statusCode, 200);
+    });
   });
 
   group('over the network', () {

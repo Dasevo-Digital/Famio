@@ -418,8 +418,9 @@ class FamioServerApp {
     stderr.writeln(
       'WARNUNG: Weitergeleitete Angaben (X-Forwarded-*) von $peer ignoriert: '
       'kein vertrauenswürdiger Proxy. Ist das der Reverse-Proxy, seine '
-      'Adresse in FAMIO_TRUSTED_PROXIES eintragen; sonst ist Port 8765 von '
-      'außen erreichbar und sollte gesperrt werden.',
+      'Adresse in FAMIO_TRUSTED_PROXIES eintragen (Home-Assistant-Add-on: '
+      'Option trusted_proxies); sonst ist Port 8765 von außen erreichbar '
+      'und sollte gesperrt werden.',
     );
   }
 

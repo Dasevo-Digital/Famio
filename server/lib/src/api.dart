@@ -549,7 +549,7 @@ class FamioApi {
   }
 
   void _audit(FamilyMember actor, String action) =>
-      auditLog?.call('[audit] ${_who(actor)} $action');
+      auditLog?.call(oneLine('[audit] ${_who(actor)} $action'));
 
   /// A phone's location-only session ended, however it was signed out
   /// (see [Accounts.onLocationSessionEnded]): sharing ended on that phone,
@@ -569,8 +569,11 @@ class FamioApi {
     final on = name ?? device ?? '?';
     if (expired) {
       auditLog?.call(
-        '[audit] Die Standortfreigabe von ${_who(member)} auf $on ist '
-        'abgelaufen (${Accounts.sessionIdleTimeout.inDays} Tage ohne Meldung)',
+        oneLine(
+          '[audit] Die Standortfreigabe von ${_who(member)} auf $on ist '
+          'abgelaufen (${Accounts.sessionIdleTimeout.inDays} Tage ohne '
+          'Meldung)',
+        ),
       );
       return;
     }
@@ -597,7 +600,7 @@ class FamioApi {
   /// member's other devices hear of it, so a stolen password does not go
   /// unnoticed. Not for the first device of an account.
   void _announceSignIn(FamilyMember member, String? device) {
-    final name = device == null || device.trim().isEmpty ? null : device.trim();
+    final name = cleanDeviceName(device);
     _audit(
       member,
       'hat sich auf einem weiteren Gerät angemeldet (${name ?? '?'})',
@@ -767,6 +770,9 @@ class FamioApi {
     final path = request.url.path;
     if (requireTls &&
         (path.startsWith('api/') ||
+            // Calendar subscriptions: the token in the address is the only
+            // key, so it must not travel in the clear either (#625).
+            path.startsWith('ical/') ||
             path == 'metrics' ||
             CalDavServer.handles(request)) &&
         path != 'api/health' &&

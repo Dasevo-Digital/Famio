@@ -25,10 +25,18 @@ class ClientAddress {
   final bool trustProxy;
 
   /// The proxies whose forwarded headers count (`FAMIO_TRUSTED_PROXIES`).
-  /// Empty: this computer and the private networks (home network, Docker,
-  /// Tailscale) – a proxy is practically always there, so a mistakenly
-  /// open port does not let the whole internet fake addresses.
+  /// Empty: [nearby], i.e. this computer and Docker's networks. A proxy
+  /// elsewhere in the home network has to be named: otherwise anyone there
+  /// who reaches the port could claim any address or HTTPS (#608).
   final List<AddressRange> proxies;
+
+  /// Where a proxy counts without being named: this computer and the
+  /// networks Docker hands out (172.16.0.0/12, also Home Assistant's add-on
+  /// network). Home networks practically never use these.
+  static final nearby = [
+    for (final range in ['127.0.0.0/8', '::1', '172.16.0.0/12'])
+      AddressRange.tryParse(range)!,
+  ];
 
   /// Told about forwarded headers from a peer that is no trusted proxy
   /// (they are ignored), for a hint in the log.
@@ -41,25 +49,28 @@ class ClientAddress {
     if (!trustProxy) return false;
     final peer = _peer(request);
     if (peer == null) return false;
-    final trusted = proxies.isEmpty
-        ? isPrivate(peer)
-        : proxies.any((r) => r.contains(peer));
+    final trusted = (proxies.isEmpty ? nearby : proxies).any(
+      (r) => r.contains(peer),
+    );
     if (!trusted && _forwards(request)) onIgnored?.call(peer.address);
     return trusted;
   }
 
   /// Whether a proxy in front of Famio says the client connected with
   /// HTTPS (`X-Forwarded-Proto: https`). With [trustProxy] only the
-  /// [viaProxy] ones count; without it one in the private network does too
-  /// (Home Assistant with the Nginx Proxy Manager add-on), never a peer on
-  /// the internet: what it claims proves nothing.
+  /// [viaProxy] ones count; without it only a [nearby] one (Home Assistant
+  /// with the Nginx Proxy Manager add-on), never another machine: what it
+  /// claims proves nothing (#608).
   bool forwardedHttps(Request request) {
     if (request.headers['x-forwarded-proto']?.toLowerCase() != 'https') {
       return false;
     }
     if (trustProxy) return viaProxy(request);
     final peer = _peer(request);
-    return peer != null && isPrivate(peer);
+    if (peer == null) return false;
+    if (nearby.any((r) => r.contains(peer))) return true;
+    onIgnored?.call(peer.address);
+    return false;
   }
 
   /// Behind the proxy, the address is the *last* `X-Forwarded-For` entry:
@@ -134,10 +145,16 @@ class AddressRange {
     if (parts.length > 2) return null;
     final address = InternetAddress.tryParse(parts.first);
     if (address == null) return null;
-    final bytes = address.rawAddress;
+    var bytes = address.rawAddress;
     final bits = bytes.length * 8;
-    final prefix = parts.length == 2 ? int.tryParse(parts[1]) : bits;
+    var prefix = parts.length == 2 ? int.tryParse(parts[1]) : bits;
     if (prefix == null || prefix < 0 || prefix > bits) return null;
+    // `::ffff:192.168.10.50` is the IPv4 address as a dual-stack socket
+    // shows it: kept as IPv4, so it matches both forms.
+    if (bytes.length == 16 && _mapped(bytes) && prefix >= 96) {
+      bytes = bytes.sublist(12);
+      prefix -= 96;
+    }
     return AddressRange._(bytes, prefix);
   }
 
@@ -333,3 +350,29 @@ String newSetupCode() {
     (_) => alphabet[random.nextInt(alphabet.length)],
   ).join();
 }
+
+/// Characters that break a line or reorder text: control characters, the
+/// Unicode line and paragraph separators and the bidirectional overrides.
+final _unsafeText = RegExp(
+  r'[\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]',
+);
+
+/// [text] on one line: a name from a device must not start a new line in
+/// the log, nor turn text around (#615).
+String oneLine(String text) =>
+    text.replaceAll(_unsafeText, ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// A device name as the client sent it, ready to keep and show: on one
+/// line ([oneLine]), at most [maxDeviceName] characters, null when empty or
+/// no text.
+String? cleanDeviceName(Object? value) {
+  if (value is! String) return null;
+  final text = oneLine(value);
+  if (text.isEmpty) return null;
+  return text.length <= maxDeviceName
+      ? text
+      : text.substring(0, maxDeviceName).trimRight();
+}
+
+/// The longest device name Famio keeps.
+const maxDeviceName = 80;

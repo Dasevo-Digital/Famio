@@ -154,9 +154,18 @@ Future<void> _start(List<String> args) async {
     '${secure == null ? '' : '(https :${secure!.port}) '}'
     '(data: ${p.absolute(config.dataDir)}, time zone: ${app.location.name}, '
     'ingress auth: ${config.ingressAuth}, trust proxy: ${config.trustProxy}'
-    '${config.trustProxy ? ' (${config.trustedProxies.isEmpty ? 'private networks' : config.trustedProxies.join(', ')})' : ''}, '
+    '${config.trustProxy ? ' (${config.trustedProxies.isEmpty ? 'this computer and Docker' : config.trustedProxies.join(', ')})' : ''}, '
     'require tls: ${config.requireTls})',
   );
+  if (config.trustProxy && config.trustedProxies.isEmpty) {
+    stdout.writeln(
+      'Hinweis: Weitergeleitete Angaben (X-Forwarded-*) zählen nur von '
+      'diesem Rechner und aus Docker-Netzen. Steht der Reverse-Proxy auf '
+      'einem anderen Rechner im Heimnetz (z. B. Nginx Proxy Manager), seine '
+      'Adresse in FAMIO_TRUSTED_PROXIES eintragen, sonst lehnt Famio '
+      'Anfragen über ihn als unverschlüsselt ab.',
+    );
+  }
   stdout.writeln(
     'Daten verschlüsselt (Schlüssel: ${p.absolute(keyPath)}). '
     'Schlüsseldatei getrennt von den Daten sichern!',

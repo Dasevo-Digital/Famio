@@ -65,13 +65,20 @@ Server-Verwaltung fest.
 - `ingress_auth` – nur `server`: Home-Assistant-Benutzer über die
   Seitenleiste automatisch anmelden (Standard: an).
 - `server_url`, `server_fingerprint` – nur `client`: euer Famio-Server.
+- `trusted_proxies` – nur `server`, nur für einen Reverse-Proxy auf einem
+  anderen Rechner im Heimnetz (z. B. Nginx Proxy Manager auf einem eigenen
+  Server): dessen Adresse, z. B. `192.168.1.50`, mehrere mit Komma. Ohne
+  diese Angabe lehnt Famio Anfragen über ihn als unverschlüsselt ab und
+  nennt seine Adresse im Add-on-Protokoll. Für das Add-on „Nginx Proxy
+  Manager“ normalerweise leer lassen.
 
 ## Zugriff von unterwegs (Nginx Proxy Manager)
 
 Mit dem Add-on „Nginx Proxy Manager“ einen Proxy Host auf
 `<Home-Assistant-IP>:8765` anlegen, **Websockets Support** einschalten und ein
-Let's-Encrypt-Zertifikat anfordern. Details: `deploy/npm/README.md` im
-Repository.
+Let's-Encrypt-Zertifikat anfordern. Läuft NPM auf einem anderen Rechner,
+dessen Adresse in der Option `trusted_proxies` eintragen. Details:
+`deploy/npm/README.md` im Repository.
 
 ## Verschlüsselung
 

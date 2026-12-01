@@ -69,7 +69,7 @@ extension _NotificationRoutes on FamioApi {
       endpoint: body['endpoint'] as String? ?? '',
       p256dh: keys is Map ? keys['p256dh'] as String? ?? '' : '',
       auth: keys is Map ? keys['auth'] as String? ?? '' : '',
-      device: body['device'] as String? ?? '',
+      device: cleanDeviceName(body['device']) ?? '',
     );
     final error = body['test'] == true ? await _web.test(member.id, id) : null;
     return _json({'id': id, 'lastError': error}, status: 201);
@@ -184,11 +184,11 @@ extension _NotificationRoutes on FamioApi {
   Future<Response> _noticeDeviceToken(Request request) async {
     final member = _auth(request);
     final body = await _body(request);
-    final device = (body['device'] as String? ?? 'Telefon').trim();
+    final device = cleanDeviceName(body['device']);
     final token = accounts.createSession(
       member.id,
       device: t('{device} · Benachrichtigungen', {
-        'device': device.isEmpty ? t('Telefon') : device,
+        'device': device ?? t('Telefon'),
       }),
       scope: _noticeScope,
     );
