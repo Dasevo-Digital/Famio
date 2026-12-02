@@ -2981,5 +2981,16 @@
   "adminRelation": "Relationship (optional)",
   "adminRelationHelp": "What your family calls this person, e.g. Grandma. Famio shows it before the name. It does not change any rights.",
   "adminRelationSuggestions": "Mom, Dad, Grandma, Grandpa, Aunt, Uncle, Godmother, Godfather, Babysitter, Nanny",
-  "locationAccessNotSaved": "Famio could not keep the access for location sharing on this phone (for example, because the storage is full). Sharing is not switched on. Please try again later."
+  "locationAccessNotSaved": "Famio could not keep the access for location sharing on this phone (for example, because the storage is full). Sharing is not switched on. Please try again later.",
+  "commonColorOf": "Color {number} of {count}",
+  "notificationsAskTitle": "Allow notifications?",
+  "notificationsAskReminder": "To remind you at the chosen time, Famio needs permission for notifications on this device. Your device asks next.",
+  "notificationsAskSos": "So that an emergency call from your family reaches you on this device, Famio needs permission for notifications. Your device asks next.",
+  "notificationsAskGeneral": "Famio shows reminders, messages and emergency calls as notifications. For this it needs permission on this device. Your device asks next.",
+  "notificationsOffTitle": "Notifications are off",
+  "notificationsOffHint": "No reminders or emergency calls appear on this device until you allow notifications.",
+  "notificationsHintTitle": "Reminders as notifications",
+  "notificationsHintText": "Famio has planned reminders for you. Allow notifications so they appear on this device.",
+  "notificationsAllow": "Allow",
+  "notificationsOpenSettings": "Please allow notifications for Famio in your device settings."
 }

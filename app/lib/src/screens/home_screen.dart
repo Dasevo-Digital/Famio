@@ -47,6 +47,7 @@ import '../data/year_review.dart';
 import 'deferred_sections.dart';
 import 'sos_screens.dart';
 import '../l10n.dart';
+import '../widgets/notification_ask.dart';
 
 /// Family dashboard: what matters today, one colorful tile per area.
 class HomeScreen extends StatelessWidget {
@@ -239,6 +240,8 @@ class HomeScreen extends StatelessWidget {
                   ],
                   const AppUpdateBanner(),
                   const ProfileBanner(),
+                  // Reminders planned, notifications off (#503).
+                  const NotificationHint(),
                   if (!me.isService)
                     TourBanner(onStart: () => startTourFromShell(context)),
                   if (me.isAdmin) const SetupBanner(),
@@ -476,24 +479,36 @@ class _Tile extends StatelessWidget {
                 size: 42,
               ),
               const SizedBox(width: 12),
-              Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
-              if (badge != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.fill(c.strong(section)),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    badge!,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: c.onStrong,
-                    ),
-                  ),
+              // The badge goes under the title when both do not fit in one
+              // line (large text, #485).
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(title, style: theme.textTheme.titleLarge),
+                    if (badge != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.fill(c.strong(section)),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          badge!,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: c.onStrong,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
             ],
           ),
           const SizedBox(height: 14),

@@ -563,31 +563,29 @@ class _PantryEditorState extends State<_PantryEditor> {
               ),
             ),
             const SizedBox(height: 20),
-            Row(
-              children: [
-                if (widget.existing)
-                  TextButton.icon(
-                    icon: const Icon(AppIcons.trash, size: 18),
-                    label: Text(tr.commonRemove),
-                    style: TextButton.styleFrom(foregroundColor: c.danger),
-                    onPressed: () {
-                      deleteWithUndo(
-                        context,
-                        what: widget.initial.name,
-                        collections: const {Collections.pantryItems},
-                        delete: () =>
-                            engine.deletePantryItem(widget.initial.id),
-                      );
-                      Navigator.pop(context);
-                    },
-                  ),
-                const Spacer(),
-                ColorButton(
-                  label: tr.commonSave,
-                  color: c.strong(FamioSection.shopping),
-                  onPressed: _save,
-                ),
-              ],
+            EditorActions(
+              delete: widget.existing
+                  ? TextButton.icon(
+                      icon: const Icon(AppIcons.trash, size: 18),
+                      label: Text(tr.commonRemove),
+                      style: TextButton.styleFrom(foregroundColor: c.danger),
+                      onPressed: () {
+                        deleteWithUndo(
+                          context,
+                          what: widget.initial.name,
+                          collections: const {Collections.pantryItems},
+                          delete: () =>
+                              engine.deletePantryItem(widget.initial.id),
+                        );
+                        Navigator.pop(context);
+                      },
+                    )
+                  : null,
+              save: ColorButton(
+                label: tr.commonSave,
+                color: c.strong(FamioSection.shopping),
+                onPressed: _save,
+              ),
             ),
           ],
         ),

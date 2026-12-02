@@ -17,6 +17,7 @@ import '../widgets/undo_delete.dart';
 import '../widgets/assignment_confirmation.dart';
 import 'list_templates.dart';
 import '../l10n.dart';
+import '../widgets/notification_ask.dart';
 
 /// Opens the editor for a new event on [day], or for an existing
 /// [occurrence] (which may be one appearance of a series).
@@ -559,7 +560,9 @@ class _EventEditorState extends State<_EventEditor> {
         );
       }
     }
-    if (mounted) Navigator.pop(context, true);
+    if (!mounted) return;
+    if (_reminder != null) askForNotifications(context);
+    Navigator.pop(context, true);
   }
 
   Future<void> _delete() async {
@@ -694,6 +697,7 @@ class _EventEditorState extends State<_EventEditor> {
               ),
               const Divider(height: 32),
               DropdownButtonFormField<_Repeat>(
+                isExpanded: true,
                 initialValue: _repeat,
                 decoration: InputDecoration(
                   labelText: tr.eventRepeat,

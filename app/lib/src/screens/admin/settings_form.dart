@@ -619,11 +619,12 @@ class _SettingsFormState extends State<_SettingsForm> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<TwoFactorPolicy?>(
+              isExpanded: true,
               initialValue: _policy,
               decoration: InputDecoration(
                 labelText: tr.adminRequireTwoFactorSign,
                 helperText: tr.adminThoseAffectedSetUp,
-                helperMaxLines: 3,
+                helperMaxLines: 6,
                 prefixIcon: Icon(AppIcons.shieldCheck),
               ),
               items: [

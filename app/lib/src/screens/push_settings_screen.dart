@@ -15,6 +15,7 @@ import '../push/own_push.dart';
 import '../l10n.dart';
 import '../widgets/account_password.dart';
 import '../environment.dart';
+import '../widgets/notification_ask.dart';
 
 /// Push notifications: directly from the Famio server (own push) or
 /// through ntfy.
@@ -90,6 +91,8 @@ class _PushSettingsScreenState extends State<PushSettingsScreen> {
           return ListView(
             padding: EdgeInsets.only(bottom: listBottomPadding(context)),
             children: [
+              // While this device may not show notifications (#503).
+              if (!kIsWeb) const NotificationAccessTile(),
               if (kIsWeb) const _WebPushCard() else const _OwnPushCard(),
               const SizedBox(height: 12),
               const QuietHoursCard(),
@@ -330,8 +333,10 @@ class _DayPreviewCard extends StatelessWidget {
             title: Text(tr.pushDayPreview),
             subtitle: Text(tr.pushDayPreviewSubtitle(at.format(context))),
             value: minutes != null,
-            onChanged: (on) =>
-                state.setDayPreview(on ? at.hour * 60 + at.minute : null),
+            onChanged: (on) {
+              state.setDayPreview(on ? at.hour * 60 + at.minute : null);
+              if (on) askForNotifications(context);
+            },
           ),
           if (minutes != null)
             Align(
@@ -370,7 +375,10 @@ class _WeekPreviewCard extends StatelessWidget {
         title: Text(tr.pushWeekPreview),
         subtitle: Text(tr.pushSundays6PM),
         value: state.weekPreview,
-        onChanged: state.setWeekPreview,
+        onChanged: (on) {
+          state.setWeekPreview(on);
+          if (on) askForNotifications(context);
+        },
       ),
     );
   }
@@ -395,7 +403,10 @@ class _DepartureCard extends StatelessWidget {
             title: Text(tr.pushDeparture),
             subtitle: Text(tr.pushDepartureSubtitle),
             value: mode != null,
-            onChanged: (on) => state.setDepartureMode(on ? TripMode.car : null),
+            onChanged: (on) {
+              state.setDepartureMode(on ? TripMode.car : null);
+              if (on) askForNotifications(context);
+            },
           ),
           if (mode != null)
             Padding(
@@ -622,7 +633,16 @@ class _OwnPushCardState extends State<_OwnPushCard>
             value: enabled,
             onChanged: _busy || status == null
                 ? null
-                : (v) => _run(() => push.setEnabled(v)),
+                : (v) {
+                    _run(() => push.setEnabled(v));
+                    // Android's service asks for itself.
+                    if (v && !OwnPush.native) {
+                      askForNotifications(
+                        context,
+                        why: NotificationReason.general,
+                      );
+                    }
+                  },
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

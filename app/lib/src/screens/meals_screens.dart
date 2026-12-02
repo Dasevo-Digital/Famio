@@ -554,29 +554,36 @@ class _RecipeScreenState extends State<RecipeScreen> {
                   child: CachedImage(r.photo!, thumb: 960, radius: 24),
                 ),
               const SizedBox(height: 12),
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(tr.mealsServings, style: theme.textTheme.titleMedium),
-                  const Spacer(),
-                  IconButton.filledTonal(
-                    icon: const Text('−', style: TextStyle(fontSize: 20)),
-                    tooltip: tr.mealsFewer,
-                    onPressed: servings <= 1
-                        ? null
-                        : () => setState(() => _servings = servings - 1),
-                  ),
-                  SizedBox(
-                    width: 40,
-                    child: Text(
-                      '$servings',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleLarge,
-                    ),
-                  ),
-                  IconButton.filledTonal(
-                    icon: const Icon(AppIcons.plus),
-                    tooltip: tr.navMore,
-                    onPressed: () => setState(() => _servings = servings + 1),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton.filledTonal(
+                        icon: const Text('−', style: TextStyle(fontSize: 20)),
+                        tooltip: tr.mealsFewer,
+                        onPressed: servings <= 1
+                            ? null
+                            : () => setState(() => _servings = servings - 1),
+                      ),
+                      SizedBox(
+                        width: 40,
+                        child: Text(
+                          '$servings',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleLarge,
+                        ),
+                      ),
+                      IconButton.filledTonal(
+                        icon: const Icon(AppIcons.plus),
+                        tooltip: tr.navMore,
+                        onPressed: () =>
+                            setState(() => _servings = servings + 1),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -846,51 +853,57 @@ class _MealEditorState extends State<_MealEditor> {
               ),
             ] else ...[
               const SizedBox(height: 12),
-              Row(
+              // The choices go under the label when they do not fit beside
+              // it (large text, #485).
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                runSpacing: 4,
                 children: [
                   Text(tr.mealsServings),
-                  const Spacer(),
-                  for (final n in [2, 3, 4, 5, 6])
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: ChoiceChip(
-                        label: Text('$n'),
-                        selected:
-                            (_servings ?? engine.recipe(_recipeId)?.servings) ==
-                            n,
-                        onSelected: (_) => setState(() => _servings = n),
-                      ),
-                    ),
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      for (final n in [2, 3, 4, 5, 6])
+                        ChoiceChip(
+                          label: Text('$n'),
+                          selected:
+                              (_servings ??
+                                  engine.recipe(_recipeId)?.servings) ==
+                              n,
+                          onSelected: (_) => setState(() => _servings = n),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ],
             const SizedBox(height: 20),
-            Row(
-              children: [
-                if (widget.existing != null)
-                  TextButton.icon(
-                    icon: const Icon(AppIcons.trash, size: 18),
-                    label: Text(tr.commonRemove),
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error,
-                    ),
-                    onPressed: () {
-                      deleteWithUndo(
-                        context,
-                        what: widget.existing!.title,
-                        collections: const {Collections.mealPlan},
-                        delete: () => engine.deleteMeal(widget.existing!.id),
-                      );
-                      Navigator.pop(context);
-                    },
-                  ),
-                const Spacer(),
-                ColorButton(
-                  label: tr.commonSave,
-                  color: color,
-                  onPressed: _save,
-                ),
-              ],
+            EditorActions(
+              delete: widget.existing != null
+                  ? TextButton.icon(
+                      icon: const Icon(AppIcons.trash, size: 18),
+                      label: Text(tr.commonRemove),
+                      style: TextButton.styleFrom(
+                        foregroundColor: theme.colorScheme.error,
+                      ),
+                      onPressed: () {
+                        deleteWithUndo(
+                          context,
+                          what: widget.existing!.title,
+                          collections: const {Collections.mealPlan},
+                          delete: () => engine.deleteMeal(widget.existing!.id),
+                        );
+                        Navigator.pop(context);
+                      },
+                    )
+                  : null,
+              save: ColorButton(
+                label: tr.commonSave,
+                color: color,
+                onPressed: _save,
+              ),
             ),
           ],
         ),

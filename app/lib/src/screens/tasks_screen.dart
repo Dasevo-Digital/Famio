@@ -18,6 +18,7 @@ import 'list_connect_screen.dart';
 import '../widgets/undo_delete.dart';
 import '../widgets/assignment_confirmation.dart';
 import '../l10n.dart';
+import '../widgets/notification_ask.dart';
 
 enum _Filter {
   open,
@@ -669,6 +670,7 @@ class _TaskEditorState extends State<_TaskEditor> {
       // What changed on another device meanwhile stays (#483).
       opened: widget.task,
     );
+    if (_remindAt != null) askForNotifications(context);
     Navigator.pop(context, true);
   }
 
@@ -998,32 +1000,30 @@ class _TaskEditorState extends State<_TaskEditor> {
               ],
             ],
             const SizedBox(height: 24),
-            Row(
-              children: [
-                if (task != null)
-                  TextButton.icon(
-                    icon: const Icon(AppIcons.trash, size: 18),
-                    label: Text(tr.commonDelete),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.error,
-                    ),
-                    onPressed: () {
-                      deleteWithUndo(
-                        context,
-                        what: task.title,
-                        collections: const {Collections.tasks},
-                        delete: () => engine.deleteTask(task.id),
-                      );
-                      Navigator.pop(context);
-                    },
-                  ),
-                const Spacer(),
-                ColorButton(
-                  label: tr.commonSave,
-                  color: color,
-                  onPressed: _uploading ? null : _save,
-                ),
-              ],
+            EditorActions(
+              delete: task != null
+                  ? TextButton.icon(
+                      icon: const Icon(AppIcons.trash, size: 18),
+                      label: Text(tr.commonDelete),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                      ),
+                      onPressed: () {
+                        deleteWithUndo(
+                          context,
+                          what: task.title,
+                          collections: const {Collections.tasks},
+                          delete: () => engine.deleteTask(task.id),
+                        );
+                        Navigator.pop(context);
+                      },
+                    )
+                  : null,
+              save: ColorButton(
+                label: tr.commonSave,
+                color: color,
+                onPressed: _uploading ? null : _save,
+              ),
             ),
           ],
         ),

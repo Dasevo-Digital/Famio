@@ -15,6 +15,7 @@ import '../widgets/dispose_with.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/undo_delete.dart';
 import '../l10n.dart';
+import '../widgets/notification_ask.dart';
 
 DateFormat get _date => DateFormat.yMd(appLanguage);
 
@@ -347,6 +348,8 @@ class _DeadlineEditorState extends State<_DeadlineEditor> {
         budgetCategory: contract && _inBudget ? _category : null,
       ),
     );
+    // A deadline always reminds (#503).
+    askForNotifications(context);
     Navigator.pop(context);
   }
 
@@ -450,49 +453,39 @@ class _DeadlineEditorState extends State<_DeadlineEditor> {
                   if (picked != null) setState(() => _due = picked);
                 },
               ),
-              ListTile(
+              DropdownListTile<int?>(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(AppIcons.arrowsClockwise),
-                title: Text(contract ? tr.contractRenews : tr.eventRepeat),
-                trailing: DropdownButton<int?>(
-                  value: _repeat,
+                title: contract ? tr.contractRenews : tr.eventRepeat,
+                value: _repeat,
+                items: [
+                  DropdownMenuItem(value: null, child: Text(tr.deadlinesOnce)),
+                  for (final m in const [1, 3, 6, 12, 24, 36])
+                    DropdownMenuItem(value: m, child: Text(_every(m))),
+                  if (_repeat != null &&
+                      !const [1, 3, 6, 12, 24, 36].contains(_repeat))
+                    DropdownMenuItem(
+                      value: _repeat,
+                      child: Text(_every(_repeat!)),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _repeat = v),
+              ),
+              if (contract) ...[
+                DropdownListTile<String?>(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(AppIcons.hourglassMedium),
+                  title: tr.contractNotice,
+                  value: _notice,
                   items: [
                     DropdownMenuItem(
                       value: null,
-                      child: Text(tr.deadlinesOnce),
+                      child: Text(tr.contractNoticeNone),
                     ),
-                    for (final m in const [1, 3, 6, 12, 24, 36])
-                      DropdownMenuItem(value: m, child: Text(_every(m))),
-                    if (_repeat != null &&
-                        !const [1, 3, 6, 12, 24, 36].contains(_repeat))
-                      DropdownMenuItem(
-                        value: _repeat,
-                        child: Text(_every(_repeat!)),
-                      ),
+                    for (final n in {..._notices, ?_notice})
+                      DropdownMenuItem(value: n, child: Text(_noticeLabel(n))),
                   ],
-                  onChanged: (v) => setState(() => _repeat = v),
-                ),
-              ),
-              if (contract) ...[
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(AppIcons.hourglassMedium),
-                  title: Text(tr.contractNotice),
-                  trailing: DropdownButton<String?>(
-                    value: _notice,
-                    items: [
-                      DropdownMenuItem(
-                        value: null,
-                        child: Text(tr.contractNoticeNone),
-                      ),
-                      for (final n in {..._notices, ?_notice})
-                        DropdownMenuItem(
-                          value: n,
-                          child: Text(_noticeLabel(n)),
-                        ),
-                    ],
-                    onChanged: (v) => setState(() => _notice = v),
-                  ),
+                  onChanged: (v) => setState(() => _notice = v),
                 ),
                 TextField(
                   controller: _monthly,
@@ -513,6 +506,7 @@ class _DeadlineEditorState extends State<_DeadlineEditor> {
                 ),
                 if (_inBudget)
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: expenseCategories.contains(_category)
                         ? _category
                         // l10n: gespeicherte Kategorie
@@ -530,27 +524,26 @@ class _DeadlineEditorState extends State<_DeadlineEditor> {
                   ),
                 const SizedBox(height: 8),
               ],
-              ListTile(
+              DropdownListTile<int>(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(AppIcons.bell),
-                title: Text(tr.deadlinesRemind),
-                trailing: DropdownButton<int>(
-                  value: _lead,
-                  items: [
-                    for (final d in {3, 7, 14, 30, 60, _lead})
-                      DropdownMenuItem(
-                        value: d,
-                        child: Text(
-                          d == 0
-                              ? tr.deadlinesDayItself
-                              : tr.deadlinesDaysDaysBefore(d),
-                        ),
+                title: tr.deadlinesRemind,
+                value: _lead,
+                items: [
+                  for (final d in {3, 7, 14, 30, 60, _lead})
+                    DropdownMenuItem(
+                      value: d,
+                      child: Text(
+                        d == 0
+                            ? tr.deadlinesDayItself
+                            : tr.deadlinesDaysDaysBefore(d),
                       ),
-                  ],
-                  onChanged: (v) => setState(() => _lead = v ?? _lead),
-                ),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _lead = v ?? _lead),
               ),
               DropdownButtonFormField<String?>(
+                isExpanded: true,
                 initialValue: adults.any((m) => m.id == _assignee)
                     ? _assignee
                     : null,
@@ -573,29 +566,30 @@ class _DeadlineEditorState extends State<_DeadlineEditor> {
                 ),
               ),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  if (existing != null)
-                    TextButton.icon(
-                      icon: const Icon(AppIcons.trash),
-                      label: Text(tr.commonDelete),
-                      onPressed: () {
-                        Navigator.pop(context);
-                        deleteWithUndo(
-                          context,
-                          what: existing.title,
-                          collections: const {
-                            Collections.deadlines,
-                            Collections.budgetEntries,
-                          },
-                          delete: () =>
-                              engine.deleteDeadlineWithBudget(existing.id),
-                        );
-                      },
-                    ),
-                  const Spacer(),
-                  FilledButton(onPressed: _save, child: Text(tr.commonSave)),
-                ],
+              EditorActions(
+                delete: existing == null
+                    ? null
+                    : TextButton.icon(
+                        icon: const Icon(AppIcons.trash),
+                        label: Text(tr.commonDelete),
+                        onPressed: () {
+                          Navigator.pop(context);
+                          deleteWithUndo(
+                            context,
+                            what: existing.title,
+                            collections: const {
+                              Collections.deadlines,
+                              Collections.budgetEntries,
+                            },
+                            delete: () =>
+                                engine.deleteDeadlineWithBudget(existing.id),
+                          );
+                        },
+                      ),
+                save: FilledButton(
+                  onPressed: _save,
+                  child: Text(tr.commonSave),
+                ),
               ),
             ],
           ),

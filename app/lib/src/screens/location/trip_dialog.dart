@@ -43,6 +43,7 @@ Future<void> showTripDialog(BuildContext context, SyncEngine engine) async {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 DropdownButtonFormField<Place>(
+                  isExpanded: true,
                   initialValue: place,
                   decoration: InputDecoration(labelText: tr.tripPlace),
                   items: [

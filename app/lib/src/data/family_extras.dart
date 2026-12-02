@@ -704,10 +704,16 @@ extension FamilyExtras on SyncEngine {
       saved.toData(),
       opened: opened?.toData(),
     );
-    put(Collections.medications, m.id, data);
-    final careIds = [
+    // Who cares for the plan and who sees it are one choice, but merged
+    // as two lists (an older plan without carers has no audience): the
+    // merged carers decide both, as when saving without a merge (#483).
+    final careIds = {
       for (final id in data['careIds'] as List? ?? const []) '$id',
-    ];
+    }.toList();
+    if (careIds.isEmpty) careIds.add(memberId);
+    data['careIds'] = careIds;
+    data[SyncRecord.visibilityKey] = careIds;
+    put(Collections.medications, m.id, data);
     final audience = careIds.toSet();
     for (final i in intakes(m.id)) {
       final now = record(Collections.medicationIntakes, i.id)?.visibleTo;

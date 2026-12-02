@@ -16,6 +16,7 @@ import '../widgets/data_builder.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/sync_status_icon.dart';
 import '../widgets/undo_delete.dart';
+import '../widgets/notification_ask.dart';
 
 const _collections = {Collections.subscriptions, 'members'};
 
@@ -535,6 +536,7 @@ class _EditorState extends State<_Editor> {
         remindDays: _remindDays,
       ),
     );
+    if (_remindDays != null) askForNotifications(context);
     Navigator.pop(context);
   }
 

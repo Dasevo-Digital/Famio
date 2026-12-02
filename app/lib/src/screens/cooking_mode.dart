@@ -12,6 +12,7 @@ import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import '../l10n.dart';
+import '../widgets/notification_ask.dart';
 
 /// A recipe at the stove: first the ingredients to tick off, then one big
 /// step per page. The screen stays on, times in a step ("10 Minuten")
@@ -103,6 +104,8 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
       body: tr.cookTimerDoneBody(widget.recipe.title, step + 1),
     );
     _tick ??= Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
+    // It rings as a notification while Famio is in the background.
+    askForNotifications(context);
   }
 
   void _stop(_KitchenTimer timer) {
@@ -151,7 +154,6 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
   @override
   Widget build(BuildContext context) {
     final c = FamioColors.of(context);
-    final theme = Theme.of(context);
     final color = c.strong(FamioSection.meals);
     final last = _page == _count - 1;
     return PopScope(
@@ -239,32 +241,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    child: Row(
-                      children: [
-                        OutlinedButton.icon(
-                          icon: const Icon(AppIcons.caretLeft),
-                          label: Text(tr.commonBack),
-                          onPressed: _page == 0 ? null : () => _go(_page - 1),
-                        ),
-                        Expanded(
-                          child: Text(
-                            _page == 0
-                                ? tr.mealsIngredients
-                                : tr.cookStepOf(_page, _steps.length),
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.labelLarge,
-                          ),
-                        ),
-                        ColorButton(
-                          label: last ? tr.commonDone : tr.commonNext,
-                          icon: last ? AppIcons.check : AppIcons.caretRight,
-                          color: color,
-                          onPressed: last
-                              ? () => Navigator.of(context).maybePop()
-                              : () => _go(_page + 1),
-                        ),
-                      ],
-                    ),
+                    child: _navigation(context, color, last),
                   ),
                 ],
               ),
@@ -272,6 +249,51 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Back, where the cook is and next; with large text where the cook is
+  /// goes above the buttons, which would leave it no room (#485).
+  Widget _navigation(BuildContext context, Color color, bool last) {
+    final theme = Theme.of(context);
+    final back = OutlinedButton.icon(
+      icon: const Icon(AppIcons.caretLeft),
+      label: Text(tr.commonBack),
+      onPressed: _page == 0 ? null : () => _go(_page - 1),
+    );
+    final where = Text(
+      _page == 0 ? tr.mealsIngredients : tr.cookStepOf(_page, _steps.length),
+      textAlign: TextAlign.center,
+      style: theme.textTheme.labelLarge,
+    );
+    final next = ColorButton(
+      label: last ? tr.commonDone : tr.commonNext,
+      icon: last ? AppIcons.check : AppIcons.caretRight,
+      color: color,
+      onPressed: last
+          ? () => Navigator.of(context).maybePop()
+          : () => _go(_page + 1),
+    );
+    if (!largeText(context)) {
+      return Row(
+        children: [
+          back,
+          Expanded(child: where),
+          next,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        where,
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          runSpacing: 8,
+          children: [back, next],
+        ),
+      ],
     );
   }
 

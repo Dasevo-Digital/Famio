@@ -25,6 +25,7 @@ import 'data/country.dart';
 import 'data/holidays.dart';
 import 'platform/local_network.dart';
 import 'platform/temporary_copies.dart';
+import 'reminders/notification_permission.dart';
 import 'reminders/reminder_service.dart';
 import 'security/app_lock.dart';
 import 'weather/weather.dart';
@@ -246,6 +247,13 @@ class AppState extends ChangeNotifier {
   late SecureVault vault;
   bool insecureVaultConsentRequired = false;
   ReminderService? _reminders;
+
+  /// Whether this device may show notifications, asked where needed
+  /// (#503); reminders are planned again once they are allowed.
+  late final notifications = NotificationAccess(
+    _prefs,
+    onGranted: () => _reminders?.refresh(),
+  );
 
   /// Reminders of this device; null before sign-in and in the web app.
   ReminderService? get reminders => _reminders;
@@ -1266,8 +1274,7 @@ class AppState extends ChangeNotifier {
       return;
     }
 
-    // Before the reminders: creating those may wait for Android's
-    // notification permission dialog.
+    // Own push starts at once; the reminders follow.
     final push = ownPush ??= OwnPush(
       _prefs,
       show: (notice, {required details}) async {
@@ -1299,6 +1306,10 @@ class AppState extends ChangeNotifier {
         !hiddenModules.contains(FamioSection.budget.name);
     _reminders?.profileExpires = () => profileExpires.value;
     _reminders?.signingKey = vault.reminderKey;
+    _reminders?.onPlanned = (count) =>
+        notifications.plannedReminders.value = count;
+    // Only looks: the question comes where a notification is needed.
+    unawaited(notifications.refresh());
     _reminders?.dayWeather = () {
       final weather = WeatherService(_prefs);
       final place = weatherPlace(engine.places);

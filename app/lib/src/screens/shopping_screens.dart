@@ -706,6 +706,7 @@ class _ItemTile extends StatelessWidget {
               if (!packing) ...[
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: category,
                   decoration: InputDecoration(labelText: tr.shoppingAisle),
                   items: [
@@ -975,60 +976,78 @@ class _StaplesSheet extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     child: Text(tr.shoppingStaplesEmpty),
                   ),
-                for (final b in items)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      b.quantity.isEmpty ? b.name : '${b.quantity} ${b.name}',
-                    ),
-                    subtitle: Text(
-                      [
-                        tr.shoppingBoughtTimes(b.count),
-                        if (b.nextDue case final due?)
-                          tr.shoppingNextOn(date.format(due)),
-                      ].join(' · '),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        DropdownButton<int?>(
-                          value: _rhythms.contains(b.everyDays)
-                              ? b.everyDays
-                              : null,
-                          underline: const SizedBox.shrink(),
-                          items: [
-                            for (final days in _rhythms)
-                              DropdownMenuItem(
-                                value: days,
-                                child: Text(switch (days) {
-                                  null => tr.shoppingRhythmNone,
-                                  7 => tr.shoppingRhythmWeekly,
-                                  _ => tr.shoppingRhythmWeeks(days ~/ 7),
-                                }),
-                              ),
-                          ],
-                          onChanged: (days) => engine.saveBoughtItem(
-                            b.copyWith(everyDays: () => days),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(AppIcons.trash),
-                          tooltip: tr.shoppingForget,
-                          onPressed: () => deleteWithUndo(
-                            context,
-                            what: b.name,
-                            collections: const {Collections.shoppingHistory},
-                            delete: () => engine.forgetBoughtItem(b.key),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                for (final b in items) _stapleTile(context, engine, b, date),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  /// A staple with its rhythm and "forget"; with large text both go under
+  /// the name, which would have no room beside them (#485).
+  Widget _stapleTile(
+    BuildContext context,
+    SyncEngine engine,
+    BoughtItem b,
+    DateFormat date,
+  ) {
+    final large = largeText(context);
+    final rhythm = DropdownButton<int?>(
+      value: _rhythms.contains(b.everyDays) ? b.everyDays : null,
+      isExpanded: large,
+      underline: const SizedBox.shrink(),
+      items: [
+        for (final days in _rhythms)
+          DropdownMenuItem(
+            value: days,
+            child: Text(switch (days) {
+              null => tr.shoppingRhythmNone,
+              7 => tr.shoppingRhythmWeekly,
+              _ => tr.shoppingRhythmWeeks(days ~/ 7),
+            }),
+          ),
+      ],
+      onChanged: (days) =>
+          engine.saveBoughtItem(b.copyWith(everyDays: () => days)),
+    );
+    final forget = IconButton(
+      icon: const Icon(AppIcons.trash),
+      tooltip: tr.shoppingForget,
+      onPressed: () => deleteWithUndo(
+        context,
+        what: b.name,
+        collections: const {Collections.shoppingHistory},
+        delete: () => engine.forgetBoughtItem(b.key),
+      ),
+    );
+    final details = Text(
+      [
+        tr.shoppingBoughtTimes(b.count),
+        if (b.nextDue case final due?) tr.shoppingNextOn(date.format(due)),
+      ].join(' · '),
+    );
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(b.quantity.isEmpty ? b.name : '${b.quantity} ${b.name}'),
+      subtitle: large
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                details,
+                Row(
+                  children: [
+                    Expanded(child: rhythm),
+                    forget,
+                  ],
+                ),
+              ],
+            )
+          : details,
+      trailing: large
+          ? null
+          : Row(mainAxisSize: MainAxisSize.min, children: [rhythm, forget]),
     );
   }
 }

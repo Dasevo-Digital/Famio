@@ -191,44 +191,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   tr.budgetNoBookingsMonth,
                   style: theme.textTheme.bodySmall,
                 ),
-              for (final e in m.entries)
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  leading: IconBlob(
-                    categoryIcon(e.category, income: e.income),
-                    color: e.income ? color : const Color(0xFFE8703A),
-                    size: 38,
-                  ),
-                  title: Text(
-                    e.note.isEmpty ? categoryLabel(e.category) : e.note,
-                  ),
-                  subtitle: Text(
-                    [
-                      if (e.note.isNotEmpty) categoryLabel(e.category),
-                      e.monthly
-                          ? tr.budgetMonthlyUntil(
-                              e.until == null
-                                  ? ''
-                                  : tr.budgetUntilDate(
-                                      DateFormat.yM(
-                                        appLanguage,
-                                      ).format(e.until!),
-                                    ),
-                            )
-                          : DateFormat.Md(appLanguage).format(e.date),
-                      ?engine.member(e.memberId)?.name,
-                    ].join(' · '),
-                  ),
-                  trailing: Text(
-                    '${e.income ? '+' : '−'}${formatEuro(e.cents)}',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: e.income
-                          ? FamioColors.of(context).text(color)
-                          : null,
-                    ),
-                  ),
-                  onTap: () => showBudgetEntryEditor(context, existing: e),
-                ),
+              for (final e in m.entries) _entryTile(context, engine, e, color),
               const SizedBox(height: 12),
               Text(
                 settings.memberIds.isEmpty
@@ -245,6 +208,56 @@ class _BudgetScreenState extends State<BudgetScreen> {
           );
         },
       ),
+    );
+  }
+
+  /// A booking; with large text its amount goes under the note, which
+  /// would otherwise break into single letters beside it (#485).
+  Widget _entryTile(
+    BuildContext context,
+    SyncEngine engine,
+    BudgetEntry e,
+    Color color,
+  ) {
+    final theme = Theme.of(context);
+    final amount = Text(
+      '${e.income ? '+' : '−'}${formatEuro(e.cents)}',
+      style: theme.textTheme.titleMedium?.copyWith(
+        color: e.income ? FamioColors.of(context).text(color) : null,
+      ),
+    );
+    final details = Text(
+      [
+        if (e.note.isNotEmpty) categoryLabel(e.category),
+        e.monthly
+            ? tr.budgetMonthlyUntil(
+                e.until == null
+                    ? ''
+                    : tr.budgetUntilDate(
+                        DateFormat.yM(appLanguage).format(e.until!),
+                      ),
+              )
+            : DateFormat.Md(appLanguage).format(e.date),
+        ?engine.member(e.memberId)?.name,
+      ].join(' · '),
+    );
+    final large = largeText(context);
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      leading: IconBlob(
+        categoryIcon(e.category, income: e.income),
+        color: e.income ? color : const Color(0xFFE8703A),
+        size: 38,
+      ),
+      title: Text(e.note.isEmpty ? categoryLabel(e.category) : e.note),
+      subtitle: large
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [details, amount],
+            )
+          : details,
+      trailing: large ? null : amount,
+      onTap: () => showBudgetEntryEditor(context, existing: e),
     );
   }
 }
@@ -296,6 +309,16 @@ class _CategoryBar extends StatelessWidget {
     final value = hasLimit
         ? spent / limit!
         : (total <= 0 ? 0.0 : spent / total);
+    final large = largeText(context);
+    final amount = Text(
+      hasLimit
+          ? tr.budgetSpentLimit(formatEuro(spent), formatEuro(limit!))
+          : '${formatEuro(spent)} · ${(value * 100).round()} %',
+      textAlign: TextAlign.end,
+      style: theme.textTheme.labelLarge?.copyWith(
+        color: over ? FamioColors.of(context).text(color) : null,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -306,16 +329,12 @@ class _CategoryBar extends StatelessWidget {
               Icon(categoryIcon(category), size: 16, color: c.inkSoft),
               const SizedBox(width: 8),
               Expanded(child: Text(categoryLabel(category))),
-              Text(
-                hasLimit
-                    ? tr.budgetSpentLimit(formatEuro(spent), formatEuro(limit!))
-                    : '${formatEuro(spent)} · ${(value * 100).round()} %',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: over ? FamioColors.of(context).text(color) : null,
-                ),
-              ),
+              if (!large) amount,
             ],
           ),
+          // With large text the amount has its own line (#485).
+          if (large)
+            Align(alignment: AlignmentDirectional.centerEnd, child: amount),
           ...[
             const SizedBox(height: 4),
             ClipRRect(

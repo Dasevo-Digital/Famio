@@ -7425,5 +7425,17 @@
   "adminRelation": "Beziehung (optional)",
   "adminRelationHelp": "So nennt euch die Familie, z. B. Oma. Famio zeigt es vor dem Namen. Die Rechte ändern sich dadurch nicht.",
   "adminRelationSuggestions": "Mama, Papa, Oma, Opa, Tante, Onkel, Patentante, Patenonkel, Babysitter, Tagesmutter",
-  "locationAccessNotSaved": "Famio konnte den Zugang für die Standortfreigabe auf diesem Handy nicht speichern (zum Beispiel, weil der Speicher voll ist). Das Teilen ist nicht eingeschaltet. Bitte später noch einmal versuchen."
+  "locationAccessNotSaved": "Famio konnte den Zugang für die Standortfreigabe auf diesem Handy nicht speichern (zum Beispiel, weil der Speicher voll ist). Das Teilen ist nicht eingeschaltet. Bitte später noch einmal versuchen.",
+  "commonColorOf": "Farbe {number} von {count}",
+  "@commonColorOf": {"placeholders": {"number": {"type": "int"}, "count": {"type": "int"}}},
+  "notificationsAskTitle": "Mitteilungen erlauben?",
+  "notificationsAskReminder": "Damit Famio dich zur gewählten Zeit erinnert, braucht es auf diesem Gerät die Erlaubnis für Mitteilungen. Danach fragt das Gerät.",
+  "notificationsAskSos": "Damit dich ein Notruf aus der Familie auf diesem Gerät erreicht, braucht Famio die Erlaubnis für Mitteilungen. Danach fragt das Gerät.",
+  "notificationsAskGeneral": "Famio zeigt Erinnerungen, Nachrichten und Notrufe als Mitteilung. Dafür braucht es auf diesem Gerät die Erlaubnis. Danach fragt das Gerät.",
+  "notificationsOffTitle": "Mitteilungen sind aus",
+  "notificationsOffHint": "Auf diesem Gerät erscheinen keine Erinnerungen und Notrufe, bis du Mitteilungen erlaubst.",
+  "notificationsHintTitle": "Erinnerungen als Mitteilung",
+  "notificationsHintText": "Famio hat Erinnerungen für dich geplant. Damit sie auf diesem Gerät erscheinen, erlaube Mitteilungen.",
+  "notificationsAllow": "Erlauben",
+  "notificationsOpenSettings": "Bitte erlaube Mitteilungen für Famio in den Einstellungen des Geräts."
 }

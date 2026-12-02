@@ -42,11 +42,15 @@ class ReminderService {
   ReminderService._(this._plugin, this._prefs);
 
   /// Returns null where notifications are unavailable (web, tests, errors).
+  ///
+  /// Starting asks nobody whether Famio may notify (#503): that question
+  /// comes where a notification is needed (see askForNotifications).
+  /// Planned without the permission, reminders just do not show.
   static Future<ReminderService?> create(SharedPreferences prefs) async {
     if (kIsWeb) return null;
-    // The iPhone test variant goes without: starting the plugin always asks
-    // iOS whether Famio may notify, and a simulator cannot answer, which
-    // keeps the app inactive for good.
+    // The iPhone test variant goes without: its tests need no reminders,
+    // and a question of iOS (which a simulator cannot answer) would keep
+    // the app inactive for good.
     if (AppEnv.isE2e && defaultTargetPlatform == TargetPlatform.iOS) {
       return null;
     }
@@ -56,8 +60,17 @@ class ReminderService {
         onDidReceiveNotificationResponse: _tapped,
         settings: InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-          iOS: DarwinInitializationSettings(),
-          macOS: DarwinInitializationSettings(),
+          // The plugin would ask right away by default.
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
+          macOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
           linux: LinuxInitializationSettings(defaultActionName: tr.commonOpen),
           windows: WindowsInitializationSettings(
             appName: AppEnv.appName,
@@ -68,12 +81,16 @@ class ReminderService {
           ),
         ),
       );
-      if (ok == false) return null;
+      // Apple's platforms answer whether the person allowed notifications,
+      // which nobody was asked yet.
+      final apple =
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS;
+      if (ok == false && !apple) return null;
       final android = plugin
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
           >();
-      await android?.requestNotificationsPermission();
       final exact = await android?.canScheduleExactNotifications() ?? false;
       return ReminderService._(plugin, prefs).._exactAlarms = exact;
     } catch (e) {
@@ -185,6 +202,9 @@ class ReminderService {
       return _runKey;
     }
   }
+
+  /// How many notifications were planned, each time they are (#503).
+  ValueChanged<int>? onPlanned;
 
   /// Plans again, e.g. after a setting changed.
   void refresh() => _reschedule();
@@ -442,6 +462,7 @@ class ReminderService {
             ),
     ]..sort((a, b) => a.at.compareTo(b.at));
     if (due.length > _maxScheduled) due.removeRange(_maxScheduled, due.length);
+    onPlanned?.call(due.length);
     if (_canSchedule) {
       await _schedule(due);
     } else {

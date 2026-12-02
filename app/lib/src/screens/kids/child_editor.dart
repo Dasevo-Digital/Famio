@@ -200,22 +200,14 @@ class _ChildEditorState extends State<_ChildEditor> {
           ),
           ListHeading(tr.kidsColor),
           Wrap(
-            spacing: 10,
             children: [
-              for (final c in famioPalette)
-                GestureDetector(
+              for (final (i, c) in famioPalette.indexed)
+                ColorChoice(
+                  color: Color(c),
+                  selected: c == _color,
                   onTap: () => setState(() => _color = c),
-                  child: CircleAvatar(
-                    radius: 18,
-                    backgroundColor: Color(c),
-                    child: c == _color
-                        ? const Icon(
-                            AppIcons.check,
-                            color: Colors.white,
-                            size: 18,
-                          )
-                        : null,
-                  ),
+                  index: i,
+                  count: famioPalette.length,
                 ),
             ],
           ),

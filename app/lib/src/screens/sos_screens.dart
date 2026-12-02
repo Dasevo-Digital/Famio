@@ -20,6 +20,7 @@ import '../l10n.dart';
 import '../widgets/open_in_maps.dart';
 import '../environment.dart';
 import '../security/app_lock.dart';
+import '../widgets/notification_ask.dart';
 
 /// The red of every emergency screen.
 const sosRed = Color(0xFFD32F2F);
@@ -271,29 +272,43 @@ class SosCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(tr.sosEmergency, style: theme.textTheme.titleLarge),
+        const SizedBox(height: 6),
+        Text(tr.sosHoldRedButton3),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(AppIcons.mapPin, size: 18),
+          label: Text(tr.sosCheckAllOkay),
+          onPressed: () => showCheckIn(context),
+        ),
+      ],
+    );
     return SoftCard(
       color: sosRed.withValues(alpha: 0.08),
-      child: Row(
-        children: [
-          const SosHoldButton(large: true),
-          const SizedBox(width: 20),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(tr.sosEmergency, style: theme.textTheme.titleLarge),
-                const SizedBox(height: 6),
-                Text(tr.sosHoldRedButton3),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  icon: const Icon(AppIcons.mapPin, size: 18),
-                  label: Text(tr.sosCheckAllOkay),
-                  onPressed: () => showCheckIn(context),
-                ),
-              ],
-            ),
-          ),
-        ],
+      // The text goes under the button when it would have too little room
+      // beside it: iPad split view, large text (#485).
+      child: LayoutBuilder(
+        builder: (context, constraints) =>
+            constraints.maxWidth - 188 <
+                110 * MediaQuery.textScalerOf(context).scale(1)
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Center(child: SosHoldButton(large: true)),
+                  const SizedBox(height: 16),
+                  text,
+                ],
+              )
+            : Row(
+                children: [
+                  const SosHoldButton(large: true),
+                  const SizedBox(width: 20),
+                  Expanded(child: text),
+                ],
+              ),
       ),
     );
   }
@@ -818,6 +833,8 @@ class SosSettingsScreen extends StatelessWidget {
                 ),
               if (mayEdit) ...[
                 ListHeading(tr.sosWhoGetsAlarms, color: accent),
+                // This device, while it may not show them (#503).
+                const NotificationAccessTile(),
                 _Reachability(members: others),
               ],
               ListHeading(tr.sosPhoneNumbers, color: accent),
@@ -848,47 +865,45 @@ class SosSettingsScreen extends StatelessWidget {
                 ),
               ListHeading(tr.sosWhomDoesButtonCall, color: accent),
               for (final m in others)
-                ListTile(
-                  title: Text(m.name),
-                  trailing: DropdownButton<String>(
-                    value: s.call[m.id] ?? '',
-                    onChanged: !mayEdit
-                        ? null
-                        : (v) => save(
-                            s.copyWith(
-                              call: {
-                                ...Map.of(s.call)..remove(m.id),
-                                if (v != null && v.isNotEmpty) m.id: v,
-                              },
-                            ),
-                          ),
-                    items: [
-                      DropdownMenuItem(
-                        value: '',
-                        // Whom the default calls, whatever is chosen now
-                        // (SIC-026).
-                        child: Text(
-                          tr.sosParentName(
-                            engine
-                                    .member(s.defaultCallMember(m.id, adults))
-                                    ?.name ??
-                                tr.sosNobodyNumber,
+                DropdownListTile<String>(
+                  title: m.name,
+                  value: s.call[m.id] ?? '',
+                  onChanged: !mayEdit
+                      ? null
+                      : (v) => save(
+                          s.copyWith(
+                            call: {
+                              ...Map.of(s.call)..remove(m.id),
+                              if (v != null && v.isNotEmpty) m.id: v,
+                            },
                           ),
                         ),
+                  items: [
+                    DropdownMenuItem(
+                      value: '',
+                      // Whom the default calls, whatever is chosen now
+                      // (SIC-026).
+                      child: Text(
+                        tr.sosParentName(
+                          engine
+                                  .member(s.defaultCallMember(m.id, adults))
+                                  ?.name ??
+                              tr.sosNobodyNumber,
+                        ),
                       ),
-                      for (final a in adults)
-                        if (a.id != m.id && s.phones.containsKey(a.id))
-                          DropdownMenuItem(value: a.id, child: Text(a.name)),
-                      DropdownMenuItem(
-                        value: SosSettings.emergency,
-                        child: Text(tr.sosEmergency112),
-                      ),
-                      DropdownMenuItem(
-                        value: SosSettings.none,
-                        child: Text(tr.sosDoNotCall),
-                      ),
-                    ],
-                  ),
+                    ),
+                    for (final a in adults)
+                      if (a.id != m.id && s.phones.containsKey(a.id))
+                        DropdownMenuItem(value: a.id, child: Text(a.name)),
+                    DropdownMenuItem(
+                      value: SosSettings.emergency,
+                      child: Text(tr.sosEmergency112),
+                    ),
+                    DropdownMenuItem(
+                      value: SosSettings.none,
+                      child: Text(tr.sosDoNotCall),
+                    ),
+                  ],
                 ),
             ],
           ),

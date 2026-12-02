@@ -46,6 +46,7 @@ class AssignmentSettingsEditor extends StatelessWidget {
         ),
         if (value.remindMinutes != null)
           DropdownButtonFormField<int>(
+            isExpanded: true,
             initialValue: value.remindMinutes,
             decoration: InputDecoration(labelText: tr.assignmentReminderLead),
             items: [

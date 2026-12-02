@@ -243,30 +243,29 @@ class _RoutineEditorState extends State<_RoutineEditor> {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                if (widget.routine != null)
-                  TextButton.icon(
-                    icon: const Icon(AppIcons.trash, size: 18),
-                    label: Text(tr.commonDelete),
-                    style: TextButton.styleFrom(foregroundColor: c.danger),
-                    onPressed: () {
-                      deleteWithUndo(
-                        context,
-                        what: widget.routine!.title,
-                        collections: const {Collections.routines},
-                        delete: () => engine.deleteRoutine(widget.routine!.id),
-                      );
-                      Navigator.pop(context);
-                    },
-                  ),
-                const Spacer(),
-                ColorButton(
-                  label: tr.commonSave,
-                  color: c.strong(FamioSection.chores),
-                  onPressed: _save,
-                ),
-              ],
+            EditorActions(
+              delete: widget.routine != null
+                  ? TextButton.icon(
+                      icon: const Icon(AppIcons.trash, size: 18),
+                      label: Text(tr.commonDelete),
+                      style: TextButton.styleFrom(foregroundColor: c.danger),
+                      onPressed: () {
+                        deleteWithUndo(
+                          context,
+                          what: widget.routine!.title,
+                          collections: const {Collections.routines},
+                          delete: () =>
+                              engine.deleteRoutine(widget.routine!.id),
+                        );
+                        Navigator.pop(context);
+                      },
+                    )
+                  : null,
+              save: ColorButton(
+                label: tr.commonSave,
+                color: c.strong(FamioSection.chores),
+                onPressed: _save,
+              ),
             ),
           ],
         ),

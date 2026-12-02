@@ -46,6 +46,7 @@ import 'trash_screen.dart';
 import '../widgets/famio_tour.dart';
 import '../security/app_lock.dart';
 import 'health_sources_screen.dart';
+import '../widgets/notification_ask.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -240,11 +241,18 @@ class SettingsScreen extends StatelessWidget {
             leading: const Icon(AppIcons.siren),
             title: Text(context.l10n.settingsSos),
             subtitle: Text(context.l10n.settingsSosSubtitle),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const SosSettingsScreen(),
-              ),
-            ),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const SosSettingsScreen(),
+                ),
+              );
+              // Adults get the alarms: where they set them up, Famio asks
+              // for notifications (#503).
+              if (me.isAdult) {
+                askForNotifications(context, why: NotificationReason.sos);
+              }
+            },
           ),
           // Health data: only adults have it (see Collections.adultReadable).
           if (me.isAdult)
@@ -267,6 +275,8 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           ListHeading(context.l10n.settingsThisDevice, color: accent),
+          // Only while notifications are off on this device (#503).
+          if (!kIsWeb) const NotificationAccessTile(),
           const _AppLockTile(),
           ListTile(
             leading: const Icon(AppIcons.tv),
@@ -281,21 +291,19 @@ class SettingsScreen extends StatelessWidget {
               value: state.kioskAutostart,
               onChanged: state.setKioskAutostart,
             ),
-          ListTile(
+          DropdownListTile<ThemeMode>(
             leading: const Icon(AppIcons.moon),
-            title: Text(context.l10n.settingsAppearance),
-            trailing: DropdownButton<ThemeMode>(
-              value: state.themeMode.value,
-              items: [
-                for (final (mode, label) in [
-                  (ThemeMode.system, context.l10n.settingsAppearanceSystem),
-                  (ThemeMode.light, context.l10n.settingsAppearanceLight),
-                  (ThemeMode.dark, context.l10n.settingsAppearanceDark),
-                ])
-                  DropdownMenuItem(value: mode, child: Text(label)),
-              ],
-              onChanged: state.setThemeMode,
-            ),
+            title: context.l10n.settingsAppearance,
+            value: state.themeMode.value,
+            items: [
+              for (final (mode, label) in [
+                (ThemeMode.system, context.l10n.settingsAppearanceSystem),
+                (ThemeMode.light, context.l10n.settingsAppearanceLight),
+                (ThemeMode.dark, context.l10n.settingsAppearanceDark),
+              ])
+                DropdownMenuItem(value: mode, child: Text(label)),
+            ],
+            onChanged: state.setThemeMode,
           ),
           SwitchListTile(
             secondary: const Icon(AppIcons.contrast),
@@ -304,22 +312,20 @@ class SettingsScreen extends StatelessWidget {
             value: state.highContrast.value,
             onChanged: state.setHighContrast,
           ),
-          ListTile(
+          DropdownListTile<String>(
             leading: const Icon(AppIcons.languages),
-            title: Text(context.l10n.settingsLanguage),
-            trailing: DropdownButton<String>(
-              value: state.language.value,
-              items: [
-                DropdownMenuItem(
-                  value: 'system',
-                  child: Text(context.l10n.languageSystem),
-                ),
-                for (final MapEntry(key: code, value: name)
-                    in appLanguages.entries)
-                  DropdownMenuItem(value: code, child: Text(name)),
-              ],
-              onChanged: (v) => state.setLanguage(v ?? 'system'),
-            ),
+            title: context.l10n.settingsLanguage,
+            value: state.language.value,
+            items: [
+              DropdownMenuItem(
+                value: 'system',
+                child: Text(context.l10n.languageSystem),
+              ),
+              for (final MapEntry(key: code, value: name)
+                  in appLanguages.entries)
+                DropdownMenuItem(value: code, child: Text(name)),
+            ],
+            onChanged: (v) => state.setLanguage(v ?? 'system'),
           ),
           if (kIsWeb)
             SwitchListTile(

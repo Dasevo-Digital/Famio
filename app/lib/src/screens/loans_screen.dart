@@ -10,6 +10,7 @@ import '../design/palette.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/dispose_with.dart';
 import '../widgets/member_avatar.dart';
+import '../widgets/notification_ask.dart';
 import '../widgets/undo_delete.dart';
 import '../l10n.dart';
 
@@ -195,6 +196,7 @@ Future<void> showLoanEditor(
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String?>(
+                isExpanded: true,
                 initialValue: people.any((m) => m.id == memberId)
                     ? memberId
                     : null,
@@ -280,5 +282,7 @@ Future<void> showLoanEditor(
         note: note.text.trim(),
       ),
     );
+    // On the day it should be back, Famio reminds (#503).
+    if (due != null && context.mounted) askForNotifications(context);
   }
 }

@@ -216,30 +216,28 @@ class _ChoreEditorState extends State<_ChoreEditor> {
                 onChanged: (v) => setState(() => _paused = v),
               ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                if (chore != null)
-                  TextButton.icon(
-                    icon: const Icon(AppIcons.trash, size: 18),
-                    label: Text(tr.commonDelete),
-                    style: TextButton.styleFrom(foregroundColor: c.danger),
-                    onPressed: () {
-                      deleteWithUndo(
-                        context,
-                        what: chore.title,
-                        collections: const {Collections.chores},
-                        delete: () => engine.deleteChore(chore.id),
-                      );
-                      Navigator.pop(context);
-                    },
-                  ),
-                const Spacer(),
-                ColorButton(
-                  label: tr.commonSave,
-                  color: c.strong(FamioSection.chores),
-                  onPressed: _save,
-                ),
-              ],
+            EditorActions(
+              delete: chore != null
+                  ? TextButton.icon(
+                      icon: const Icon(AppIcons.trash, size: 18),
+                      label: Text(tr.commonDelete),
+                      style: TextButton.styleFrom(foregroundColor: c.danger),
+                      onPressed: () {
+                        deleteWithUndo(
+                          context,
+                          what: chore.title,
+                          collections: const {Collections.chores},
+                          delete: () => engine.deleteChore(chore.id),
+                        );
+                        Navigator.pop(context);
+                      },
+                    )
+                  : null,
+              save: ColorButton(
+                label: tr.commonSave,
+                color: c.strong(FamioSection.chores),
+                onPressed: _save,
+              ),
             ),
           ],
         ),

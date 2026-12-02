@@ -145,6 +145,7 @@ class _AbsencesScreen extends StatelessWidget {
                   Text(_range(range.start, range.end)),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: memberId,
                     decoration: InputDecoration(labelText: tr.absencePerson),
                     items: [
@@ -158,6 +159,7 @@ class _AbsencesScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: substituteId ?? '',
                     decoration: InputDecoration(
                       labelText: tr.absenceSubstitute,

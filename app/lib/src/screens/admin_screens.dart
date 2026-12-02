@@ -447,10 +447,13 @@ class _Badge extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: accent),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: FamioColors.of(context).text(accent),
+          // Wraps inside the badge with large text (#485).
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: FamioColors.of(context).text(accent),
+              ),
             ),
           ),
         ],

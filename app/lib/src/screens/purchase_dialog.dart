@@ -206,6 +206,7 @@ class _PurchaseDialogState extends State<_PurchaseDialog> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: _category,
             decoration: InputDecoration(labelText: tr.purchaseCategory),
             items: [

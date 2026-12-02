@@ -30,8 +30,9 @@ void main() {
       );
       expect(service, isNotNull);
       expect(calls.first.method, 'initialize');
-      expect(calls.first.arguments['requestAlertPermission'], isTrue);
-      expect(calls.first.arguments['requestSoundPermission'], isTrue);
+      // Asked where a notification is needed, not at the start (#503).
+      expect(calls.first.arguments['requestAlertPermission'], isFalse);
+      expect(calls.first.arguments['requestSoundPermission'], isFalse);
       await service!.scheduleTimer(
         1,
         DateTime.now().add(const Duration(minutes: 1)),

@@ -424,34 +424,32 @@ class _EntryEditorState extends State<_EntryEditor> {
             if (!_mayChange)
               Text(tr.kidsOnlyAuthorOrAdult, style: theme.textTheme.bodySmall)
             else
-              Row(
-                children: [
-                  if (widget.existing != null)
-                    TextButton.icon(
-                      icon: const Icon(AppIcons.trash, size: 18),
-                      label: Text(
-                        widget.existing!.planned
-                            ? tr.eventDelete
-                            : _deletes
-                            ? tr.commonDelete
-                            : tr.commonReset,
-                      ),
-                      style: TextButton.styleFrom(
-                        foregroundColor: theme.colorScheme.error,
-                      ),
-                      onPressed: _delete,
-                    ),
-                  const Spacer(),
-                  ColorButton(
-                    label: _planned
-                        ? tr.kidsSaveAppointment
-                        : widget.existing == null && !_deletes
-                        ? tr.kidsDone
-                        : tr.commonSave,
-                    color: color,
-                    onPressed: _uploading ? null : _save,
-                  ),
-                ],
+              EditorActions(
+                delete: widget.existing != null
+                    ? TextButton.icon(
+                        icon: const Icon(AppIcons.trash, size: 18),
+                        label: Text(
+                          widget.existing!.planned
+                              ? tr.eventDelete
+                              : _deletes
+                              ? tr.commonDelete
+                              : tr.commonReset,
+                        ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: theme.colorScheme.error,
+                        ),
+                        onPressed: _delete,
+                      )
+                    : null,
+                save: ColorButton(
+                  label: _planned
+                      ? tr.kidsSaveAppointment
+                      : widget.existing == null && !_deletes
+                      ? tr.kidsDone
+                      : tr.commonSave,
+                  color: color,
+                  onPressed: _uploading ? null : _save,
+                ),
               ),
           ],
         ),

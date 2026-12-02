@@ -2981,5 +2981,16 @@
   "adminRelation": "Relación (opcional)",
   "adminRelationHelp": "Cómo llama la familia a esta persona, p. ej. Abuela. Famio lo muestra delante del nombre. No cambia ningún permiso.",
   "adminRelationSuggestions": "Mamá, Papá, Abuela, Abuelo, Tía, Tío, Madrina, Padrino, Niñera, Cuidadora",
-  "locationAccessNotSaved": "Famio no pudo guardar el acceso para compartir la ubicación en este móvil (por ejemplo, porque el almacenamiento está lleno). Compartir no está activado. Inténtalo de nuevo más tarde."
+  "locationAccessNotSaved": "Famio no pudo guardar el acceso para compartir la ubicación en este móvil (por ejemplo, porque el almacenamiento está lleno). Compartir no está activado. Inténtalo de nuevo más tarde.",
+  "commonColorOf": "Color {number} de {count}",
+  "notificationsAskTitle": "¿Permitir notificaciones?",
+  "notificationsAskReminder": "Para recordártelo a la hora elegida, Famio necesita permiso para enviar notificaciones en este dispositivo. A continuación te lo pregunta el dispositivo.",
+  "notificationsAskSos": "Para que una llamada de emergencia de tu familia te llegue en este dispositivo, Famio necesita permiso para enviar notificaciones. A continuación te lo pregunta el dispositivo.",
+  "notificationsAskGeneral": "Famio muestra recordatorios, mensajes y llamadas de emergencia como notificaciones. Para ello necesita permiso en este dispositivo. A continuación te lo pregunta el dispositivo.",
+  "notificationsOffTitle": "Las notificaciones están desactivadas",
+  "notificationsOffHint": "En este dispositivo no aparecen recordatorios ni llamadas de emergencia hasta que permitas las notificaciones.",
+  "notificationsHintTitle": "Recordatorios como notificaciones",
+  "notificationsHintText": "Famio tiene recordatorios programados para ti. Permite las notificaciones para que aparezcan en este dispositivo.",
+  "notificationsAllow": "Permitir",
+  "notificationsOpenSettings": "Permite las notificaciones de Famio en los ajustes del dispositivo."
 }

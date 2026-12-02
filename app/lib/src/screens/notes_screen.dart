@@ -251,26 +251,17 @@ class _NoteEditorState extends State<_NoteEditor> {
               decoration: InputDecoration(labelText: tr.commonText),
             ),
             const SizedBox(height: 12),
-            Row(
+            Wrap(
               children: [
-                for (final color in noteColors)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => setState(() => _color = color),
-                      child: CircleAvatar(
-                        radius: 16,
-                        backgroundColor: Color(color),
-                        child: _color == color
-                            ? const Icon(
-                                AppIcons.check,
-                                size: 16,
-                                color: Colors.black87,
-                              )
-                            : null,
-                      ),
-                    ),
+                for (final (i, color) in noteColors.indexed)
+                  ColorChoice(
+                    color: Color(color),
+                    selected: _color == color,
+                    onTap: () => setState(() => _color = color),
+                    index: i,
+                    count: noteColors.length,
+                    diameter: 32,
+                    checkColor: Colors.black87,
                   ),
               ],
             ),
@@ -326,25 +317,23 @@ class _NoteEditorState extends State<_NoteEditor> {
                 ),
             ],
             const SizedBox(height: 16),
-            Row(
-              children: [
-                if (note != null)
-                  TextButton.icon(
-                    icon: const Icon(AppIcons.trash),
-                    label: Text(tr.commonDelete),
-                    onPressed: () {
-                      Navigator.pop(context);
-                      deleteWithUndo(
-                        context,
-                        what: note.title,
-                        collections: const {Collections.notes},
-                        delete: () => engine.deleteNote(note.id),
-                      );
-                    },
-                  ),
-                const Spacer(),
-                FilledButton(onPressed: _save, child: Text(tr.commonSave)),
-              ],
+            EditorActions(
+              delete: note != null
+                  ? TextButton.icon(
+                      icon: const Icon(AppIcons.trash),
+                      label: Text(tr.commonDelete),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        deleteWithUndo(
+                          context,
+                          what: note.title,
+                          collections: const {Collections.notes},
+                          delete: () => engine.deleteNote(note.id),
+                        );
+                      },
+                    )
+                  : null,
+              save: FilledButton(onPressed: _save, child: Text(tr.commonSave)),
             ),
           ],
         ),

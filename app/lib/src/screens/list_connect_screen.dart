@@ -543,6 +543,7 @@ class _LinksPageState extends State<_LinksPage> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: DropdownButtonFormField<String?>(
+                    isExpanded: true,
                     initialValue: remote.any((r) => r.id == _choice[id])
                         ? _choice[id]
                         : null,

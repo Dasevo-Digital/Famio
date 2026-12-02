@@ -178,8 +178,11 @@ class SectionPage extends StatelessWidget {
                             ),
                         ],
                       ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                      // Wraps onto a second line where even a row of their
+                      // own is too narrow (iPad split view, #485).
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        runSpacing: 8,
                         children: [
                           for (final a in actions)
                             Padding(
@@ -622,25 +625,174 @@ class ListHeading extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: FamioColors.of(
-                context,
-              ).text(color ?? FamioColors.of(context).inkSoft),
-              letterSpacing: 0.3,
+  Widget build(BuildContext context) {
+    final heading = Text(
+      text,
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+        color: FamioColors.of(
+          context,
+        ).text(color ?? FamioColors.of(context).inkSoft),
+        letterSpacing: 0.3,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+      // With large text the action goes under the heading when it does not
+      // fit beside it (#485).
+      child: trailing != null && largeText(context)
+          ? Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: 4,
+              children: [heading, trailing!],
+            )
+          : Row(
+              children: [
+                Expanded(child: heading),
+                ?trailing,
+              ],
+            ),
+    );
+  }
+}
+
+/// Whether text is set so large (over 130 %) that rows of label and
+/// controls need another layout (#485).
+bool largeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
+/// A label with a choice from a list (#485): side by side, the choice under
+/// the label when large text or a narrow screen leaves the label no room.
+class DropdownListTile<T> extends StatelessWidget {
+  const DropdownListTile({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+    this.leading,
+    this.subtitle,
+    this.contentPadding,
+    this.underline,
+  });
+
+  final Widget? leading;
+  final String title;
+  final String? subtitle;
+  final T? value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?>? onChanged;
+  final EdgeInsetsGeometry? contentPadding;
+  final Widget? underline;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final stacked = largeText(context) || constraints.maxWidth < 300;
+      final dropdown = DropdownButton<T>(
+        value: value,
+        items: items,
+        onChanged: onChanged,
+        isExpanded: stacked,
+        // Stacked, a long choice may take two lines instead of being cut.
+        itemHeight: stacked ? null : kMinInteractiveDimension,
+        underline: underline,
+      );
+      return ListTile(
+        contentPadding: contentPadding,
+        leading: leading,
+        title: Text(title),
+        subtitle: stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [if (subtitle case final s?) Text(s), dropdown],
+              )
+            : subtitle == null
+            ? null
+            : Text(subtitle!),
+        trailing: stacked ? null : dropdown,
+      );
+    },
+  );
+}
+
+/// Delete (when there is something to delete) and save at the end of an
+/// editor: side by side, stacked when large text leaves no room (#485).
+class EditorActions extends StatelessWidget {
+  const EditorActions({super.key, this.delete, required this.save});
+
+  final Widget? delete;
+  final Widget save;
+
+  @override
+  Widget build(BuildContext context) => OverflowBar(
+    alignment: MainAxisAlignment.spaceBetween,
+    overflowAlignment: OverflowBarAlignment.end,
+    spacing: 8,
+    overflowSpacing: 8,
+    children: [delete ?? const SizedBox.shrink(), save],
+  );
+}
+
+/// One color of a palette to pick: 48 × 48 to tap whatever the size of the
+/// dot, and read out with its place in the palette (#381).
+class ColorChoice extends StatelessWidget {
+  const ColorChoice({
+    super.key,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+    required this.index,
+    required this.count,
+    this.diameter = 36,
+    this.checkColor = Colors.white,
+  });
+
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  /// Place in the palette (from 0) and its length.
+  final int index;
+  final int count;
+  final double diameter;
+  final Color checkColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = FamioColors.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: tr.commonColorOf(index + 1, count),
+      excludeSemantics: true,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 24,
+        child: SizedBox.square(
+          dimension: 48,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: diameter,
+              height: diameter,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected ? c.ink : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+              child: selected
+                  ? Icon(AppIcons.check, color: checkColor, size: 18)
+                  : null,
             ),
           ),
         ),
-        ?trailing,
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// Primary action button in a section color.

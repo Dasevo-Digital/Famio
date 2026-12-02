@@ -420,23 +420,15 @@ class _SubscriptionsSection extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Wrap(
-                    spacing: 8,
                     children: [
-                      for (final c in famioPalette)
-                        InkWell(
-                          customBorder: const CircleBorder(),
+                      for (final (i, c) in famioPalette.indexed)
+                        ColorChoice(
+                          color: Color(c),
+                          selected: c == color,
                           onTap: () => setState(() => color = c),
-                          child: CircleAvatar(
-                            radius: 14,
-                            backgroundColor: Color(c),
-                            child: c == color
-                                ? const Icon(
-                                    AppIcons.check,
-                                    size: 16,
-                                    color: Colors.white,
-                                  )
-                                : null,
-                          ),
+                          index: i,
+                          count: famioPalette.length,
+                          diameter: 28,
                         ),
                     ],
                   ),

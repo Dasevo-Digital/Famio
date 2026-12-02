@@ -15,6 +15,7 @@ import '../widgets/member_avatar.dart';
 import '../widgets/sync_status_icon.dart';
 import '../widgets/undo_delete.dart';
 import '../l10n.dart';
+import '../widgets/notification_ask.dart';
 
 const _collections = {
   Collections.medications,
@@ -147,72 +148,82 @@ class _DoseTile extends StatelessWidget {
                 ? ' · ${engine.member(intake.byId)?.name ?? ''}'
                 : '',
           );
+    final time = Text(
+      timeLabel(at),
+      style: theme.textTheme.titleMedium?.copyWith(
+        color: overdue ? c.danger : null,
+      ),
+    );
+    final what = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          [
+            medication.name,
+            if (medication.personName.isNotEmpty) medication.personName,
+          ].join(' · '),
+          style: theme.textTheme.titleSmall?.copyWith(
+            decoration: intake != null ? TextDecoration.lineThrough : null,
+          ),
+        ),
+        Text(
+          [
+            if (medication.dose.isNotEmpty) medication.dose,
+            ?status,
+          ].join(' · '),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: overdue ? c.danger : null,
+          ),
+        ),
+      ],
+    );
+    final actions = [
+      if (intake == null) ...[
+        TextButton(
+          onPressed: () =>
+              engine.recordIntake(medication, scheduled: at, skipped: true),
+          child: Text(tr.medsSkip),
+        ),
+        IconButton.filled(
+          tooltip: tr.medsTaken,
+          style: IconButton.styleFrom(
+            backgroundColor: c.strong(FamioSection.health),
+          ),
+          icon: const Icon(AppIcons.check, color: Colors.white),
+          onPressed: () => engine.recordIntake(medication, scheduled: at),
+        ),
+      ] else if (engine.mayChangeHealthRecord(
+        Collections.medicationIntakes,
+        intake.id,
+      ))
+        // Children take back only what they ticked off (#539).
+        IconButton(
+          tooltip: tr.commonUndo,
+          icon: const Icon(AppIcons.rotateCcw),
+          onPressed: () => engine.deleteIntake(intake.id),
+        ),
+    ];
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 52,
-            child: Text(
-              timeLabel(at),
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: overdue ? c.danger : null,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      // With large text the buttons go under the medicine, which would
+      // have no room beside them (#485).
+      child: largeText(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  [
-                    medication.name,
-                    if (medication.personName.isNotEmpty) medication.personName,
-                  ].join(' · '),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    decoration: intake != null
-                        ? TextDecoration.lineThrough
-                        : null,
-                  ),
-                ),
-                Text(
-                  [
-                    if (medication.dose.isNotEmpty) medication.dose,
-                    ?status,
-                  ].join(' · '),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: overdue ? c.danger : null,
-                  ),
-                ),
+                time,
+                what,
+                if (actions.isNotEmpty)
+                  Wrap(alignment: WrapAlignment.end, children: actions),
+              ],
+            )
+          : Row(
+              children: [
+                SizedBox(width: 52, child: time),
+                Expanded(child: what),
+                ...actions,
               ],
             ),
-          ),
-          if (intake == null) ...[
-            TextButton(
-              onPressed: () =>
-                  engine.recordIntake(medication, scheduled: at, skipped: true),
-              child: Text(tr.medsSkip),
-            ),
-            IconButton.filled(
-              tooltip: tr.medsTaken,
-              style: IconButton.styleFrom(
-                backgroundColor: c.strong(FamioSection.health),
-              ),
-              icon: const Icon(AppIcons.check, color: Colors.white),
-              onPressed: () => engine.recordIntake(medication, scheduled: at),
-            ),
-          ] else if (engine.mayChangeHealthRecord(
-            Collections.medicationIntakes,
-            intake.id,
-          ))
-            // Children take back only what they ticked off (#539).
-            IconButton(
-              tooltip: tr.commonUndo,
-              icon: const Icon(AppIcons.rotateCcw),
-              onPressed: () => engine.deleteIntake(intake.id),
-            ),
-        ],
-      ),
     );
   }
 }
@@ -530,6 +541,10 @@ class _MedicationEditorState extends State<_MedicationEditor> {
       ),
       opened: _old,
     );
+    // Planned doses remind whoever cares for them (#503).
+    if (!_asNeeded && _careIds.contains(engine.memberId)) {
+      askForNotifications(context);
+    }
     Navigator.pop(context);
   }
 
@@ -766,21 +781,18 @@ class _MedicationEditorState extends State<_MedicationEditor> {
               ],
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: Text(tr.medsWarnWhenSupplyLasts)),
-                DropdownButton<int>(
-                  value: _refillDays,
-                  items: [
-                    for (final d in [3, 5, 7, 10, 14, 21])
-                      DropdownMenuItem(
-                        value: d,
-                        child: Text(tr.commonDaysCount(d)),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() => _refillDays = v ?? 7),
-                ),
+            DropdownListTile<int>(
+              contentPadding: EdgeInsets.zero,
+              title: tr.medsWarnWhenSupplyLasts,
+              value: _refillDays,
+              items: [
+                for (final d in [3, 5, 7, 10, 14, 21])
+                  DropdownMenuItem(
+                    value: d,
+                    child: Text(tr.commonDaysCount(d)),
+                  ),
               ],
+              onChanged: (v) => setState(() => _refillDays = v ?? 7),
             ),
             ListHeading(tr.medsWhoSeesGetsReminded),
             Wrap(

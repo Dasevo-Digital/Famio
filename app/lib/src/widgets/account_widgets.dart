@@ -161,32 +161,14 @@ class AvatarColorPicker extends StatelessWidget {
         Text(tr.kidsColor, style: TextStyle(color: c.inkSoft)),
         const SizedBox(height: 8),
         Wrap(
-          spacing: 10,
-          runSpacing: 10,
           children: [
-            for (final color in famioPalette)
-              GestureDetector(
+            for (final (i, color) in famioPalette.indexed)
+              ColorChoice(
+                color: Color(color),
+                selected: color == selected,
                 onTap: () => onChanged(color),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: Color(color),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: color == selected ? c.ink : Colors.transparent,
-                      width: 3,
-                    ),
-                  ),
-                  child: color == selected
-                      ? const Icon(
-                          AppIcons.check,
-                          color: Colors.white,
-                          size: 18,
-                        )
-                      : null,
-                ),
+                index: i,
+                count: famioPalette.length,
               ),
           ],
         ),

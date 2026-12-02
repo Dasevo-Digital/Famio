@@ -12,6 +12,7 @@ import '../widgets/data_builder.dart';
 import '../widgets/dispose_with.dart';
 import '../widgets/member_avatar.dart';
 import '../l10n.dart';
+import '../widgets/notification_ask.dart';
 
 /// The bins: which calendar has the pickup days, who puts them out (by
 /// turns if wanted) and when Famio reminds on the evening before.
@@ -43,14 +44,19 @@ class WasteScreen extends StatelessWidget {
           List<String>? memberIds,
           bool? rotate,
           int? remindHour,
-        }) => engine.saveWasteSettings(
-          WasteSettings(
-            sourceId: sourceId == _keep ? s.sourceId : sourceId as String?,
-            memberIds: memberIds ?? s.memberIds,
-            rotate: rotate ?? s.rotate,
-            remindHour: remindHour ?? s.remindHour,
-          ),
-        );
+        }) {
+          engine.saveWasteSettings(
+            WasteSettings(
+              sourceId: sourceId == _keep ? s.sourceId : sourceId as String?,
+              memberIds: memberIds ?? s.memberIds,
+              rotate: rotate ?? s.rotate,
+              remindHour: remindHour ?? s.remindHour,
+            ),
+          );
+          // The evening before, whoever puts the bins out is reminded.
+          askForNotifications(context);
+        }
+
         final today = DateUtils.dateOnly(DateTime.now());
         final pickups = engine
             .wastePickups(today, DateUtils.addDaysToDate(today, 60))
@@ -154,26 +160,24 @@ class WasteScreen extends StatelessWidget {
                     ? (v) => save(rotate: v)
                     : null,
               ),
-              ListTile(
+              DropdownListTile<int>(
                 leading: const Icon(AppIcons.bell),
-                title: Text(tr.wasteReminderEveningBefore),
-                trailing: DropdownButton<int>(
-                  value: s.remindHour,
-                  items: [
-                    for (var h = 15; h <= 22; h++)
-                      DropdownMenuItem(
-                        value: h,
-                        child: Text(
-                          DateFormat.jm(
-                            appLanguage,
-                          ).format(DateTime(2000, 1, 1, h)),
-                        ),
+                title: tr.wasteReminderEveningBefore,
+                value: s.remindHour,
+                items: [
+                  for (var h = 15; h <= 22; h++)
+                    DropdownMenuItem(
+                      value: h,
+                      child: Text(
+                        DateFormat.jm(
+                          appLanguage,
+                        ).format(DateTime(2000, 1, 1, h)),
                       ),
-                  ],
-                  onChanged: mayEdit
-                      ? (v) => v == null ? null : save(remindHour: v)
-                      : null,
-                ),
+                    ),
+                ],
+                onChanged: mayEdit
+                    ? (v) => v == null ? null : save(remindHour: v)
+                    : null,
               ),
               if (mayEdit && !engine.wasteConfigured)
                 Padding(
