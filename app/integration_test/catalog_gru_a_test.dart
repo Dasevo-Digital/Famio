@@ -2050,7 +2050,7 @@ void main() {
     expect(find.text(de.settingsMyProfile), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
     expect(tester.takeException(), isNull);
-    expect(state.me, isNull);
+    await signedOutFully(tester, state);
   });
 
   // #337: a change made offline outlives a sign-out from elsewhere: the
@@ -2090,7 +2090,7 @@ void main() {
         field(de.connectServerAddress),
         timeout: const Duration(seconds: 120),
       );
-      expect(state.me, isNull);
+      await signedOutFully(tester, state);
       expect(find.text(de.appSessionHasExpiredPlease), findsOneWidget);
       expect(find.text(de.connectWaitingChanges(1)), findsOneWidget);
       expect(state.waitingChanges?.count, 1);

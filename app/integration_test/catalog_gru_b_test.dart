@@ -4272,7 +4272,7 @@ void main() {
       find.text(de.appSessionHasExpiredPlease),
       timeout: const Duration(seconds: 60),
     );
-    expect(state.me, isNull);
+    await signedOutFully(tester, state);
     await finish(tester, state);
   });
 

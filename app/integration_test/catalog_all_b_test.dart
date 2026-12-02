@@ -1926,31 +1926,16 @@ void main() {
     );
     // ALL-151: the five circles, the chosen one ticked.
     for (final color in [0xFFFFF3B0, 0xFFFFD6E4, 0xFFD3EBFF, 0xFFD9F0E4]) {
-      final circle = find.byWidgetPredicate(
-        (w) => w is CircleAvatar && w.backgroundColor == Color(color),
-      );
+      final circle = colourDot(color);
       await tap(tester, circle);
       expect(
         find.descendant(of: circle, matching: find.byIcon(AppIcons.check)),
         findsOneWidget,
       );
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is CircleAvatar &&
-              w.backgroundColor != Color(color) &&
-              w.child is Icon,
-        ),
-        findsNothing,
-      );
+      expect(otherColourChosen(color), findsNothing);
     }
     const lilac = 0xFFE6DDF7;
-    await tap(
-      tester,
-      find.byWidgetPredicate(
-        (w) => w is CircleAvatar && w.backgroundColor == const Color(lilac),
-      ),
-    );
+    await tap(tester, colourDot(lilac));
     await leaveField(tester);
     await tap(tester, inSheet(find.text(de.commonSave)));
     await sheetClosed(tester);

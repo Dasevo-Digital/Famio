@@ -1098,12 +1098,7 @@ void main() {
       await waitFor(tester, find.text(DateFormat.yMMMMd('de').format(birth)));
       await tap(tester, find.widgetWithText(ChoiceChip, de.pregnancyGirl));
       final color = famioPalette[3];
-      await tap(
-        tester,
-        find.byWidgetPredicate(
-          (w) => w is CircleAvatar && w.backgroundColor == Color(color),
-        ),
-      );
+      await tap(tester, colourDot(color));
       // KIN-005: only the admin is a guardian.
       bool chosen(String name) => tester
           .widget<FilterChip>(find.widgetWithText(FilterChip, name))

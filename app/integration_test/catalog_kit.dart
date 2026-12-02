@@ -265,6 +265,28 @@ Future<void> eventually(
   }
 }
 
+/// Until the app has forgotten the member: after a sign-out from another
+/// device it shows the sign-in page first and then clears the keychain,
+/// the files and the databases, which takes a moment on a busy machine.
+Future<void> signedOutFully(WidgetTester tester, AppState state) =>
+    eventually(tester, 'signed out completely', () async => state.me == null);
+
+/// A colour of a colour picker (notes, profile, children, calendars).
+Finder colourDot(int argb) => find.byWidgetPredicate(
+  (w) =>
+      (w is ColorChoice && w.color == Color(argb)) ||
+      (w is CircleAvatar && w.backgroundColor == Color(argb)),
+);
+
+/// Another colour than [argb] shown as chosen.
+Finder otherColourChosen(int argb) => find.byWidgetPredicate(
+  (w) =>
+      (w is ColorChoice && w.color != Color(argb) && w.selected) ||
+      (w is CircleAvatar &&
+          w.backgroundColor != Color(argb) &&
+          w.child is Icon),
+);
+
 Future<void> tap(WidgetTester tester, Finder finder) async {
   debugPrint('E2E tap ${finder.describeMatch(Plurality.many)}');
   await waitFor(tester, finder);

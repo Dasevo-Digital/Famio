@@ -3039,14 +3039,7 @@ void main() {
     await enter(tester, field(de.calendarIcsAddress), url);
     await leaveField(tester);
     if (colour != null) {
-      await tap(
-        tester,
-        inDialog(
-          find.byWidgetPredicate(
-            (w) => w is CircleAvatar && w.backgroundColor == Color(colour),
-          ),
-        ),
-      );
+      await tap(tester, inDialog(colourDot(colour)));
     }
     if (who != null) await tap(tester, inDialog(find.text(who)));
     if (only != null) {
