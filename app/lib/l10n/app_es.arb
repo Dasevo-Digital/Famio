@@ -3138,5 +3138,21 @@
   "arrivalChooseDay": "Elige al menos un día.",
   "arrivalSummary": "{days} · a más tardar {time} (desde {from}) · {grace} de margen",
   "arrivalSchoolDays": " · solo días de clase",
-  "arrivalRemove": "Dejar de esperar"
+  "arrivalRemove": "Dejar de esperar",
+  "liveSleeping": "{name} duerme",
+  "liveBreastfeeding": "Lactancia de {name}",
+  "liveWalk": "Paseo con {name}",
+  "liveSince": "desde las {time}",
+  "liveTimerSince": "Temporizador en marcha desde las {time}",
+  "liveTimerRunning": "Temporizador en marcha",
+  "liveSosRunning": "Emergencia en curso",
+  "liveSosComing": "{name} viene",
+  "liveTripTo": "De camino a {place}",
+  "liveArrivalAbout": "Llegada hacia las {time}",
+  "liveOnTheWay": "De camino",
+  "liveSettingIos": "Actividades en vivo",
+  "liveSettingAndroid": "Actualizaciones en vivo",
+  "liveSettingSubtitleIos": "Temporizadores de los niños, temporizadores de cocina, tu llamada de emergencia y tu camino en la pantalla de bloqueo y en la Dynamic Island. Nombres solo con «Mostrar contenido» y sin bloqueo de la app.",
+  "liveSettingSubtitleAndroid": "Temporizadores de los niños, temporizadores de cocina, tu llamada de emergencia y tu camino como notificación continua, también en la pantalla de bloqueo. Nombres solo con «Mostrar contenido» y sin bloqueo de la app.",
+  "liveSettingOff": "Desactivado para Famio en los ajustes del teléfono."
 }

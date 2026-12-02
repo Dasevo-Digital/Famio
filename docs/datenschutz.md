@@ -54,7 +54,23 @@ Unverschlüsselt auf dem Gerät bleiben:
 - Texte angezeigter Mitteilungen, wenn „Inhalte anzeigen“ eingeschaltet ist;
   bei Erinnerungen an Medikamente und Kinder nennen sie Namen;
 - auf iPhone und iPad, was über „Teilen“ aus einer anderen App an Famio geht,
-  bis Famio es übernimmt, höchstens einen Tag.
+  bis Famio es übernimmt, höchstens einen Tag;
+- die Texte der Live-Aktivitäten (iPhone) und Live-Updates (Android), solange
+  sie zu sehen sind (siehe unten).
+
+Live-Aktivitäten und Live-Updates zeigen auf dem Sperrbildschirm, also ohne
+Entsperren, was gerade läuft: Timer des Kinder-Protokolls (Schlaf, Stillen,
+Spaziergang), Kochtimer, den eigenen Notruf und den eigenen Weg mit „Bin
+unterwegs“. Namen und Art zeigen sie nur, wenn auf dem Gerät „Inhalte
+anzeigen“ eingeschaltet und die App-Sperre aus ist; sonst nur „Famio – Timer
+läuft seit 14:05“ oder „Notruf läuft“. Sie folgen den Rechten der Einträge:
+Ein Gerät zeigt nur Timer, die es sehen darf. Famio nutzt dafür keinen
+Push-Dienst von Apple oder Google: Die App startet, ändert und beendet sie
+selbst, solange sie läuft. Wird ein Timer auf einem anderen Gerät gestoppt,
+verschwindet er hier beim nächsten Abgleich, während Famio läuft, sonst nach
+spätestens zwölf Stunden; iOS beendet sie nach acht Stunden. Sie lassen sich
+je Gerät unter Einstellungen → Dieses Gerät ausschalten, beim Abmelden enden
+sie.
 
 Gesundheitsdaten (Medikamente, Kinderdaten mit Notfallangaben und Protokoll,
 Schwangerschaften und Dokumente der Kategorie Gesundheit) erhalten nur

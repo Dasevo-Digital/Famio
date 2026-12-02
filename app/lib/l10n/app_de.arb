@@ -7662,5 +7662,77 @@
   "arrivalSummary": "{days} · spätestens {time} (ab {from}) · {grace} Puffer",
   "@arrivalSummary": {"placeholders": {"days": {"type": "String"}, "time": {"type": "String"}, "from": {"type": "String"}, "grace": {"type": "String"}}},
   "arrivalSchoolDays": " · nur an Schultagen",
-  "arrivalRemove": "Nicht mehr erwarten"
+  "arrivalRemove": "Nicht mehr erwarten",
+  "liveSleeping": "{name} schläft",
+  "@liveSleeping": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "liveBreastfeeding": "{name} wird gestillt",
+  "@liveBreastfeeding": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "liveWalk": "Spaziergang mit {name}",
+  "@liveWalk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "liveSince": "seit {time}",
+  "@liveSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "liveTimerSince": "Timer läuft seit {time}",
+  "@liveTimerSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "liveTimerRunning": "Timer läuft",
+  "liveSosRunning": "Notruf läuft",
+  "liveSosComing": "{name} kommt",
+  "@liveSosComing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "liveTripTo": "Unterwegs nach {place}",
+  "@liveTripTo": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "liveArrivalAbout": "Ankunft ca. {time}",
+  "@liveArrivalAbout": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "liveOnTheWay": "Unterwegs",
+  "liveSettingIos": "Live-Aktivitäten",
+  "liveSettingAndroid": "Live-Updates",
+  "liveSettingSubtitleIos": "Laufende Timer der Kinder, Kochtimer, dein Notruf und dein Weg auf dem Sperrbildschirm und in der Dynamic Island. Namen nur mit „Inhalte anzeigen“ und ohne App-Sperre.",
+  "liveSettingSubtitleAndroid": "Laufende Timer der Kinder, Kochtimer, dein Notruf und dein Weg als laufende Mitteilung, auch auf dem Sperrbildschirm. Namen nur mit „Inhalte anzeigen“ und ohne App-Sperre.",
+  "liveSettingOff": "In den Einstellungen des Telefons für Famio ausgeschaltet."
 }

@@ -9,18 +9,24 @@
 /* Begin PBXBuildFile section */
 		106D97D0A3B809075396B926 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4560773783BCED20B46620F3 /* Pods_Runner.framework */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
+		326B0CC7AE02ED438AF41542 /* FamioLiveAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FF423D47EA258BAD3D34B03 /* FamioLiveAttributes.swift */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		74A5A039851BBC1C0C6DCCCF /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 30CC91BF25A399CAA415CCDF /* Pods_RunnerTests.framework */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+		8177EB8AD42C8213E82E57F5 /* LiveActivities.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94817F99DACCB6E2ED4601EC /* LiveActivities.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		B4E5550D11ECD5EE70858C84 /* FamioWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 23D4C1587AABD2CFDA5A10A6 /* FamioWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B5A69420BD23A9BF1F6B7A16 /* FamioLiveAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FF423D47EA258BAD3D34B03 /* FamioLiveAttributes.swift */; };
 		BA558D697F1B4C30032713ED /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B10FA060635CCC33F2599AE0 /* InfoPlist.strings */; };
+		C1BD7A21B2BF3A8884054E69 /* FamioWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D05A5620628C4519B31191C /* FamioWidgets.swift */; };
 		C286DE46D0B26F6CEA3D5ABE /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A6658C9A523D58A9E19958AC /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C4F1A0B21E5D4C7A9B3E6F01 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C4F1A0B21E5D4C7A9B3E6F02 /* PrivacyInfo.xcprivacy */; };
+		C87AB7B186BFB3C571221A2F /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1C281CC421674D64418CD31B /* ActivityKit.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
 		E658FCA0A7F66D45247103CF /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65EAB39E05DDCC31AEA6B1D4 /* ShareViewController.swift */; };
 /* End PBXBuildFile section */
 
@@ -31,6 +37,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
+		};
+		6AD715A387C1AB4B7C5A5EFC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BB86CB5E0B01350AA62A944D;
+			remoteInfo = FamioWidgets;
 		};
 		C08C608B73EEF316D7421625 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -49,6 +62,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				C286DE46D0B26F6CEA3D5ABE /* ShareExtension.appex in Embed Foundation Extensions */,
+				B4E5550D11ECD5EE70858C84 /* FamioWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -70,12 +84,17 @@
 		111029918FAD1797BD1EBC28 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
+		1C281CC421674D64418CD31B /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
 		22130FFA9473497B717001A1 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
+		23D4C1587AABD2CFDA5A10A6 /* FamioWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FamioWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		2D05A5620628C4519B31191C /* FamioWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FamioWidgets.swift; sourceTree = "<group>"; };
+		2FF423D47EA258BAD3D34B03 /* FamioLiveAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FamioLiveAttributes.swift; sourceTree = "<group>"; };
 		30CC91BF25A399CAA415CCDF /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		37F55D1530D75D8A1AFCEBE1 /* ShareExtension.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
+		4324CDFC3540063664E5EC64 /* FamioWidgets.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = FamioWidgets.xcconfig; sourceTree = "<group>"; };
 		4560773783BCED20B46620F3 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D562B32F543E64066776195 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		65B4218997DC645B04C66E13 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
@@ -85,6 +104,7 @@
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		94817F99DACCB6E2ED4601EC /* LiveActivities.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveActivities.swift; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
 		97C146EE1CF9000F007C117D /* Runner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Runner.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -99,6 +119,7 @@
 		E9BB1F9DF3815B3E37733F04 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		EA94A7E8D6024349FF69C1EE /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		EFED2F5DD0F60B321ACF2E99 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F6E0AC9B173B05D665E8EED9 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FD26FFC970329F72D8F7947D /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		FDF1879B278F1BCB00B0C5C0 /* ShareExtension.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ShareExtension.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -112,12 +133,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		57F1DFB75EC48956D2EE226C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		97C146EB1CF9000F007C117D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
 				106D97D0A3B809075396B926 /* Pods_Runner.framework in Frameworks */,
+				C87AB7B186BFB3C571221A2F /* ActivityKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -175,6 +204,7 @@
 				3330ADDD107E3214AE3F995B /* Pods */,
 				A937E5F1A92E46282A093E7A /* Frameworks */,
 				EC7306CBA8DF6CDB71B63C00 /* ShareExtension */,
+				CD785CC2C6123048A7FA7DB1 /* FamioWidgets */,
 			);
 			sourceTree = "<group>";
 		};
@@ -184,6 +214,7 @@
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				A6658C9A523D58A9E19958AC /* ShareExtension.appex */,
+				23D4C1587AABD2CFDA5A10A6 /* FamioWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -203,6 +234,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
+				94817F99DACCB6E2ED4601EC /* LiveActivities.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -212,8 +244,21 @@
 			children = (
 				4560773783BCED20B46620F3 /* Pods_Runner.framework */,
 				30CC91BF25A399CAA415CCDF /* Pods_RunnerTests.framework */,
+				1C281CC421674D64418CD31B /* ActivityKit.framework */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		CD785CC2C6123048A7FA7DB1 /* FamioWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				2D05A5620628C4519B31191C /* FamioWidgets.swift */,
+				2FF423D47EA258BAD3D34B03 /* FamioLiveAttributes.swift */,
+				F6E0AC9B173B05D665E8EED9 /* Info.plist */,
+				4324CDFC3540063664E5EC64 /* FamioWidgets.xcconfig */,
+			);
+			name = FamioWidgets;
+			path = FamioWidgets;
 			sourceTree = "<group>";
 		};
 		EC7306CBA8DF6CDB71B63C00 /* ShareExtension */ = {
@@ -284,6 +329,7 @@
 			);
 			dependencies = (
 				1956D490527403332EEE157A /* PBXTargetDependency */,
+				03B6632C0A19DA9D10559B42 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -292,6 +338,23 @@
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
+		};
+		BB86CB5E0B01350AA62A944D /* FamioWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2157508CD62B0EC596CD551E /* Build configuration list for PBXNativeTarget "FamioWidgets" */;
+			buildPhases = (
+				617B547E79BE5F5F7511549A /* Sources */,
+				57F1DFB75EC48956D2EE226C /* Frameworks */,
+				89BED3E4AE808F73F133ADA7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FamioWidgets;
+			productName = FamioWidgets;
+			productReference = 23D4C1587AABD2CFDA5A10A6 /* FamioWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -334,12 +397,20 @@
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				61EF48C91CF18005822CF695 /* ShareExtension */,
+				BB86CB5E0B01350AA62A944D /* FamioWidgets */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		331C807F294A63A400263BE5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		89BED3E4AE808F73F133ADA7 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -455,6 +526,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		617B547E79BE5F5F7511549A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C1BD7A21B2BF3A8884054E69 /* FamioWidgets.swift in Sources */,
+				326B0CC7AE02ED438AF41542 /* FamioLiveAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		97C146EA1CF9000F007C117D /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -462,6 +542,8 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				8177EB8AD42C8213E82E57F5 /* LiveActivities.swift in Sources */,
+				B5A69420BD23A9BF1F6B7A16 /* FamioLiveAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -476,6 +558,12 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		03B6632C0A19DA9D10559B42 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = FamioWidgets;
+			target = BB86CB5E0B01350AA62A944D /* FamioWidgets */;
+			targetProxy = 6AD715A387C1AB4B7C5A5EFC /* PBXContainerItemProxy */;
+		};
 		1956D490527403332EEE157A /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = ShareExtension;
@@ -519,6 +607,31 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		2000554688687D69C57ABBC6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 4324CDFC3540063664E5EC64 /* FamioWidgets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FamioWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(FAMIO_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		249021D3217E4FDB00AE95B9 /* Profile */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -852,6 +965,32 @@
 			};
 			name = Release;
 		};
+		AA79583DC61821CD1DE88AD0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 4324CDFC3540063664E5EC64 /* FamioWidgets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FamioWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(FAMIO_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		AC8C5E6A80FF7CB4F36755FD /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = FDF1879B278F1BCB00B0C5C0 /* ShareExtension.xcconfig */;
@@ -879,9 +1018,45 @@
 			};
 			name = Release;
 		};
+		E982050C487B19C08289771B /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 4324CDFC3540063664E5EC64 /* FamioWidgets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = FamioWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(FAMIO_BUNDLE_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Profile;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		2157508CD62B0EC596CD551E /* Build configuration list for PBXNativeTarget "FamioWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA79583DC61821CD1DE88AD0 /* Release */,
+				2000554688687D69C57ABBC6 /* Debug */,
+				E982050C487B19C08289771B /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		331C8087294A63A400263BE5 /* Build configuration list for PBXNativeTarget "RunnerTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

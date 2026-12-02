@@ -44,6 +44,7 @@ import 'member_emergency_screen.dart';
 import 'device_pairing_screen.dart';
 import 'trash_screen.dart';
 import '../widgets/famio_tour.dart';
+import '../platform/live_activities.dart';
 import '../security/app_lock.dart';
 import 'health_sources_screen.dart';
 import '../widgets/notification_ask.dart';
@@ -278,6 +279,7 @@ class SettingsScreen extends StatelessWidget {
           // Only while notifications are off on this device (#503).
           if (!kIsWeb) const NotificationAccessTile(),
           const _AppLockTile(),
+          if (LiveActivities.supported) const _LiveActivitiesTile(),
           ListTile(
             leading: const Icon(AppIcons.tv),
             title: Text(context.l10n.settingsOpenKiosk),
@@ -1194,6 +1196,49 @@ class _TipsTileState extends State<_TipsTile> {
             if (mounted) setState(() => _on = on);
           },
   );
+}
+
+/// Running timers, the own alarm and way on the lock screen (#629): on
+/// iPhones and Android phones, per device.
+class _LiveActivitiesTile extends StatefulWidget {
+  const _LiveActivitiesTile();
+
+  @override
+  State<_LiveActivitiesTile> createState() => _LiveActivitiesTileState();
+}
+
+class _LiveActivitiesTileState extends State<_LiveActivitiesTile> {
+  /// False where the phone's settings switched them off for Famio.
+  bool? _available;
+
+  @override
+  void initState() {
+    super.initState();
+    AppScope.read(context).live.available().then((on) {
+      if (mounted) setState(() => _available = on);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final live = AppScope.read(context).live;
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
+    return SwitchListTile(
+      secondary: const Icon(AppIcons.timer),
+      title: Text(ios ? tr.liveSettingIos : tr.liveSettingAndroid),
+      subtitle: Text(
+        [
+          ios ? tr.liveSettingSubtitleIos : tr.liveSettingSubtitleAndroid,
+          if (_available == false && live.enabled) tr.liveSettingOff,
+        ].join('\n'),
+      ),
+      value: live.enabled,
+      onChanged: (on) async {
+        await live.setEnabled(on);
+        if (mounted) setState(() {});
+      },
+    );
+  }
 }
 
 /// Only where the device can lock (not on Windows, Linux and in browsers).

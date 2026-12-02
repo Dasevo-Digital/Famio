@@ -1,0 +1,6 @@
+// Famio's widgets (for now the Live Activities, #629): version and bundle
+// id as the app's (Flutter writes Generated.xcconfig on each build; App
+// Store builds need all bundles at the same version), signing as for the
+// app. No app group: what the Live Activities show comes from the app.
+#include? "../Flutter/Generated.xcconfig"
+#include "../Flutter/AppInfo.xcconfig"

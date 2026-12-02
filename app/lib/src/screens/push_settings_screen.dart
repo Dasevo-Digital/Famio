@@ -797,6 +797,8 @@ class _OwnPushCardState extends State<_OwnPushCard>
                     final state = AppScope.read(context);
                     await push.setDetails(v);
                     state.remindersChanged();
+                    // The lock screen's running timers too (#629).
+                    state.live.refresh();
                   }),
           ),
           if (enabled && OwnPush.native && status != null) ...[

@@ -34,6 +34,8 @@
     <string name="channel_location_description">Shows that Famio shares the location</string>
     <string name="channel_places">Places</string>
     <string name="channel_places_description">Who arrived where or left</string>
+    <string name="channel_live">Running now</string>
+    <string name="channel_live_description">Running timers of the children, kitchen timers, your emergency call and your way, as long as they run</string>
     <string name="error_network">Network error</string>
     <string name="error_transfer">Transfer error</string>
     <string name="location_sharing_ended">Location sharing ended</string>

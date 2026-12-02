@@ -88,6 +88,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Medikamentenplan mit Erinnerung und Vorrat | ✅ |
 | Wochenvorschau (sonntags 18 Uhr) und auf Wunsch ein Tagesüberblick am Morgen (Termine, Fahrten, fällige Aufgaben, Abfall, Geburtstage, Essen, Wetter) als Mitteilung | ✅ |
 | Widget für den Startbildschirm | ✅ Android (iOS: braucht bezahlten Apple-Entwickler-Account) |
+| Was gerade läuft, auf dem Sperrbildschirm: Timer des Baby-Protokolls (Schlaf, Stillen, Spaziergang), Kochtimer, der eigene Notruf und „Bin unterwegs“ mit selbst weiterzählender Uhr; Namen nur mit „Inhalte anzeigen“ und ohne App-Sperre, sonst „Famio – Timer läuft“; je Gerät abschaltbar, ohne Push-Dienst von Apple oder Google (die App aktualisiert sie, solange sie läuft) | ✅ iOS 16.2+ (Live-Aktivitäten, Dynamic Island), Android (Live-Updates ab Android 16, sonst laufende Mitteilung) |
 | Web-App im Browser und in der Home-Assistant-Seitenleiste (Add-on als Server oder nur als Client) | ✅ |
 | „Teilen an Famio“: Text, Links, Fotos und Dateien aus anderen Apps in den Familien-Eingang, auf die Einkaufsliste (eine Zeile, ein Artikel), als Aufgabe, Notiz oder Dokument oder in den Familien-Chat; am Computer Dateien ins Fenster ziehen | ✅ Android, iOS, macOS, Windows, Linux |
 | Multi-Device-Sync, offlinefähig, Rechte pro Datensatz | ✅ |

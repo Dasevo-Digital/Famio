@@ -56,7 +56,22 @@ Not encrypted on the device are:
 - the texts of notifications shown, if "Show contents" is switched on; for
   reminders about medication and children they include names;
 - on iPhone and iPad, what is sent to Famio from another app via "Share",
-  until Famio takes it over, for one day at most.
+  until Famio takes it over, for one day at most;
+- the texts of Live Activities (iPhone) and live updates (Android), while
+  they are shown (see below).
+
+Live Activities and live updates show on the lock screen, that is without
+unlocking, what is running right now: timers of a child's log (sleep,
+nursing, walk), kitchen timers, the own emergency call and the own way with
+"On my way". They show names and kinds only if "Show contents" is switched
+on on the device and the app lock is off; otherwise only "Famio – Timer
+running since 2:05 PM" or "Emergency call running". They follow the rights
+of the entries: a device only shows timers it may see. Famio uses no push
+service of Apple or Google for them: the app starts, changes and ends them
+itself while it runs. If a timer is stopped on another device, it goes away
+here at the next sync while Famio runs, otherwise after twelve hours at the
+latest; iOS ends them after eight hours. They can be switched off per device
+under Settings → This device, and they end when signing out.
 
 Health data (medication, children's data with emergency details and log,
 pregnancies, and documents in the Health category) is only given to adults

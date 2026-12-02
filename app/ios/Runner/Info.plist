@@ -11,6 +11,8 @@
 		<string>location</string>
 		<string>audio</string>
 	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Damit du Famio mit Face ID entsperren kannst, wenn du die App-Sperre einschaltest.</string>
 	<key>NSCameraUsageDescription</key>

@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Running timers as Live Updates on Android 16 (#629); not asked for. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Calendar reminders should fire on time; USE_EXACT_ALARM is granted to
          calendar apps on Android 13+, SCHEDULE_EXACT_ALARM covers older ones. -->

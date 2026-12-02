@@ -15,6 +15,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -84,6 +85,7 @@ class SosLocationService : Service() {
     private var pin: String? = null
     private var alertId: String? = null
     private var until = 0L
+    private var since = 0L
     private var lastSent = 0L
     private var listening = false
     private val stopLater = Runnable { finish() }
@@ -106,6 +108,10 @@ class SosLocationService : Service() {
             if (pendingStarts > 0 && !inForeground) runCatching { startInForeground() }
             stopSelf()
             return START_NOT_STICKY
+        }
+        // The clock of the notification counts from the alarm's start.
+        if (since == 0L || extras.getStringExtra("alert") != alertId) {
+            since = System.currentTimeMillis()
         }
         startInForeground()
         // A new alarm replaces a running one; its token is signed out.
@@ -146,12 +152,20 @@ class SosLocationService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
+        if (since == 0L) since = System.currentTimeMillis()
         val notification = builder
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(getString(R.string.sos_active))
             .setContentText(getString(R.string.sos_active_text))
             .setContentIntent(open)
             .setOngoing(true)
+            // How long it runs, by itself; on Android 16 a Live Update on
+            // the lock screen and in the status bar (#629). The app's own
+            // "Notruf läuft" stays away while this one shows.
+            .setUsesChronometer(true)
+            .setWhen(since)
+            .setShowWhen(true)
+            .addExtras(Bundle().apply { putBoolean(LiveUpdates.EXTRA_PROMOTE, true) })
             .build()
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)

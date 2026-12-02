@@ -53,6 +53,9 @@ import VisionKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FamioScan") {
       DocumentScanner.shared.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FamioLive") {
+      LiveActivityBridge.shared.register(with: registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FamioPrivacy") {
       PrivacyCover.shared.register(with: registrar)
     }

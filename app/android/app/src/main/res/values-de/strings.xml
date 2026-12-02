@@ -34,6 +34,8 @@
     <string name="channel_location_description">Zeigt an, dass Famio den Standort teilt</string>
     <string name="channel_places">Orte</string>
     <string name="channel_places_description">Wer ist wo angekommen oder losgegangen</string>
+    <string name="channel_live">Läuft gerade</string>
+    <string name="channel_live_description">Laufende Timer der Kinder, Kochtimer, dein Notruf und dein Weg, solange sie laufen</string>
     <string name="error_network">Netzwerkfehler</string>
     <string name="error_transfer">Übertragungsfehler</string>
     <string name="location_sharing_ended">Standortfreigabe beendet</string>

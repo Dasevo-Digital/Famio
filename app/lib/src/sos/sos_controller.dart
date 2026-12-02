@@ -4,6 +4,7 @@ import 'package:famio_client/famio_client.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/family_extras.dart';
+import '../platform/live_activities.dart';
 import 'sos_device.dart';
 import '../l10n.dart';
 
@@ -76,6 +77,10 @@ class SosController extends ChangeNotifier {
   /// network before the siren and the call.
   Future<void> trigger({bool call = true}) async {
     final s = settings;
+    // On the lock screen at once: an iPhone starts it only while Famio is
+    // in front, and the call is about to take over (#629).
+    _since = DateTime.now();
+    _showLive();
     if (s.siren) await siren(true);
     callNumber = s.callNumber(_me, adults);
     final fix = SosDevice.currentFix(timeout: const Duration(seconds: 15));
@@ -84,8 +89,15 @@ class SosController extends ChangeNotifier {
       alertId = await engine.api.raiseSos();
       step = SosStep.sent;
       _notify();
+      _showLive();
       unawaited(_sendPosition(await fix));
-      if (!await _startService() && !_stopped) _startLive();
+      if (await _startService()) {
+        // Android's service shows "Notruf läuft" itself.
+        _byService = true;
+        _showLive();
+      } else if (!_stopped) {
+        _startLive();
+      }
     } on ApiError catch (e) {
       step = e.code == 'network' ? SosStep.offline : SosStep.failed;
       _notify();
@@ -145,7 +157,26 @@ class SosController extends ChangeNotifier {
   void follow(String id) {
     alertId = id;
     step = SosStep.sent;
+    _since ??= DateTime.now();
+    _showLive();
     _notify();
+  }
+
+  /// When this press began (the alarm's own start once it is synced).
+  DateTime? _since;
+
+  /// Android: the alarm's service runs and shows it.
+  var _byService = false;
+
+  /// "Notruf läuft" on this phone's lock screen while it runs (#629).
+  void _showLive() {
+    if (_stopped) return;
+    LiveActivities.sos.value = SosLive(
+      alertId: alertId,
+      since: _since ?? DateTime.now(),
+      byService: _byService,
+      owner: this,
+    );
   }
 
   /// The text sent without internet.
@@ -262,6 +293,9 @@ class SosController extends ChangeNotifier {
   /// it would stay over the app lock.
   void stop() {
     _stopped = true;
+    if (LiveActivities.sos.value?.owner == this) {
+      LiveActivities.sos.value = null;
+    }
     if (!_ended.isCompleted) _ended.complete();
     _live?.cancel();
     _live = null;

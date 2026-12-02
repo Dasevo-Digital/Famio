@@ -3138,5 +3138,21 @@
   "arrivalChooseDay": "Choose at least one day.",
   "arrivalSummary": "{days} · by {time} (from {from}) · {grace} buffer",
   "arrivalSchoolDays": " · school days only",
-  "arrivalRemove": "No longer expect"
+  "arrivalRemove": "No longer expect",
+  "liveSleeping": "{name} is asleep",
+  "liveBreastfeeding": "Nursing {name}",
+  "liveWalk": "Walk with {name}",
+  "liveSince": "since {time}",
+  "liveTimerSince": "Timer running since {time}",
+  "liveTimerRunning": "Timer running",
+  "liveSosRunning": "Emergency call running",
+  "liveSosComing": "{name} is coming",
+  "liveTripTo": "On the way to {place}",
+  "liveArrivalAbout": "Arriving about {time}",
+  "liveOnTheWay": "On the way",
+  "liveSettingIos": "Live Activities",
+  "liveSettingAndroid": "Live updates",
+  "liveSettingSubtitleIos": "Running timers of the children, kitchen timers, your emergency call and your way on the lock screen and in the Dynamic Island. Names only with “Show contents” and without the app lock.",
+  "liveSettingSubtitleAndroid": "Running timers of the children, kitchen timers, your emergency call and your way as an ongoing notification, also on the lock screen. Names only with “Show contents” and without the app lock.",
+  "liveSettingOff": "Switched off for Famio in the phone’s settings."
 }

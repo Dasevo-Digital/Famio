@@ -95,14 +95,30 @@ echo "Bundle-ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plis
 echo "Version:   $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" \
   "($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist"))"
 echo "Mindestens iOS $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$plist")"
-# The app and its share extension ("Teilen an Famio"): each signed for the
-# App Store, the extension at the app's version and in its app group.
+# The app, its share extension ("Teilen an Famio") and its widgets (the
+# Live Activities, #629): each signed for the App Store and at the app's
+# version; the share extension in the app's group, the widgets need none.
+id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")
 extension="$app/PlugIns/ShareExtension.appex"
+widgets="$app/PlugIns/FamioWidgets.appex"
 if [ ! -d "$extension" ]; then
   echo "Fehler: Die Share-Extension fehlt im Paket." >&2
   exit 1
 fi
-for bundle in "$app" "$extension"; do
+if [ ! -d "$widgets" ]; then
+  echo "Fehler: Die Widgets (Live-Aktivitäten) fehlen im Paket." >&2
+  exit 1
+fi
+if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widgets/Info.plist")" != \
+  "$id.widgets" ]; then
+  echo "Fehler: Die Widgets haben nicht die Bundle-ID $id.widgets." >&2
+  exit 1
+fi
+if [ "$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$plist" 2> /dev/null)" != true ]; then
+  echo "Fehler: NSSupportsLiveActivities fehlt in der Info.plist der App." >&2
+  exit 1
+fi
+for bundle in "$app" "$extension" "$widgets"; do
   name=$(basename "$bundle")
   if codesign -d --entitlements - --xml "$bundle" 2> /dev/null |
     plutil -extract get-task-allow raw -o - - 2> /dev/null | grep -q true; then
@@ -114,18 +130,21 @@ for bundle in "$app" "$extension"; do
     echo "Fehler: Das Profil von $name nennt einzelne Geräte, es ist kein App-Store-Profil." >&2
     exit 1
   fi
-  if ! codesign -d --entitlements - --xml "$bundle" 2> /dev/null |
-    grep -q "group\.$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")<"; then
+  if [ "$bundle" != "$widgets" ] &&
+    ! codesign -d --entitlements - --xml "$bundle" 2> /dev/null |
+    grep -q "group\.$id<"; then
     echo "Fehler: $name fehlt die App-Gruppe." >&2
     exit 1
   fi
 done
 for key in CFBundleShortVersionString CFBundleVersion; do
-  if [ "$(/usr/libexec/PlistBuddy -c "Print :$key" "$plist")" != \
-    "$(/usr/libexec/PlistBuddy -c "Print :$key" "$extension/Info.plist")" ]; then
-    echo "Fehler: Die Share-Extension hat eine andere $key als die App." >&2
-    exit 1
-  fi
+  for bundle in "$extension" "$widgets"; do
+    if [ "$(/usr/libexec/PlistBuddy -c "Print :$key" "$plist")" != \
+      "$(/usr/libexec/PlistBuddy -c "Print :$key" "$bundle/Info.plist")" ]; then
+      echo "Fehler: $(basename "$bundle") hat eine andere $key als die App." >&2
+      exit 1
+    fi
+  done
 done
 if [ ! -f "$app/PrivacyInfo.xcprivacy" ]; then
   echo "Fehler: PrivacyInfo.xcprivacy fehlt im Paket." >&2

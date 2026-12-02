@@ -12,6 +12,7 @@ import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import '../l10n.dart';
+import '../platform/live_activities.dart';
 import '../widgets/notification_ask.dart';
 
 /// A recipe at the stove: first the ingredients to tick off, then one big
@@ -32,12 +33,13 @@ class CookingModeScreen extends StatefulWidget {
 }
 
 class _KitchenTimer {
-  _KitchenTimer(this.slot, this.step, this.end);
+  _KitchenTimer(this.slot, this.step, this.start, this.end);
 
   final int slot;
 
   /// The step (0-based) the timer belongs to.
   final int step;
+  final DateTime start;
   final DateTime end;
   bool rang = false;
 }
@@ -75,6 +77,8 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
     for (final t in _timers) {
       _reminders?.cancelTimer(t.slot);
     }
+    _timers.clear();
+    _publish();
     WakelockPlus.disable().catchError((Object _) {});
     _pages.dispose();
     super.dispose();
@@ -95,8 +99,10 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
       100,
       (i) => i,
     ).firstWhere((i) => !used.contains(i), orElse: () => 0);
-    final timer = _KitchenTimer(slot, step, DateTime.now().add(duration));
+    final now = DateTime.now();
+    final timer = _KitchenTimer(slot, step, now, now.add(duration));
     setState(() => _timers.add(timer));
+    _publish();
     _reminders?.scheduleTimer(
       slot,
       timer.end,
@@ -111,10 +117,26 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
   void _stop(_KitchenTimer timer) {
     _reminders?.cancelTimer(timer.slot);
     setState(() => _timers.remove(timer));
+    _publish();
     if (_timers.isEmpty) {
       _tick?.cancel();
       _tick = null;
     }
+  }
+
+  /// The timers still counting down, for the lock screen (#629).
+  void _publish() {
+    LiveActivities.kitchenTimers.value = [
+      for (final t in _timers)
+        if (!t.rang)
+          KitchenTimerLive(
+            slot: t.slot,
+            recipe: widget.recipe.title,
+            step: tr.cookStepOf(t.step + 1, _steps.length),
+            start: t.start,
+            end: t.end,
+          ),
+    ];
   }
 
   void _onTick() {
@@ -129,6 +151,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
         t.rang = true;
       }
     });
+    if (due.isNotEmpty) _publish();
     for (final t in due) {
       SystemSound.play(SystemSoundType.alert);
       HapticFeedback.heavyImpact();

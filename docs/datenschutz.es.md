@@ -60,7 +60,25 @@ Sin cifrar en el dispositivo quedan:
 - los textos de los avisos mostrados, si «Mostrar contenido» está activado;
   en los recordatorios de medicamentos y de niños incluyen nombres;
 - en iPhone y iPad, lo que llega a Famio desde otra app mediante «Compartir»,
-  hasta que Famio lo recoge, como máximo un día.
+  hasta que Famio lo recoge, como máximo un día;
+- los textos de las actividades en vivo (iPhone) y de las actualizaciones en
+  vivo (Android), mientras se ven (véase abajo).
+
+Las actividades en vivo y las actualizaciones en vivo muestran en la
+pantalla de bloqueo, es decir, sin desbloquear, lo que está en marcha: los
+temporizadores del registro de los niños (sueño, lactancia, paseo), los
+temporizadores de cocina, la propia llamada de emergencia y el propio camino
+con «Voy de camino». Muestran nombres y tipos solo si en el dispositivo está
+activado «Mostrar contenido» y el bloqueo de la app está desactivado; si no,
+solo «Famio – Temporizador en marcha desde las 14:05» o «Emergencia en
+curso». Siguen los permisos de las entradas: un dispositivo solo muestra los
+temporizadores que puede ver. Famio no usa para ello ningún servicio push de
+Apple ni de Google: la app las inicia, cambia y termina ella misma mientras
+se ejecuta. Si un temporizador se detiene en otro dispositivo, desaparece
+aquí en la siguiente sincronización mientras Famio se ejecuta; si no, como
+muy tarde al cabo de doce horas; iOS las termina al cabo de ocho horas. Se
+pueden desactivar por dispositivo en Ajustes → Este dispositivo y terminan
+al cerrar sesión.
 
 Los datos de salud (medicamentos, datos de los niños con datos de emergencia
 y registro, embarazos y documentos de la categoría Salud) solo los reciben los

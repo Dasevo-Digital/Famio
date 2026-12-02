@@ -19,7 +19,7 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * Hosts Flutter and the channels `famio/location` (location sharing),
  * `famio/notify` (Famio's own push), `famio/widget` ("Famio heute"),
- * `famio/sos` (emergency button) and
+ * `famio/sos` (emergency button), `famio/live` (what runs right now, #629) and
  * `famio/open_file` (calendar files opened with Famio and text or files
  * shared to Famio from other apps) and `famio/privacy` (the app lock).
  * A FragmentActivity, as the fingerprint dialog of the app lock needs one.
@@ -506,6 +506,27 @@ class MainActivity : FlutterFragmentActivity() {
                                 },
                             ),
                         )
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        // What runs right now as a Live Update (#629).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "famio/live")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "supported" -> result.success(LiveUpdates.allowed(this))
+                    "active" -> result.success(LiveUpdates.active(this))
+                    "start", "update" -> {
+                        val item = (call.arguments as? Map<*, *>)?.let { LiveUpdate.fromMap(it) }
+                        result.success(item != null && LiveUpdates.show(this, item))
+                    }
+                    "end" -> {
+                        LiveUpdates.end(this, call.argument<String>("id") ?: "")
+                        result.success(true)
+                    }
+                    "endAll" -> {
+                        LiveUpdates.endAll(this)
+                        result.success(true)
                     }
                     else -> result.notImplemented()
                 }

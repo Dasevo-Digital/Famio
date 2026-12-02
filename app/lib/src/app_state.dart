@@ -23,6 +23,7 @@ import 'secure_vault.dart';
 import 'data/app_update.dart';
 import 'data/country.dart';
 import 'data/holidays.dart';
+import 'platform/live_activities.dart';
 import 'platform/local_network.dart';
 import 'platform/temporary_copies.dart';
 import 'reminders/notification_permission.dart';
@@ -94,8 +95,10 @@ class AppState extends ChangeNotifier {
     useLanguage(resolveLanguage(choice));
     language.value = choice;
     await _prefs.setString('language', choice);
-    // Notifications already planned are in the old language.
+    // Notifications already planned are in the old language, as is the
+    // lock screen's (#629).
     _reminders?.refresh();
+    live.refresh();
     // Android's own texts (notification channels, widgets) follow too;
     // without waiting, nothing answers in tests.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -112,6 +115,13 @@ class AppState extends ChangeNotifier {
   /// Sunday evening's notification about the coming week.
   /// The optional lock of this device's app.
   late final AppLock lock = AppLock(_prefs);
+
+  /// What runs right now on the lock screen of a phone (#629).
+  late final LiveActivities live = LiveActivities(
+    _prefs,
+    lock: lock,
+    hidden: () => hiddenModules,
+  );
 
   /// Plain copies for other apps. Linux's temp folder is shared by all users
   /// of the computer, so they go to the user's own folder there.
@@ -1014,6 +1024,8 @@ class AppState extends ChangeNotifier {
     }
     await _reminders?.clear();
     if (!kIsWeb) await HomeWidgetSync.clear();
+    // Nothing of the family stays on the lock screen (#629).
+    await live.detach().catchError((Object _) {});
     // Also the phone's notification service and its token.
     try {
       await ownPush?.detach();
@@ -1358,6 +1370,7 @@ class AppState extends ChangeNotifier {
     _loadConfig(api);
     refreshTwoFactor();
     HomeWidgetSync.attach(engine);
+    live.attach(engine);
     // A sharing phone follows the server address (e.g. after "encrypt")
     // and this session (#610); of another account it ends (#611).
     LocationSharing.refresh(

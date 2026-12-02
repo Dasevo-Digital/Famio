@@ -34,6 +34,8 @@
     <string name="channel_location_description">Indica que Famio comparte la ubicación</string>
     <string name="channel_places">Lugares</string>
     <string name="channel_places_description">Quién ha llegado o salido de dónde</string>
+    <string name="channel_live">En curso</string>
+    <string name="channel_live_description">Temporizadores de los niños, temporizadores de cocina, tu llamada de emergencia y tu camino, mientras estén en marcha</string>
     <string name="error_network">Error de red</string>
     <string name="error_transfer">Error de transmisión</string>
     <string name="location_sharing_ended">Ubicación compartida terminada</string>
