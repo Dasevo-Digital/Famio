@@ -93,12 +93,19 @@ class CareScope {
   static String audienceKey(String collection, String id) => '$collection/$id';
 
   /// Whether [now], an audience of the record [key], is still as wide as
-  /// when the access was set up: null (everyone) or everyone it had then.
-  bool stillShared(String key, List<String>? now) {
+  /// when the access was set up: null (everyone) or everyone it had then
+  /// who is still one of the [members] – an account deleted since leaves
+  /// every audience, which narrows nothing.
+  bool stillShared(
+    String key,
+    List<String>? now, {
+    required Set<String> members,
+  }) {
     if (!audiences.containsKey(key)) return true;
     if (now == null) return true;
     final then = audiences[key];
-    return then != null && then.every(now.contains);
+    return then != null &&
+        then.every((id) => !members.contains(id) || now.contains(id));
   }
 
   /// Whether the access is over at [now].

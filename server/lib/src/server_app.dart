@@ -391,6 +391,7 @@ class FamioServerApp {
     // However a phone's location token is signed out, sharing ends there
     // (#594).
     accounts.onLocationSessionEnded = api.locationSessionEnded;
+    accounts.onDeleted = hub.closeFor;
   }
 
   /// In-memory server in the Europe/Berlin zone, for tests. Host names

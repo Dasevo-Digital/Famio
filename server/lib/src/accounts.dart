@@ -48,6 +48,10 @@ class Accounts {
   /// the member who signed it out, [expired] when nobody did.
   LocationSessionEnded? onLocationSessionEnded;
 
+  /// Hears that an account was deleted ([delete]): what is still open of it
+  /// (a WebSocket) closes.
+  void Function(String userId)? onDeleted;
+
   /// PBKDF2 rounds of a real server.
   static const defaultIterations = 310000;
 
@@ -180,6 +184,15 @@ class Accounts {
     return name;
   }
 
+  /// [name] trimmed and cut to [maxDisplayName]: for names nobody typed
+  /// into Famio (Home Assistant, invitations from before the limit).
+  static String cutDisplayName(String name) {
+    name = name.trim();
+    return name.runes.length > maxDisplayName
+        ? String.fromCharCodes(name.runes.take(maxDisplayName)).trim()
+        : name;
+  }
+
   FamilyMember create({
     required String username,
     required String displayName,
@@ -228,6 +241,7 @@ class Accounts {
       [reason, DateTime.now().millisecondsSinceEpoch, userId],
     );
     _db.execute('DELETE FROM users WHERE id = ?', [userId]);
+    onDeleted?.call(userId);
   }
 
   /// Why the session of [token] ended, as long as the server keeps it
@@ -242,12 +256,16 @@ class Accounts {
 
   /// [check]: false only when the stored hash of a password already in
   /// use is renewed (see [verify]); it is not checked against newer rules.
+  /// [beforeStoring] runs once the hash is ready, which takes its time:
+  /// it may throw to keep the old password (#373).
   Future<void> setPassword(
     String userId,
     String password, {
     bool check = true,
+    void Function()? beforeStoring,
   }) async {
     final hash = check ? await hashPassword(password) : await _hash(password);
+    beforeStoring?.call();
     _db.execute('UPDATE users SET password_hash = ? WHERE id = ?', [
       hash,
       userId,
@@ -313,7 +331,11 @@ class Accounts {
     if (displayName != null && displayName.trim().isEmpty) {
       throw ApiException.badRequest('invalid_name', t('Der Name fehlt'));
     }
-    if (displayName != null) displayName = checkDisplayName(displayName);
+    // Only a new name must keep the limit: one from before it can still be
+    // saved unchanged with other fields.
+    if (displayName != null && displayName.trim() != current.displayName) {
+      displayName = checkDisplayName(displayName);
+    }
     _checkAdminRole(role ?? current.role, isAdmin ?? current.isAdmin);
     if (isAdmin == false && current.isAdmin && adminCount <= 1) {
       throw ApiException.badRequest(
@@ -648,13 +670,10 @@ class Accounts {
       candidate = '$username$n';
     }
     final first = !hasUsers;
-    final name = displayName.trim();
     final member = create(
       username: candidate,
       // Home Assistant has no limit of its own: cut, not refused.
-      displayName: name.runes.length > maxDisplayName
-          ? String.fromCharCodes(name.runes.take(maxDisplayName))
-          : name,
+      displayName: cutDisplayName(displayName),
       isAdmin: first,
       haUserId: haUserId,
       role: first ? MemberRole.adult : MemberRole.guest,

@@ -61,11 +61,14 @@ extension _NotificationRoutes on FamioApi {
   /// start, the browser may have renewed it); with `test` it gets a test
   /// message right away.
   Future<Response> _subscribeWebPush(Request request) async {
-    final member = _auth(request);
+    final signedIn = _auth(request);
     final body = await _body(request);
+    // Who sent it may be gone by now (#373).
+    final member = _stillSignedIn(request, signedIn);
     final keys = body['keys'];
     final id = await _web.subscribe(
       member.id,
+      beforeStoring: () => _stillSignedIn(request, member),
       endpoint: body['endpoint'] as String? ?? '',
       p256dh: keys is Map ? keys['p256dh'] as String? ?? '' : '',
       auth: keys is Map ? keys['auth'] as String? ?? '' : '',
@@ -118,8 +121,9 @@ extension _NotificationRoutes on FamioApi {
   }
 
   Future<Response> _setQuietHours(Request request) async {
-    final member = _auth(request);
+    final signedIn = _auth(request);
     final quiet = QuietHours.fromJson(await _body(request));
+    final member = _stillSignedIn(request, signedIn);
     _push.setQuietHours(member.id, quiet);
     return _json(quiet.toJson());
   }
@@ -133,8 +137,9 @@ extension _NotificationRoutes on FamioApi {
 
   /// Unknown kinds (of a newer app) are left out.
   Future<Response> _setNoticeChoices(Request request) async {
-    final member = _auth(request);
+    final signedIn = _auth(request);
     final choices = NoticeChoices.fromJson(await _body(request));
+    final member = _stillSignedIn(request, signedIn);
     _push.setNoticeChoices(member.id, choices);
     return _json(choices.toJson());
   }
@@ -207,8 +212,9 @@ extension _NotificationRoutes on FamioApi {
   /// A token that can only fetch notifications, for the phone's
   /// background service (it never sees the app's login).
   Future<Response> _noticeDeviceToken(Request request) async {
-    final member = _auth(request);
+    final signedIn = _auth(request);
     final body = await _body(request);
+    final member = _stillSignedIn(request, signedIn);
     final device = cleanDeviceName(body['device']);
     final token = accounts.createSession(
       member.id,

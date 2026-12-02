@@ -169,13 +169,19 @@ void main() {
         ],
       },
     );
-    expect(scope.stillShared(key, null), isTrue);
-    expect(scope.stillShared(key, ['sarah']), isFalse, reason: 'was open');
+    const members = {'sarah', 'tom', 'oma'};
+    bool shared(String key, List<String>? now, [Set<String> m = members]) =>
+        scope.stillShared(key, now, members: m);
+    expect(shared(key, null), isTrue);
+    expect(shared(key, ['sarah']), isFalse, reason: 'was open');
     final med = CareScope.audienceKey(Collections.medications, 'med');
-    expect(scope.stillShared(med, ['tom', 'sarah', 'oma']), isTrue);
-    expect(scope.stillShared(med, ['sarah']), isFalse);
-    expect(scope.stillShared(med, null), isTrue);
-    expect(scope.stillShared('contacts/other', ['sarah']), isTrue);
+    expect(shared(med, ['tom', 'sarah', 'oma']), isTrue);
+    expect(shared(med, ['sarah']), isFalse);
+    expect(shared(med, null), isTrue);
+    expect(shared('contacts/other', ['sarah']), isTrue);
+    // Tom's account was deleted: he leaves every audience, which narrows
+    // nothing.
+    expect(shared(med, ['sarah'], {'sarah', 'oma'}), isTrue);
     // Kept with a new end, and over the wire to the server's own store.
     final back = CareScope.fromJson(
       (jsonDecode(jsonEncode(scope.withUntil(until).toJson())) as Map).cast(),

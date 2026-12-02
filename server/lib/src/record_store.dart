@@ -63,19 +63,19 @@ class RecordStore {
 
   /// Roles limit guests to some collections and keep children from
   /// managing chores and pocket money (see [Collections.guestReadable]).
-  /// Null for an id that is no member (any more): see [_known].
+  /// Null for an id that is no member (any more): see [_roleOf].
   final MemberRole? Function(String userId)? roleOf;
 
-  /// Whether [userId] is a member. A deleted account – also an ended care
-  /// access (#316) – whose request is still on the way gets nothing and
-  /// changes nothing (#373). Without [roleOf] (stores of single tests)
-  /// everyone is an adult.
-  bool _known(String userId) => roleOf == null || roleOf!(userId) != null;
+  /// The role; null for an id that is no member (any more). A deleted
+  /// account – also an ended care access (#316) – whose request is still on
+  /// the way gets nothing and changes nothing ([canAccess], [all], [sync],
+  /// #373). Without [roleOf] (stores of single tests) everyone is an adult.
+  MemberRole? _roleOf(String userId) =>
+      roleOf == null ? MemberRole.adult : roleOf!(userId);
 
-  /// The role; for an id that is no member a guest, which [canAccess],
-  /// [all] and [sync] turn away anyway ([_known]).
-  MemberRole _role(String userId) =>
-      roleOf == null ? MemberRole.adult : roleOf!(userId) ?? MemberRole.guest;
+  /// [_roleOf] where an id that is no member is simply not an adult, a
+  /// child or a service account: it is turned away elsewhere anyway.
+  MemberRole _role(String userId) => _roleOf(userId) ?? MemberRole.guest;
 
   /// Whether a member administers the family: only they (and the member
   /// themselves) expect an adult's arrival somewhere (#628).
@@ -104,7 +104,13 @@ class RecordStore {
 
   /// Whether [userId] may receive [r]: its audience and the member's role.
   bool canAccess(SyncRecord r, String userId) {
-    if (_carer(userId) || !_known(userId)) return false;
+    final role = _roleOf(userId);
+    if (role == null || _carer(userId)) return false;
+    return _canAccess(r, userId, role);
+  }
+
+  /// [canAccess] for a member whose [role] is known (looked up once).
+  bool _canAccess(SyncRecord r, String userId, MemberRole role) {
     if (r.collection == Collections.assignmentResponses && !r.deleted) {
       final parent = _assignmentTarget(r);
       if (parent == null || parent.deleted || !canAccess(parent, userId)) {
@@ -117,7 +123,6 @@ class RecordStore {
       final event = _attachedEvent(r);
       if (event != null && !_canSee(event, userId)) return false;
     }
-    final role = _role(userId);
     if (role == MemberRole.service && _serviceHidden.contains(r.collection)) {
       return false;
     }
@@ -846,13 +851,26 @@ class RecordStore {
   /// devices of the same member apart (#493).
   SyncResponse sync(SyncRequest request, String userId, {String? session}) {
     final now = DateTime.now().millisecondsSinceEpoch;
-    if (!_known(userId)) {
+    final known = _roleOf(userId);
+    if (known == null) {
       // An account deleted while its request was on the way, e.g. a care
       // access that ended meanwhile (#316, #373): nothing for it, nothing
       // from it. The API answers such a request with 401 before.
       return SyncResponse(
         rev: currentRev,
         serverTime: now,
+        // Nothing of it was stored ([writeAs] tells so by these).
+        rejected: [
+          for (final c in request.changes)
+            SyncRecord(
+              collection: c.collection,
+              id: c.id,
+              data: const {},
+              deleted: true,
+              updatedAt: revokedAt,
+              updatedBy: serverMemberId,
+            ),
+        ],
         refused: [
           for (final c in request.changes)
             SyncWriteIssue(
@@ -864,7 +882,7 @@ class RecordStore {
         ],
       );
     }
-    final role = _role(userId);
+    final role = known;
     final carer = _carer(userId);
     final access = role == MemberRole.service
         ? accessOf?.call(userId) ?? ServiceAccess.full
@@ -2620,9 +2638,9 @@ class RecordStore {
   /// Live (non-deleted) records of [collection], optionally only those
   /// [visibleToMember].
   List<SyncRecord> all(String collection, {String? visibleToMember}) {
+    final role = visibleToMember == null ? null : _roleOf(visibleToMember);
     if (visibleToMember != null) {
-      final role = _role(visibleToMember);
-      if (!_known(visibleToMember) ||
+      if (role == null ||
           _carer(visibleToMember) ||
           (role == MemberRole.guest &&
               !Collections.guestReadable.contains(collection)) ||
@@ -2636,11 +2654,13 @@ class RecordStore {
       [collection],
     );
     if (visibleToMember == null) return [for (final row in rows) _record(row)];
-    final role = _role(visibleToMember);
+    // Known by now: one lookup for all of them.
+    final known = role!;
     return [
       for (final row in rows)
-        if (_record(row) case final r when canAccess(r, visibleToMember))
-          _shown(r, role),
+        if (_record(row) case final r
+            when _canAccess(r, visibleToMember, known))
+          _shown(r, known),
     ];
   }
 

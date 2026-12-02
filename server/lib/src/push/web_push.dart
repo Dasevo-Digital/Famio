@@ -144,6 +144,7 @@ class WebPush {
     required String p256dh,
     required String auth,
     String device = '',
+    void Function()? beforeStoring,
   }) async {
     final uri = Uri.tryParse(endpoint);
     final host = uri?.host.toLowerCase() ?? '';
@@ -156,6 +157,8 @@ class WebPush {
       );
     }
     await _urlPolicy.check(uri);
+    // The check takes its time: is the member still there (#373)?
+    beforeStoring?.call();
     final Uint8List key;
     final Uint8List secret;
     try {

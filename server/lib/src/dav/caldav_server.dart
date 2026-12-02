@@ -662,7 +662,7 @@ class CalDavServer {
     }
     if (ifMatch == '*' && !live) return _status(412);
 
-    final text = await _text(request);
+    final text = await _bodyOf(request, context);
     if (collection.todos) {
       final todo = parseTodoIcs(text, location: location());
       if (todo == null) return _onlyTodos();
@@ -746,7 +746,10 @@ class CalDavServer {
     }
     if (ifMatch == '*' && current == null) return _status(412);
 
-    final todo = parseTodoIcs(await _text(request), location: location());
+    final todo = parseTodoIcs(
+      await _bodyOf(request, context),
+      location: location(),
+    );
     if (todo == null) return _onlyTodos();
     final parent = todo.parent == null || todo.parent == id
         ? null
@@ -1123,6 +1126,16 @@ class CalDavServer {
   Future<XmlDocument?> _xmlBody(Request request) async {
     final text = await _text(request);
     return text.trim().isEmpty ? null : XmlDocument.parse(text);
+  }
+
+  /// The body of a write; an account deleted while it was on the way
+  /// writes nothing (#373): 401, not a success for what was not stored.
+  Future<String> _bodyOf(Request request, _Context context) async {
+    final text = await _text(request);
+    if (accounts.byId(context.member.id) == null) {
+      throw _DavError(_status(401));
+    }
+    return text;
   }
 
   static Future<String> _text(Request request) async {

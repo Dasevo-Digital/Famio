@@ -7,6 +7,8 @@ import 'package:famio_server/famio_server.dart';
 import 'package:famio_server/src/family/care.dart';
 import 'package:famio_shared/famio_shared.dart';
 import 'package:shelf/shelf.dart';
+import 'package:shelf/shelf_io.dart' as io;
+import 'package:web_socket_channel/io.dart';
 import 'package:test/test.dart';
 
 /// Care access for a period (#316): a babysitter or grandparent sees, until
@@ -1364,6 +1366,361 @@ void main() {
         {'displayName': 'x' * 80},
       );
       expect(ok, 200);
+    });
+  });
+
+  group('accounts that go', () {
+    /// A request of [token] whose body is still on the way.
+    (FutureOr<Response>, StreamController<List<int>>) pending(
+      String method,
+      String path, {
+      String? token,
+      Map<String, String> headers = const {},
+    }) {
+      final body = StreamController<List<int>>();
+      final response = app.handler(
+        Request(
+          method,
+          Uri.parse('http://famio.test/$path'),
+          headers: {
+            'authorization': ?(token == null ? null : 'Bearer $token'),
+            'content-type': 'application/json',
+            ...headers,
+          },
+          body: body.stream,
+        ),
+      );
+      return (response, body);
+    }
+
+    Future<Response> send(
+      (FutureOr<Response>, StreamController<List<int>>) request,
+      Object body,
+    ) async {
+      final (response, stream) = request;
+      stream.add(utf8.encode(body is String ? body : jsonEncode(body)));
+      await stream.close();
+      return response;
+    }
+
+    test(
+      'another member deleted narrows nothing; one kept out still does',
+      () async {
+        final oma = app.accounts.create(username: 'oma', displayName: 'Oma');
+        SyncRecord mia(List<String> audience) =>
+            record(Collections.children, 'mia', {
+              'name': 'Mia',
+              'birthDate': '2022-04-05',
+              'guardianIds': [sarah.id, oma.id],
+              'emergency': {'allergies': 'Erdnüsse'},
+            }, audience: audience);
+        await sync(
+          tokens[sarah.id]!,
+          changes: [
+            mia([sarah.id, tom.id, oma.id]),
+          ],
+        );
+        final (token, _) = await join({
+          'childIds': ['mia'],
+          'emergency': true,
+        });
+        expect(
+          (await sheet(token)).children.single.emergency?.allergies,
+          'Erdnüsse',
+        );
+        final (deleted, _) = await call(
+          tokens[sarah.id],
+          'DELETE',
+          'api/admin/users/${oma.id}',
+        );
+        expect(deleted, 200);
+        expect(
+          app.records.get(Collections.children, 'mia')!.visibleTo,
+          isNot(contains(oma.id)),
+        );
+        expect(
+          (await sheet(token)).children.single.emergency?.allergies,
+          'Erdnüsse',
+        );
+        // Tom, who is still there, no longer sees Mia: she is no longer shared.
+        // (After the server's own change at the deletion, by the clock.)
+        await sync(
+          tokens[sarah.id]!,
+          changes: [
+            mia(
+              [sarah.id],
+            ).copyWith(updatedAt: DateTime.now().millisecondsSinceEpoch + 1000),
+          ],
+        );
+        expect(app.records.get(Collections.children, 'mia')!.visibleTo, [
+          sarah.id,
+        ]);
+        expect((await sheet(token)).children, isEmpty);
+      },
+    );
+
+    test('a name from before the limit can be kept, not set anew', () async {
+      final long = 'L' * 100;
+      app.db.execute('UPDATE users SET display_name = ? WHERE id = ?', [
+        long,
+        tom.id,
+      ]);
+      final (me, _) = await call(tokens[tom.id], 'PATCH', 'api/me', {
+        'displayName': long,
+        'color': 0xFF112233,
+      });
+      expect(me, 200);
+      final (admin, _) = await call(
+        tokens[sarah.id],
+        'PATCH',
+        'api/admin/users/${tom.id}',
+        {'displayName': long, 'username': 'tom', 'color': 0xFF112233},
+      );
+      expect(admin, 200);
+      final (other, json) = await call(tokens[tom.id], 'PATCH', 'api/me', {
+        'displayName': 'M' * 100,
+      });
+      expect((other, json['error']), (400, 'invalid_name'));
+      // An invitation from before the limit: cut when someone joins.
+      final (_, invite) = await call(
+        tokens[sarah.id],
+        'POST',
+        'api/admin/invites',
+        {'displayName': 'Oma', 'role': 'adult'},
+      );
+      app.db.execute('UPDATE invites SET display_name = ?', ['O' * 100]);
+      final (joined, session) = await call(null, 'POST', 'api/auth/invite', {
+        'code': invite['code'],
+        'username': 'oma',
+        'password': 'ruhige-wiese-42',
+      });
+      expect(joined, 200, reason: '$session');
+      expect(
+        ((session['member'] as Map)['displayName'] as String).length,
+        Accounts.maxDisplayName,
+      );
+    });
+
+    test(
+      'writes on the way when the access ends: 401, nothing stored',
+      () async {
+        for (final (method, path, body) in [
+          ('PUT', 'api/me/quiet-hours', {'from': '22:00', 'to': '07:00'}),
+          (
+            'PUT',
+            'api/me/notice-kinds',
+            {
+              'off': ['chat'],
+            },
+          ),
+          ('POST', 'api/notifications/device-token', {'device': 'Handy'}),
+          ('PATCH', 'api/me', {'displayName': 'Ute X'}),
+          (
+            'POST',
+            'api/me/web-push',
+            {
+              'endpoint': 'https://fcm.googleapis.com/fcm/send/x',
+              'keys': {'p256dh': 'BAAA', 'auth': 'AAAA'},
+            },
+          ),
+        ]) {
+          final (token, ute) = await join({
+            'memberIds': [lena.id],
+          });
+          final request = pending(method, path, token: token);
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          app.api.endExpiredCare(now: now.add(const Duration(days: 4)));
+          final response = await send(request, body);
+          expect(response.statusCode, 401, reason: path);
+          expect(
+            jsonDecode(await response.readAsString())['error'],
+            'care_ended',
+            reason: path,
+          );
+          expect(app.accounts.byId(ute.id), isNull);
+          // The next one joins anew.
+          app.db.execute('DELETE FROM users WHERE username = ?', ['ute']);
+        }
+      },
+    );
+
+    test('a calendar app of a member deleted meanwhile stores nothing and '
+        'says so', () async {
+      final (status, password) = await call(
+        tokens[tom.id],
+        'POST',
+        'api/me/app-passwords',
+        {'name': 'iPhone'},
+      );
+      expect(status, 201, reason: '$password');
+      final basic = base64.encode(utf8.encode('tom:${password['secret']}'));
+      final request = pending(
+        'PUT',
+        'dav/calendars/tom/famio/neu.ics',
+        headers: {
+          'authorization': 'Basic $basic',
+          'content-type': 'text/calendar; charset=utf-8',
+        },
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final (deleted, _) = await call(
+        tokens[sarah.id],
+        'DELETE',
+        'api/admin/users/${tom.id}',
+      );
+      expect(deleted, 200);
+      final response = await send(
+        request,
+        'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:neu\r\n'
+        'DTSTART:20261210T090000Z\r\nDTEND:20261210T100000Z\r\n'
+        'SUMMARY:Nach dem Löschen\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n',
+      );
+      expect(response.statusCode, 401);
+      expect(app.records.get(Collections.events, 'neu'), isNull);
+    });
+
+    test('a member\'s role is looked up once per question', () async {
+      await sync(
+        tokens[sarah.id]!,
+        changes: [
+          for (var i = 0; i < 50; i++)
+            record(Collections.notes, 'n$i', {'title': 'Notiz $i'}),
+        ],
+      );
+      var lookups = 0;
+      final counting = RecordStore(
+        app.db,
+        memberIds: () => [for (final m in app.accounts.members()) m.id],
+        roleOf: (id) {
+          lookups++;
+          return app.accounts.roleOf(id);
+        },
+      );
+      counting.canAccess(app.records.get(Collections.notes, 'n1')!, tom.id);
+      expect(lookups, 1);
+      lookups = 0;
+      expect(
+        counting.all(Collections.notes, visibleToMember: tom.id).length,
+        greaterThanOrEqualTo(50),
+      );
+      expect(lookups, 1);
+    });
+
+    test(
+      'WebSockets: none for a care access; closed when the account goes',
+      () async {
+        final server = await io.serve(
+          app.handler,
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        try {
+          final (token, _) = await join({
+            'memberIds': [lena.id],
+          });
+          final (ticket, _) = await call(token, 'POST', 'api/ws/ticket');
+          expect(ticket, 403);
+          final ws = IOWebSocketChannel.connect(
+            Uri.parse('ws://localhost:${server.port}/api/ws'),
+            headers: {'authorization': 'Bearer ${tokens[tom.id]}'},
+          );
+          final done = Completer<void>();
+          ws.stream.listen((_) {}, onDone: done.complete);
+          await ws.ready;
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          expect(app.hub.connectedClients, 1);
+          await call(tokens[sarah.id], 'DELETE', 'api/admin/users/${tom.id}');
+          await done.future.timeout(const Duration(seconds: 2));
+          expect(app.hub.connectedClients, 0);
+        } finally {
+          await server.close(force: true);
+        }
+      },
+    );
+
+    test('a care access ends as one also when the admin removes it or '
+        'deletes all', () async {
+      app.accounts.update(tom.id, isAdmin: true);
+      final (token, ute) = await join({
+        'memberIds': [lena.id],
+      });
+      final before = app.notices.latest(tom.id);
+      final (deleted, _) = await call(
+        tokens[sarah.id],
+        'DELETE',
+        'api/admin/users/${ute.id}',
+      );
+      expect(deleted, 200);
+      expect((await call(token, 'GET', 'api/me')).$2['error'], 'care_ended');
+      expect(
+        app.notices.after(tom.id, before).single['title'],
+        'Betreuung beendet',
+      );
+      expect(app.care.isActive(ute.id), isFalse);
+
+      final (again, _) = await join({
+        'memberIds': [lena.id],
+      });
+      final (wiped, json) = await call(
+        tokens[sarah.id],
+        'POST',
+        'api/admin/wipe',
+        {'confirm': FamioApi.wipeConfirmation, 'removeMembers': true},
+      );
+      expect(wiped, 200, reason: '$json');
+      final (_, list) = await call(tokens[sarah.id], 'GET', 'api/admin/care');
+      expect(list['care'], isEmpty);
+      expect((await call(again, 'GET', 'api/me')).$2['error'], 'care_ended');
+    });
+
+    test('an admin who is none any more when the body arrives changes '
+        'nothing', () async {
+      app.accounts.update(tom.id, isAdmin: true);
+      await seed();
+      Future<int> demotedMeanwhile(
+        String method,
+        String path,
+        Object body,
+      ) async {
+        app.accounts.update(sarah.id, isAdmin: true);
+        final request = pending(method, path, token: tokens[sarah.id]);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        app.accounts.update(sarah.id, isAdmin: false);
+        return (await send(request, body)).statusCode;
+      }
+
+      expect(
+        await demotedMeanwhile('PATCH', 'api/admin/users/${lena.id}', {
+          'role': 'adult',
+        }),
+        403,
+      );
+      expect(app.accounts.byId(lena.id)!.role, MemberRole.child);
+      expect(
+        await demotedMeanwhile('POST', 'api/admin/users', {
+          'username': 'neu',
+          'displayName': 'Neu',
+          'password': 'ruhige-wiese-42',
+        }),
+        403,
+      );
+      expect(
+        app.accounts.members().map((m) => m.username),
+        isNot(contains('neu')),
+      );
+      expect(
+        await demotedMeanwhile('PUT', 'api/admin/users/${ben.id}/password', {
+          'password': 'ruhige-wiese-99',
+        }),
+        403,
+      );
+      expect(
+        await demotedMeanwhile('POST', 'api/admin/wipe', {
+          'confirm': FamioApi.wipeConfirmation,
+        }),
+        403,
+      );
+      expect(app.records.get(Collections.notes, 'note'), isNotNull);
     });
   });
 }

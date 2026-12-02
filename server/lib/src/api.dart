@@ -588,6 +588,23 @@ class FamioApi {
     return again;
   }
 
+  /// [admin] again after a request awaited something: still signed in and
+  /// still an admin – and an adult with [adult] (#373).
+  FamilyMember _stillAdmin(
+    Request request,
+    FamilyMember admin, {
+    bool adult = false,
+  }) {
+    final again = _stillSignedIn(request, admin);
+    if (!again.isAdmin) {
+      throw ApiException(403, 'forbidden', t('Nur für Administratoren'));
+    }
+    if (adult && again.role != MemberRole.adult) {
+      throw ApiException(403, 'forbidden', t('Nur für Erwachsene'));
+    }
+    return again;
+  }
+
   /// The devices of an ended care access keep nothing of it (#316), as of
   /// a removed account.
   ApiException _careEnded() =>

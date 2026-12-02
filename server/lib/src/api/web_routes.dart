@@ -308,7 +308,8 @@ extension _WebRoutes on FamioApi {
   }
 
   Response _wsTicket(Request request) {
-    _auth(request);
+    // A care access gets nothing through the sync: no hints either (#316).
+    _refuseCarer(_auth(request));
     // Home Assistant's sidebar signs the WebSocket in itself.
     final token = _bearer(request);
     if (token == null) {
@@ -329,17 +330,18 @@ extension _WebRoutes on FamioApi {
 
   FutureOr<Response> _ws(Request request) {
     final ticket = request.url.queryParameters['ticket'];
+    String? token;
     if (ticket != null) {
       final entry = _wsTickets.remove(ticket);
       if (entry == null || entry.expires.isBefore(DateTime.now())) {
         throw ApiException(401, 'unauthorized', t('Nicht angemeldet'));
       }
-      _auth(request, token: entry.token);
-    } else {
-      _auth(request);
+      token = entry.token;
     }
+    final member = _auth(request, token: token);
+    _refuseCarer(member);
     return webSocketHandler((channel, _) {
-      hub.add(channel, rev: records.currentRev);
+      hub.add(channel, rev: records.currentRev, memberId: member.id);
     }, pingInterval: const Duration(seconds: 30))(request);
   }
 

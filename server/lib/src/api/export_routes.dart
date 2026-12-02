@@ -70,6 +70,13 @@ extension _ExportRoutes on FamioApi {
       throw ApiException(403, 'forbidden', t('Nur für Erwachsene'));
     }
     final file = await _exports.family();
+    // Written bit by bit: still an adult admin (#373)?
+    try {
+      _stillAdmin(request, checked, adult: true);
+    } on ApiException {
+      if (file.existsSync()) file.deleteSync();
+      rethrow;
+    }
     _audit(admin, 'hat alle Daten der Familie exportiert');
     final others = {
       for (final m in accounts.members())

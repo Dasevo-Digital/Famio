@@ -101,8 +101,10 @@ extension _AccountRoutes on FamioApi {
 
   /// Members may change their own display name and color.
   Future<Response> _updateMe(Request request) async {
-    final member = _auth(request);
+    final signedIn = _auth(request);
     final body = await _body(request);
+    // Who sent it may be gone by now (#373).
+    final member = _stillSignedIn(request, signedIn);
     final updated = accounts.update(
       member.id,
       displayName: body['displayName'] as String?,

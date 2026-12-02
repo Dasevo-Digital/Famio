@@ -322,6 +322,7 @@ class CareAccess {
     final scope = access.scope;
     final at = now ?? DateTime.now();
     final members = {for (final m in accounts.members()) m.id: m};
+    final memberIds = members.keys.toSet();
     final grantors = _grantors(access.createdBy, members.values);
     final begun = !at.isBefore(scope.from);
     final health = begun && scope.emergency;
@@ -333,6 +334,7 @@ class CareAccess {
       if (!scope.stillShared(
         CareScope.audienceKey(collection, id),
         r.visibleTo,
+        members: memberIds,
       )) {
         return null;
       }

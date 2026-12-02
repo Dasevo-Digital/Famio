@@ -423,8 +423,9 @@ extension _AdminRoutes on FamioApi {
   /// everybody but the admin. Needs the admin's password (if they have one)
   /// and [wipeConfirmation].
   Future<Response> _adminWipe(Request request) async {
-    final admin = _admin(request);
+    final signedIn = _admin(request);
     final body = await _body(request);
+    var admin = _stillAdmin(request, signedIn);
     if (body['confirm'] != FamioApi.wipeConfirmation) {
       throw ApiException.badRequest(
         'confirmation_required',
@@ -444,6 +445,7 @@ extension _AdminRoutes on FamioApi {
       throw ApiException(403, 'invalid_credentials', t('Passwort falsch'));
     }
     throttle.succeeded(address, '#pw:${admin.id}');
+    admin = _stillAdmin(request, admin);
     final removeMembers = body['removeMembers'] as bool? ?? false;
     // First, so nothing of the deletion reaches iCloud, Google & Co., nor
     // Bring! and Microsoft To Do; Paperless-ngx and PhotoVault would bring
@@ -454,6 +456,7 @@ extension _AdminRoutes on FamioApi {
     await photoVault?.disconnect();
     // After a run still going: it must not file into what is wiped.
     await mailInbox?.disconnect();
+    admin = _stillAdmin(request, admin);
     final count = records.wipe();
     final fileCount = files.deleteAll();
     locations?.deleteAll();
@@ -465,7 +468,10 @@ extension _AdminRoutes on FamioApi {
       for (final m in accounts.members()) {
         if (m.id == admin.id) continue;
         invites?.revokeBy(m.id);
-        accounts.delete(m.id);
+        // A care access ends with it: its devices learn so (#316).
+        final carer = care?.isActive(m.id) ?? false;
+        care?.remove(m.id);
+        accounts.delete(m.id, reason: carer ? 'care_ended' : 'account_removed');
         memberCount++;
       }
     }
@@ -500,8 +506,10 @@ extension _AdminRoutes on FamioApi {
   }
 
   Future<Response> _adminUpdateUser(Request request, String id) async {
-    final admin = _admin(request);
+    final signedIn = _admin(request);
     final body = await _body(request);
+    // Still an admin once the body is there (#373).
+    var admin = _stillAdmin(request, signedIn);
     final before = accounts.byId(id);
     final role = body['role'] == null ? null : MemberRole.parse(body['role']);
     if (before != null &&
@@ -524,6 +532,7 @@ extension _AdminRoutes on FamioApi {
       // Who gives up their own rights confirms it with the password: a slip
       // on the role chips does not lock them out (#487).
       await _confirmPassword(request, admin, body: body);
+      admin = _stillAdmin(request, admin);
     }
     final updated = accounts.update(
       id,
@@ -586,8 +595,9 @@ extension _AdminRoutes on FamioApi {
   /// Sets a new password for a member, e.g. when they forgot theirs.
   /// Their other devices are signed out unless `signOut` is false.
   Future<Response> _adminResetPassword(Request request, String id) async {
-    final admin = _admin(request);
+    final signedIn = _admin(request);
     final body = await _body(request);
+    final admin = _stillAdmin(request, signedIn);
     final target = accounts.byId(id);
     if (target == null) {
       throw ApiException(404, 'not_found', t('Mitglied nicht gefunden'));
@@ -599,7 +609,17 @@ extension _AdminRoutes on FamioApi {
         t('Dein eigenes Passwort änderst du in den Einstellungen.'),
       );
     }
-    await accounts.setPassword(id, body['password'] as String? ?? '');
+    await accounts.setPassword(
+      id,
+      body['password'] as String? ?? '',
+      // Hashing takes its time: still an admin, still the member (#373)?
+      beforeStoring: () {
+        _stillAdmin(request, admin);
+        if (accounts.byId(id) == null) {
+          throw ApiException(404, 'not_found', t('Mitglied nicht gefunden'));
+        }
+      },
+    );
     accounts.deleteAppPasswords(id);
     var signedOut = 0;
     if (body['signOut'] as bool? ?? true) {
@@ -728,18 +748,21 @@ extension _AdminRoutes on FamioApi {
   }
 
   Future<Response> _createMember(Request request) async {
-    final admin = _admin(request);
+    _admin(request);
     final body = await _body(request);
+    final hash = await accounts.hashPassword(
+      body['password'] as String? ?? '',
+      personal: [
+        body['username'] as String? ?? '',
+        body['displayName'] as String? ?? '',
+      ],
+    );
+    // Body and hash take their time: still an admin (#373)?
+    final admin = _stillAdmin(request, _admin(request));
     final member = accounts.create(
       username: body['username'] as String? ?? '',
       displayName: body['displayName'] as String? ?? '',
-      passwordHash: await accounts.hashPassword(
-        body['password'] as String? ?? '',
-        personal: [
-          body['username'] as String? ?? '',
-          body['displayName'] as String? ?? '',
-        ],
-      ),
+      passwordHash: hash,
       isAdmin: body['isAdmin'] as bool? ?? false,
       role: MemberRole.parse(body['role']),
     );
@@ -764,13 +787,19 @@ extension _AdminRoutes on FamioApi {
       );
     }
     final target = accounts.byId(id);
+    // A care access ends as when it runs out: its devices learn so, the
+    // other admins hear of it (#316). It has no calendars or lists.
+    if (care?.isActive(id) ?? false) {
+      endCare(id, by: admin);
+      return _json({'ok': true});
+    }
     // First, so nothing of the deletion reaches their calendars and lists
     // in other apps (as when they delete their account themselves).
     await caldav?.disconnectUser(id);
     await lists?.disconnectMember(id);
+    _stillAdmin(request, admin);
     records.purgeMember(id);
     invites?.revokeBy(id);
-    care?.remove(id);
     accounts.delete(id);
     locations?.memberDeleted(id);
     if (target != null) _audit(admin, 'hat ${_who(target)} entfernt');

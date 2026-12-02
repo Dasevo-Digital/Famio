@@ -205,8 +205,10 @@ class Invites {
       password,
       personal: [username, displayName, invite.displayName],
     );
+    // An invitation from before the limit may hold a longer name: cut, not
+    // refused – the newcomer did not choose it.
     final name = displayName.trim().isEmpty
-        ? invite.displayName
+        ? Accounts.cutDisplayName(invite.displayName)
         : displayName.trim();
     _db.execute('BEGIN');
     try {
