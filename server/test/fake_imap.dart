@@ -59,8 +59,8 @@ class FakeImap {
   /// Answers LOGIN with NO.
   var refuseLogin = false;
 
-  /// The response code of a refused login.
-  var loginCode = 'AUTHENTICATIONFAILED';
+  /// The response code of a refused login (none if null).
+  String? loginCode = 'AUTHENTICATIONFAILED';
 
   /// Answers a header fetch that includes this UID with NO.
   int? refuseHeader;
@@ -192,7 +192,9 @@ class FakeImap {
                 args[1] == password) {
               c.send('$tag OK [CAPABILITY IMAP4rev1] logged in\r\n');
             } else {
-              c.send('$tag NO [$loginCode] Invalid credentials\r\n');
+              c.send(
+                '$tag NO ${loginCode == null ? '' : '[$loginCode] '}Invalid credentials\r\n',
+              );
             }
           case 'AUTHENTICATE':
             if (!secure) plainLogin = true;
@@ -211,7 +213,9 @@ class FakeImap {
                 decoded[2] == password) {
               c.send('$tag OK logged in\r\n');
             } else {
-              c.send('$tag NO [$loginCode] Invalid credentials\r\n');
+              c.send(
+                '$tag NO ${loginCode == null ? '' : '[$loginCode] '}Invalid credentials\r\n',
+              );
             }
           case 'SELECT':
             final folder = _strings(rest.substring('SELECT '.length)).first;

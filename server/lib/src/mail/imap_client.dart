@@ -22,11 +22,12 @@ enum ImapFailure {
   /// The server offers no STARTTLS, or greeted as already signed in.
   noTls,
 
-  /// User name or password were refused.
+  /// The login was refused: name or password, or the account (any NO but
+  /// one for now).
   login,
 
   /// Signing in is not possible for now (`NO [UNAVAILABLE]`, `[INUSE]`,
-  /// `[LIMIT]` …): no word about the password.
+  /// `[LIMIT]`, `[SERVERBUG]`): no word about the password.
   unavailable,
 
   /// The folder does not exist or cannot be opened.
@@ -387,14 +388,15 @@ class ImapClient {
       }
     } on _Refused catch (e) {
       // Without the server's words: what it says about a login may quote it.
-      // Only a refusal of the name or password is one (RFC 5530); a NO for
-      // now ([UNAVAILABLE], [INUSE], [LIMIT] …) is not counted as a wrong
-      // password (#626).
+      // Only a NO that says "for now" (RFC 5530) is not counted as refused;
+      // every other one is, also one without a code (RFC 3501: name or
+      // password rejected) or with [ALERT]: three of them stop fetching
+      // instead of trying a refused login for ever (#626).
       final code = e.code?.split(' ').first.toUpperCase();
-      if (code == null || _authenticationFailed.contains(code)) {
-        throw ImapException(ImapFailure.login);
+      if (code != null && _forNow.contains(code)) {
+        throw ImapException(ImapFailure.unavailable, code);
       }
-      throw ImapException(ImapFailure.unavailable, code);
+      throw ImapException(ImapFailure.login);
     }
   }
 
@@ -685,12 +687,8 @@ class ImapClient {
 
   // --- strings ----------------------------------------------------------------
 
-  /// Response codes of a refused name or password (RFC 5530).
-  static const _authenticationFailed = {
-    'AUTHENTICATIONFAILED',
-    'AUTHORIZATIONFAILED',
-    'EXPIRED',
-  };
+  /// Response codes of a login refused only for now (RFC 5530).
+  static const _forNow = {'UNAVAILABLE', 'INUSE', 'LIMIT', 'SERVERBUG'};
 
   static bool _quotable(String value) =>
       value.codeUnits.every((c) => c > 0 && c < 0x80 && c != 13 && c != 10);

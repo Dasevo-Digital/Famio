@@ -403,9 +403,9 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
     );
   }
 
-  /// The mail server whose sender checks count: the one named on several
-  /// of the last mails of approved senders can be taken over with a tap; a
-  /// hint while it is empty.
+  /// The mail server whose sender checks count: the one that confirmed
+  /// several of the last mails of approved senders can be taken over with a
+  /// tap, with a word on when to; a hint while it is empty.
   List<Widget> _authservField(FamioColors c) {
     final seen = '${_info['seenAuthservId'] ?? ''}';
     final seenCount = (_info['seenAuthservCount'] as num?)?.toInt() ?? 0;
@@ -422,7 +422,7 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
           helperMaxLines: 4,
         ),
       ),
-      if (seen.isNotEmpty && seen != entered)
+      if (seen.isNotEmpty && seen != entered) ...[
         Row(
           children: [
             Expanded(
@@ -439,6 +439,10 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
             ),
           ],
         ),
+        // The name comes from the mails: it is only the provider's own
+        // when the provider stamps every mail (#626).
+        Text(tr.adminMailAuthservSeenHint, style: TextStyle(color: c.inkSoft)),
+      ],
       if (_configured && entered.isEmpty) ...[
         const SizedBox(height: 4),
         Text(tr.adminMailAuthservMissing, style: TextStyle(color: c.inkSoft)),

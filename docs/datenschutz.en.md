@@ -264,7 +264,8 @@ the server reads only sender, subject, date, Message-ID and the mail server's
 check results and leaves them untouched. For every email it looked at, the
 server keeps its number in the folder, a hash of its Message-ID, sender, date
 and subject and the outcome, so that no email is taken over twice, and
-forgets this after a year. User name and password of the mailbox are stored
+forgets this after a year once the email is no longer unread in the mailbox.
+User name and password of the mailbox are stored
 in the encrypted database of the Famio server and go to no app; the stored
 password only applies to the same server and user name. The sender address
 of an email can be forged: Famio relies on the check of the receiving mail

@@ -163,6 +163,15 @@ enum _Filed {
 /// Why a mail is filed with a note instead of its content.
 enum _Problem { tooLarge, unreadable, tooComplex, notFetched }
 
+/// How the same mail was filed before.
+enum _Before {
+  /// As a mail: marked as read.
+  mail,
+
+  /// Only as a note: the mail stays unread.
+  note,
+}
+
 /// What one run may still do.
 class _Budget {
   var headers = MailInbox.maxHeadersPerRun;
@@ -435,7 +444,10 @@ class MailInbox {
   /// What the admin screen shows; never the password.
   Map<String, Object?> info() {
     final c = config;
-    final status = _status..remove('authservSeen');
+    final status = _status
+      ..remove('authservSeen')
+      ..remove('prunedAt')
+      ..remove('completeValidity');
     final suggested = _suggestedAuthserv;
     return {
       'configured': c != null,
@@ -754,7 +766,6 @@ class MailInbox {
     );
     final deadline = Timer(runLimit, client.abort);
     try {
-      _prune();
       await client.connect();
       try {
         await client.login(c.username, c.password);
@@ -922,7 +933,13 @@ class MailInbox {
       ];
       final done = await _lookAt(run, fresh, scan: true);
       if (_same(run)) {
-        _putStatus({'scannedValidity': validity, 'scannedUid': run.progress});
+        _putStatus({
+          'scannedValidity': validity,
+          'scannedUid': run.progress,
+          // Every unread mail of this numbering was looked at once: rows
+          // of an earlier one are no longer needed to know them.
+          if (done) 'completeValidity': validity,
+        });
       }
 
       // Then those to look at again: after new settings, or whose fetch
@@ -961,6 +978,7 @@ class MailInbox {
         'authservSeen': seen.sublist(max(0, seen.length - _authservWindow)),
       });
     }
+    if (_same(run)) await _prune(run, window);
   }
 
   /// Unread mails in the window of approved senders, as the mail server
@@ -1082,11 +1100,17 @@ class MailInbox {
     final validity = run.validity;
     final (verdict, sender) = _check(headers, c);
     final fingerprint = _fingerprint(mailbox, headers);
-    if (verdict == _Verdict.approved || verdict == _Verdict.unverified) {
-      // The checking server named topmost on mails of approved senders:
-      // suggested to the admin once it is the same on several.
+    if (verdict == _Verdict.approved) {
+      // The checking server that confirmed a mail of an approved sender
+      // (the one entered, or the topmost): suggested to the admin once it
+      // is the same on several. A mail that only claims such a sender and
+      // is not confirmed does not count (#626).
       final topmost = headers.first('authentication-results');
-      final id = topmost == null ? null : authservIdOf(topmost);
+      final id = c.authservId.isNotEmpty
+          ? c.authservId
+          : topmost == null
+          ? null
+          : authservIdOf(topmost);
       if (id != null) run.authserv.add(id);
     }
     if (verdict != _Verdict.approved) {
@@ -1095,8 +1119,16 @@ class MailInbox {
     }
     final (from, member) = sender!;
     final id = _recordId(mailbox, validity, head.uid);
-    if (records.get(Collections.inbox, id) != null ||
-        (fingerprint != null && _importedBefore(mailbox, fingerprint))) {
+    final before = fingerprint == null
+        ? null
+        : _filedBefore(mailbox, fingerprint);
+    if (before == _Before.note) {
+      // Only a note was filed for it (renumbered folder, a second copy):
+      // the note is there, and the mail stays unread as it says (#626).
+      _remember(mailbox, validity, head.uid, fingerprint, 'duplicate-note');
+      return _Step.left;
+    }
+    if (before == _Before.mail || records.get(Collections.inbox, id) != null) {
       // Filed before: renumbered folder, or a second copy of the mail.
       _remember(mailbox, validity, head.uid, fingerprint, 'duplicate');
       return _Step.filed;
@@ -1581,11 +1613,23 @@ class MailInbox {
       row['uid'] as int: (row['outcome'] as String, row['attempts'] as int),
   };
 
-  bool _importedBefore(String mailbox, String fingerprint) => db.select(
-    'SELECT 1 FROM $_seenTable WHERE mailbox = ? AND message_id = ?'
-    ' AND outcome = ? LIMIT 1',
-    [mailbox, fingerprint, 'imported'],
-  ).isNotEmpty;
+  /// How the mail with [fingerprint] was filed before, if it was: as a
+  /// mail, or only as a note while the mail stayed unread.
+  _Before? _filedBefore(String mailbox, String fingerprint) {
+    final outcomes = {
+      for (final row in db.select(
+        'SELECT DISTINCT outcome FROM $_seenTable'
+        ' WHERE mailbox = ? AND message_id = ?'
+        " AND outcome IN ('imported', 'duplicate', 'noted', 'duplicate-note')",
+        [mailbox, fingerprint],
+      ))
+        row['outcome'] as String,
+    };
+    if (outcomes.contains('imported') || outcomes.contains('duplicate')) {
+      return _Before.mail;
+    }
+    return outcomes.isEmpty ? null : _Before.note;
+  }
 
   void _remember(
     String mailbox,
@@ -1609,15 +1653,56 @@ class MailInbox {
     ],
   );
 
-  /// Forgets what was seen more than [keepSeen] ago; the newest row of a
-  /// folder stays, it says where the next search begins.
-  void _prune() => db.execute(
-    'DELETE FROM $_seenTable WHERE at < ? AND uid < ('
-    'SELECT MAX(s.uid) FROM $_seenTable s'
-    ' WHERE s.mailbox = $_seenTable.mailbox'
-    ' AND s.validity = $_seenTable.validity)',
-    [_clock().subtract(keepSeen).millisecondsSinceEpoch],
-  );
+  /// Forgets what was seen more than [keepSeen] ago, but only what no
+  /// search finds again: a mail of this numbering no longer unread in the
+  /// [window] (read, deleted, moved), and rows of an earlier numbering once
+  /// every unread mail of this one was looked at. Otherwise a note would be
+  /// filed again for a mail left unread, or such a mail marked read (#626).
+  /// The newest row of the folder stays, the next search begins there. The
+  /// mail server is asked at most once a day.
+  Future<void> _prune(_Run run, String window) async {
+    final mailbox = run.config.mailbox;
+    final validity = run.validity;
+    final now = _clock().millisecondsSinceEpoch;
+    final before = _clock().subtract(keepSeen).millisecondsSinceEpoch;
+    final status = _status;
+    if (status['completeValidity'] == validity) {
+      db.execute(
+        'DELETE FROM $_seenTable WHERE mailbox = ? AND validity != ?'
+        ' AND at < ?',
+        [mailbox, validity, before],
+      );
+    }
+    final asked = (status['prunedAt'] as num?)?.toInt() ?? 0;
+    if (now - asked < const Duration(days: 1).inMilliseconds) return;
+    final old = [
+      for (final row in db.select(
+        'SELECT uid FROM $_seenTable WHERE mailbox = ? AND validity = ?'
+        ' AND at < ? AND uid < (SELECT MAX(uid) FROM $_seenTable'
+        ' WHERE mailbox = ? AND validity = ?) ORDER BY uid',
+        [mailbox, validity, before, mailbox, validity],
+      ))
+        row['uid'] as int,
+    ];
+    if (old.isEmpty) return;
+    final still = (await run.client.uidSearch(
+      'UID 1:${old.last} $window',
+    )).toSet();
+    if (!_same(run)) return;
+    final gone = [
+      for (final uid in old)
+        if (!still.contains(uid)) uid,
+    ];
+    for (var i = 0; i < gone.length; i += 500) {
+      final some = gone.sublist(i, min(i + 500, gone.length));
+      db.execute(
+        'DELETE FROM $_seenTable WHERE mailbox = ? AND validity = ?'
+        ' AND uid IN (${List.filled(some.length, '?').join(', ')})',
+        [mailbox, validity, ...some],
+      );
+    }
+    _putStatus({'prunedAt': now});
+  }
 
   int _count(String mailbox, String outcome) =>
       db

@@ -144,6 +144,11 @@ void main() {
       find.textContaining('mx.example.org hat 4 der letzten Mails'),
       findsOneWidget,
     );
+    // Only helps when the provider stamps every mail (#626).
+    expect(
+      find.textContaining('jede eingehende Mail mit „Authentication-Results“'),
+      findsOneWidget,
+    );
 
     // The checking server of the newest mail is taken over with a tap.
     expect(find.textContaining('Empfehlung: den prüfenden'), findsOneWidget);
@@ -153,6 +158,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'mx.example.org'), findsOneWidget);
     expect(find.text('Übernehmen'), findsNothing);
+    expect(find.textContaining('jede eingehende Mail'), findsNothing);
 
     // Only members who may file into the inbox can be chosen.
     await tester.tap(find.text('Absender hinzufügen'));

@@ -5866,7 +5866,7 @@
   "adminMailAuthserv": "Prüfender Mailserver",
   "adminMailAuthservHint": "Der Mailserver des Anbieters, der die Absender prüft (in den Mails unter „Authentication-Results“). Eingetragen zählen nur seine Prüfungen.",
   "adminMailAuthservMissing": "Empfehlung: den prüfenden Mailserver eintragen. Ohne ihn zählt die oberste Prüfung einer Mail, und die kann bei manchen Anbietern vom Absender stammen.",
-  "adminMailAuthservSeen": "{server} hat {count} der letzten Mails freigegebener Absender geprüft.",
+  "adminMailAuthservSeen": "{server} hat {count} der letzten Mails freigegebener Absender bestätigt.",
   "@adminMailAuthservSeen": {
     "placeholders": {
       "server": {
@@ -5886,6 +5886,7 @@
     }
   },
   "adminMailAuthservTake": "Übernehmen",
+  "adminMailAuthservSeenHint": "Nur übernehmen, wenn es der Mailserver des eigenen Anbieters ist. Der Vorschlag hilft nur, wenn der Anbieter jede eingehende Mail mit „Authentication-Results“ versieht; sonst kann die Angabe vom Absender stammen.",
   "inboxMailTo": "E-Mails freigegebener Absender an {address} landen auch hier.",
   "@inboxMailTo": {
     "placeholders": {

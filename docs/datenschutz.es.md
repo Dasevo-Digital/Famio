@@ -290,7 +290,8 @@ servidor solo lee remitente, asunto, fecha, Message-ID y los resultados de
 comprobación del servidor de correo, y no los toca. De cada correo revisado
 el servidor guarda su número en la carpeta, un valor de comprobación de su
 Message-ID, remitente, fecha y asunto y el resultado, para no incorporar
-ningún correo dos veces, y lo olvida al cabo de un año. El nombre de usuario
+ningún correo dos veces, y lo olvida al cabo de un año, en cuanto el correo ya
+no está sin leer en el buzón. El nombre de usuario
 y la contraseña del buzón se guardan en la base de datos cifrada del servidor
 de Famio y no llegan a ninguna app; la contraseña guardada solo vale para el
 mismo servidor y nombre de usuario. La dirección del remitente de un correo

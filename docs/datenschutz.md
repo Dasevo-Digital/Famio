@@ -268,7 +268,7 @@ Datum, Message-ID und die Prüfergebnisse des Mailservers und lässt sie
 unberührt. Der Server merkt sich von jeder angesehenen Mail ihre Nummer im
 Ordner, einen Prüfwert aus Message-ID, Absender, Datum und Betreff und das
 Ergebnis, damit keine Mail zweimal übernommen wird, und vergisst das nach einem
-Jahr. Benutzername und Passwort des Postfachs liegen in der verschlüsselten
+Jahr, sobald die Mail nicht mehr ungelesen im Postfach liegt. Benutzername und Passwort des Postfachs liegen in der verschlüsselten
 Datenbank des Famio-Servers und gehen an keine App; das gespeicherte Passwort
 gilt nur für denselben Server und Benutzernamen. Die Absenderadresse einer Mail
 lässt sich fälschen: Famio verlässt sich auf die Prüfung des empfangenden
