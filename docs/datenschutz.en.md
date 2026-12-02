@@ -117,10 +117,14 @@ offline use the last overview stays in the encrypted local database.
   For this the server evaluates the positions the person's phone shares
   anyway; if they have not been there by the time, the other adults who have
   not switched off place notifications learn about it once a day (with the
-  reason if there is no position, sharing is paused or switched off). Not on
-  public holidays, during holidays, an absence or outside the location
-  schedule. Beyond that the server only stores a mark that the adults were
-  told and deletes it after two days.
+  reason if it is unclear). Not on public holidays, during holidays, an
+  absence or when the location schedule does not cover sharing all of that
+  time. Because this evaluates where someone has been, only the adult
+  themselves or an admin (who may see the location history anyway) expect an
+  adult's arrival; if someone else sets it up for them, they get a
+  notification once. Beyond that the server only stores a mark per
+  expectation and day, without any position, whether the adults were told,
+  and deletes it after two days.
 - The server backs up its database every night, encrypted, and keeps seven
   daily and four weekly backups. Deleted entries and older positions remain
   in them for up to about five weeks.

@@ -118,11 +118,14 @@ letzte Übersicht in der verschlüsselten lokalen Datenbank.
   sehen es. Der Server wertet dafür die Positionen aus, die das Handy der
   Person ohnehin teilt; ist sie bis zur Uhrzeit nicht dort gewesen, erfahren
   es die übrigen Erwachsenen, die Orts-Mitteilungen nicht abgeschaltet haben,
-  einmal am Tag (bei fehlender Position, Pause oder ausgeschaltetem Teilen
-  mit diesem Grund). Nicht an Feiertagen, im Urlaub, bei einer Abwesenheit
-  oder außerhalb des Standort-Zeitplans. Zusätzlich speichert der Server nur
-  eine Markierung, dass Bescheid gesagt wurde, und löscht sie nach zwei
-  Tagen.
+  einmal am Tag (ist es unklar, mit dem Grund). Nicht an Feiertagen, im
+  Urlaub, bei einer Abwesenheit oder wenn der Standort-Zeitplan das Teilen
+  in dieser Zeit nicht ganz abdeckt. Weil dabei ausgewertet wird, wo jemand
+  war, erwarten die Ankunft eines Erwachsenen nur er selbst oder ein Admin
+  (die den Standortverlauf ohnehin sehen dürfen); richtet jemand anderes das
+  für ihn ein, bekommt er einmal eine Mitteilung. Zusätzlich speichert der
+  Server je Erwartung und Tag nur eine Markierung ohne Position, ob Bescheid
+  gesagt wurde, und löscht sie nach zwei Tagen.
 - Der Server sichert seine Datenbank jede Nacht verschlüsselt und behält sieben
   tägliche und vier wöchentliche Sicherungen. Gelöschte Einträge und ältere
   Positionen sind darin noch bis zu etwa fünf Wochen enthalten.

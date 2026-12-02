@@ -3123,7 +3123,7 @@
   "pushKindAlwaysSubtitle": "Always on: emergency call, ringing, request to check in, new sign-in, data export",
   "pushKindsOwnReminders": "Reminders you set yourself (appointments, tasks, medications) still come.",
   "arrivalTitle": "Expect an arrival",
-  "arrivalHint": "Famio tells the adults when someone has not been here by the time – or that it cannot tell. Not on public holidays, during holidays, an absence or outside the location schedule. The locations the phone shares anyway are enough for this.",
+  "arrivalHint": "Famio tells the adults when someone has not been here by the time – or that it cannot tell. Not on public holidays, during holidays, an absence or when the location schedule does not cover sharing all the way from “From” to the time. The locations the phone shares anyway are enough for this.",
   "arrivalSaveFirst": "Once the place is saved, you can expect an arrival here.",
   "arrivalEdit": "Expected arrival",
   "arrivalWho": "Who?",
@@ -3201,5 +3201,8 @@
   "careJoinIntro": "You get a care access until {until}. Then it ends by itself.",
   "careEndTime": "Ends at",
   "careNothingShared": "Nothing else is shared for this period.",
-  "careEndsByItself": "Then the access ends by itself, and Famio deletes everything of it from this device."
+  "careEndsByItself": "Then the access ends by itself, and Famio deletes everything of it from this device.",
+  "arrivalAdultTold": "{name} gets a notification once that you set this up.",
+  "arrivalSchoolDaysKnownUntil": "Famio knows the school holidays up to {date}. For later days the notification adds that Famio does not know whether there is school.",
+  "arrivalSchoolDaysUnknown": "Famio knows no school holidays for your family (no state chosen, or you live in Switzerland). So every notification adds that Famio does not know whether there is school."
 }

@@ -22,6 +22,15 @@ extension FamilyExtras on SyncEngine {
 
   bool get iAmGuest => myRole == MemberRole.guest;
 
+  /// Whether this member sets up, changes or removes an expected arrival
+  /// of [memberId] (#628): every adult that of the children and their own,
+  /// an adult's only the admins too, since it reads where they have been.
+  bool mayWatchArrivalOf(String memberId) =>
+      iAmAdult &&
+      (memberId == this.memberId ||
+          (me?.isAdmin ?? false) ||
+          !(member(memberId)?.isAdult ?? true));
+
   /// Whether this member may change [collection] at all: the server undoes
   /// the rest after the next sync without a word (`RecordStore.mayWrite`),
   /// so the app does not offer it. Guests tick off and chat, children do

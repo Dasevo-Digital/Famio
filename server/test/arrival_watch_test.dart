@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:famio_server/famio_server.dart';
 import 'package:famio_server/src/api_exception.dart';
@@ -21,6 +22,8 @@ void main() {
   late tz.Location berlin;
   late tz.TZDateTime now;
   late List<({List<String> to, PushNotice notice})> told;
+  late List<String> errors;
+  late int settingsRead;
 
   const school = (53.5750, 9.9950);
   const home = (53.5600, 9.9800);
@@ -31,8 +34,12 @@ void main() {
     accounts: app.accounts,
     locations: locations,
     location: () => berlin,
-    settings: () => app.settings.effective,
+    settings: () {
+      settingsRead++;
+      return app.settings.effective;
+    },
     push: app.push,
+    onError: errors.add,
     clock: () => now,
   );
 
@@ -79,6 +86,8 @@ void main() {
     // Tuesday 10 Nov 2026, early morning in Berlin.
     now = tz.TZDateTime(berlin, 2026, 11, 10, 6);
     told = [];
+    errors = [];
+    settingsRead = 0;
     app.push.onNotice = (to, notice, _) =>
         told.add((to: [...to], notice: notice));
     locations = newLocations();
@@ -174,9 +183,33 @@ void main() {
     watcher.check();
     return [
       for (final n in told)
-        if (n.notice.tag == 'hourglass' || n.notice.title == 'Angekommen') n,
+        if (n.notice.tag == 'hourglass' ||
+            n.notice.title == 'Angekommen' ||
+            n.notice.title == 'Später angekommen')
+          n,
     ];
   }
+
+  /// A position of Lena's phone measured at [at] that only arrives [now]
+  /// (the phone was offline, or the server down).
+  void reportLate(
+    (double, double) where,
+    tz.TZDateTime at, {
+    double accuracy = 15,
+    String device = 'lena-phone',
+  }) => locations.report(
+    lena,
+    fixes: [
+      LocationFix(
+        latitude: where.$1,
+        longitude: where.$2,
+        accuracy: accuracy,
+        at: at.toUtc(),
+      ),
+    ],
+    device: device == 'lena-phone' ? 'Pixel' : 'Tablet',
+    deviceKey: device,
+  );
 
   group('notice', () {
     test('once after the time and the grace period, not before', () {
@@ -265,9 +298,48 @@ void main() {
     test('a missed check is made up for two hours after a restart', () {
       expect8(mama);
       report(home, on(11, 10, 9, 50));
+      // The server starts at 09:55: the phones first send what they
+      // measured meanwhile.
+      now = on(11, 10, 9, 55);
+      watcher = newWatcher();
+      expect(checkAt(on(11, 10, 9, 55)), isEmpty);
+      expect(checkAt(on(11, 10, 10, 9)), isEmpty);
       expect(checkAt(on(11, 10, 10, 10)), hasLength(1));
       report(home, on(11, 11, 10, 20));
       expect(checkAt(on(11, 11, 10, 20)), hasLength(1), reason: 'too late');
+    });
+
+    test('after a restart, positions measured meanwhile come first', () {
+      expect8(mama);
+      report(home, on(11, 9, 18, 0)); // yesterday
+      // Down from 07:00 to 09:00; the phone measured Lena at school at 07:40.
+      now = on(11, 10, 9, 0);
+      watcher = newWatcher();
+      expect(checkAt(on(11, 10, 9, 0)), isEmpty);
+      now = on(11, 10, 9, 1);
+      reportLate(school, on(11, 10, 7, 40));
+      expect(checkAt(on(11, 10, 9, 15)), isEmpty);
+      expect(checkAt(on(11, 10, 9, 30)), isEmpty);
+    });
+
+    test('a late arrival is late, also when made up for after a restart', () {
+      expect8(mama);
+      report(home, on(11, 9, 18, 0));
+      now = on(11, 10, 9, 0);
+      watcher = newWatcher();
+      expect(checkAt(on(11, 10, 9, 0)), isEmpty);
+      now = on(11, 10, 9, 1);
+      reportLate(school, on(11, 10, 8, 30));
+      final sent = checkAt(on(11, 10, 9, 15));
+      expect(sent, hasLength(1));
+      expect(sent.single.notice.title, 'Später angekommen');
+      expect(
+        sent.single.notice.body,
+        'Lena ist erst um 08:30 bei „Schule“ angekommen (erwartet bis 08:00).',
+      );
+      expect(sent.single.to, unorderedEquals([mama.id, papa.id]));
+      // Told already: no "Angekommen" after it.
+      expect(checkAt(on(11, 10, 9, 16)), hasLength(1));
     });
   });
 
@@ -278,7 +350,9 @@ void main() {
       app.settings.update({'holidayRegion': 'SN'});
       report(home, on(11, 18, 8, 10));
       expect(checkAt(on(11, 18, 8, 15)), isEmpty);
+      // The day is judged once per watch; another watch in Hamburg.
       app.settings.update({'holidayRegion': 'HH'});
+      expect8(mama, id: 'w2');
       expect(checkAt(on(11, 18, 8, 16)), hasLength(1));
     });
 
@@ -401,6 +475,32 @@ void main() {
       expect(checkAt(on(11, 10, 8, 15)), isEmpty);
     });
 
+    test('not when her schedule shares only part of the window', () {
+      // Lena shares from 08:00: an arrival at 07:40 Famio cannot see.
+      expect8(mama);
+      locations.setSchedule(
+        lena.id,
+        LocationSchedule(
+          weekdays: [1, 2, 3, 4, 5],
+          startMinute: 8 * 60,
+          endMinute: 16 * 60,
+        ),
+      );
+      report(school, on(11, 10, 7, 40)); // outside the schedule: dropped
+      expect(checkAt(on(11, 10, 8, 15)), isEmpty);
+      // From 06:00 the whole window is covered: as usual.
+      locations.setSchedule(
+        lena.id,
+        LocationSchedule(
+          weekdays: [1, 2, 3, 4, 5],
+          startMinute: 6 * 60,
+          endMinute: 16 * 60,
+        ),
+      );
+      report(home, on(11, 11, 8, 10));
+      expect(checkAt(on(11, 11, 8, 15)), hasLength(1));
+    });
+
     test('not when Lena\'s own schedule shares nothing then', () {
       expect8(mama);
       report(home, on(11, 10, 7, 50));
@@ -451,6 +551,112 @@ void main() {
       expect8(mama);
       final sent = checkAt(on(11, 10, 8, 15)).single.notice;
       expect(sent.body, endsWith('Das Handy teilt gerade keinen Standort.'));
+    });
+
+    test('a precise position before the time only: unclear, no guess', () {
+      expect8(mama);
+      // On the way at 07:50, nothing since.
+      report(home, on(11, 10, 7, 50));
+      final sent = checkAt(on(11, 10, 8, 15)).single.notice;
+      expect(sent.title, 'Ankunft unklar');
+      expect(sent.body, endsWith('Der letzte genaue Standort ist von 07:50.'));
+    });
+
+    test('a newer coarse position near the place: unclear', () {
+      expect8(mama);
+      report(home, on(11, 10, 7, 55));
+      report(school, on(11, 10, 8, 10), accuracy: 400);
+      final sent = checkAt(on(11, 10, 8, 15)).single.notice;
+      expect(sent.title, 'Ankunft unklar');
+      expect(
+        sent.body,
+        endsWith(
+          'Ein Standort von 08:10 liegt nahe bei „Schule“, ist aber zu '
+          'ungenau.',
+        ),
+      );
+    });
+
+    test('a precise position after the time, but not clearly away', () {
+      expect8(mama);
+      // 180 m from the school (radius 150 m), ±60 m.
+      report((53.5750 + 0.00162, 9.9950), on(11, 10, 8, 5), accuracy: 60);
+      final sent = checkAt(on(11, 10, 8, 15)).single.notice;
+      expect(sent.title, 'Ankunft unklar');
+      expect(sent.body, contains('Ein Standort von 08:05 liegt nahe'));
+    });
+
+    test('a second device sharing: unclear, Famio sees only one', () {
+      expect8(mama);
+      // The phone (with Lena at school) was switched on first; the tablet
+      // at home leads, the phone's positions are not kept.
+      now = on(11, 10, 7, 35);
+      locations.report(
+        lena,
+        fixes: [
+          LocationFix(
+            latitude: home.$1,
+            longitude: home.$2,
+            accuracy: 10,
+            at: on(11, 10, 7, 35).toUtc(),
+          ),
+        ],
+        device: 'Tablet',
+        deviceKey: 'lena-tablet',
+        enabledAt: on(11, 9, 18, 0).toUtc(),
+      );
+      for (var m = 40; m <= 59; m += 5) {
+        now = on(11, 10, 7, m);
+        for (final (where, key, enabled) in [
+          (school, 'lena-phone', on(11, 1, 8, 0)),
+          (home, 'lena-tablet', on(11, 9, 18, 0)),
+        ]) {
+          locations.report(
+            lena,
+            fixes: [
+              LocationFix(
+                latitude: where.$1,
+                longitude: where.$2,
+                accuracy: 10,
+                at: on(11, 10, 7, m).toUtc(),
+              ),
+            ],
+            device: key,
+            deviceKey: key,
+            enabledAt: enabled.toUtc(),
+          );
+        }
+      }
+      // The tablet again after the time.
+      now = on(11, 10, 8, 5);
+      locations.report(
+        lena,
+        fixes: [
+          LocationFix(
+            latitude: home.$1,
+            longitude: home.$2,
+            accuracy: 10,
+            at: on(11, 10, 8, 5).toUtc(),
+          ),
+        ],
+        device: 'Tablet',
+        deviceKey: 'lena-tablet',
+        enabledAt: on(11, 9, 18, 0).toUtc(),
+      );
+      expect(
+        app.records
+            .get(Collections.memberLocations, lena.id)!
+            .data['otherDevice'],
+        isNotNull,
+      );
+      final sent = checkAt(on(11, 10, 8, 15)).single.notice;
+      expect(sent.title, 'Ankunft unklar');
+      expect(
+        sent.body,
+        endsWith(
+          'Mehrere Geräte teilen den Standort; Famio wertet nur eines aus.',
+        ),
+      );
     });
 
     test('in English for an adult who reads English', () {
@@ -523,15 +729,12 @@ void main() {
       expect(app.records.get(Collections.arrivalWatches, 'w1')!.deleted, true);
     });
 
-    test('deleting all location data deletes the marks too', () {
+    test('deleting all location data keeps the marks: no second notice', () {
       expect8(mama);
       report(home, on(11, 10, 8, 10));
-      checkAt(on(11, 10, 8, 15));
+      expect(checkAt(on(11, 10, 8, 15)), hasLength(1));
       locations.deleteAll();
-      expect(
-        app.db.select('SELECT COUNT(*) AS n FROM arrival_notices').first['n'],
-        0,
-      );
+      expect(checkAt(on(11, 10, 8, 30)), hasLength(1));
     });
   });
 
@@ -626,6 +829,366 @@ void main() {
         ),
       );
       expect(app.records.get(Collections.arrivalWatches, 'broken'), isNull);
+    });
+  });
+
+  group('school days', () {
+    test('beyond the KMK dates Famio does not know: says so', () {
+      app.settings.update({'holidayRegion': 'BY'});
+      expect8(mama, schoolDaysOnly: true);
+      // Tuesday 3 Aug 2027: summer holidays in Bavaria (KMK).
+      report(home, on(8, 3, 8, 10, 2027));
+      expect(checkAt(on(8, 3, 8, 15, 2027)), isEmpty);
+      // Wednesday 3 Nov 2027: the school year 2027/28 is not in the table.
+      report(home, on(11, 3, 8, 10, 2027));
+      final sent = checkAt(on(11, 3, 8, 15, 2027));
+      expect(sent, hasLength(1));
+      expect(
+        sent.single.notice.body,
+        'Lena ist noch nicht bei „Schule“ angekommen (erwartet bis 08:00). '
+        'Ob an diesem Tag Schule ist, weiß Famio nicht: Die Schulferien '
+        'dafür fehlen.',
+      );
+      // Tuesday 8 Aug 2028, in the summer holidays as well.
+      report(home, on(8, 8, 8, 10, 2028));
+      expect(
+        checkAt(on(8, 8, 8, 15, 2028)).last.notice.body,
+        endsWith('Die Schulferien dafür fehlen.'),
+      );
+    });
+
+    test('a subscribed calendar reaches further than the KMK dates', () {
+      app.settings.update({'holidayRegion': 'BY'});
+      expect8(mama, schoolDaysOnly: true);
+      app.records.writeAsServer([
+        SyncRecord(
+          collection: Collections.calendarSubscriptions,
+          id: 'ferien',
+          data: CalendarSubscription(
+            id: 'ferien',
+            name: 'Schulferien',
+            url: GermanState.by.schoolHolidaysUrl,
+          ).toData(),
+          updatedAt: 0,
+        ),
+        SyncRecord(
+          collection: Collections.externalEvents,
+          id: 'sommer-2028',
+          data: CalendarEvent(
+            id: 'sommer-2028',
+            title: 'Sommerferien Bayern 2028',
+            start: DateTime(2028, 7, 31),
+            end: DateTime(2028, 9, 12),
+            allDay: true,
+            sourceId: 'ferien',
+          ).toData(),
+          updatedAt: 0,
+        ),
+      ]);
+      report(home, on(11, 3, 8, 10, 2027));
+      expect(
+        checkAt(on(11, 3, 8, 15, 2027)).single.notice.body,
+        'Lena ist noch nicht bei „Schule“ angekommen (erwartet bis 08:00).',
+      );
+      report(home, on(8, 8, 8, 10, 2028));
+      expect(checkAt(on(8, 8, 8, 15, 2028)), hasLength(1));
+    });
+
+    test('Switzerland: no school holidays known, every notice says so', () {
+      app.settings.update({'country': 'CH', 'holidayRegion': 'CH-ZH'});
+      expect8(mama, schoolDaysOnly: true);
+      report(home, on(11, 10, 8, 10));
+      expect(
+        checkAt(on(11, 10, 8, 15)).single.notice.body,
+        endsWith('Die Schulferien dafür fehlen.'),
+      );
+    });
+
+    test('in English', () {
+      app.settings.update({'country': 'CH', 'holidayRegion': 'CH-ZH'});
+      expect8(mama, schoolDaysOnly: true);
+      report(home, on(11, 10, 8, 10));
+      useRequestLanguage();
+      app.accounts.noteLanguage(papa.id, 'en');
+      final english = checkAt(
+        on(11, 10, 8, 15),
+      ).firstWhere((n) => n.to.contains(papa.id)).notice;
+      expect(
+        english.body,
+        'Lena has not arrived at “Schule” yet (expected by 08:00). Famio '
+        'does not know whether there is school that day: the school '
+        'holidays for it are missing.',
+      );
+    });
+  });
+
+  group('robust', () {
+    test('an unreadable old record stops neither the check nor the server', () {
+      expect8(mama);
+      report(home, on(11, 10, 8, 10));
+      // Old rows the validation of today would not let in.
+      app.db.execute(
+        "UPDATE records SET data = ? WHERE collection = 'places'"
+        " AND id = 'home'",
+        ['{"name": 5, "latitude": 1, "longitude": 1}'],
+      );
+      app.db.execute(
+        'INSERT INTO records (collection, id, data, updated_at, rev)'
+        ' VALUES (?, ?, ?, 1, ?), (?, ?, ?, 1, ?)',
+        [
+          Collections.vacations,
+          'v-broken',
+          '{"from": 7}',
+          app.records.currentRev + 1000,
+          Collections.absences,
+          'a-broken',
+          '{"memberId": []}',
+          app.records.currentRev + 1001,
+        ],
+      );
+      expect(checkAt(on(11, 10, 8, 15)), hasLength(1));
+      expect(errors, isEmpty);
+    });
+
+    test('what her phone shares, unreadable: Famio cannot tell', () {
+      expect8(mama);
+      report(home, on(11, 11, 8, 10));
+      app.db.execute(
+        "UPDATE records SET data = '{\"otherDevice\": 5}'"
+        ' WHERE collection = ? AND id = ?',
+        [Collections.memberLocations, lena.id],
+      );
+      expect(checkAt(on(11, 11, 8, 15)).last.notice.title, 'Ankunft unklar');
+      expect(errors, isEmpty);
+    });
+
+    test('who is left out cannot be read: nobody is told, said once', () {
+      expect8(mama);
+      report(home, on(11, 10, 8, 10));
+      app.db.execute(
+        'INSERT OR REPLACE INTO records (collection, id, data, updated_at,'
+        ' rev) VALUES (?, ?, ?, 1, ?)',
+        [
+          Collections.locationSettings,
+          LocationSettings.recordId,
+          '{"hiddenMemberIds": 5}',
+          app.records.currentRev + 1000,
+        ],
+      );
+      expect(checkAt(on(11, 10, 8, 15)), isEmpty);
+      expect(checkAt(on(11, 10, 8, 16)), isEmpty);
+      expect(errors, hasLength(1));
+      expect(errors.single, startsWith('[ankunft] Prüfung fehlgeschlagen'));
+    });
+
+    test('whatever fails, the check does not throw and says it once', () {
+      expect8(mama);
+      report(home, on(11, 10, 8, 10));
+      final broken = ArrivalWatcher(
+        db: app.db,
+        records: app.records,
+        accounts: app.accounts,
+        locations: locations,
+        location: () => throw StateError('no zone'),
+        settings: () => throw StateError('no settings'),
+        push: app.push,
+        onError: errors.add,
+        clock: () => now,
+      );
+      now = on(11, 10, 8, 15);
+      expect(broken.check(), 0);
+      now = on(11, 10, 8, 16);
+      expect(broken.check(), 0);
+      expect(errors, hasLength(1));
+      expect(broken.collectGarbage, returnsNormally);
+    });
+  });
+
+  group('once a day', () {
+    test('a day judged without a notice is not judged every minute', () {
+      expect8(mama);
+      report(school, on(11, 10, 7, 40));
+      expect(checkAt(on(11, 10, 8, 15)), isEmpty);
+      final read = settingsRead;
+      for (var m = 16; m < 40; m++) {
+        expect(checkAt(on(11, 10, 8, m)), isEmpty);
+      }
+      expect(settingsRead, read, reason: 'holidays read once');
+      // A changed watch is judged again (here: set up anew after the check,
+      // from the next day on).
+      expect8(mama, setUpAt: on(11, 10, 8, 50));
+      expect(checkAt(on(11, 10, 8, 51)), isEmpty);
+      expect(settingsRead, read);
+    });
+  });
+
+  /// Increasing write times of the apps, a little ahead of the server's.
+  var stamp = 0;
+  int nextStamp() =>
+      stamp = max(stamp + 1, DateTime.now().millisecondsSinceEpoch + 60000);
+
+  group('adults', () {
+    List<SyncWriteIssue> watchAs(
+      FamilyMember by,
+      FamilyMember about, {
+      String id = 'about',
+      String placeId = 'home',
+      int byMinute = 19 * 60,
+      bool deleted = false,
+    }) => app.records
+        .sync(
+          SyncRequest(
+            since: app.records.currentRev,
+            changes: [
+              SyncRecord(
+                collection: Collections.arrivalWatches,
+                id: id,
+                data: deleted
+                    ? const {}
+                    : ArrivalWatch(
+                        id: id,
+                        placeId: placeId,
+                        memberId: about.id,
+                        weekdays: const [1, 2, 3, 4, 5],
+                        byMinute: byMinute,
+                      ).toData(),
+                deleted: deleted,
+                updatedAt: nextStamp(),
+              ),
+            ],
+          ),
+          by.id,
+        )
+        .refused;
+
+    List<PushNotice> setUpNotices() => [
+      for (final n in told)
+        if (n.notice.title == 'Ankunft wird erwartet') n.notice,
+    ];
+
+    test('a watch on an adult only by that adult or an admin', () {
+      // Tom (no admin) may not learn where Sarah was this way.
+      expect(watchAs(papa, mama, id: 'spy').single.code, 'not_allowed');
+      expect(app.records.get(Collections.arrivalWatches, 'spy'), isNull);
+      // On himself and on the children he may.
+      expect(watchAs(papa, papa, id: 'own'), isEmpty);
+      expect(watchAs(papa, lena, id: 'kid'), isEmpty);
+      // Sarah administers the family.
+      expect(watchAs(mama, papa, id: 'tom'), isEmpty);
+      // Tom changes the one on him, not one of Sarah's on herself.
+      expect(watchAs(mama, mama, id: 'sarah'), isEmpty);
+      expect(watchAs(papa, mama, id: 'sarah', deleted: true), isNotEmpty);
+      expect(
+        app.records.get(Collections.arrivalWatches, 'sarah')!.deleted,
+        isFalse,
+      );
+      expect(watchAs(papa, papa, id: 'tom', byMinute: 20 * 60), isEmpty);
+    });
+
+    test('the adult hears once that somebody else expects them', () {
+      watchAs(mama, papa, id: 'tom');
+      final notice = setUpNotices().single;
+      expect(
+        notice.body,
+        'Sarah hat eingerichtet, dass die anderen Erwachsenen erfahren, wenn '
+        'du nicht bis 19:00 bei „Zuhause“ bist.',
+      );
+      expect(notice.to, {papa.id});
+      // Never switched off.
+      expect(notice.category, isNull);
+      // Only a time changed: not again; another place: again.
+      watchAs(mama, papa, id: 'tom', byMinute: 20 * 60);
+      expect(setUpNotices(), hasLength(1));
+      watchAs(mama, papa, id: 'tom', placeId: 'school');
+      expect(setUpNotices(), hasLength(2));
+      // Not who expects themselves, nor children.
+      watchAs(papa, papa, id: 'own');
+      watchAs(mama, lena, id: 'kid');
+      expect(setUpNotices(), hasLength(2));
+    });
+  });
+
+  group('places of children', () {
+    SyncResponse placeAs(
+      FamilyMember by,
+      Place place, {
+      bool deleted = false,
+    }) => app.records.sync(
+      SyncRequest(
+        since: app.records.currentRev,
+        changes: [
+          SyncRecord(
+            collection: Collections.places,
+            id: place.id,
+            data: deleted ? const {} : place.toData(),
+            deleted: deleted,
+            updatedAt: nextStamp(),
+          ),
+        ],
+      ),
+      by.id,
+    );
+
+    test('a child renames a watched place, but does not move or widen it', () {
+      expect8(mama);
+      final moved = placeAs(
+        lena,
+        Place(
+          id: 'school',
+          name: 'Grundschule',
+          latitude: home.$1,
+          longitude: home.$2,
+          radius: 3000,
+          notifyMemberIds: [mama.id],
+        ),
+      );
+      expect(moved.refused.single.code, 'partly_kept');
+      final p = Place.fromRecord(
+        app.records.get(Collections.places, 'school')!,
+      );
+      expect(p.name, 'Grundschule');
+      expect((p.latitude, p.longitude), school);
+      expect(
+        p.radius,
+        Place(id: 'x', name: 'x', latitude: 0, longitude: 0).radius,
+      );
+      // So the watch still works.
+      report(home, on(11, 10, 8, 10));
+      expect(checkAt(on(11, 10, 8, 15)), hasLength(1));
+      // Nor delete it.
+      expect(
+        placeAs(lena, p, deleted: true).refused.single.code,
+        'not_allowed',
+      );
+      expect(app.records.get(Collections.places, 'school')!.deleted, isFalse);
+    });
+
+    test('other places children move, adults watched ones too', () {
+      expect(
+        placeAs(
+          lena,
+          Place(
+            id: 'home',
+            name: 'Zuhause',
+            latitude: school.$1,
+            longitude: school.$2,
+          ),
+        ).refused,
+        isEmpty,
+      );
+      expect8(mama);
+      expect(
+        placeAs(
+          papa,
+          Place(
+            id: 'school',
+            name: 'Schule',
+            latitude: home.$1,
+            longitude: home.$2,
+          ),
+        ).refused,
+        isEmpty,
+      );
     });
   });
 }

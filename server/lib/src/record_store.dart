@@ -19,6 +19,7 @@ class RecordStore {
     this._db, {
     required this.memberIds,
     this.roleOf,
+    this.isAdmin,
     this.accessOf,
     this.assignmentLocation,
     DateTime Function()? today,
@@ -65,6 +66,10 @@ class RecordStore {
   final MemberRole Function(String userId)? roleOf;
 
   MemberRole _role(String userId) => roleOf?.call(userId) ?? MemberRole.adult;
+
+  /// Whether a member administers the family: only they (and the member
+  /// themselves) expect an adult's arrival somewhere (#628).
+  final bool Function(String userId)? isAdmin;
 
   /// What service accounts may change (see [ServiceAccess]).
   final ServiceAccess Function(String userId)? accessOf;
@@ -964,7 +969,15 @@ class RecordStore {
           );
           continue;
         }
-        if (!mayWrite(role, userId, incoming, existing, access: access)) {
+        if (!mayWrite(role, userId, incoming, existing, access: access) ||
+            (change.collection == Collections.arrivalWatches &&
+                !_mayWatchArrival(userId, incoming, existing)) ||
+            (role == MemberRole.child &&
+                change.collection == Collections.places &&
+                incoming.deleted &&
+                existing != null &&
+                !existing.deleted &&
+                _watchedPlace(change.id))) {
           // Undo the change on the device: the stored version, or a
           // tombstone for something that must not exist.
           rejected.add(
@@ -1190,6 +1203,12 @@ class RecordStore {
         if (role == MemberRole.child && !incoming.deleted) {
           final sent = incoming;
           incoming = _childAudience(incoming, prior, userId);
+          if (change.collection == Collections.places &&
+              prior != null &&
+              !prior.deleted &&
+              _watchedPlace(change.id)) {
+            incoming = _keepPlaceArea(incoming, prior);
+          }
           partlyKept = partlyKept || !_sameData(sent, incoming);
         }
         if (change.collection == Collections.events && !incoming.deleted) {
@@ -2180,6 +2199,48 @@ class RecordStore {
     }
     return incoming.copyWith(data: data);
   }
+
+  /// A watch on an adult reads where they have been, which only they and
+  /// the admins see (`GET /api/location/history`): other adults neither set
+  /// one up nor change or remove it (#628). Watches on children every adult
+  /// manages.
+  bool _mayWatchArrival(
+    String userId,
+    SyncRecord incoming,
+    SyncRecord? existing,
+  ) {
+    if (isAdmin?.call(userId) ?? false) return true;
+    bool allowed(SyncRecord? r) {
+      if (r == null || r.deleted) return true;
+      final member = r.data['memberId'];
+      return member == userId ||
+          (member is String && _role(member) != MemberRole.adult);
+    }
+
+    return allowed(existing) && allowed(incoming);
+  }
+
+  /// Whether somebody is expected at [placeId] (#628).
+  bool _watchedPlace(String placeId) => _db.select(
+    'SELECT 1 FROM records WHERE collection = ? AND deleted = 0'
+    " AND json_extract(data, '\$.placeId') = ? LIMIT 1",
+    [Collections.arrivalWatches, placeId],
+  ).isNotEmpty;
+
+  static const _placeArea = ['latitude', 'longitude', 'radius'];
+
+  /// Where a place is and how large: a child may rename one at which
+  /// somebody is expected, but not move or widen it until the watch never
+  /// fires (#628).
+  static SyncRecord _keepPlaceArea(SyncRecord incoming, SyncRecord prior) =>
+      incoming.copyWith(
+        data: {
+          for (final e in incoming.data.entries)
+            if (!_placeArea.contains(e.key)) e.key: e.value,
+          for (final k in _placeArea)
+            if (prior.data.containsKey(k)) k: prior.data[k],
+        },
+      );
 
   static SyncRecord _childAudience(
     SyncRecord incoming,

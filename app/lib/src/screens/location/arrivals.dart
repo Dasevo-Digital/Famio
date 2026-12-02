@@ -34,8 +34,14 @@ class ArrivalWatchesSection extends StatelessWidget {
                 },
                 title: Text(engine.member(w.memberId)?.name ?? '?'),
                 subtitle: Text(arrivalSummary(w)),
-                onTap: () =>
-                    showArrivalWatchDialog(context, place: place, initial: w),
+                // Another adult's only they and the admins change.
+                onTap: engine.mayWatchArrivalOf(w.memberId)
+                    ? () => showArrivalWatchDialog(
+                        context,
+                        place: place,
+                        initial: w,
+                      )
+                    : null,
               ),
             Align(
               alignment: Alignment.centerLeft,
@@ -136,15 +142,30 @@ class _ArrivalWatchDialogState extends State<_ArrivalWatchDialog> {
   }
 
   /// Members whose location Famio can show: adults and children not left
-  /// out of "Wo ist wer?".
+  /// out of "Wo ist wer?"; of the adults only who this member may expect
+  /// somewhere (see [FamilyExtras.mayWatchArrivalOf]).
   List<FamilyMember> _candidates(SyncEngine engine) {
     final hidden = engine.locationSettings;
     return [
       for (final m in engine.members)
         if ((m.isAdult || m.isChild) &&
+            engine.mayWatchArrivalOf(m.id) &&
             (!hidden.hides(m.id) || m.id == widget.initial?.memberId))
           m,
     ];
+  }
+
+  /// What "Nur an Schultagen" can rely on: up to which day Famio knows the
+  /// school holidays, or that it knows none.
+  String? _schoolHolidaysHint(SyncEngine engine) {
+    final known = engine.schoolHolidaysKnown;
+    if (known.always) return null;
+    final last = known.lastDay;
+    return last == null
+        ? tr.arrivalSchoolDaysUnknown
+        : tr.arrivalSchoolDaysKnownUntil(
+            DateFormat.yMd(appLanguage).format(last),
+          );
   }
 
   Future<int?> _pick(int minute) async {
@@ -185,6 +206,8 @@ class _ArrivalWatchDialogState extends State<_ArrivalWatchDialog> {
         ? tr.arrivalFromBeforeBy
         : null;
     final graces = {..._graces, _grace}.toList()..sort();
+    final watched = engine.member(_member ?? '');
+    final schoolHint = _school ? _schoolHolidaysHint(engine) : null;
     return AlertDialog(
       scrollable: true,
       title: Text(widget.initial == null ? tr.arrivalTitle : tr.arrivalEdit),
@@ -211,6 +234,15 @@ class _ArrivalWatchDialogState extends State<_ArrivalWatchDialog> {
                   ),
               ],
             ),
+            // The server tells them once (it reads where they have been).
+            if (watched != null &&
+                watched.isAdult &&
+                watched.id != engine.memberId &&
+                watched.id != widget.initial?.memberId)
+              Text(
+                tr.arrivalAdultTold(watched.name),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             const SizedBox(height: 12),
             Text(tr.locationDays),
             Wrap(
@@ -285,6 +317,14 @@ class _ArrivalWatchDialogState extends State<_ArrivalWatchDialog> {
               tr.arrivalSchoolDaysOnlyHint,
               style: Theme.of(context).textTheme.bodySmall,
             ),
+            if (schoolHint != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  schoolHint,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             if (error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),

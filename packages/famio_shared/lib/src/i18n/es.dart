@@ -1230,6 +1230,18 @@ const sharedEs = <String, String>{
       "La última ubicación precisa es de las {time}.",
   "Server|Heute kam noch kein genauer Standort.":
       "Hoy aún no ha llegado ninguna ubicación precisa.",
+  "Server|Später angekommen": "Llegada tardía",
+  "Server|{name} ist erst um {arrived} bei „{place}“ angekommen (erwartet bis {time}).":
+      "{name} no llegó a «{place}» hasta las {arrived} (se esperaba antes de las {time}).",
+  "Server|Ob an diesem Tag Schule ist, weiß Famio nicht: Die Schulferien dafür fehlen.":
+      "Famio no sabe si ese día hay clase: faltan las vacaciones escolares de ese día.",
+  "Server|Mehrere Geräte teilen den Standort; Famio wertet nur eines aus.":
+      "Varios dispositivos comparten la ubicación; Famio solo evalúa uno.",
+  "Server|Ein Standort von {time} liegt nahe bei „{place}“, ist aber zu ungenau.":
+      "Una ubicación de las {time} está cerca de «{place}», pero es demasiado imprecisa.",
+  "Server|Ankunft wird erwartet": "Llegada esperada",
+  "Server|{name} hat eingerichtet, dass die anderen Erwachsenen erfahren, wenn du nicht bis {time} bei „{place}“ bist.":
+      "{name} ha configurado que los demás adultos se enteren si no estás en «{place}» antes de las {time}.",
   "Server|Dienstkonten legt ein Admin direkt an":
       "Las cuentas de servicio las crea directamente un administrador",
   "Server|Diese Einladung wurde gerade schon benutzt.":

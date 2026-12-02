@@ -7643,7 +7643,7 @@
   "pushKindAlwaysSubtitle": "Immer an: Notruf, Klingeln, Bitte um Check-in, neue Anmeldung, Datenexport",
   "pushKindsOwnReminders": "Erinnerungen, die du selbst einstellst (Termine, Aufgaben, Medikamente), kommen weiter.",
   "arrivalTitle": "Ankunft erwarten",
-  "arrivalHint": "Famio sagt den Erwachsenen Bescheid, wenn jemand bis zur Uhrzeit nicht hier war – oder dass es das nicht weiß. Nicht an Feiertagen, im Urlaub, bei einer Abwesenheit oder außerhalb des Standort-Zeitplans. Dafür reichen die Standorte, die das Handy ohnehin teilt.",
+  "arrivalHint": "Famio sagt den Erwachsenen Bescheid, wenn jemand bis zur Uhrzeit nicht hier war – oder dass es das nicht weiß. Nicht an Feiertagen, im Urlaub, bei einer Abwesenheit oder wenn der Standort-Zeitplan das Teilen zwischen „Ab“ und der Uhrzeit nicht ganz abdeckt. Dafür reichen die Standorte, die das Handy ohnehin teilt.",
   "arrivalSaveFirst": "Nach dem Speichern kannst du hier eine Ankunft erwarten.",
   "arrivalEdit": "Erwartete Ankunft",
   "arrivalWho": "Wer?",
@@ -7795,5 +7795,10 @@
   "@careJoinIntro": {"placeholders": {"until": {"type": "String"}}},
   "careEndTime": "Ende um",
   "careNothingShared": "Für diesen Zeitraum ist nichts weiter geteilt.",
-  "careEndsByItself": "Danach endet der Zugang von selbst. Famio löscht dann alles dazu von diesem Gerät."
+  "careEndsByItself": "Danach endet der Zugang von selbst. Famio löscht dann alles dazu von diesem Gerät.",
+  "arrivalAdultTold": "{name} bekommt einmal eine Mitteilung, dass du das eingerichtet hast.",
+  "@arrivalAdultTold": {"placeholders": {"name": {"type": "String"}}},
+  "arrivalSchoolDaysKnownUntil": "Famio kennt die Schulferien bis zum {date}. Für spätere Tage sagt der Hinweis dazu, dass Famio nicht weiß, ob Schule ist.",
+  "@arrivalSchoolDaysKnownUntil": {"placeholders": {"date": {"type": "String"}}},
+  "arrivalSchoolDaysUnknown": "Famio kennt für euch keine Schulferien (kein Bundesland gewählt, oder ihr wohnt in der Schweiz). Jeder Hinweis sagt deshalb dazu, dass Famio nicht weiß, ob Schule ist."
 }

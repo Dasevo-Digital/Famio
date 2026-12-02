@@ -1196,6 +1196,18 @@ const sharedEn = <String, String>{
       "The last precise location is from {time}.",
   "Server|Heute kam noch kein genauer Standort.":
       "No precise location has come in today.",
+  "Server|Später angekommen": "Arrived late",
+  "Server|{name} ist erst um {arrived} bei „{place}“ angekommen (erwartet bis {time}).":
+      "{name} only arrived at “{place}” at {arrived} (expected by {time}).",
+  "Server|Ob an diesem Tag Schule ist, weiß Famio nicht: Die Schulferien dafür fehlen.":
+      "Famio does not know whether there is school that day: the school holidays for it are missing.",
+  "Server|Mehrere Geräte teilen den Standort; Famio wertet nur eines aus.":
+      "Several devices share the location; Famio only evaluates one.",
+  "Server|Ein Standort von {time} liegt nahe bei „{place}“, ist aber zu ungenau.":
+      "A location from {time} lies close to “{place}” but is too imprecise.",
+  "Server|Ankunft wird erwartet": "Arrival expected",
+  "Server|{name} hat eingerichtet, dass die anderen Erwachsenen erfahren, wenn du nicht bis {time} bei „{place}“ bist.":
+      "{name} has set up that the other adults are told if you are not at “{place}” by {time}.",
   "Server|Dienstkonten legt ein Admin direkt an":
       "An admin creates service accounts directly",
   "Server|Diese Einladung wurde gerade schon benutzt.":

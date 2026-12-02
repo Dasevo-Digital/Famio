@@ -1,6 +1,7 @@
 import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/family_data.dart';
+import 'package:famio/src/data/holidays.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -25,6 +26,7 @@ void main() {
     WidgetTester tester,
     FamilyMember me, {
     bool newPlace = false,
+    List<SyncRecord> extra = const [],
   }) async {
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;
@@ -50,6 +52,9 @@ void main() {
       ),
       dirty: false,
     );
+    for (final r in extra) {
+      store.put(r, dirty: false);
+    }
     engine = SyncEngine(
       store: store,
       api: FamioApiClient('localhost:1'),
@@ -160,6 +165,84 @@ void main() {
     await tester.pumpAndSettle();
     expect(engine.arrivalWatchesAt('school'), isEmpty);
     expect(find.widgetWithText(ListTile, 'Lena'), findsNothing);
+  });
+
+  testWidgets('another adult: only admins expect them, who hear of it', (
+    tester,
+  ) async {
+    const tom = FamilyMember(id: 'm3', username: 'papa', displayName: 'Tom');
+    // Sarah expects herself at school; Tom sees it but cannot change it.
+    await openPlace(
+      tester,
+      tom,
+      extra: [
+        SyncRecord(
+          collection: Collections.arrivalWatches,
+          id: 'sarah',
+          data: ArrivalWatch(
+            id: 'sarah',
+            placeId: 'school',
+            memberId: 'm1',
+            weekdays: const [1],
+            byMinute: 9 * 60,
+          ).toData(),
+          updatedAt: 1,
+          rev: 2,
+        ),
+      ],
+    );
+    final sarahsTile = find.widgetWithText(ListTile, 'Sarah');
+    expect(sarahsTile, findsOneWidget);
+    expect(tester.widget<ListTile>(sarahsTile).onTap, isNull);
+    await tapVisible(tester, addButton());
+    // The children and himself, not Sarah.
+    expect(find.widgetWithText(ChoiceChip, 'Lena'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Tom'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Sarah'), findsNothing);
+    expect(find.textContaining('bekommt einmal eine Mitteilung'), findsNothing);
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the admin expects Tom, who is told', (tester) async {
+    await openPlace(tester, sarah);
+    await tapVisible(tester, addButton());
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Tom'));
+    await tester.pump();
+    expect(
+      find.text(
+        'Tom bekommt einmal eine Mitteilung, dass du das eingerichtet hast.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Sarah'));
+    await tester.pump();
+    expect(find.textContaining('bekommt einmal eine Mitteilung'), findsNothing);
+  });
+
+  testWidgets('"Nur an Schultagen" says how far the holidays are known', (
+    tester,
+  ) async {
+    await openPlace(tester, sarah);
+    addTearDown(() => familyHolidayRegion = null);
+    familyHolidayRegion = null;
+    await tapVisible(tester, addButton());
+    expect(find.textContaining('Famio kennt'), findsNothing);
+    await tapVisible(tester, find.text('Nur an Schultagen'));
+    expect(
+      find.textContaining('Famio kennt für euch keine Schulferien'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+    // Bavaria: the KMK dates reach to the end of the summer holidays 2027.
+    familyHolidayRegion = GermanState.by;
+    await tapVisible(tester, addButton());
+    await tapVisible(tester, find.text('Nur an Schultagen'));
+    expect(
+      find.textContaining('Famio kennt die Schulferien bis zum 13.9.2027.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a child sees nothing to edit', (tester) async {

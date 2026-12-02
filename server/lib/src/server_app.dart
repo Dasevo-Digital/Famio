@@ -105,6 +105,7 @@ class FamioServerApp {
       db,
       memberIds: () => [for (final m in accounts.members()) m.id],
       roleOf: accounts.roleOf,
+      isAdmin: (id) => accounts.byId(id)?.isAdmin ?? false,
       accessOf: accounts.accessOf,
       assignmentLocation: () => settings.location,
       today: () {
@@ -235,6 +236,7 @@ class FamioServerApp {
       settings: () => settings.effective,
       push: push,
       onChanged: () => hub.notifyRev(records.currentRev),
+      onError: auditLog,
     );
     invites = Invites(db, accounts);
     care = CareAccess(db, accounts: accounts, records: records);
@@ -265,7 +267,11 @@ class FamioServerApp {
     );
     locations.onShopArrival = push.shopArrival;
     records
-      ..onStored = push.stored
+      ..onStored = (userId, stored) {
+        push.stored(userId, stored);
+        // An adult whose arrival somebody else now expects (#628).
+        arrivals.stored(userId, stored);
+      }
       ..onServerStored = push.serverStored;
     allowances = AllowanceJob(
       records: records,

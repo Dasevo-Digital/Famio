@@ -508,6 +508,13 @@ const _migrations = [
     created_at INTEGER NOT NULL
   );
   ''',
+  '''
+  -- Days judged without a notice (arrived, a day off, sharing off): the
+  -- updated_at of the watch they were judged for, so the day is judged
+  -- once and again only after the watch changed (#628). Null for days the
+  -- adults were told about.
+  ALTER TABLE arrival_notices ADD COLUMN quiet_for INTEGER;
+  ''',
 ];
 
 /// Opens (and migrates) the SQLite database at [path]; `:memory:` for tests.

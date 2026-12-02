@@ -110,4 +110,28 @@ void main() {
       isNot(contains(Collections.arrivalWatches)),
     );
   });
+
+  test('school holidays known as far as the KMK list or a calendar', () {
+    final bavaria = SchoolHolidaysKnown.of(GermanState.by, const []);
+    expect(bavaria.always, isFalse);
+    // The summer holidays 2027 end on 13 Sep 2027.
+    expect(bavaria.lastDay, DateTime.utc(2027, 9, 13));
+    expect(bavaria.covers(DateTime(2027, 9, 13)), isTrue);
+    expect(bavaria.covers(DateTime(2027, 9, 14)), isFalse);
+    final subscribed = SchoolHolidaysKnown.of(GermanState.by, [
+      DateTime.utc(2028, 9, 12),
+    ]);
+    expect(subscribed.covers(DateTime(2028, 9, 11)), isTrue);
+    expect(subscribed.covers(DateTime(2028, 9, 12)), isFalse);
+    // Austria by law, every year.
+    final vienna = SchoolHolidaysKnown.of(AustrianState.w, const []);
+    expect(vienna.always, isTrue);
+    expect(vienna.covers(DateTime(2040, 3, 1)), isTrue);
+    // Switzerland and no state: none, unless a calendar is subscribed.
+    for (final region in [SwissCanton.zh, null]) {
+      final none = SchoolHolidaysKnown.of(region, const []);
+      expect(none.lastDay, isNull);
+      expect(none.covers(DateTime(2026, 11, 10)), isFalse);
+    }
+  });
 }

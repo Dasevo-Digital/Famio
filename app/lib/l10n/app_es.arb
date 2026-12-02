@@ -3123,7 +3123,7 @@
   "pushKindAlwaysSubtitle": "Siempre activadas: emergencia, timbre, petición de check-in, nuevo inicio de sesión, exportación de datos",
   "pushKindsOwnReminders": "Los recordatorios que pones tú (citas, tareas, medicamentos) siguen llegando.",
   "arrivalTitle": "Esperar una llegada",
-  "arrivalHint": "Famio avisa a los adultos cuando alguien no ha estado aquí antes de la hora, o de que no lo sabe. No en festivos, en vacaciones, durante una ausencia ni fuera del horario de ubicación. Basta con las ubicaciones que el móvil ya comparte.",
+  "arrivalHint": "Famio avisa a los adultos cuando alguien no ha estado aquí antes de la hora, o de que no lo sabe. No en festivos, en vacaciones, durante una ausencia ni cuando el horario de ubicación no cubre toda la franja entre «Desde» y la hora. Basta con las ubicaciones que el móvil ya comparte.",
   "arrivalSaveFirst": "Después de guardar el lugar, aquí puedes esperar una llegada.",
   "arrivalEdit": "Llegada esperada",
   "arrivalWho": "¿Quién?",
@@ -3201,5 +3201,8 @@
   "careJoinIntro": "Recibes un acceso de cuidado hasta {until}. Después termina solo.",
   "careEndTime": "Termina a las",
   "careNothingShared": "No se comparte nada más para este periodo.",
-  "careEndsByItself": "Después, el acceso termina solo y Famio borra todo lo relacionado de este dispositivo."
+  "careEndsByItself": "Después, el acceso termina solo y Famio borra todo lo relacionado de este dispositivo.",
+  "arrivalAdultTold": "{name} recibirá una vez un aviso de que lo has configurado.",
+  "arrivalSchoolDaysKnownUntil": "Famio conoce las vacaciones escolares hasta el {date}. Para días posteriores, el aviso añade que Famio no sabe si hay clase.",
+  "arrivalSchoolDaysUnknown": "Famio no conoce vacaciones escolares para vosotros (no se ha elegido estado federado, o vivís en Suiza). Por eso cada aviso añade que Famio no sabe si hay clase."
 }

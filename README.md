@@ -531,21 +531,38 @@ self-hosted Martin-Konfiguration für PMTiles/MBTiles liegt unter
 sehen es): Am Ort legt ein Erwachsener fest, wer an welchen Wochentagen
 spätestens wann dort sein soll, ab wann ein Aufenthalt zählt (Standard 90
 Minuten vorher), einen Puffer (Standard 15 Minuten) und ob nur an
-Schultagen. Ist die Person im Zeitfenster nicht dort gewesen und auch jetzt
-nicht dort, bekommen die übrigen Erwachsenen nach Uhrzeit plus Puffer einmal
-am Tag einen Hinweis („Lena ist noch nicht bei „Schule“ angekommen
-(erwartet bis 08:00).“), Art „Orte und Standort“. Famio rät dabei nicht:
-Fehlt eine genaue Position der letzten 30 Minuten, ist das Teilen pausiert
-oder aus, steht genau das im Hinweis. Kommt die Person danach an, erfahren
-es die Erwachsenen, die nicht ohnehin Ankunfts-Hinweise für den Ort
-bekommen. Nie an Feiertagen des Bundeslands bzw. Kantons (ohne Auswahl: an
-denen aller), im Familienurlaub, bei einer Abwesenheit der Person, außerhalb
-ihres Standort-Zeitplans oder bei ausgeblendetem Standort; mit „Nur an
-Schultagen“ auch nicht in den Schulferien (Deutschland: KMK-Termine des
-Bundeslands und abonnierte Schulferien-Kalender; Österreich: nach
-Schulzeitgesetz; für die Schweiz kennt Famio keine). Ausgewertet werden nur
-die ohnehin geteilten Positionen; zusätzlich merkt sich der Server nur, dass
-er Bescheid gesagt hat (`arrival_notices`, zwei Tage).
+Schultagen. Ist die Person bis Uhrzeit plus Puffer nicht dort gewesen,
+bekommen die übrigen Erwachsenen einmal am Tag einen Hinweis („Lena ist noch
+nicht bei „Schule“ angekommen (erwartet bis 08:00).“), Art „Orte und
+Standort“. Famio rät dabei nicht: „noch nicht angekommen“ heißt es nur, wenn
+eine genaue Position nach der Uhrzeit klar woanders liegt und nichts Neueres
+nahe am Ort. Sonst nennt der Hinweis, warum es unklar ist: keine genaue
+Position seit der Uhrzeit, eine zu ungenaue nahe am Ort, mehrere teilende
+Geräte, Teilen pausiert oder aus. Kommt die Person danach an, erfahren es die
+Erwachsenen, die nicht ohnehin Ankunfts-Hinweise für den Ort bekommen; wer
+erst nach dem Puffer kam, als „Später angekommen“. Eine Prüfung, die der
+Server verpasst hat, holt er bis zu zwei Stunden nach, nach einem Neustart
+aber erst nach 15 Minuten, damit die Handys nachreichen können, was sie
+inzwischen gemessen haben. Nie an Feiertagen des Bundeslands bzw. Kantons
+(ohne Auswahl: an denen aller), im Familienurlaub, bei einer Abwesenheit der
+Person, wenn ihr Standort-Zeitplan das Teilen von „Ab“ bis zur Uhrzeit nicht
+ganz abdeckt (eine Ankunft in der Lücke könnte Famio nicht sehen), oder bei
+ausgeblendetem Standort; mit „Nur an Schultagen“ auch nicht in den
+Schulferien (Deutschland: KMK-Termine des Bundeslands und abonnierte
+Schulferien-Kalender; Österreich: nach Schulzeitgesetz). Für Tage, deren
+Schulferien Famio nicht kennt (nach dem Ende der KMK-Tabelle ohne
+abonnierten Kalender, ohne Bundesland, in der Schweiz), sagt der Hinweis
+dazu, dass Famio nicht weiß, ob Schule ist; der Dialog zeigt, bis wann die
+Schulferien bekannt sind. Die KMK-Tabelle (`officialSchoolHolidays`) muss
+deshalb jedes Jahr ergänzt werden. Die Ankunft eines Erwachsenen erwarten nur
+er selbst oder ein Admin, denn sie wertet aus, wo er war; er bekommt dazu
+einmal eine Mitteilung, die sich nicht abschalten lässt. Einen Ort, an dem
+jemand erwartet wird, benennen Kinder um, verschieben, vergrößern oder
+löschen ihn aber nicht. Ausgewertet werden nur die ohnehin geteilten
+Positionen; zusätzlich merkt sich der Server je Erwartung und Tag nur, ob er
+Bescheid gesagt oder den Tag ohne Hinweis geprüft hat (`arrival_notices`,
+ohne Position, zwei Tage; auch „Alle Daten löschen“ lässt sie stehen, damit
+niemand denselben Hinweis zweimal bekommt).
 
 In der Server-Verwaltung ist der Anbieter familienweit auswählbar:
 **OpenStreetMap**, **eigener Martin-Server** oder **eigene XYZ-Adresse**.

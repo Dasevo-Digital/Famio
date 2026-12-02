@@ -1092,11 +1092,20 @@ class LocationService {
 
   // --- for expected arrivals (#628) -------------------------------------------
 
-  /// Whether the time window of [memberId] lets them share at [local], a
-  /// time on the family's clock; a stored window the server cannot read
-  /// never does.
-  bool sharesAt(String memberId, DateTime local) =>
-      _window(memberId).activeAt(local);
+  /// Whether the time window of [memberId] lets them share all the time
+  /// from [from] to [to], times on the family's clock (checked minute by
+  /// minute); a stored window the server cannot read never does.
+  bool sharesThroughout(String memberId, DateTime from, DateTime to) {
+    final window = _window(memberId);
+    for (
+      var at = from;
+      !at.isAfter(to);
+      at = at.add(const Duration(minutes: 1))
+    ) {
+      if (!window.activeAt(at)) return false;
+    }
+    return true;
+  }
 
   /// The place [memberId] is at by the places logic, since when, and the
   /// newest position that was evaluated for it.
@@ -1140,22 +1149,42 @@ class LocationService {
   }
 
   /// The newest kept position of [memberId] precise enough to enter a
-  /// place, if any.
-  LocationFix? latestPrecise(String memberId) {
+  /// place, measured by [until] if given; null if there is none.
+  LocationFix? latestPrecise(String memberId, {DateTime? until}) {
     final row = db.select(
       'SELECT at, latitude, longitude, accuracy FROM location_points'
       ' WHERE member_id = ? AND (accuracy IS NULL OR accuracy <= ?)'
-      ' ORDER BY at DESC LIMIT 1',
-      [memberId, _placeAccuracy],
+      ' AND at <= ? ORDER BY at DESC LIMIT 1',
+      [
+        memberId,
+        _placeAccuracy,
+        until?.millisecondsSinceEpoch ?? 8640000000000000,
+      ],
     ).firstOrNull;
-    if (row == null) return null;
-    return LocationFix(
-      latitude: row['latitude'] as double,
-      longitude: row['longitude'] as double,
-      accuracy: row['accuracy'] as double?,
-      at: DateTime.fromMillisecondsSinceEpoch(row['at'] as int, isUtc: true),
-    );
+    return row == null ? null : _fix(row);
   }
+
+  /// The kept positions of [memberId] measured in `[from, to]`, coarse
+  /// ones too, oldest first.
+  List<LocationFix> fixes(
+    String memberId, {
+    required DateTime from,
+    required DateTime to,
+  }) => [
+    for (final row in db.select(
+      'SELECT at, latitude, longitude, accuracy FROM location_points'
+      ' WHERE member_id = ? AND at >= ? AND at <= ? ORDER BY at',
+      [memberId, from.millisecondsSinceEpoch, to.millisecondsSinceEpoch],
+    ))
+      _fix(row),
+  ];
+
+  static LocationFix _fix(Row row) => LocationFix(
+    latitude: row['latitude'] as double,
+    longitude: row['longitude'] as double,
+    accuracy: row['accuracy'] as double?,
+    at: DateTime.fromMillisecondsSinceEpoch(row['at'] as int, isUtc: true),
+  );
 
   void _setPause(
     String memberId, {
@@ -1372,8 +1401,9 @@ class LocationService {
     db.execute('DELETE FROM location_pauses');
     db.execute('DELETE FROM location_schedules');
     db.execute('DELETE FROM location_devices');
-    // What the adults were told about expected arrivals (#628).
-    db.execute('DELETE FROM arrival_notices');
+    // The marks of expected arrivals (`arrival_notices`, #628) stay: they
+    // hold no position, and without them the adults would hear of the same
+    // missing arrival again. They go after two days.
   }
 
   /// Removes everything about a deleted member.

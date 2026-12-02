@@ -190,6 +190,54 @@ const schoolHolidayAdditions = <GermanState, List<SchoolHoliday>>{
   GermanState.sh: [SchoolHoliday.whitsun('2028-05-26', '2028-05-26')],
 };
 
+/// How far Famio knows a family's school holidays (#628): every year by
+/// law in Austria ([austrianSchoolHolidays]), else up to the day before
+/// [until] (UTC midnight) or not at all. Beyond that Famio cannot tell a
+/// school day from a holiday. The KMK list ends with each school year, so
+/// [officialSchoolHolidays] has to be extended every year.
+class SchoolHolidaysKnown {
+  const SchoolHolidaysKnown._(this.always, this.until);
+
+  /// For a family in [region] that subscribed school holiday calendars
+  /// whose events end at [feedEnds]: in Germany up to the end of the
+  /// state's KMK list or of the last holidays in such a calendar,
+  /// whichever is later; in Switzerland and without a state only from such
+  /// a calendar (Swiss school holidays differ by municipality).
+  factory SchoolHolidaysKnown.of(
+    HolidayRegion? region,
+    Iterable<DateTime> feedEnds,
+  ) {
+    if (region is AustrianState) return const SchoolHolidaysKnown._(true, null);
+    DateTime? until;
+    void extend(DateTime end) {
+      final day = DateTime.utc(end.year, end.month, end.day);
+      if (until == null || day.isAfter(until!)) until = day;
+    }
+
+    if (region is GermanState) {
+      for (final h in officialSchoolHolidays[region] ?? const []) {
+        extend(h.end);
+      }
+    }
+    feedEnds.forEach(extend);
+    return SchoolHolidaysKnown._(false, until);
+  }
+
+  final bool always;
+  final DateTime? until;
+
+  /// Whether Famio knows if [day] (its date) is a school holiday.
+  bool covers(DateTime day) =>
+      always ||
+      (until != null &&
+          DateTime.utc(day.year, day.month, day.day).isBefore(until!));
+
+  /// The last day known, if not [always].
+  DateTime? get lastDay => until == null
+      ? null
+      : DateTime.utc(until!.year, until!.month, until!.day - 1);
+}
+
 /// The state whose school holiday feed [url] is, if any.
 GermanState? schoolHolidayState(String url) {
   final trimmed = url.trim();

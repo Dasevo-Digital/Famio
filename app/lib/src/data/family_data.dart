@@ -860,8 +860,9 @@ extension FamilyData on SyncEngine {
   /// Deletes the place and, for an adult, who was expected there (#628;
   /// the server removes those of others later, see ArrivalWatcher).
   void deletePlace(String id) {
-    if (mayWrite(Collections.arrivalWatches)) {
-      for (final w in arrivalWatchesAt(id)) {
+    for (final w in arrivalWatchesAt(id)) {
+      // The rest the server removes with the place.
+      if (mayWatchArrivalOf(w.memberId)) {
         delete(Collections.arrivalWatches, w.id);
       }
     }
@@ -879,6 +880,26 @@ extension FamilyData on SyncEngine {
     ))
       if (w.placeId == placeId) w,
   ];
+
+  /// How far Famio knows the family's school holidays, as the server
+  /// judges "Nur an Schultagen" (#628): the state's KMK dates and the
+  /// subscribed school holiday calendars.
+  SchoolHolidaysKnown get schoolHolidaysKnown {
+    final feeds = {
+      for (final s in calendarSubscriptions)
+        if (schoolHolidayState(s.url) != null) s.id,
+    };
+    final ends = <DateTime>[];
+    for (final r in records(Collections.externalEvents)) {
+      if (!feeds.contains(r.data['sourceId'])) continue;
+      try {
+        ends.add(CalendarEvent.fromRecord(r).end);
+      } on Object {
+        continue;
+      }
+    }
+    return SchoolHolidaysKnown.of(familyHolidayRegion, ends);
+  }
 
   void saveArrivalWatch(ArrivalWatch w) =>
       put(Collections.arrivalWatches, w.id, w.toData());

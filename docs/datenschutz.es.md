@@ -130,10 +130,13 @@ el uso sin conexión, el último resumen queda en la base de datos local cifrada
   ellos lo ven. Para ello el servidor evalúa las posiciones que el móvil de la
   persona ya comparte; si no ha estado allí antes de la hora, se enteran una
   vez al día los demás adultos que no han desactivado los avisos de lugares
-  (con el motivo si falta la posición, la ubicación compartida está en pausa
-  o desactivada). No en festivos, en vacaciones, durante una ausencia ni
-  fuera del horario de ubicación. Aparte de eso, el servidor solo guarda una
-  marca de que se avisó y la borra a los dos días.
+  (con el motivo si no está claro). No en festivos, en vacaciones, durante
+  una ausencia ni cuando el horario de ubicación no cubre toda esa franja.
+  Como se evalúa dónde ha estado alguien, la llegada de un adulto solo la
+  esperan él mismo o un administrador (que de todos modos pueden ver el
+  historial de ubicación); si otra persona lo configura para él, recibe un
+  aviso una vez. Aparte de eso, el servidor solo guarda por espera y día una
+  marca sin posición de si se avisó, y la borra a los dos días.
 - El servidor hace cada noche una copia de seguridad cifrada de su base de
   datos y conserva siete copias diarias y cuatro semanales. Las entradas
   eliminadas y las posiciones antiguas siguen en ellas hasta unas cinco
