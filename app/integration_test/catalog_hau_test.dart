@@ -822,10 +822,11 @@ Finder inRecipe(Finder f) =>
 
 /// The number shown next to "Portionen" on a recipe's page.
 String servingsShown(WidgetTester tester) {
+  // The label and the buttons share a Wrap since #485 (large text).
   final row = find
       .ancestor(
         of: inRecipe(find.text(de.mealsServings)),
-        matching: find.byType(Row),
+        matching: find.byWidgetPredicate((w) => w is Row || w is Wrap),
       )
       .first;
   return find

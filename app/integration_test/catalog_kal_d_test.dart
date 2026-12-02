@@ -196,6 +196,10 @@ final taskSheetSave = find.widgetWithText(ColorButton, de.commonSave);
 
 String shortDay(DateTime d) => DateFormat.yMMMEd('de').format(d);
 
+/// The year of the school letters: their dates must lie ahead, past ones
+/// are not chosen for taking over (#318).
+final _letterYear = DateTime.now().year + 1;
+
 void main() {
   deviceLanguage = () => 'de';
   catalogBinding();
@@ -1196,12 +1200,13 @@ void main() {
       await setUpFamily(tester);
       final state = await startApp(tester);
       final engine = state.engine!;
-      final trip = DateTime(2026, 11, 27), due = DateTime(2026, 11, 20);
+      final trip = DateTime(_letterYear, 11, 27),
+          due = DateTime(_letterYear, 11, 20);
       await openImport(tester);
       await searchText(
         tester,
-        'Klassenfahrt am 27.11.2026 um 8:30 Uhr. '
-        'Bitte Einverständnis bis 20.11.2026 abgeben.',
+        'Klassenfahrt am 27.11.$_letterYear um 8:30 Uhr. '
+        'Bitte Einverständnis bis 20.11.$_letterYear abgeben.',
       );
       await waitFor(tester, find.byTooltip(de.importEditTask));
       expect(find.byType(Checkbox), findsNothing);
@@ -1302,8 +1307,8 @@ void main() {
       // KAL-195: "am" is a deadline only for handing something in.
       await searchText(
         tester,
-        'Ausflug am 27.11.2026 um 9 Uhr\n'
-        'Bitte die Einverständniserklärung am 20.11.2026 abgeben.',
+        'Ausflug am 27.11.$_letterYear um 9 Uhr\n'
+        'Bitte die Einverständniserklärung am 20.11.$_letterYear abgeben.',
       );
       await waitFor(tester, find.byTooltip(de.importEditTask));
       expect(suggestionTitles(tester), [contains('Ausflug')]);
@@ -1316,7 +1321,7 @@ void main() {
       await waitFor(tester, find.text(de.importFindEvents));
       await searchText(
         tester,
-        'Beim Elternabend am 27.11.2026 um 19 Uhr können Sie die '
+        'Beim Elternabend am 27.11.$_letterYear um 19 Uhr können Sie die '
         'Einverständniserklärung abgeben.',
       );
       await waitFor(tester, find.text(de.importTakeOver1Event));
@@ -1327,7 +1332,7 @@ void main() {
       await waitFor(tester, find.text(de.importFindEvents));
       await searchText(
         tester,
-        'Elternabend am 27.11.2026 um 19 Uhr; Basar am 28.11.2026',
+        'Elternabend am 27.11.$_letterYear um 19 Uhr; Basar am 28.11.$_letterYear',
       );
       await waitFor(tester, find.text(de.importTakeOverCountEvents(2)));
       expect(find.byTooltip(de.importEditTask), findsNothing);
@@ -1346,9 +1351,9 @@ void main() {
       final f = await setUpFamily(tester);
       addTearDown(() => f.admin.updateServerSettings({'maxUploadMb': null}));
       final picker = fakePicker();
-      const lines = [
-        'Klassenfahrt am 27.11.2026 um 8:30 Uhr.',
-        'Bitte Einverständnis bis 20.11.2026 abgeben.',
+      final lines = [
+        'Klassenfahrt am 27.11.$_letterYear um 8:30 Uhr.',
+        'Bitte Einverständnis bis 20.11.$_letterYear abgeben.',
       ];
       final letter = await letterFile('e2e-schulbrief.png', lines);
       final big = await letterFile(
