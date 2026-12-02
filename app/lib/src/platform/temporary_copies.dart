@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -134,7 +135,16 @@ abstract final class TemporaryCopies {
     final next = previous.then((_) async {
       try {
         final now = DateTime.now();
-        sweep(await _folders(), before: all ? null : now.subtract(startAge));
+        final folders = await _folders();
+        final before = all ? null : now.subtract(startAge);
+        if (folders.isEmpty) return;
+        if (debugFolders != null) {
+          sweep(folders, before: before);
+        } else {
+          await sweepElsewhere([
+            for (final f in folders) (f.path, f.matching?.pattern, f.leftover),
+          ], before);
+        }
       } catch (_) {
         // No such folders here (tests, an unusual platform).
       }
@@ -142,6 +152,24 @@ abstract final class TemporaryCopies {
     running = next;
     return next;
   }
+
+  /// [sweep] on another isolate: listing a folder many apps share (the
+  /// temporary folder on Windows and Linux) can take a while, and the app
+  /// must not stand still meanwhile, at the start or while signing out.
+  @visibleForTesting
+  static Future<void> sweepElsewhere(
+    List<(String, String?, bool)> folders,
+    DateTime? before,
+  ) => Isolate.run(
+    () => sweep([
+      for (final (path, pattern, leftover) in folders)
+        CopyFolder(
+          path,
+          matching: pattern == null ? null : RegExp(pattern),
+          leftover: leftover,
+        ),
+    ], before: before),
+  );
 
   /// Deletes the copies in [folders]; with [before], only those changed
   /// before it.

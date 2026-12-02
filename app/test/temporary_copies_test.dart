@@ -198,6 +198,22 @@ void main() {
       0x1c0,
     ); // 700
   });
+
+  test('the sweep runs on another isolate with the same rules', () async {
+    final root = Directory.systemTemp.createTempSync('famio-sweep-');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final copies = Directory(p.join(root.path, 'copies'))..createSync();
+    File(p.join(copies.path, 'photo.jpg')).writeAsStringSync('x');
+    File(p.join(root.path, 'famio-text-1')).writeAsStringSync('x');
+    File(p.join(root.path, 'someone-else')).writeAsStringSync('x');
+    await TemporaryCopies.sweepElsewhere([
+      (copies.path, null, false),
+      (root.path, r'^famio-(text|import)-', false),
+    ], null);
+    expect(copies.listSync(), isEmpty);
+    expect(File(p.join(root.path, 'famio-text-1')).existsSync(), isFalse);
+    expect(File(p.join(root.path, 'someone-else')).existsSync(), isTrue);
+  });
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
