@@ -1377,6 +1377,13 @@ void main() {
     await tester.tap(find.text('Kinder').last);
     await tester.pumpAndSettle();
     await go(tester, 'Emil');
+    // Below the quick buttons, the latest entries and the report card.
+    await tester.dragUntilVisible(
+      find.text('Monat'),
+      find.byType(ListView).last,
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
     await Scrollable.ensureVisible(
       tester.element(find.text('Monat')),
       alignment: 0.3,
@@ -1390,6 +1397,30 @@ void main() {
     );
     await tester.pumpAndSettle();
     await _shot(tester, key, 'phone_9d_getraenke_monat');
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('kids report phone', (tester) async {
+    final key = await start(tester, phone);
+    await tester.tap(find.byIcon(AppIcons.dotsThreeCircle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kinder').last);
+    await tester.pumpAndSettle();
+    await go(tester, 'Emil');
+    // The log offers it under the latest entries.
+    final card = find.text('Bericht für den Arzt');
+    await tester.dragUntilVisible(
+      card,
+      find.byType(ListView).last,
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_9d2_arztbericht_karte');
+    await go(tester, 'Bericht für den Arzt');
+    await _shot(tester, key, 'phone_9e_arztbericht');
+    await tester.drag(find.byType(ListView).last, const Offset(0, -700));
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_9f_arztbericht_inhalt');
     await tester.pump(const Duration(seconds: 2));
   });
 

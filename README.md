@@ -64,6 +64,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Dokumente mit Sichtbarkeit pro Dokument und Ablauf-Erinnerung, optional aus Paperless-ngx; Briefe und Formulare mit der Kamera als PDF scannen (Ränder werden erkannt) | ✅ (Scannen: Android, iOS) |
 | Kinder: Meilensteine von der Geburt bis ins Erwachsenenalter (Sinne, Bewegung, Sprache, Denken, Miteinander, Selbstständigkeit, Körper mit Fontanellen und Zähnen, Pubertät nach Geschlecht), Entwicklungsphasen mit Erklärung, U1–J2 und STIKO-Impfungen abhaken, Erinnerungen, WHO-Wachstumskurven, Fußlänge | ✅ |
 | Baby-Protokoll: Stillen, Fläschchen, Getränke, Schlaf, Spaziergänge, Windeln (Pipi, Kacka, Stuhl mit Menge, Beschaffenheit und Farbe), Fotos an Einträgen, Fieber, Medikamente mit Timern und Diagrammen, Wochen- und Monatsübersicht mit Getränken nach Art | ✅ |
+| Bericht für den Arzt: Protokoll eines Zeitraums (3 bis 30 Tage oder frei gewählt) als PDF mit Fieber pro Tag, Medikamentengaben aus Protokoll und Medikamentenplan, Symptomen, Windeln und Stuhl, Schlaf, Essen und Trinken, Wachstum, Vorsorge und Notizen; Teile abwählbar, entsteht auf dem Gerät (nur Erwachsene) | ✅ |
 | Notfall-Seite pro Kind (offline) und Familienkontakte | ✅ |
 | Land der Familie (Deutschland, Österreich, Schweiz): Notruf- und Beratungsnummern, Feiertage je Bundesland oder Kanton, in Österreich die Schulferien; außerhalb Deutschlands keine deutschen Fristen für U-Untersuchungen, Impfungen und Mutterschutz | ✅ |
 | Geburtstage (Mitglieder, Kinder, Kontakte) im Kalender mit Erinnerung | ✅ |
@@ -662,7 +663,9 @@ Bewusst offen bzw. Aufgabe des Betriebs:
   Termine sind nie enthalten.
 - **Geöffnete Dokumente:** Zum Anzeigen in einer anderen App (PDF-Viewer)
   entsteht kurz eine unverschlüsselte Kopie im Temp-Ordner; sie wird nach
-  spätestens einer Stunde beim nächsten Aufräumen gelöscht. Fotos und Dateien
+  spätestens einer Stunde beim nächsten Aufräumen gelöscht. Ebenso liegt der
+  Bericht für den Arzt zum Teilen auf Telefonen kurz dort; erstellt wird er
+  auf dem Gerät, nicht auf dem Server. Fotos und Dateien
   aus Kamera, Auswahl und Scanner legt das Betriebssystem ebenfalls kurz
   unverschlüsselt im Zwischenspeicher der App ab.
 - **Kartenkacheln** lädt die App standardmäßig von OpenStreetMap; die

@@ -292,7 +292,10 @@ void main() {
     expect(find.text('Wie war der Stuhl?'), findsNothing);
     expect(logs(), hasLength(3));
 
-    // Rated afterwards in the editor.
+    // Rated afterwards in the editor (the entries are below the report
+    // card and the day's totals).
+    await tester.ensureVisible(find.text('Windel Kacka').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Windel Kacka').first);
     await tester.pumpAndSettle();
     expect(find.text('Beschaffenheit'), findsOneWidget);
@@ -313,6 +316,8 @@ void main() {
     expect(find.text('Windel Kacka · breiig · grün'), findsOneWidget);
 
     // Pipi has no stool: switching back drops the rating.
+    await tester.ensureVisible(find.text('Windel Kacka · breiig · grün'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Windel Kacka · breiig · grün'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Durchfall'));
@@ -332,6 +337,12 @@ void main() {
     expect(changed.stool, isNull);
 
     // All three answers in the quick sheet close it.
+    await tester.dragUntilVisible(
+      find.text('Kacka'),
+      find.byType(ListView).last,
+      const Offset(0, 300),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kacka'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'viel'));

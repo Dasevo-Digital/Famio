@@ -1,4 +1,5 @@
 import 'package:famio_client/famio_client.dart';
+import '../format.dart';
 import '../l10n.dart';
 import 'country.dart';
 
@@ -39,6 +40,14 @@ class DaySummary {
   /// Diapers with watery stool (diarrhoea), part of [dirty].
   var diarrhea = 0;
 
+  /// Of [feedings]: nursings, bottles and meals of solid food.
+  var breastFeeds = 0;
+  var bottles = 0;
+  var solids = 0;
+
+  /// Sleeps with a part inside the day (a night counts on both days).
+  var sleeps = 0;
+
   /// Water, tea and other drinks; milk from the bottle is in [milkMl].
   var drinkMl = 0;
 
@@ -67,12 +76,19 @@ class DaySummary {
 DateTime _dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
 
 /// Totals for [day]; sleep and nursing count only the part inside the day
-/// (a night's sleep is split at midnight).
-DaySummary summarize(List<ChildLog> logs, DateTime day, [DateTime? now]) {
-  final start = _dayOf(day);
-  final end = DateTime(start.year, start.month, start.day + 1);
+/// (a night's sleep is split at midnight). The day runs from midnight to
+/// midnight of [calendar]: the device's by default, the family's for the
+/// report to the doctor.
+DaySummary summarize(
+  List<ChildLog> logs,
+  DateTime day, [
+  DateTime? now,
+  FamilyCalendar calendar = const FamilyCalendar(null),
+]) {
+  final start = calendar.day(day);
+  final end = calendar.addDays(day, 1);
   final at = now ?? DateTime.now();
-  final s = DaySummary(start);
+  final s = DaySummary(_dayOf(day));
   Duration overlap(ChildLog l) {
     final from = l.start.isBefore(start) ? start : l.start;
     final stop = l.end ?? at;
@@ -84,17 +100,26 @@ DaySummary summarize(List<ChildLog> logs, DateTime day, [DateTime? now]) {
     final inDay = !l.start.isBefore(start) && l.start.isBefore(end);
     switch (l.kind) {
       case LogKind.sleep:
-        s.sleep += overlap(l);
+        final slept = overlap(l);
+        s.sleep += slept;
+        if (slept > Duration.zero) s.sleeps++;
       case LogKind.breast:
         s.breast += overlap(l);
-        if (inDay) s.feedings++;
+        if (inDay) {
+          s.feedings++;
+          s.breastFeeds++;
+        }
       case LogKind.bottle:
         if (inDay) {
           s.feedings++;
+          s.bottles++;
           s.milkMl += l.amountMl ?? 0;
         }
       case LogKind.solids:
-        if (inDay) s.feedings++;
+        if (inDay) {
+          s.feedings++;
+          s.solids++;
+        }
       case LogKind.diaper:
         if (inDay) {
           s.diapers++;
@@ -412,6 +437,64 @@ enum FeverLevel { normal, low, raised, fever, doctor, urgent }
   }
   return (level: FeverLevel.normal, text: tr.healthNormalTemperature);
 }
+
+/// "38,5 °C" in the app's language.
+String celsiusLabel(double t) => '${decimal(t)} °C';
+
+/// One line describing [l], e.g. "Fläschchen · 120 ml Pre-/Folgemilch".
+String logText(ChildLog l, [DateTime? now]) => switch (l.kind) {
+  LogKind.breast => tr.kidsLogBreastfeedingSideState(
+    l.side?.label ?? '',
+    l.running
+        ? tr.kidsLogRunningDuration(durationLabel(l.duration(now)))
+        : durationLabel(l.duration()),
+  ),
+  LogKind.sleep =>
+    l.running
+        ? tr.kidsLogAsleepDuration(durationLabel(l.duration(now)))
+        : tr.kidsLogSleepDuration(durationLabel(l.duration())),
+  LogKind.bottle => [
+    tr.kidsLogBottle,
+    if (l.amountMl != null) '${l.amountMl} ml',
+    ?l.milk?.label,
+  ].join(' · '),
+  LogKind.solids =>
+    l.note.isEmpty ? tr.kidsLogSolids : tr.kidsLogSolidsNote(l.note),
+  LogKind.pumping => [
+    tr.kidsLogPumped,
+    if (l.amountMl != null) '${l.amountMl} ml',
+    ?l.side?.label,
+  ].join(' · '),
+  LogKind.diaper => [
+    tr.kidsLogDiaperKind(l.diaper?.label ?? '').trim(),
+    ?l.stool?.label,
+    ?l.stoolColor?.label,
+    // "normal" alone would read like the consistency.
+    if (l.stoolAmount != StoolAmount.normal) ?l.stoolAmount?.label,
+  ].join(' · '),
+  LogKind.temperature =>
+    l.temperatureC == null
+        ? tr.kidsLogTemperature
+        : celsiusLabel(l.temperatureC!),
+  LogKind.medication => [
+    l.medication.isEmpty ? tr.kidsLogMedication : l.medication,
+    if (l.dose.isNotEmpty) l.dose,
+  ].join(' · '),
+  LogKind.symptom => l.symptom.isEmpty ? tr.kidsLogSymptom : l.symptom,
+  LogKind.bath => tr.kidsLogBathed,
+  LogKind.drink => [
+    LogKind.drink.label,
+    if (l.amountMl != null) '${l.amountMl} ml',
+    ?l.drink?.label,
+  ].join(' · '),
+  LogKind.walk => [
+    LogKind.walk.label,
+    if (l.running)
+      tr.kidsLogRunningDuration(durationLabel(l.duration(now)))
+    else
+      durationLabel(l.duration()),
+  ].join(' · '),
+};
 
 /// "2 h 5 min", "12 min", "40 s".
 String durationLabel(Duration d) {

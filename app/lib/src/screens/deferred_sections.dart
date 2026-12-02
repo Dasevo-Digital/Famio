@@ -2,10 +2,12 @@ import 'package:famio_client/famio_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../data/doctor_report.dart';
 import '../data/week_plan.dart';
 import '../widgets/deferred_page.dart';
 import 'admin_screens.dart' deferred as admin;
 import 'budget_screens.dart' deferred as budget;
+import 'doctor_report_pdf.dart' deferred as report;
 import 'kids_screens.dart' deferred as kids;
 import 'location_screens.dart' deferred as location;
 import 'meals_screens.dart' deferred as meals;
@@ -17,9 +19,9 @@ import 'year_review_screen.dart' deferred as review;
 // Rarely opened areas: the web app fetches their code on first use, which
 // makes its first start about a quarter lighter (the server administration
 // alone brings the whole time zone database; the map and the PDF packages
-// come with "Wo ist wer?", an emergency, the year in review and the printed
-// week plan). One library for all deferred imports, so the apps can load
-// every part at start.
+// come with "Wo ist wer?", an emergency, the year in review, the printed
+// week plan and the report for the doctor). One library for all deferred
+// imports, so the apps can load every part at start.
 
 /// Every part, loaded once: the apps call this at start (their code is
 /// there already), as do the tests.
@@ -33,12 +35,19 @@ Future<void> loadAllSections() => Future.wait([
   DeferredPage.ensure('sos', sos.loadLibrary),
   DeferredPage.ensure('review', review.loadLibrary),
   DeferredPage.ensure('weekplan', weekplan.loadLibrary),
+  DeferredPage.ensure('report', report.loadLibrary),
 ]);
 
 /// The week plan as a PDF (the PDF package comes with it).
 Future<Uint8List> weekPlanPdf(WeekPlan plan) async {
   await DeferredPage.ensure('weekplan', weekplan.loadLibrary);
   return weekplan.weekPlanPdf(plan);
+}
+
+/// The report for the doctor as a PDF (the PDF package comes with it).
+Future<Uint8List> doctorReportPdf(ReportText text) async {
+  await DeferredPage.ensure('report', report.loadLibrary);
+  return report.doctorReportPdf(text);
 }
 
 /// "Wo ist wer?" with the map (the map package comes with it).

@@ -8,6 +8,8 @@ import 'package:famio/src/data/family_extras.dart';
 import 'package:famio/src/screens/admin_screens.dart';
 import 'package:famio/src/screens/budget_screens.dart';
 import 'package:famio/src/screens/deadlines_screen.dart';
+import 'package:famio/src/screens/doctor_report_screen.dart';
+import 'package:famio/src/screens/kids_screens.dart';
 import 'package:famio/src/screens/loans_screen.dart';
 import 'package:famio/src/screens/meals_screens.dart';
 import 'package:famio/src/screens/notes_screen.dart';
@@ -260,6 +262,53 @@ void main() {
       ),
     );
     await push(tester, const RecipeScreen(recipeId: 'r'));
+  });
+
+  testWidgets('report for the doctor: period, parts and button', (
+    tester,
+  ) async {
+    await open(tester);
+    final today = DateUtils.dateOnly(DateTime.now());
+    engine
+      ..saveChild(
+        Child(
+          id: 'c1',
+          name: 'Emil',
+          birthDate: DateUtils.addDaysToDate(today, -150),
+        ),
+      )
+      ..saveChildLog(
+        ChildLog(
+          id: 'l1',
+          childId: 'c1',
+          kind: LogKind.temperature,
+          start: today.add(const Duration(hours: 8)),
+          temperatureC: 38.6,
+        ),
+      );
+    // The log offers it in a card.
+    await push(tester, const ChildScreen(childId: 'c1'));
+    final card = find.text('Bericht für den Arzt');
+    await tester.dragUntilVisible(
+      card,
+      find.byType(Scrollable).last,
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.byType(DoctorReportScreen), findsOneWidget);
+    // A part keeps the width of a line beside its box.
+    final fever = find.text('Fieber und Temperatur');
+    await tester.dragUntilVisible(
+      fever,
+      find.byType(Scrollable).last,
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(fever).width, greaterThan(150));
+    await scroll(tester, 6);
+    expect(find.text('PDF erstellen'), findsOneWidget);
   });
 
   testWidgets('loan editor, normal text: who of us', (tester) async {

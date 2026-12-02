@@ -46,6 +46,10 @@ Sin cifrar en el dispositivo quedan:
 
 - la copia de un documento que alguien abre en otra app; se elimina en la
   siguiente limpieza, como muy tarde al cabo de una hora;
+- un «Informe para el médico» en PDF: Famio lo crea en el dispositivo, sin el
+  servidor. En los teléfonos queda una copia para compartirlo, que se elimina
+  en la siguiente limpieza, como muy tarde al cabo de una hora; en el
+  ordenador y en el navegador solo queda donde se guarda;
 - las fotos y los archivos que la cámara, el selector de archivos, el
   escáner y «Compartir» dejan para Famio; Famio los borra al cerrar sesión y
   en el siguiente inicio, en cuanto tienen más de una hora (en Linux, los

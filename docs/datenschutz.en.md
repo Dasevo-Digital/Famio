@@ -43,6 +43,10 @@ Not encrypted on the device are:
 
 - a copy of a document someone opens in another app; it is removed at the
   next clean-up after one hour at the latest;
+- a "Report for the doctor" as a PDF: Famio makes it on the device, without
+  the server. On phones a copy waits for sharing and is removed at the next
+  clean-up after one hour at the latest; on a computer and in the browser it
+  ends up only where it is saved;
 - photos and files that the camera, the file picker, the scanner and
   "Share" leave for Famio; Famio deletes them when signing out and at the
   next start once they are older than one hour (on Linux, files dragged onto

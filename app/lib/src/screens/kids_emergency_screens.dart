@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../app_state.dart';
 import '../data/country.dart';
 import '../data/family_data.dart';
+import '../data/health_logic.dart';
 import '../data/kids_logic.dart';
 import '../design/app_icons.dart';
 import '../design/components.dart';
@@ -12,7 +13,6 @@ import '../design/palette.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/phone.dart';
 import 'contacts_screens.dart';
-import 'kids_log_screens.dart';
 import '../format.dart';
 import '../l10n.dart';
 

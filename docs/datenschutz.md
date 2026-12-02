@@ -41,6 +41,10 @@ Unverschlüsselt auf dem Gerät bleiben:
 
 - eine Kopie eines Dokuments, das jemand in einer anderen App öffnet; sie wird
   nach spätestens einer Stunde beim nächsten Aufräumen entfernt;
+- ein „Bericht für den Arzt“ als PDF: Famio erstellt ihn auf dem Gerät, ohne
+  den Server. Auf Telefonen liegt zum Teilen eine Kopie bereit, die nach
+  spätestens einer Stunde beim nächsten Aufräumen entfernt wird; am Computer
+  und im Browser landet er nur dort, wo man ihn speichert;
 - Fotos und Dateien, die Kamera, Dateiauswahl, Scanner und „Teilen“ für
   Famio ablegen; Famio löscht sie beim Abmelden und beim nächsten Start,
   sobald sie älter als eine Stunde sind (unter Linux liegen auf das Fenster

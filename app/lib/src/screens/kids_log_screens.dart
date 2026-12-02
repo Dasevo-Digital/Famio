@@ -18,6 +18,7 @@ import '../widgets/member_avatar.dart';
 import '../widgets/sheet_messenger.dart';
 import 'kids_screens.dart';
 import '../widgets/undo_delete.dart';
+import 'doctor_report_screen.dart';
 import '../format.dart';
 import '../l10n.dart';
 
@@ -38,61 +39,6 @@ DateFormat get _day => DateFormat.MMMMEEEEd(appLanguage);
   LogKind.bath => (AppIcons.bath, const Color(0xFF3AA8C9)),
   LogKind.drink => (AppIcons.cupSoda, const Color(0xFF2B86B5)),
   LogKind.walk => (AppIcons.trees, const Color(0xFF4A9A3A)),
-};
-
-String _temp(double t) => '${decimal(t)} °C';
-
-/// One line describing [l], e.g. "Fläschchen · 120 ml Pre-/Folgemilch".
-String logText(ChildLog l, [DateTime? now]) => switch (l.kind) {
-  LogKind.breast => tr.kidsLogBreastfeedingSideState(
-    l.side?.label ?? '',
-    l.running
-        ? tr.kidsLogRunningDuration(durationLabel(l.duration(now)))
-        : durationLabel(l.duration()),
-  ),
-  LogKind.sleep =>
-    l.running
-        ? tr.kidsLogAsleepDuration(durationLabel(l.duration(now)))
-        : tr.kidsLogSleepDuration(durationLabel(l.duration())),
-  LogKind.bottle => [
-    tr.kidsLogBottle,
-    if (l.amountMl != null) '${l.amountMl} ml',
-    ?l.milk?.label,
-  ].join(' · '),
-  LogKind.solids =>
-    l.note.isEmpty ? tr.kidsLogSolids : tr.kidsLogSolidsNote(l.note),
-  LogKind.pumping => [
-    tr.kidsLogPumped,
-    if (l.amountMl != null) '${l.amountMl} ml',
-    ?l.side?.label,
-  ].join(' · '),
-  LogKind.diaper => [
-    tr.kidsLogDiaperKind(l.diaper?.label ?? '').trim(),
-    ?l.stool?.label,
-    ?l.stoolColor?.label,
-    // "normal" alone would read like the consistency.
-    if (l.stoolAmount != StoolAmount.normal) ?l.stoolAmount?.label,
-  ].join(' · '),
-  LogKind.temperature =>
-    l.temperatureC == null ? tr.kidsLogTemperature : _temp(l.temperatureC!),
-  LogKind.medication => [
-    l.medication.isEmpty ? tr.kidsLogMedication : l.medication,
-    if (l.dose.isNotEmpty) l.dose,
-  ].join(' · '),
-  LogKind.symptom => l.symptom.isEmpty ? tr.kidsLogSymptom : l.symptom,
-  LogKind.bath => tr.kidsLogBathed,
-  LogKind.drink => [
-    LogKind.drink.label,
-    if (l.amountMl != null) '${l.amountMl} ml',
-    ?l.drink?.label,
-  ].join(' · '),
-  LogKind.walk => [
-    LogKind.walk.label,
-    if (l.running)
-      tr.kidsLogRunningDuration(durationLabel(l.duration(now)))
-    else
-      durationLabel(l.duration()),
-  ].join(' · '),
 };
 
 /// Rebuilds every [interval]: the stopwatch of a running timer each
@@ -196,6 +142,12 @@ class _ChildLogViewState extends State<ChildLogView> {
             const SizedBox(height: 12),
             _StatusCard(child: child, logs: logs, now: now),
             const SizedBox(height: 12),
+            // The report for the doctor: for the adults (children and
+            // guests are not offered it).
+            if (AppScope.of(context).me?.isAdult ?? true) ...[
+              DoctorReportCard(child: child),
+              const SizedBox(height: 12),
+            ],
             _PeriodBar(
               period: _period,
               days: days,
@@ -868,7 +820,7 @@ class _StatusCard extends StatelessWidget {
         (
           logLook(LogKind.temperature).$1,
           logLook(LogKind.temperature).$2,
-          '${_temp(temp.temperatureC!)} ${sinceLabel(temp.start, now)}',
+          '${celsiusLabel(temp.temperatureC!)} ${sinceLabel(temp.start, now)}',
         ),
       for (final m in meds)
         () {
@@ -1133,7 +1085,7 @@ class _DayCard extends StatelessWidget {
         if (s.outdoors > Duration.zero)
           (tr.kidsLogOutdoors, durationLabel(s.outdoors)),
         if (s.maxTemperature != null)
-          (tr.kidsLogHighestTemp, _temp(s.maxTemperature!)),
+          (tr.kidsLogHighestTemp, celsiusLabel(s.maxTemperature!)),
       ],
     );
   }
@@ -1164,7 +1116,7 @@ class _AverageCard extends StatelessWidget {
         if (s.outdoors > Duration.zero)
           (tr.kidsLogOutdoors, durationLabel(s.durationPerDay(s.outdoors))),
         if (s.maxTemperature != null)
-          (tr.kidsLogHighestTemp, _temp(s.maxTemperature!)),
+          (tr.kidsLogHighestTemp, celsiusLabel(s.maxTemperature!)),
       ],
     );
   }
