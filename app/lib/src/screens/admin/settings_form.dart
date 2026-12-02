@@ -677,6 +677,24 @@ class _SettingsFormState extends State<_SettingsForm> {
               open: showPaperlessDialog,
             ),
             _IntegrationTile(
+              icon: AppIcons.mail,
+              title: tr.adminMail,
+              subtitle: tr.adminMailSubtitle,
+              enabled: !_busy,
+              load: (api) => api.mailInbox(),
+              state: (info) {
+                if (info['configured'] != true) return null;
+                final address = '${info['address'] ?? ''}'.trim();
+                final shown = address.isNotEmpty
+                    ? address
+                    : '${info['username'] ?? ''}';
+                return info['enabled'] == false
+                    ? tr.adminMailPaused(shown)
+                    : tr.adminMailActive(shown);
+              },
+              open: showMailInboxDialog,
+            ),
+            _IntegrationTile(
               icon: AppIcons.images,
               title: tr.adminPhotoVault,
               subtitle: tr.adminPhotoVaultSubtitle,

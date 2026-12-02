@@ -113,8 +113,8 @@ ein Administrator die Rolle festlegt.
   30 Tagen gelöscht.
 - Administratoren können die Familiendaten serverseitig löschen. Diese
   Löschung wird beim nächsten Abgleich auf die Geräte übertragen. Verbindungen
-  zu Listen-Apps, Paperless-ngx und PhotoVault werden vorher getrennt, damit
-  deren Einträge nicht zurückkommen.
+  zu Listen-Apps, Paperless-ngx, PhotoVault und dem E-Mail-Postfach werden
+  vorher getrennt, damit deren Einträge nicht zurückkommen.
 - Erwachsene und Gäste können ihr Konto in der App selbst löschen;
   Kinderkonten entfernt ein Erwachsener in der Server-Verwaltung.
 - Wird ein Konto gelöscht, entfernt der Server dessen Notfallangaben und alle
@@ -256,6 +256,22 @@ aus Paperless-ngx (auch solche der Kategorie Gesundheit) beziehungsweise Fotos
 und Geburtstage aus PhotoVault und zeigt sie den gewählten Mitgliedern. An
 PhotoVault gibt Famio außerdem die Fotos des Familien-Chats mit Name des
 Absenders und Zeitpunkt weiter, wenn das eingestellt ist.
+
+**E-Mail-Eingang.** Nur wenn ein Administrator ein Postfach einrichtet. Der
+Famio-Server meldet sich dann alle fünf Minuten verschlüsselt (TLS) beim
+angegebenen Mailserver an und liest neue, ungelesene Mails. Mails freigegebener
+Absender übernimmt er mit Betreff, Text, Absender, Datum und Anhängen als
+Eintrag in den Familien-Eingang, im Namen des zugeordneten Mitglieds, und
+markiert sie im Postfach als gelesen; die Mails bleiben dort, Famio löscht
+nichts. Von Mails anderer Absender liest der Server nur Absender, Betreff,
+Datum, Message-ID und die Prüfergebnisse des Mailservers und lässt sie
+unberührt. Der Server merkt sich von jeder angesehenen Mail ihre Nummer im
+Ordner, einen Prüfwert ihrer Message-ID und das Ergebnis, damit keine Mail
+zweimal übernommen wird. Benutzername und Passwort des Postfachs liegen in der
+verschlüsselten Datenbank des Famio-Servers und gehen an keine App. Die
+Absenderadresse einer Mail lässt sich fälschen: Famio verlässt sich auf die
+Prüfung des empfangenden Mailservers (SPF, DKIM, DMARC); fügt dieser kein
+Prüfergebnis hinzu, entscheidet allein die Absenderadresse.
 
 **Home Assistant.** Ein Dienstkonto für Home Assistant erhält Positionen,
 Termine (vertrauliche nur als belegte Zeit), Aufgaben, Listen, Finanzen und den

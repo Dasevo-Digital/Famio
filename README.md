@@ -52,6 +52,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Server-Verwaltung → Bereiche: ganze Bereiche und einzelne Kacheln der Startseite für die Familie ein- und ausblenden | ✅ |
 | Schnell eintragen auf der Startseite: aus „Donnerstag 16 Uhr Kinderarzt“, „morgen Müll rausbringen“ oder „in 3 Tagen Paket abholen“ wird ein Termin- oder Aufgaben-Entwurf, der im Editor geprüft wird; kann der Text zwei Tage meinen („nächsten Donnerstag“), fragt Famio nach (Deutsch, Englisch, Spanisch, auf dem Gerät) | ✅ |
 | Familien-Eingang für noch unsortierte Texte, Links, Fotos und Scans; später als Aufgabe, Termin, Notiz, Dokument oder Einkauf einsortieren | ✅ |
+| E-Mail-Eingang: Der Server holt Mails freigegebener Absender (Schule, Kita, Praxis, Verein) aus einem eigenen Postfach (IMAP) mit Text und Anhängen in den Familien-Eingang, im Namen des zugeordneten Mitglieds (optional, Server-Verwaltung) | ✅ |
 | Kurze Tour durch die wichtigsten Bereiche für neue Mitglieder (optional, je Rolle, jederzeit unter Einstellungen) und ein Tipp beim ersten Besuch jedes Bereichs (abschaltbar) | ✅ |
 | App-Updates über den eigenen Server (Android, Windows, Linux; signiert) | ✅ |
 | Aufgaben (fällig, eine oder mehrere zuständige Personen, wer sie sieht, Erinnerung, Wiederholung, Checkliste, Fotos und Dateien wie PDFs) | ✅ |
@@ -323,6 +324,49 @@ Einstellung, sonst alle Erwachsenen). Das Token bleibt auf dem Famio-Server.
 Wird ein Tag in Paperless-ngx entfernt, verschwindet das Dokument beim
 nächsten Abgleich. Eine Verbindung zu PaperBuddy aus Version 2.0.26 und
 früher übernimmt der Server beim Update.
+
+### E-Mail-Eingang
+
+Ein Admin richtet unter Server-Verwaltung → Einstellungen → E-Mail-Eingang
+ein Postfach ein: Server (IMAP), Verschlüsselung und Port (TLS, meist 993,
+oder STARTTLS, meist 143; ohne Verschlüsselung meldet sich Famio nicht an),
+Benutzername, Passwort, Ordner (Standard `INBOX`) und auf Wunsch die Adresse,
+die im Eingang steht. Am besten ein eigenes Postfach nur für Famio, etwa eine
+zweite Adresse beim Mailanbieter, an das die Familie Briefe von Schule, Kita,
+Praxis oder Verein weiterleitet oder das sie dort angibt. Dazu kommen die
+freigegebenen Absender: je Adresse das Mitglied (Erwachsene oder Kinder), in
+dessen Namen die Mail im Eingang erscheint.
+
+Der Server prüft das Postfach alle fünf Minuten und gleich nach dem Speichern
+(„Jetzt prüfen“ in der Einstellung):
+
+- Eine neue, ungelesene Mail eines freigegebenen Absenders wird ein Eintrag im
+  Familien-Eingang: Betreff als Titel, der Text (aus reinen HTML-Mails lesbar
+  gemacht) mit Absender und Datum, Anhänge als Dateien (höchstens 20 je Mail,
+  jeder bis zur Upload-Grenze). Kleine Bilder im Text wie Logos einer Signatur
+  fallen weg; was nicht übernommen wurde, steht im Eintrag. Kinderkonten
+  sehen ihn nur, wenn die Mail von ihrer eigenen Adresse kam.
+- Danach markiert der Server die Mail als gelesen. Sie bleibt im Postfach;
+  Famio löscht und verschiebt nichts. Jede Mail kommt nur einmal in den
+  Eingang, auch wenn sie später wieder ungelesen ist oder der Mailserver den
+  Ordner neu nummeriert (dann zählt die Message-ID).
+- Mails anderer Absender bleiben ungelesen und unberührt; die Einstellung
+  zählt sie nur. Ebenso Mails, deren Absender der empfangende Mailserver
+  geprüft hat, ohne dass die Prüfung bestanden ist (oberste Kopfzeile
+  `Authentication-Results`: DMARC fehlgeschlagen, oder weder DMARC noch SPF
+  oder DKIM für die Domain des Absenders bestanden).
+- Beim ersten Abruf zählen nur ungelesene Mails ab einer Woche vor dem
+  Einrichten; je Durchgang höchstens 50 Mails, der Rest folgt beim nächsten.
+  Mails über 25 MB holt der Server nicht ab, sie erscheinen mit einem Hinweis.
+
+Die Absenderadresse einer Mail lässt sich fälschen. Famio verlässt sich auf die
+Prüfung des empfangenden Mailservers; fügt der Anbieter kein Prüfergebnis
+hinzu, entscheidet allein die Absenderadresse. Das Passwort des Postfachs liegt
+in der verschlüsselten Datenbank des Famio-Servers und geht an keine App.
+Schlägt der Abruf fehl (Anmeldung, Zertifikat, nicht erreichbar), zeigt die
+Einstellung den Grund; der Server versucht es nach 5, nach 30 und dann alle
+60 Minuten wieder. Das Zertifikat des Mailservers muss gültig sein; ein
+Mailserver im Heimnetz geht, wenn sein Zertifikat vertrauenswürdig ist.
 
 ### PhotoVault
 

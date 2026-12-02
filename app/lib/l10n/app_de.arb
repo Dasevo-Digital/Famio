@@ -368,7 +368,7 @@
   "adminSettingsResetDefault": "Einstellungen auf Standard gesetzt",
   "adminDeleteAllData": "Alle Daten löschen?",
   "adminDeletePermanently": "Endgültig löschen",
-  "adminDeletesAllEventsChats": "Gelöscht werden alle Termine, Chats, Listen, Aufgaben, Ämter, Dokumente, Fotos, Kinder- und Gesundheitsdaten, Standorte, verbundene Kalender, Kalender-Links und die Verbindungen zu Listen-Apps, Paperless-ngx und PhotoVault – auf dem Server und beim nächsten Abgleich auf allen Geräten. Das lässt sich nicht rückgängig machen; vorher eine Sicherung des Datenordners anlegen.\n\nErhalten bleiben die Konten, die übrigen Server-Einstellungen und das HTTPS-Zertifikat. In Paperless-ngx und PhotoVault selbst wird nichts gelöscht.",
+  "adminDeletesAllEventsChats": "Gelöscht werden alle Termine, Chats, Listen, Aufgaben, Ämter, Dokumente, Fotos, Kinder- und Gesundheitsdaten, Standorte, verbundene Kalender, Kalender-Links und die Verbindungen zu Listen-Apps, Paperless-ngx, PhotoVault und dem E-Mail-Postfach – auf dem Server und beim nächsten Abgleich auf allen Geräten. Das lässt sich nicht rückgängig machen; vorher eine Sicherung des Datenordners anlegen.\n\nErhalten bleiben die Konten, die übrigen Server-Einstellungen und das HTTPS-Zertifikat. In Paperless-ngx, PhotoVault und im Postfach selbst wird nichts gelöscht.",
   "adminAlsoRemoveAllOther": "Auch alle anderen Mitglieder entfernen",
   "adminOnlyAccountRemains": "Nur dein Konto bleibt bestehen",
   "commonYourPassword": "Dein Passwort",
@@ -5782,6 +5782,88 @@
   },
   "adminPaperlessSubtitle": "Familiendokumente aus Paperless-ngx anzeigen",
   "adminPaperlessSaved": "Paperless-ngx verbunden",
+  "adminMail": "E-Mail-Eingang",
+  "adminMailSubtitle": "Mails freigegebener Absender in den Eingang holen",
+  "adminMailActive": "Postfach {address}",
+  "@adminMailActive": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "adminMailPaused": "Pausiert · {address}",
+  "@adminMailPaused": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "adminMailIntro": "Der Famio-Server ruft alle fünf Minuten ein E-Mail-Postfach ab. Mails von freigegebenen Absendern landen im Eingang – mit Betreff, Text und Anhängen, im Namen des zugeordneten Mitglieds. Am besten ein eigenes Postfach nur für Famio anlegen und Briefe von Schule, Kita oder Verein dorthin weiterleiten. Die Mails bleiben im Postfach und werden nur als gelesen markiert; Mails anderer Absender bleiben unberührt.",
+  "adminMailEnabled": "Postfach abrufen",
+  "adminMailHost": "Server (IMAP, z. B. imap.example.com)",
+  "adminMailPort": "Port",
+  "adminMailSecurity": "Verschlüsselung",
+  "adminMailTls": "TLS (meist Port 993)",
+  "adminMailStartTls": "STARTTLS (meist Port 143)",
+  "adminMailUsername": "Benutzername",
+  "adminMailPassword": "Passwort",
+  "adminMailPasswordKept": "Passwort gespeichert – leer lassen, um es zu behalten",
+  "adminMailPasswordHint": "Bleibt auf dem Famio-Server und geht an keine App.",
+  "adminMailFolder": "Ordner",
+  "adminMailAddress": "Adresse des Postfachs (optional)",
+  "adminMailAddressHint": "Steht im Eingang, damit alle wissen, wohin sie Mails weiterleiten.",
+  "adminMailSenders": "Freigegebene Absender",
+  "adminMailSendersHint": "Nur Mails dieser Adressen kommen in den Eingang, im Namen des gewählten Mitglieds. Hat der empfangende Mailserver den Absender geprüft, muss die Prüfung bestanden sein.",
+  "adminMailSenderAddress": "Absender-Adresse",
+  "adminMailSenderMember": "Mitglied",
+  "adminMailAddSender": "Absender hinzufügen",
+  "adminMailRemoveSender": "Absender entfernen",
+  "adminMailNoSenders": "Noch keine Absender freigegeben – ohne sie kommt nichts in den Eingang.",
+  "adminMailCheckNow": "Jetzt prüfen",
+  "adminMailConnect": "Speichern und prüfen",
+  "adminMailRemove": "Postfach entfernen",
+  "adminMailRemoveText": "Famio ruft das Postfach nicht mehr ab und vergisst das Passwort. Was schon im Eingang liegt, bleibt dort; im Postfach ändert sich nichts.",
+  "adminMailSaved": "E-Mail-Eingang gespeichert",
+  "adminMailStatus": "{count, plural, =1{1 Mail übernommen, zuletzt geprüft {when}} other{{count} Mails übernommen, zuletzt geprüft {when}}}",
+  "@adminMailStatus": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "when": {
+        "type": "Object?"
+      }
+    }
+  },
+  "adminMailNotChecked": "Noch nicht geprüft",
+  "adminMailChecking": "Wird geprüft …",
+  "adminMailUnknown": "{count, plural, =1{1 Mail eines nicht freigegebenen Absenders liegt unberührt im Postfach.} other{{count} Mails nicht freigegebener Absender liegen unberührt im Postfach.}}",
+  "@adminMailUnknown": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminMailUnverified": "{count, plural, =1{1 Mail hat die Absender-Prüfung des Mailservers nicht bestanden und liegt unberührt im Postfach.} other{{count} Mails haben die Absender-Prüfung des Mailservers nicht bestanden und liegen unberührt im Postfach.}}",
+  "@adminMailUnverified": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxMailTo": "E-Mails freigegebener Absender an {address} landen auch hier.",
+  "@inboxMailTo": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "inboxMailActive": "E-Mails freigegebener Absender landen auch hier.",
   "yearReviewMenu": "Jahresrückblick",
   "yearReviewMenuSubtitle": "Meilensteine, Reisen, Fotos und Zahlen eines Jahres",
   "yearReviewTitle": "Unser Jahr {year}",

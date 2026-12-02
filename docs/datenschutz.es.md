@@ -125,8 +125,8 @@ lateral de Home Assistant es invitado hasta que un administrador fija su rol.
   al cabo de 30 días.
 - Los administradores pueden eliminar los datos de la familia en el servidor.
   La eliminación llega a los dispositivos con la siguiente sincronización.
-  Antes se desconectan las conexiones con apps de listas, Paperless-ngx y
-  PhotoVault, para que sus entradas no vuelvan.
+  Antes se desconectan las conexiones con apps de listas, Paperless-ngx,
+  PhotoVault y el buzón de correo, para que sus entradas no vuelvan.
 - Los adultos y los invitados pueden eliminar su cuenta ellos mismos en la
   app; las cuentas de niños las elimina un adulto en la administración del
   servidor.
@@ -278,6 +278,23 @@ sus archivos de Paperless-ngx (también los de la categoría Salud) o fotos y
 cumpleaños de PhotoVault, y los muestra a los miembros elegidos. Además, Famio
 pasa a PhotoVault las fotos del chat familiar con el nombre del remitente y la
 hora, si así está configurado.
+
+**Correo a la bandeja.** Solo si un administrador configura un buzón. El
+servidor de Famio inicia entonces sesión cada cinco minutos, de forma cifrada
+(TLS), en el servidor de correo indicado y lee los correos nuevos no leídos.
+Los correos de remitentes autorizados los incorpora con asunto, texto,
+remitente, fecha y archivos adjuntos como entrada de la bandeja familiar, en
+nombre del miembro asignado, y los marca como leídos en el buzón; los correos
+se quedan allí, Famio no borra nada. De los correos de otros remitentes el
+servidor solo lee remitente, asunto, fecha, Message-ID y los resultados de
+comprobación del servidor de correo, y no los toca. De cada correo revisado
+el servidor guarda su número en la carpeta, un valor de comprobación de su
+Message-ID y el resultado, para no incorporar ningún correo dos veces. El
+nombre de usuario y la contraseña del buzón se guardan en la base de datos
+cifrada del servidor de Famio y no llegan a ninguna app. La dirección del
+remitente de un correo se puede falsificar: Famio se basa en la comprobación
+del servidor de correo receptor (SPF, DKIM, DMARC); si este no añade ningún
+resultado, decide solo la dirección del remitente.
 
 **Home Assistant.** Una cuenta de servicio para Home Assistant recibe
 posiciones, eventos (los privados solo como tiempo ocupado), tareas, listas,

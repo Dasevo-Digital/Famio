@@ -40,11 +40,12 @@ class InboxScreen extends StatelessWidget {
         collections: const {Collections.inbox, 'members'},
         builder: (context, engine) {
           final items = engine.inboxItems;
+          final mail = _mailHint(context);
           if (items.isEmpty) {
             return EmptyHint(
               icon: AppIcons.clipboardList,
               color: color,
-              text: tr.inboxEmpty,
+              text: [tr.inboxEmpty, ?mail].join('\n\n'),
               action: ColorButton(
                 label: tr.inboxAdd,
                 icon: AppIcons.plus,
@@ -56,6 +57,19 @@ class InboxScreen extends StatelessWidget {
           return ListView(
             padding: EdgeInsets.only(bottom: listBottomPadding(context)),
             children: [
+              if (mail != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: SoftCard(
+                    child: Row(
+                      children: [
+                        Icon(AppIcons.mail, color: color),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(mail)),
+                      ],
+                    ),
+                  ),
+                ),
               for (final item in items)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -138,6 +152,14 @@ class InboxScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// Where mails land here, if the family's e-mail inbox is on.
+  static String? _mailHint(BuildContext context) =>
+      switch (AppScope.of(context).mailInboxAddress) {
+        null => null,
+        '' => tr.inboxMailActive,
+        final address => tr.inboxMailTo(address),
+      };
 
   static Future<void> _add(BuildContext context) async {
     final title = TextEditingController();

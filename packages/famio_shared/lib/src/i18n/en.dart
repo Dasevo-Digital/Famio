@@ -833,6 +833,55 @@ const sharedEn = <String, String>{
       "Paperless-ngx answers with error {status}.",
   "Server|Unter dieser Adresse antwortet kein Paperless-ngx.":
       "No Paperless-ngx answers at this address.",
+  "Server|Der Port liegt zwischen 1 und 65535.":
+      "The port is between 1 and 65535.",
+  "Server|Bitte den Benutzernamen des Postfachs eintragen.":
+      "Please enter the user name of the mailbox.",
+  "Server|Bitte das Passwort des Postfachs eintragen.":
+      "Please enter the password of the mailbox.",
+  "Server|Das Passwort ist zu lang.": "The password is too long.",
+  "Server|Dieser Ordnername geht nicht.": "This folder name cannot be used.",
+  "Server|„{address}“ ist keine E-Mail-Adresse.":
+      "“{address}” is not an email address.",
+  "Server|Der Absender {address} steht doppelt in der Liste.":
+      "The sender {address} is in the list twice.",
+  "Server|Absender lassen sich nur Erwachsenen und Kindern zuordnen.":
+      "Senders can only be assigned to adults and children.",
+  "Server|Höchstens {count} Absender.": "At most {count} senders.",
+  "Server|Bitte nur den Server des Postfachs eintragen, z. B. imap.example.com.":
+      "Please enter only the server of the mailbox, e.g. imap.example.com.",
+  "Server|Das Postfach ließ sich nicht abrufen ({error}).":
+      "The mailbox could not be checked ({error}).",
+  "Server|Der Mailserver {host} ist nicht erreichbar ({error}).":
+      "The mail server {host} cannot be reached ({error}).",
+  "Server|Die verschlüsselte Verbindung zu {host} kam nicht zustande, etwa weil das Zertifikat nicht gültig ist ({error}).":
+      "The encrypted connection to {host} failed, for example because the certificate is not valid ({error}).",
+  "Server|Der Mailserver bietet keine Verschlüsselung an; ohne meldet sich Famio nicht an.":
+      "The mail server offers no encryption; Famio does not sign in without it.",
+  "Server|Der Mailserver hat Benutzername oder Passwort abgelehnt.":
+      "The mail server rejected the user name or password.",
+  "Server|Den Ordner „{folder}“ gibt es nicht.":
+      "The folder “{folder}” does not exist.",
+  "Server|Der Mailserver antwortet nicht.": "The mail server does not answer.",
+  "Server|Der Abruf hat zu lange gedauert und wurde abgebrochen.":
+      "Checking took too long and was stopped.",
+  "Server|Der Mailserver hat unerwartet geantwortet ({error}).":
+      "The mail server gave an unexpected answer ({error}).",
+  "Server|{name} (mehr als {count} Anhänge)":
+      "{name} (more than {count} attachments)",
+  "Server|{name} (größer als {mb} MB)": "{name} (larger than {mb} MB)",
+  "Server|E-Mail von {name}": "Email from {name}",
+  "Server|Die E-Mail ist zu groß ({mb} MB) und liegt weiter im Postfach.":
+      "The email is too large ({mb} MB) and stays in the mailbox.",
+  "Server|Die E-Mail ließ sich nicht lesen und liegt weiter im Postfach.":
+      "The email could not be read and stays in the mailbox.",
+  "Server|Teile der E-Mail wurden ausgelassen.":
+      "Parts of the email were left out.",
+  "Server|Nicht übernommen: {files}": "Not taken over: {files}",
+  "Server|{count} kleine Bilder im Text (etwa Logos) ausgelassen.":
+      "{count} small pictures in the text (such as logos) left out.",
+  "Server|Von: {sender}": "From: {sender}",
+  "Server|Von: {sender}, {date}": "From: {sender}, {date}",
   "Server|In Paperless-ngx gibt es den Tag „{tag}“ nicht.":
       "Paperless-ngx has no tag “{tag}”.",
   "Server|In Paperless-ngx gibt es kein Datumsfeld „{field}“.":

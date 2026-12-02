@@ -44,6 +44,7 @@ import 'remote_url_policy.dart';
 import 'dav/dav_properties.dart';
 import 'dav/step_marks.dart';
 import 'documents/paperless.dart';
+import 'mail/mail_inbox.dart';
 import 'photos/photovault.dart';
 import 'updates/app_updates.dart';
 import 'updates/profile_notices.dart';
@@ -82,6 +83,7 @@ class FamioServerApp {
     LoginThrottle? throttle,
     String? testListServices,
     int passwordRounds = Accounts.defaultIterations,
+    SecurityContext? mailTlsContext,
   }) : dataDir = dataDir,
        trustProxy = trustProxy,
        ingressAuth = ingressAuth {
@@ -270,6 +272,17 @@ class FamioServerApp {
       onChanged: () => hub.notifyRev(records.currentRev),
       client: httpClient,
     )..adoptPaperBuddy();
+    mailInbox = MailInbox(
+      db: db,
+      records: records,
+      accounts: accounts,
+      files: files,
+      location: () => settings.location,
+      onChanged: () => hub.notifyRev(records.currentRev),
+      lookup: lookup,
+      tlsContext: mailTlsContext,
+      log: auditLog,
+    );
     photoVault = PhotoVaultLink(
       db: db,
       records: records,
@@ -323,6 +336,7 @@ class FamioServerApp {
       davSteps: DavStepMarks(db),
       davProperties: DavProperties(db),
       paperless: paperless,
+      mailInbox: mailInbox,
       photoVault: photoVault,
       appUpdates: appUpdates,
       auditLog: auditLog,
@@ -369,6 +383,7 @@ class FamioServerApp {
     String releaseKey = famioReleaseKey,
     LoginThrottle? throttle,
     void Function(String line)? auditLog,
+    SecurityContext? mailTlsContext,
   }) {
     initTimeZones();
     return FamioServerApp(
@@ -385,6 +400,7 @@ class FamioServerApp {
       webApp: webApp,
       throttle: throttle,
       passwordRounds: testPasswordRounds,
+      mailTlsContext: mailTlsContext,
     );
   }
 
@@ -431,6 +447,9 @@ class FamioServerApp {
   late final CalendarAccess calendarAccess;
   late final CalendarImporter importer;
   late final PaperlessLink paperless;
+
+  /// Mails of approved senders from the family's mailbox into the inbox.
+  late final MailInbox mailInbox;
   late final PhotoVaultLink photoVault;
   late final AppUpdates appUpdates;
   late final CalDavSync caldav;
@@ -485,6 +504,7 @@ class FamioServerApp {
   void startBackgroundJobs() {
     importer.start();
     paperless.start();
+    mailInbox.start();
     photoVault.start();
     appUpdates
       ..onReady = UpdateNotices(
@@ -548,12 +568,14 @@ class FamioServerApp {
     backups?.stop();
     importer.stop();
     paperless.stop();
+    mailInbox.stop();
     photoVault.stop();
     appUpdates.stop();
     caldav.stop();
     lists.stop();
     allowances.stop();
     await files.maintenanceIdle;
+    await mailInbox.idle;
     // Urgent notices still waiting to be tried again are not.
     push.stop();
     await push.idle;

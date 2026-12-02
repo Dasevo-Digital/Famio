@@ -348,6 +348,10 @@ class AppState extends ChangeNotifier {
   /// Areas the family switched off (section names, e.g. `budget`).
   Set<String> hiddenModules = const {};
 
+  /// Mails of approved senders land in the family inbox: the address to
+  /// write to ('' if the admins gave none); null while that is off.
+  String? mailInboxAddress;
+
   bool get signedIn => engine != null;
 
   /// The server's HTTPS port for the home network (FAMIO_TLS_PORT).
@@ -454,6 +458,7 @@ class AppState extends ChangeNotifier {
     serverUrl = _prefs.getString('serverUrl');
     mapTileUrl = _prefs.getString('mapTileUrl');
     hiddenModules = {...?_prefs.getStringList('hiddenModules')};
+    mailInboxAddress = _prefs.getString('mailInbox');
     familyHolidayRegion = parseHolidayRegion(_prefs.getString('holidayRegion'));
     familyCountry =
         FamilyCountry.parse(_prefs.getString('familyCountry')) ??
@@ -1372,6 +1377,14 @@ class AppState extends ChangeNotifier {
       mapTileUrl = config['mapTileUrl'] as String?;
       hiddenModules = {...?(config['hiddenModules'] as List?)?.cast<String>()};
       await _prefs.setStringList('hiddenModules', hiddenModules.toList());
+      // Older servers send nothing: no mails in the inbox.
+      final mail = config['mailInbox'];
+      mailInboxAddress = mail is Map ? '${mail['address'] ?? ''}' : null;
+      if (mailInboxAddress case final address?) {
+        await _prefs.setString('mailInbox', address);
+      } else {
+        await _prefs.remove('mailInbox');
+      }
       familyHolidayRegion = parseHolidayRegion(config['holidayRegion']);
       if (familyHolidayRegion == null) {
         await _prefs.remove('holidayRegion');

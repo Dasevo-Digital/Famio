@@ -113,8 +113,8 @@ sidebar is a guest until an administrator sets their role.
   in, and after 30 days.
 - Administrators can delete the family data on the server. The deletion
   reaches the devices with the next sync. Connections to list apps,
-  Paperless-ngx and PhotoVault are disconnected first, so that their entries
-  do not come back.
+  Paperless-ngx, PhotoVault and the email mailbox are disconnected first, so
+  that their entries do not come back.
 - Adults and guests can delete their account themselves in the app; an
   adult removes children's accounts in the server administration.
 - When an account is deleted, the server removes its emergency details and
@@ -253,6 +253,21 @@ from Paperless-ngx (including those in the Health category), or photos and
 birthdays from PhotoVault, and shows them to the members chosen. Famio also
 passes the photos of the family chat to PhotoVault, with the sender's name
 and the time, if that is set up.
+
+**Email inbox.** Only if an administrator sets up a mailbox. The Famio server
+then signs in to the given mail server every five minutes, encrypted (TLS),
+and reads new, unread emails. It takes over emails of approved senders with
+subject, text, sender, date and attachments as an entry in the family inbox,
+in the name of the assigned member, and marks them as read in the mailbox;
+the emails stay there, Famio deletes nothing. Of emails from other senders
+the server reads only sender, subject, date, Message-ID and the mail server's
+check results and leaves them untouched. For every email it looked at, the
+server keeps its number in the folder, a hash of its Message-ID and the
+outcome, so that no email is taken over twice. User name and password of the
+mailbox are stored in the encrypted database of the Famio server and go to
+no app. The sender address of an email can be forged: Famio relies on the
+check of the receiving mail server (SPF, DKIM, DMARC); if that server adds no
+check result, the sender address alone decides.
 
 **Home Assistant.** A service account for Home Assistant receives positions,
 events (private ones only as time taken), tasks, lists, finances and the

@@ -452,6 +452,7 @@ extension _AdminRoutes on FamioApi {
     await lists?.disconnectAll();
     await paperless?.configure(null);
     await photoVault?.disconnect();
+    mailInbox?.disconnect();
     final count = records.wipe();
     final fileCount = files.deleteAll();
     locations?.deleteAll();
@@ -618,13 +619,15 @@ extension _AdminRoutes on FamioApi {
 
   /// Settings every app needs, e.g. where map tiles come from.
   Response _config(Request request) {
-    _auth(request);
+    final member = _auth(request);
     return _json({
       'mapTileUrl': settings.effective.mapTileUrl,
       'mapProvider': settings.effective.mapProvider?.wire,
       'hiddenModules': settings.effective.hiddenModules ?? const [],
       'holidayRegion': settings.effective.holidayRegion,
       'country': settings.country.code,
+      // Whether mails arrive in the inbox, and at which address.
+      'mailInbox': ?mailInbox?.publicInfo(member),
     });
   }
 

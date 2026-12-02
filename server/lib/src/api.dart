@@ -31,6 +31,7 @@ import 'dav/caldav_server.dart';
 import 'dav/dav_properties.dart';
 import 'dav/step_marks.dart';
 import 'documents/paperless.dart';
+import 'mail/mail_inbox.dart';
 import 'photos/photovault.dart';
 import 'updates/app_updates.dart';
 import 'dav/caldav_sync.dart';
@@ -68,6 +69,7 @@ part 'api/file_routes.dart';
 part 'api/trash_routes.dart';
 part 'api/list_routes.dart';
 part 'api/location_routes.dart';
+part 'api/mail_routes.dart';
 part 'api/notification_routes.dart';
 part 'api/overview_routes.dart';
 part 'api/paperless_routes.dart';
@@ -104,6 +106,7 @@ class FamioApi {
     this.davSteps,
     this.davProperties,
     this.paperless,
+    this.mailInbox,
     this.photoVault,
     this.appUpdates,
     this.auditLog,
@@ -270,6 +273,9 @@ class FamioApi {
   /// The family's Paperless-ngx documents, if an admin connected it.
   final PaperlessLink? paperless;
 
+  /// The family's e-mail inbox (a mailbox an admin set up).
+  final MailInbox? mailInbox;
+
   /// The family's PhotoVault, if an admin connected it.
   final PhotoVaultLink? photoVault;
 
@@ -387,6 +393,10 @@ class FamioApi {
       ..put('/api/admin/paperless', _adminSavePaperless)
       ..delete('/api/admin/paperless', _adminDeletePaperless)
       ..post('/api/admin/paperless/sync', _adminSyncPaperless)
+      ..get('/api/admin/mail', _adminMail)
+      ..put('/api/admin/mail', _adminSaveMail)
+      ..delete('/api/admin/mail', _adminDeleteMail)
+      ..post('/api/admin/mail/check', _adminCheckMail)
       ..get('/api/admin/photovault', _adminPhotoVault)
       ..post('/api/admin/photovault/connect', _adminConnectPhotoVault)
       ..put('/api/admin/photovault', _adminSavePhotoVault)

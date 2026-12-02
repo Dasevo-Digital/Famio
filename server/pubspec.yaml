@@ -17,6 +17,7 @@ dependencies:
     path: ../packages/famio_shared
   http: ^1.6.0
   image: ^4.10.1
+  mime: ^2.0.0
   path: ^1.9.1
   pointycastle: ^4.0.0
   rrule: ^0.2.18

@@ -461,6 +461,23 @@ const _migrations = [
     config TEXT NOT NULL
   );
   ''',
+  '''
+  -- E-mails of the family's mailbox the server looked at (e-mail inbox):
+  -- the mailbox (a hash of server, user and folder), the folder's
+  -- UIDVALIDITY and the mail's UID, so none is filed twice; a hash of its
+  -- Message-ID for when the server renumbers the folder; what became of
+  -- it (imported, unknown sender, unverified, duplicate, failed).
+  CREATE TABLE mail_seen (
+    mailbox TEXT NOT NULL,
+    validity INTEGER NOT NULL,
+    uid INTEGER NOT NULL,
+    message_id TEXT,
+    outcome TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (mailbox, validity, uid)
+  );
+  CREATE INDEX mail_seen_message ON mail_seen(mailbox, message_id);
+  ''',
 ];
 
 /// Opens (and migrates) the SQLite database at [path]; `:memory:` for tests.

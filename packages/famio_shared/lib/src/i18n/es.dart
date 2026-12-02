@@ -857,6 +857,57 @@ const sharedEs = <String, String>{
       "Paperless-ngx responde con el error {status}.",
   "Server|Unter dieser Adresse antwortet kein Paperless-ngx.":
       "En esta dirección no responde ningún Paperless-ngx.",
+  "Server|Der Port liegt zwischen 1 und 65535.":
+      "El puerto está entre 1 y 65535.",
+  "Server|Bitte den Benutzernamen des Postfachs eintragen.":
+      "Introduce el nombre de usuario del buzón.",
+  "Server|Bitte das Passwort des Postfachs eintragen.":
+      "Introduce la contraseña del buzón.",
+  "Server|Das Passwort ist zu lang.": "La contraseña es demasiado larga.",
+  "Server|Dieser Ordnername geht nicht.":
+      "Este nombre de carpeta no es válido.",
+  "Server|„{address}“ ist keine E-Mail-Adresse.":
+      "«{address}» no es una dirección de correo electrónico.",
+  "Server|Der Absender {address} steht doppelt in der Liste.":
+      "El remitente {address} aparece dos veces en la lista.",
+  "Server|Absender lassen sich nur Erwachsenen und Kindern zuordnen.":
+      "Los remitentes solo se pueden asignar a adultos y niños.",
+  "Server|Höchstens {count} Absender.": "Como máximo {count} remitentes.",
+  "Server|Bitte nur den Server des Postfachs eintragen, z. B. imap.example.com.":
+      "Introduce solo el servidor del buzón, p. ej. imap.example.com.",
+  "Server|Das Postfach ließ sich nicht abrufen ({error}).":
+      "No se pudo consultar el buzón ({error}).",
+  "Server|Der Mailserver {host} ist nicht erreichbar ({error}).":
+      "No se puede acceder al servidor de correo {host} ({error}).",
+  "Server|Die verschlüsselte Verbindung zu {host} kam nicht zustande, etwa weil das Zertifikat nicht gültig ist ({error}).":
+      "No se pudo establecer la conexión cifrada con {host}, por ejemplo porque el certificado no es válido ({error}).",
+  "Server|Der Mailserver bietet keine Verschlüsselung an; ohne meldet sich Famio nicht an.":
+      "El servidor de correo no ofrece cifrado; Famio no inicia sesión sin él.",
+  "Server|Der Mailserver hat Benutzername oder Passwort abgelehnt.":
+      "El servidor de correo rechazó el nombre de usuario o la contraseña.",
+  "Server|Den Ordner „{folder}“ gibt es nicht.":
+      "La carpeta «{folder}» no existe.",
+  "Server|Der Mailserver antwortet nicht.":
+      "El servidor de correo no responde.",
+  "Server|Der Abruf hat zu lange gedauert und wurde abgebrochen.":
+      "La consulta tardó demasiado y se interrumpió.",
+  "Server|Der Mailserver hat unerwartet geantwortet ({error}).":
+      "El servidor de correo respondió de forma inesperada ({error}).",
+  "Server|{name} (mehr als {count} Anhänge)":
+      "{name} (más de {count} archivos adjuntos)",
+  "Server|{name} (größer als {mb} MB)": "{name} (más de {mb} MB)",
+  "Server|E-Mail von {name}": "Correo de {name}",
+  "Server|Die E-Mail ist zu groß ({mb} MB) und liegt weiter im Postfach.":
+      "El correo es demasiado grande ({mb} MB) y sigue en el buzón.",
+  "Server|Die E-Mail ließ sich nicht lesen und liegt weiter im Postfach.":
+      "No se pudo leer el correo; sigue en el buzón.",
+  "Server|Teile der E-Mail wurden ausgelassen.":
+      "Se omitieron partes del correo.",
+  "Server|Nicht übernommen: {files}": "No incorporado: {files}",
+  "Server|{count} kleine Bilder im Text (etwa Logos) ausgelassen.":
+      "Se omitieron {count} imágenes pequeñas del texto (como logotipos).",
+  "Server|Von: {sender}": "De: {sender}",
+  "Server|Von: {sender}, {date}": "De: {sender}, {date}",
   "Server|In Paperless-ngx gibt es den Tag „{tag}“ nicht.":
       "En Paperless-ngx no existe la etiqueta «{tag}».",
   "Server|In Paperless-ngx gibt es kein Datumsfeld „{field}“.":

@@ -729,6 +729,42 @@ class FamioApiClient {
   Future<Map<String, Object?>> syncPaperless() =>
       _send('POST', 'api/admin/paperless/sync');
 
+  /// The family's e-mail inbox: the mailbox (never its password, only
+  /// `passwordSet`), the approved senders and the last check.
+  Future<Map<String, Object?>> mailInbox() => _send('GET', 'api/admin/mail');
+
+  /// Saves the mailbox and checks it in the background; an empty
+  /// [password] keeps the stored one. [senders]: `{address, memberId}`.
+  Future<Map<String, Object?>> saveMailInbox({
+    required bool enabled,
+    required String host,
+    required int port,
+    required String security,
+    required String username,
+    required String password,
+    required String folder,
+    required String address,
+    required List<Map<String, Object?>> senders,
+  }) => _send('PUT', 'api/admin/mail', {
+    'enabled': enabled,
+    'host': host,
+    'port': port,
+    'security': security,
+    'username': username,
+    'password': password,
+    'folder': folder,
+    'address': address,
+    'senders': senders,
+  });
+
+  Future<Map<String, Object?>> deleteMailInbox() =>
+      _send('DELETE', 'api/admin/mail');
+
+  /// Checks the mailbox now and answers with the result (a first check
+  /// with many mails takes a while; the server goes on after a time-out).
+  Future<Map<String, Object?>> checkMailInbox() =>
+      _send('POST', 'api/admin/mail/check', null, const Duration(minutes: 3));
+
   /// The PhotoVault connection (without token or passwords), its options
   /// and the last sync.
   Future<Map<String, Object?>> photoVault() =>

@@ -345,6 +345,9 @@ abstract final class AppIcons {
   /// Lucide `log-in`.
   static const IconData logIn = IconData(0xe10d, fontFamily: _font);
 
+  /// Lucide `mail`.
+  static const IconData mail = IconData(0xe10f, fontFamily: _font);
+
   /// Lucide `unlink`.
   static const IconData unlink = IconData(0xe19c, fontFamily: _font);
 
