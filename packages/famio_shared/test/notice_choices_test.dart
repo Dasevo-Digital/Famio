@@ -41,4 +41,46 @@ void main() {
     expect(NoticeChoices.fromJson({'off': 'chat'}).off, isEmpty);
     expect(NoticeChoices.fromJson({}).off, isEmpty);
   });
+
+  test('"Sicherheit" is a kind of its own: places switched off before '
+      'leave it on', () {
+    final stored = NoticeChoices.fromJson({
+      'off': ['places'],
+    });
+    expect(stored.allows(NoticeCategory.places), isFalse);
+    expect(stored.allows(NoticeCategory.safety), isTrue);
+    expect(stored.withCategory(NoticeCategory.safety, on: false).toJson(), {
+      'off': ['places', 'safety'],
+    });
+  });
+
+  test('check-ins are "Sicherheit", arrivals "Orte und Standort"; '
+      '"Bitte abholen" has no kind: it always comes', () {
+    LocationAlert alert({String? checkIn}) => LocationAlert(
+      id: 'a',
+      memberId: 'k',
+      placeId: 'p',
+      placeName: 'Schule',
+      arrived: true,
+      at: DateTime(2026, 12, 1),
+      checkIn: checkIn,
+    );
+    expect(alert().noticeCategory, NoticeCategory.places);
+    expect(alert(checkIn: 'Alles ok').noticeCategory, NoticeCategory.safety);
+    for (final pickUp in [
+      'Bitte abholen',
+      ' bitte abholen ',
+      'Please pick me up',
+      'Recógeme, por favor',
+    ]) {
+      expect(alert(checkIn: pickUp).asksForPickUp, isTrue, reason: pickUp);
+      expect(alert(checkIn: pickUp).noticeCategory, isNull, reason: pickUp);
+    }
+    // Only the check-in itself, not a text that mentions it.
+    expect(
+      alert(checkIn: 'Bitte abholen, bin am Bahnhof').noticeCategory,
+      NoticeCategory.safety,
+    );
+    expect(alert(checkIn: 'Bin angekommen').asksForPickUp, isFalse);
+  });
 }

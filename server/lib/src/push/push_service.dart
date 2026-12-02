@@ -690,7 +690,8 @@ class PushService {
           // Phones that share their location show arrivals themselves,
           // but not check-ins: those get their own tag.
           tag: alert.checkIn != null ? 'wave' : 'round_pushpin',
-          category: NoticeCategory.places,
+          // Check-ins are "Sicherheit", "Bitte abholen" always arrives.
+          category: alert.noticeCategory,
           place: true,
           target: const NoticeTarget.section('location'),
         ),

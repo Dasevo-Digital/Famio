@@ -223,4 +223,43 @@ void main() {
       );
     }
   });
+
+  test('a reminder far beyond any date a device plans with is left out; '
+      'the others still come (#345)', () {
+    final events = [
+      // As a child's app, CalDAV or a subscribed calendar could send it.
+      CalendarEvent.fromRecord(
+        SyncRecord(
+          collection: Collections.events,
+          id: 'far',
+          data: {
+            'title': 'Zahnarzt',
+            'start': DateTime(2026, 10, 3, 9).toUtc().toIso8601String(),
+            'end': DateTime(2026, 10, 3, 10).toUtc().toIso8601String(),
+            'reminders': [150000000000, 60],
+            'reminderMinutes': 150000000000,
+          },
+          updatedAt: 1,
+        ),
+      ),
+      CalendarEvent(
+        id: 'near',
+        title: 'Elternabend',
+        start: DateTime(2026, 10, 4, 19),
+        end: DateTime(2026, 10, 4, 20),
+        reminderMinutes: 30,
+      ),
+    ];
+    final due = upcomingReminders(
+      events: events,
+      tasks: const [],
+      memberId: 'mama',
+      from: from,
+      to: to,
+    );
+    expect(due.map((r) => r.key), [
+      'event:far@${DateTime(2026, 10, 3, 9).toIso8601String()}~60',
+      'event:near@${DateTime(2026, 10, 4, 19).toIso8601String()}~30',
+    ]);
+  });
 }

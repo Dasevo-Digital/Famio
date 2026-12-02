@@ -226,7 +226,8 @@ void main() {
         sent.single.notice.body,
         'Lena ist noch nicht bei „Schule“ angekommen (erwartet bis 08:00).',
       );
-      expect(sent.single.notice.category, NoticeCategory.places);
+      // "Sicherheit", not "Orte und Standort" (#344).
+      expect(sent.single.notice.category, NoticeCategory.safety);
       expect(sent.single.notice.place, isTrue);
       expect(sent.single.notice.brief, isNot(contains('Lena')));
       // One per watch and day.
@@ -739,11 +740,11 @@ void main() {
   });
 
   group('rights', () {
-    test('only adults hear it, and not who switched place notices off', () {
+    test('only adults hear it, and not who switched safety notices off', () {
       expect8(mama);
       app.push.setNoticeChoices(
         papa.id,
-        const NoticeChoices(off: {NoticeCategory.places}),
+        const NoticeChoices(off: {NoticeCategory.safety}),
       );
       report(home, on(11, 10, 8, 10));
       final sent = checkAt(on(11, 10, 8, 15));
@@ -751,6 +752,28 @@ void main() {
       for (final other in [lena, ben, oma, wall]) {
         expect(sent.single.to, isNot(contains(other.id)));
       }
+    });
+
+    test('who switched off arrivals at places still hears of a missing one, '
+        'and of the arrival after it', () {
+      expect8(mama);
+      // Mama hears of arrivals at school, but switched those off; Papa
+      // switched off all places notices.
+      for (final who in [mama, papa]) {
+        app.push.setNoticeChoices(
+          who.id,
+          const NoticeChoices(off: {NoticeCategory.places}),
+        );
+      }
+      report(home, on(11, 10, 8, 10));
+      final sent = checkAt(on(11, 10, 8, 15));
+      expect(sent.single.to, unorderedEquals([mama.id, papa.id]));
+      report(school, on(11, 10, 8, 40));
+      final arrived = checkAt(on(11, 10, 8, 41)).last;
+      expect(arrived.notice.title, 'Angekommen');
+      expect(arrived.notice.category, NoticeCategory.safety);
+      // Mama gets no notice of the arrival at the place itself.
+      expect(arrived.to, unorderedEquals([mama.id, papa.id]));
     });
 
     test('a watch about an adult goes to the other adults', () {

@@ -347,7 +347,8 @@ ParsedEvent parseEventComponents(
   }
 
   // Every alarm before or after the start (#345); alarms at a fixed time
-  // or relative to the end have no equivalent in Famio.
+  // or relative to the end have no equivalent in Famio, nor those more than
+  // a year away from the start (CalendarEvent.maxReminderMinutes).
   final reminders = <int>[];
   for (final alarm in v.components('VALARM')) {
     final trigger = alarm.property('TRIGGER');
@@ -357,7 +358,9 @@ ParsedEvent parseEventComponents(
       continue;
     }
     final d = parseIcsDuration(trigger.value);
-    if (d != null) reminders.add(-d.inMinutes);
+    if (d != null && CalendarEvent.reminderInRange(-d.inMinutes)) {
+      reminders.add(-d.inMinutes);
+    }
   }
 
   final classValue = v.property('CLASS')?.value.toUpperCase();

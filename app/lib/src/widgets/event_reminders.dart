@@ -184,8 +184,9 @@ class _CustomReminderDialogState extends State<_CustomReminderDialog> {
   var _time = const TimeOfDay(hour: 18, minute: 0);
   String? _error;
 
-  /// A year before at most: more is a typing error.
-  static const _maxMinutes = 366 * 1440;
+  /// A year before at most: more is a typing error (and left out anyway,
+  /// see CalendarEvent.maxReminderMinutes).
+  static const _maxMinutes = CalendarEvent.maxReminderMinutes;
 
   @override
   void dispose() {

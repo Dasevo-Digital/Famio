@@ -255,19 +255,22 @@ String formatIcsTime(DateTime t, {bool dateOnly = false, bool utc = false}) {
   return '${date}T${two(t.hour)}${two(t.minute)}${two(t.second)}${utc ? 'Z' : ''}';
 }
 
-/// Parses an ISO 8601 duration like `PT1H30M`, `P1D` or `P2W`.
+/// Parses an ISO 8601 duration like `PT1H30M`, `P1D` or `P2W`; null for
+/// one longer than [maxIcsDuration] (e.g. `P20000000W`), whose
+/// microseconds would no longer fit into an int.
 Duration? parseIcsDuration(String? v) {
   if (v == null) return null;
   final m = RegExp(
     r'^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$',
   ).firstMatch(v.trim());
   if (m == null) return null;
-  int g(int i) => int.tryParse(m[i] ?? '') ?? 0;
-  final d = Duration(
-    days: g(2) * 7 + g(3),
-    hours: g(4),
-    minutes: g(5),
-    seconds: g(6),
-  );
+  // Digits beyond an int count as too long, not as nothing.
+  double g(int i) => double.tryParse(m[i] ?? '') ?? 0;
+  final seconds = ((g(2) * 7 + g(3)) * 24 + g(4)) * 3600 + g(5) * 60 + g(6);
+  if (seconds > maxIcsDuration.inSeconds) return null;
+  final d = Duration(seconds: seconds.toInt());
   return m[1] == '-' ? -d : d;
 }
+
+/// Longer durations are no real ones: ten thousand years.
+const maxIcsDuration = Duration(days: 3652500);

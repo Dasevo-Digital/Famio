@@ -437,6 +437,11 @@ class _MedicationEditorState extends State<_MedicationEditor> {
   late final Medication? _old = widget.medication;
   late final _name = TextEditingController(text: _old?.name);
   late final _person = TextEditingController(text: _old?.personName);
+
+  /// The child the plan is for, when chosen as one of the family's
+  /// children (#342): its report for the doctor lists the plan. Typing
+  /// another name in the field undoes it.
+  late String? _childId = _old?.childId;
   late final _dose = TextEditingController(text: _old?.dose);
   late final _perDose = TextEditingController(
     text: _amount(_old?.perDose ?? 1),
@@ -522,6 +527,7 @@ class _MedicationEditorState extends State<_MedicationEditor> {
         id: _old?.id ?? newId(),
         name: name,
         personName: _person.text.trim(),
+        childId: _childId,
         dose: _dose.text.trim(),
         perDose: _number(_perDose.text) ?? 1,
         times: _asNeeded ? const [] : (_times..sort()),
@@ -576,10 +582,12 @@ class _MedicationEditorState extends State<_MedicationEditor> {
     final c = FamioColors.of(context);
     final tint = c.tint(FamioSection.health);
     final day = DateFormat.yMd(appLanguage);
-    final people = {
+    // Members and children apart: a child chosen is linked by its id, a
+    // member who has the same name is not.
+    final members = {
       for (final m in engine.members.where((m) => !m.isGuest)) m.name,
-      for (final child in engine.children) child.name,
     }.toList();
+    final children = engine.children;
     return SectionPage(
       maxBodyWidth: 720,
       section: FamioSection.health,
@@ -634,16 +642,36 @@ class _MedicationEditorState extends State<_MedicationEditor> {
               controller: _person,
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(labelText: tr.medsWhom),
+              onChanged: (text) {
+                final child = children
+                    .where((c) => c.id == _childId)
+                    .firstOrNull;
+                if (child != null && text.trim() != child.name.trim()) {
+                  setState(() => _childId = null);
+                }
+              },
             ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final p in people)
+                for (final name in members)
                   ActionChip(
-                    label: Text(p),
-                    onPressed: () => setState(() => _person.text = p),
+                    label: Text(name),
+                    onPressed: () => setState(() {
+                      _person.text = name;
+                      _childId = null;
+                    }),
+                  ),
+                for (final child in children)
+                  ActionChip(
+                    avatar: const Icon(AppIcons.baby, size: 18),
+                    label: Text(child.name),
+                    onPressed: () => setState(() {
+                      _person.text = child.name;
+                      _childId = child.id;
+                    }),
                   ),
               ],
             ),

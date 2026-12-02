@@ -242,7 +242,8 @@ class CalendarEvent {
   /// Remind this many minutes before the start, for each value (#345):
   /// earliest first, without repeats, at most [maxReminders]; empty for no
   /// reminder. Negative values remind after the start, e.g. -480 is 8:00 on
-  /// the day of an all-day event.
+  /// the day of an all-day event. None lies more than [maxReminderMinutes]
+  /// before or after the start.
   final List<int> reminders;
 
   /// The earliest of [reminders]: the single reminder of older apps, which
@@ -252,28 +253,60 @@ class CalendarEvent {
   /// Reminders one appointment has at most.
   static const maxReminders = 5;
 
-  /// [values] as [reminders] keeps them: earliest first (the most minutes
-  /// before the start), each once, at most [maxReminders].
-  static List<int> normalizeReminders(Iterable<int> values) =>
-      List.unmodifiable(
-        ({
-          ...values,
-        }.toList()..sort((a, b) => b.compareTo(a))).take(maxReminders),
-      );
+  /// How far before or after the start a reminder may lie: a year (366
+  /// days). Further ones are left out wherever they come from (an app, a
+  /// calendar app over CalDAV, a subscribed calendar): they would remind
+  /// of nothing useful, and far beyond the dates a device can plan with
+  /// they broke the planning of all of its reminders.
+  static const maxReminderMinutes = 366 * 24 * 60;
+
+  /// Whether [minutes] is a reminder an appointment may have (see
+  /// [maxReminderMinutes]).
+  static bool reminderInRange(int minutes) =>
+      minutes >= -maxReminderMinutes && minutes <= maxReminderMinutes;
+
+  /// [values] as [reminders] keeps them: each once and within
+  /// [maxReminderMinutes]; of more than [maxReminders] the ones closest to
+  /// the start; earliest first (the most minutes before the start).
+  static List<int> normalizeReminders(Iterable<int> values) {
+    final kept = {
+      for (final v in values)
+        if (reminderInRange(v)) v,
+    }.toList();
+    // Closest to the start first; of two as close, the one before it.
+    kept.sort((a, b) {
+      final distance = a.abs().compareTo(b.abs());
+      return distance != 0 ? distance : b.compareTo(a);
+    });
+    return List.unmodifiable(
+      kept.take(maxReminders).toList()..sort((a, b) => b.compareTo(a)),
+    );
+  }
 
   /// The reminders an appointment's [data] asks for. The list
   /// (`reminders`) counts while its earliest is the single field
   /// (`reminderMinutes`) beside it: an older app knows only that field and
   /// keeps the list it does not know when it changes or removes the
-  /// reminder. Then (and without a list) the single field counts.
+  /// reminder. Then (and without a list) the single field counts. Values
+  /// out of range ([maxReminderMinutes]) count as none.
   static List<int> remindersIn(Map<String, Object?> data) {
-    final single = (data['reminderMinutes'] as num?)?.toInt();
+    final number = data['reminderMinutes'] as num?;
+    final raw = number != null && number.isFinite ? number.toInt() : null;
+    final single = raw != null && reminderInRange(raw) ? raw : null;
     if (data['reminders'] case final List<Object?> list) {
-      final values = normalizeReminders([
+      final written = [
         for (final v in list)
-          if (v is num) v.toInt(),
-      ]);
-      if (values.firstOrNull == single) return values;
+          if (v is num && v.isFinite) v.toInt(),
+      ];
+      final values = normalizeReminders(written);
+      // The single field names the list's earliest as it was written, also
+      // one out of range that is left out now.
+      final earliest = written.isEmpty
+          ? null
+          : written.reduce((a, b) => a > b ? a : b);
+      if (values.firstOrNull == single || (raw != null && raw == earliest)) {
+        return values;
+      }
     }
     return [?single];
   }

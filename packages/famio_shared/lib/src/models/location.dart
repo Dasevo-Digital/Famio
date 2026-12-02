@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../push.dart';
 import '../sync_record.dart';
 import '../texts.dart';
 
@@ -363,6 +364,31 @@ class LocationAlert {
 
   /// A check-in the member sent themselves (its text), not a place event.
   final String? checkIn;
+
+  /// The German text of the check-in that asks to be picked up.
+  static const pickUpText = 'Bitte abholen';
+
+  /// Whether [checkIn] asks to be picked up: "Bitte abholen" as the member's
+  /// app wrote it, in any of Famio's languages.
+  bool get asksForPickUp {
+    final text = checkIn?.trim().toLowerCase();
+    if (text == null || text.isEmpty) return false;
+    const key = 'CheckIn|Bitte abholen';
+    return {
+      pickUpText,
+      ?sharedTranslation('en', key),
+      ?sharedTranslation('es', key),
+    }.any((t) => t.toLowerCase() == text);
+  }
+
+  /// The kind of notice this is (#344): a request to be picked up always
+  /// arrives, like a ring; other check-ins are [NoticeCategory.safety];
+  /// arrivals and departures [NoticeCategory.places].
+  NoticeCategory? get noticeCategory => checkIn == null
+      ? NoticeCategory.places
+      : asksForPickUp
+      ? null
+      : NoticeCategory.safety;
 
   /// Where the check-in was sent (only for check-ins).
   final double? latitude;

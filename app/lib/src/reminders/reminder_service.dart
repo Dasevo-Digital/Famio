@@ -307,7 +307,8 @@ class ReminderService {
   /// Reminders the member set themselves follow none of them.
   NoticeChoices Function()? noticeChoices;
 
-  bool _wanted(NoticeCategory category) =>
+  /// Those without a kind (a request to be picked up) always come.
+  bool _wanted(NoticeCategory? category) =>
       noticeChoices?.call().allows(category) ?? true;
 
   bool _quiet({bool place = false}) {
@@ -402,72 +403,9 @@ class ReminderService {
     if (engine == null) return;
     final now = DateTime.now();
     final due = [
-      ...upcomingReminders(
-        events: engine.events,
-        tasks: [
-          for (final task in engine.tasks)
-            if (engine.effectiveTaskAssignees(
-                  task,
-                  task.remindAt ?? task.due ?? now,
-                )
-                case final assignees
-                when task.assigneeIds.isEmpty || assignees.isNotEmpty)
-              task.copyWith(assigneeIds: assignees),
-        ],
-        memberId: engine.memberId,
-        from: now,
-        to: now.add(_window),
-        limit: _maxScheduled,
-      ),
-      ...familyReminders(
-        engine,
-        from: now,
-        to: now.add(_window),
-        subscriptions: subscriptions?.call() ?? true,
-      ),
-      ...departureReminders(
-        engine,
-        departure?.call(),
-        from: now,
-        to: now.add(_window),
-      ),
-      if (dayPreview?.call() case final minutes?)
-        for (final (at, day) in dayPreviewTimes(
-          engine.calendar.local(now),
-          engine.calendar.local(now.add(_window)),
-          minutes,
-        ))
-          if (buildDayPreview(engine, day, weather: dayWeather?.call())
-              case final p?)
-            DueReminder(
-              key: 'day:${dayKey(day)}',
-              at: at,
-              title: p.title,
-              body: p.body,
-            ),
-      // A day and three hours before this iPhone's Famio stops opening.
-      if (profileExpires?.call() case final end?)
-        for (final before in const [Duration(days: 1), Duration(hours: 3)])
-          DueReminder(
-            key: 'profile:${end.millisecondsSinceEpoch}:${before.inHours}',
-            at: end.subtract(before),
-            title: tr.profileExpiresTitle,
-            body: tr.profileExpiresText(
-              DateFormat.MMMEd(appLanguage).add_Hm().format(end),
-            ),
-          ),
-      if (weekPreview?.call() ?? true)
-        for (final (at, monday) in weekPreviewTimes(
-          engine.calendar.local(now),
-          engine.calendar.local(now.add(_window)),
-        ))
-          if (buildWeekPreview(engine, monday) case final p?)
-            DueReminder(
-              key: 'week:${dayKey(monday)}',
-              at: at,
-              title: p.title,
-              body: p.body,
-            ),
+      for (final (name, source) in _reminderSources(engine, now)) ...[
+        ..._safely(name, source),
+      ],
     ]..sort((a, b) => a.at.compareTo(b.at));
     if (due.length > _maxScheduled) due.removeRange(_maxScheduled, due.length);
     onPlanned?.call(due.length);
@@ -475,6 +413,125 @@ class ReminderService {
       await _schedule(due);
     } else {
       _armTimer(due);
+    }
+  }
+
+  /// Where this device's reminders come from, each by itself (see
+  /// [_safely]): one that fails (a broken record) costs only its own.
+  List<(String, List<DueReminder> Function())> _reminderSources(
+    SyncEngine engine,
+    DateTime now,
+  ) {
+    final to = now.add(_window);
+    return [
+      (
+        'events',
+        () => upcomingReminders(
+          events: engine.events,
+          tasks: const [],
+          memberId: engine.memberId,
+          from: now,
+          to: to,
+          limit: _maxScheduled,
+        ),
+      ),
+      (
+        'tasks',
+        () => upcomingReminders(
+          events: const [],
+          tasks: [
+            for (final task in engine.tasks)
+              if (engine.effectiveTaskAssignees(
+                    task,
+                    task.remindAt ?? task.due ?? now,
+                  )
+                  case final assignees
+                  when task.assigneeIds.isEmpty || assignees.isNotEmpty)
+                task.copyWith(assigneeIds: assignees),
+          ],
+          memberId: engine.memberId,
+          from: now,
+          to: to,
+          limit: _maxScheduled,
+        ),
+      ),
+      (
+        'family',
+        () => familyReminders(
+          engine,
+          from: now,
+          to: to,
+          subscriptions: subscriptions?.call() ?? true,
+        ),
+      ),
+      (
+        'departure',
+        () => departureReminders(engine, departure?.call(), from: now, to: to),
+      ),
+      (
+        'day',
+        () => [
+          if (dayPreview?.call() case final minutes?)
+            for (final (at, day) in dayPreviewTimes(
+              engine.calendar.local(now),
+              engine.calendar.local(to),
+              minutes,
+            ))
+              if (buildDayPreview(engine, day, weather: dayWeather?.call())
+                  case final p?)
+                DueReminder(
+                  key: 'day:${dayKey(day)}',
+                  at: at,
+                  title: p.title,
+                  body: p.body,
+                ),
+        ],
+      ),
+      // A day and three hours before this iPhone's Famio stops opening.
+      (
+        'profile',
+        () => [
+          if (profileExpires?.call() case final end?)
+            for (final before in const [Duration(days: 1), Duration(hours: 3)])
+              DueReminder(
+                key: 'profile:${end.millisecondsSinceEpoch}:${before.inHours}',
+                at: end.subtract(before),
+                title: tr.profileExpiresTitle,
+                body: tr.profileExpiresText(
+                  DateFormat.MMMEd(appLanguage).add_Hm().format(end),
+                ),
+              ),
+        ],
+      ),
+      (
+        'week',
+        () => [
+          if (weekPreview?.call() ?? true)
+            for (final (at, monday) in weekPreviewTimes(
+              engine.calendar.local(now),
+              engine.calendar.local(to),
+            ))
+              if (buildWeekPreview(engine, monday) case final p?)
+                DueReminder(
+                  key: 'week:${dayKey(monday)}',
+                  at: at,
+                  title: p.title,
+                  body: p.body,
+                ),
+        ],
+      ),
+    ];
+  }
+
+  /// The reminders of one source; none if it fails, which is logged. Before,
+  /// one broken appointment (#345) stopped all reminders of the device, of
+  /// medications and deadlines too.
+  List<DueReminder> _safely(String name, List<DueReminder> Function() source) {
+    try {
+      return source();
+    } catch (e) {
+      debugPrint(tr.remindersPlanningRemindersFailedError('$name: $e'));
+      return const [];
     }
   }
 
@@ -662,12 +719,19 @@ class ReminderService {
         .toList();
     if (fresh.isEmpty) return;
     _placesSeen = fresh.last.at;
-    if (!_wanted(NoticeCategory.places)) return;
+    // Each by its kind: arrivals are "Orte und Standort", check-ins
+    // "Sicherheit", "Bitte abholen" always comes (#344).
+    final wanted = [
+      for (final a in fresh)
+        if (_wanted(a.noticeCategory)) a,
+    ];
+    if (wanted.isEmpty) return;
     // A sharing Android phone gets them from its location service, also
     // with the app closed; it uses the same notification ids.
     final sharing =
         LocationSharing.supported && (await LocationSharing.status()).enabled;
-    for (final a in fresh.where((a) => !sharing || a.checkIn != null).take(5)) {
+    for (final a
+        in wanted.where((a) => !sharing || a.checkIn != null).take(5)) {
       await _plugin.show(
         id: int.tryParse(a.id.substring(0, 7), radix: 16) ?? a.id.hashCode,
         title: AppEnv.appName,

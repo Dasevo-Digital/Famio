@@ -110,6 +110,23 @@ void main() {
     );
   });
 
+  test('the admins hear of it with every kind of notice switched off: '
+      'somebody new reads the family\'s data (#344)', () async {
+    expect((await viaPanel('fixture-ha-1', 'mama')).statusCode, 200);
+    final mama = app.accounts.members().single;
+    app.push.setNoticeChoices(
+      mama.id,
+      const NoticeChoices(off: {...NoticeCategory.values}),
+    );
+    final titles = <String>[];
+    app.push.onNotice = (ids, notice, quiet) {
+      if (ids.contains(mama.id)) titles.add(notice.title);
+    };
+    expect((await viaPanel('fixture-ha-2', 'besuch')).statusCode, 200);
+    await app.push.idle;
+    expect(titles, ['Neues Familienmitglied']);
+  });
+
   test('admins hear of who joined, once', () {
     final joined = <String>[];
     void open(String haId, String name) => app.accounts.fromHomeAssistant(

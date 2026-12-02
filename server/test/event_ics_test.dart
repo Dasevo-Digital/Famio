@@ -115,7 +115,7 @@ void main() {
     expect(e.reminders, [2880, 15, -10]);
   });
 
-  test('more than five alarms: the five earliest', () {
+  test('more than five alarms: the five closest to the start (#345)', () {
     final alarms = [
       for (final m in [5, 10, 15, 30, 60, 120, 1440])
         'BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT${m}M\r\nEND:VALARM',
@@ -123,7 +123,24 @@ void main() {
     final e = parse(
       'DTSTART:20261210T090000Z\r\nDTEND:20261210T100000Z\r\n$alarms',
     ).event!;
-    expect(e.reminders, [1440, 120, 60, 30, 15]);
+    expect(e.reminders, [60, 30, 15, 10, 5]);
+  });
+
+  test('alarms more than a year before or after the start are left out', () {
+    String alarm(String trigger) =>
+        'BEGIN:VALARM\r\nACTION:DISPLAY\r\n$trigger\r\nEND:VALARM';
+    final e = parse(
+      'DTSTART:20261210T090000Z\r\nDTEND:20261210T100000Z\r\n'
+      '${alarm('TRIGGER:-P20000000W')}\r\n'
+      '${alarm('TRIGGER:-P99999999999999999999D')}\r\n'
+      '${alarm('TRIGGER:-P367D')}\r\n'
+      '${alarm('TRIGGER:P400D')}\r\n'
+      '${alarm('TRIGGER:-P366D')}\r\n'
+      '${alarm('TRIGGER:-PT30M')}',
+    ).event!;
+    expect(e.reminders, [366 * 1440, 30]);
+    // The event's own data has no other values either.
+    expect(e.toData()['reminders'], [366 * 1440, 30]);
   });
 
   test('private events are only marked confidential when allowed', () {

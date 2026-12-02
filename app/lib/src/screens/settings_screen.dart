@@ -1211,14 +1211,15 @@ class _LiveActivitiesTile extends StatefulWidget {
 }
 
 class _LiveActivitiesTileState extends State<_LiveActivitiesTile> {
-  /// False where the phone's settings switched them off for Famio.
-  bool? _available;
+  /// Off where the phone's settings switched them off for Famio, none
+  /// before iOS 16.2.
+  LiveAvailability? _availability;
 
   @override
   void initState() {
     super.initState();
-    AppScope.read(context).live.available().then((on) {
-      if (mounted) setState(() => _available = on);
+    AppScope.read(context).live.availability().then((a) {
+      if (mounted) setState(() => _availability = a);
     });
   }
 
@@ -1226,20 +1227,46 @@ class _LiveActivitiesTileState extends State<_LiveActivitiesTile> {
   Widget build(BuildContext context) {
     final live = AppScope.read(context).live;
     final ios = defaultTargetPlatform == TargetPlatform.iOS;
-    return SwitchListTile(
-      secondary: const Icon(AppIcons.timer),
-      title: Text(ios ? tr.liveSettingIos : tr.liveSettingAndroid),
-      subtitle: Text(
-        [
-          ios ? tr.liveSettingSubtitleIos : tr.liveSettingSubtitleAndroid,
-          if (_available == false && live.enabled) tr.liveSettingOff,
-        ].join('\n'),
-      ),
-      value: live.enabled,
-      onChanged: (on) async {
-        await live.setEnabled(on);
-        if (mounted) setState(() {});
-      },
+    final none = _availability == LiveAvailability.unsupported;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SwitchListTile(
+          secondary: const Icon(AppIcons.timer),
+          title: Text(ios ? tr.liveSettingIos : tr.liveSettingAndroid),
+          subtitle: Text(
+            [
+              ios ? tr.liveSettingSubtitleIos : tr.liveSettingSubtitleAndroid,
+              if (none)
+                tr.liveSettingUnsupported
+              else if (_availability == LiveAvailability.off && live.enabled)
+                tr.liveSettingOff,
+            ].join('\n'),
+          ),
+          value: live.enabled && !none,
+          onChanged: none
+              ? null
+              : (on) async {
+                  await live.setEnabled(on);
+                  if (mounted) setState(() {});
+                },
+        ),
+        // Off by default: the lock screen shows them to whoever holds the
+        // phone.
+        if (!none)
+          SwitchListTile(
+            secondary: const Icon(AppIcons.eye),
+            title: Text(tr.liveNames),
+            subtitle: Text(tr.liveNamesSubtitle),
+            value: live.names,
+            onChanged: !live.enabled
+                ? null
+                : (on) async {
+                    await live.setNames(on);
+                    if (mounted) setState(() {});
+                  },
+          ),
+      ],
     );
   }
 }

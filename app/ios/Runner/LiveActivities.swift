@@ -10,9 +10,10 @@ import Foundation
 ///
 /// There is no Apple push for Famio: the app itself starts, changes and
 /// ends them while it runs. iOS starts one only while Famio is in front;
-/// the clock counts by itself, the stale date ends what nobody stopped,
-/// and iOS ends each after eight hours. Before iOS 16.2 there are none
-/// (every call answers false).
+/// the clock counts by itself, the stale date only dims what nobody
+/// stopped (it ends nothing), and iOS ends each after eight hours. Before
+/// iOS 16.2 there are none (every call answers false, "status"
+/// "unsupported").
 final class LiveActivityBridge: NSObject {
   static let shared = LiveActivityBridge()
 
@@ -33,6 +34,7 @@ final class LiveActivityBridge: NSObject {
     #endif
     switch call.method {
     case "active": result([String]())
+    case "status": result("unsupported")
     case "supported", "start", "update", "end", "endAll": result(false)
     default: result(FlutterMethodNotImplemented)
     }
@@ -48,6 +50,8 @@ final class LiveActivityBridge: NSObject {
       case "supported":
         // Off in the iPhone's settings (Famio → Live-Aktivitäten).
         result(ActivityAuthorizationInfo().areActivitiesEnabled)
+      case "status":
+        result(ActivityAuthorizationInfo().areActivitiesEnabled ? "on" : "off")
       case "active":
         result(running().map { $0.attributes.key })
       case "start", "update":

@@ -10,7 +10,9 @@ import 'package:famio/src/push/own_push.dart';
 import 'package:famio/src/screens/cooking_mode.dart';
 import 'package:famio/src/security/app_lock.dart';
 import 'package:famio/src/sos/sos_controller.dart';
+import 'package:famio/src/design/palette.dart';
 import 'package:famio_client/famio_client.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -32,6 +34,9 @@ class _Phone {
   /// iOS refuses to start one while Famio is in the background.
   var starts = true;
 
+  /// What the phone says of them: `on`, `off` or `unsupported`.
+  var status = 'on';
+
   Future<Object?> handle(MethodCall call) async {
     calls.add(call);
     final args = call.arguments as Map?;
@@ -39,6 +44,8 @@ class _Phone {
     switch (call.method) {
       case 'supported':
         return true;
+      case 'status':
+        return status;
       case 'active':
         return shown.keys.toList();
       case 'start':
@@ -86,7 +93,9 @@ void main() {
   setUp(() async {
     phone = _Phone();
     fromServer = [];
-    SharedPreferences.setMockInitialValues({});
+    // Names switched on, as the tests of what they say want them; off by
+    // default (see below).
+    SharedPreferences.setMockInitialValues({LiveActivities.namesKey: true});
     prefs = await SharedPreferences.getInstance();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(LiveActivities.channel, phone.handle);
@@ -158,11 +167,13 @@ void main() {
     );
   }
 
-  LiveActivities live({AppLock? lock}) => LiveActivities(
-    prefs,
-    lock: lock ?? AppLock(prefs, device: _Unlock()),
-    debounce: Duration.zero,
-  );
+  LiveActivities live({AppLock? lock, ValueNotifier<Set<String>>? hidden}) =>
+      LiveActivities(
+        prefs,
+        lock: lock ?? AppLock(prefs, device: _Unlock()),
+        hidden: hidden,
+        debounce: Duration.zero,
+      );
 
   /// No name, no kind: only that something runs.
   void neutral(Map<Object?, Object?> args) {
@@ -246,6 +257,58 @@ void main() {
     expect(phone.named('end').single.arguments, {'id': 'log:l1'});
     expect(phone.shown, isEmpty);
     await service.detach();
+  });
+
+  test('by default no names: the lock screen is for anyone who holds the '
+      'phone', () async {
+    await prefs.remove(LiveActivities.namesKey);
+    final engine = family()..saveChildLog(sleeping());
+    final service = live()..attach(engine);
+    expect(service.names, isFalse);
+    await service.settled;
+    neutral(phone.named('start').single.arguments as Map);
+    // Switched on: Lena's name.
+    await service.setNames(true);
+    await service.settled;
+    expect(
+      (phone.named('update').single.arguments as Map)['title'],
+      'Lena schläft',
+    );
+    // Off again: neutral again.
+    await service.setNames(false);
+    await service.settled;
+    neutral(phone.shown['log:l1']!);
+    await service.detach();
+  });
+
+  test('a section the server hides ends its timers, also with no change '
+      'of the data', () async {
+    final hidden = ValueNotifier<Set<String>>(const {});
+    final engine = family()..saveChildLog(sleeping());
+    final service = live(hidden: hidden)..attach(engine);
+    await service.settled;
+    expect(phone.shown.keys, ['log:l1']);
+    hidden.value = {FamioSection.kids.name};
+    await service.settled;
+    expect(phone.named('end').single.arguments, {'id': 'log:l1'});
+    expect(phone.shown, isEmpty);
+    hidden.value = const {};
+    await service.settled;
+    expect(phone.shown.keys, ['log:l1']);
+    await service.detach();
+    // Not listened to any more.
+    hidden.value = {FamioSection.kids.name};
+    await service.settled;
+    expect(phone.named('start'), hasLength(2));
+  });
+
+  test('available, off in the settings, or none on this device', () async {
+    final service = live();
+    expect(await service.availability(), LiveAvailability.on);
+    phone.status = 'off';
+    expect(await service.availability(), LiveAvailability.off);
+    phone.status = 'unsupported';
+    expect(await service.availability(), LiveAvailability.unsupported);
   });
 
   test('without "Inhalte anzeigen" it says only that a timer runs', () async {
@@ -544,6 +607,94 @@ void main() {
     await engine.dispose();
   });
 
+  Future<AppState> settings(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({
+      'tour.offered': true,
+      'tips.off': true,
+    });
+    FlutterSecureStorage.setMockInitialValues({});
+    final state = AppState();
+    await state.init();
+    final engine = SyncEngine(
+      store: LocalStore.open(':memory:')..setMeta('members', _members),
+      api: FamioApiClient(
+        'localhost:1',
+        httpClient: MockClient((_) async => http.Response('{}', 200)),
+      ),
+      memberId: 'm1',
+    );
+    addTearDown(engine.dispose);
+    state
+      ..me = engine.members.first
+      ..engine = engine;
+    await tester.pumpWidget(FamioApp(state: state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Einstellungen').first);
+    await tester.pumpAndSettle();
+    return state;
+  }
+
+  testWidgets('names on the lock screen: off until switched on, beside '
+      'the switch for them', (tester) async {
+    final state = await settings(tester);
+    final names = find.widgetWithText(
+      SwitchListTile,
+      'Namen auf dem Sperrbildschirm',
+    );
+    await tester.scrollUntilVisible(
+      names,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(names).value, isFalse);
+    expect(state.live.details, isFalse);
+    await tester.tap(names);
+    await tester.pumpAndSettle();
+    expect(state.live.names, isTrue);
+    expect(state.live.details, isTrue);
+    // Live updates off: nothing to name.
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Live-Updates'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(names).onChanged, isNull);
+  });
+
+  testWidgets('an iPhone before iOS 16.2 says it has none', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    phone.status = 'unsupported';
+    await settings(tester);
+    final tile = find.widgetWithText(SwitchListTile, 'Live-Aktivitäten');
+    await tester.scrollUntilVisible(
+      tile,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('nicht verfügbar'), findsOneWidget);
+    expect(find.textContaining('ausgeschaltet'), findsNothing);
+    expect(tester.widget<SwitchListTile>(tile).onChanged, isNull);
+    expect(
+      find.widgetWithText(SwitchListTile, 'Namen auf dem Sperrbildschirm'),
+      findsNothing,
+    );
+    // Switched off in the iPhone's settings: it says so instead.
+    phone.status = 'off';
+    await tester.pumpWidget(const SizedBox());
+    await settings(tester);
+    await tester.scrollUntilVisible(
+      tile,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ausgeschaltet'), findsOneWidget);
+    expect(find.textContaining('nicht verfügbar'), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   test('signing out ends them all', () async {
     final dir = Directory.systemTemp.createTempSync('famio_live_');
     addTearDown(() => dir.deleteSync(recursive: true));
@@ -586,7 +737,7 @@ void main() {
       ),
     ];
     await service.settled;
-    expect(await service.available(), isFalse);
+    expect(await service.availability(), LiveAvailability.unsupported);
     await service.detach();
     expect(phone.calls, isEmpty);
   });

@@ -515,6 +515,8 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "supported" -> result.success(LiveUpdates.allowed(this))
+                    // Every Android has them; off where the user muted them.
+                    "status" -> result.success(if (LiveUpdates.allowed(this)) "on" else "off")
                     "active" -> result.success(LiveUpdates.active(this))
                     "start", "update" -> {
                         val item = (call.arguments as? Map<*, *>)?.let { LiveUpdate.fromMap(it) }

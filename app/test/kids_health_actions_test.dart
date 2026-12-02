@@ -677,6 +677,53 @@ void main() {
   });
 
   group('medication plans', () {
+    testWidgets('#342 a child chosen as the person links the plan to it; '
+        'another name undoes it', (tester) async {
+      await boot(tester, seed: (mama) => mama.saveChild(baby));
+      await open(tester);
+      unawaited(showMedicationEditor(page));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, tr.kidsLogMedication),
+        'Fiebersaft',
+      );
+      await tester.tap(find.widgetWithText(ActionChip, 'Emil'));
+      await tester.tap(find.widgetWithText(SwitchListTile, tr.medsOnlyNeeded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(tr.commonSave));
+      await tester.pumpAndSettle();
+      var plan = engine.medications.single;
+      expect(plan.personName, 'Emil');
+      expect(plan.childId, 'c1');
+
+      // A member chosen: no child.
+      unawaited(showMedicationEditor(page, medication: plan));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ActionChip, 'Mama'));
+      await tester.tap(find.byTooltip(tr.commonSave));
+      await tester.pumpAndSettle();
+      plan = engine.medications.single;
+      expect(plan.personName, 'Mama');
+      expect(plan.childId, isNull);
+      expect(
+        engine.record(Collections.medications, plan.id)!.data,
+        isNot(contains('childId')),
+      );
+
+      // The child again, then another name typed: no child either.
+      unawaited(showMedicationEditor(page, medication: plan));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ActionChip, 'Emil'));
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Emil'),
+        'Emils Freund',
+      );
+      await tester.tap(find.byTooltip(tr.commonSave));
+      await tester.pumpAndSettle();
+      expect(engine.medications.single.childId, isNull);
+      await done(tester);
+    });
+
     testWidgets('KIN-096 in a small window the editor shows the message', (
       tester,
     ) async {

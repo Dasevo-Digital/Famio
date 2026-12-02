@@ -193,6 +193,13 @@ void main() {
         ),
       ]);
     },
+    // Mia checks in (#344: "Sicherheit", not "Orte und Standort").
+    NoticeCategory.safety: () async {
+      final (status, _) = await call(kid, 'POST', 'api/checkin', {
+        'note': 'Alles ok ${n++}',
+      });
+      expect(status, 201);
+    },
     NoticeCategory.shopping: () async {
       await sync(mama, [
         rec(Collections.shoppingLists, {'name': 'Einkauf'}, id: 'l1'),
@@ -322,6 +329,57 @@ void main() {
     // But nothing of a kind switched off.
     await triggers[NoticeCategory.chat]!();
     expect(papas().own, reached.own);
+  });
+
+  test('arrivals switched off: check-ins, a quiet phone and the battery '
+      'still come (#344)', () async {
+    await switchOff(papa, ['places']);
+    final titles = <String>[];
+    final store = app.push.onNotice;
+    app.push.onNotice = (ids, notice, quiet) {
+      if (ids.contains(papa.id)) titles.add(notice.body);
+      store?.call(ids, notice, quiet);
+    };
+    await triggers[NoticeCategory.safety]!();
+    app.sos.deviceSilent(kid, DateTime.now().subtract(const Duration(days: 3)));
+    app.sos.batteryReported(kid, 9);
+    await app.push.idle;
+    expect(titles, [
+      contains('Alles ok'),
+      contains('kommt kein Standort'),
+      contains('Bald kann Famio'),
+    ]);
+    // An arrival at a place does not.
+    await triggers[NoticeCategory.places]!();
+    expect(titles, hasLength(3));
+  });
+
+  test('"Bitte abholen" always comes, in every language; other check-ins '
+      'follow "Sicherheit"', () async {
+    await switchOff(papa, ['places', 'safety']);
+    final bodies = <String>[];
+    final store = app.push.onNotice;
+    app.push.onNotice = (ids, notice, quiet) {
+      if (ids.contains(papa.id)) bodies.add(notice.body);
+      store?.call(ids, notice, quiet);
+    };
+    for (final note in [
+      'Alles ok',
+      'Bitte abholen',
+      'Please pick me up',
+      ' recógeme, por favor ',
+      'Bitte abholen, bin am Bahnhof',
+    ]) {
+      final (status, _) = await call(kid, 'POST', 'api/checkin', {
+        'note': note,
+      });
+      expect(status, 201);
+    }
+    expect(bodies, [
+      'Mia: Bitte abholen',
+      'Mia: Please pick me up',
+      'Mia: recógeme, por favor',
+    ]);
   });
 
   test(

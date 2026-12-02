@@ -63,14 +63,15 @@ Not encrypted on the device are:
 Live Activities and live updates show on the lock screen, that is without
 unlocking, what is running right now: timers of a child's log (sleep,
 nursing, walk), kitchen timers, the own emergency call and the own way with
-"On my way". They show names and kinds only if "Show contents" is switched
-on on the device and the app lock is off; otherwise only "Famio – Timer
-running since 2:05 PM" or "Emergency call running". They follow the rights
+"On my way". They show names and kinds only if "Names on the lock screen"
+is switched on on the device (off by default), "Show contents" is switched
+on and the app lock is off; otherwise only "Famio – Timer running since 2:05
+PM" or "Emergency call running". They follow the rights
 of the entries: a device only shows timers it may see. Famio uses no push
 service of Apple or Google for them: the app starts, changes and ends them
 itself while it runs. If a timer is stopped on another device, it goes away
-here at the next sync while Famio runs, otherwise after twelve hours at the
-latest; iOS ends them after eight hours. They can be switched off per device
+here at the next sync while Famio runs, otherwise on Android after twelve
+hours at the latest; iOS then only dims it and ends it after eight hours. They can be switched off per device
 under Settings → This device, and they end when signing out.
 
 Health data (medication, children's data with emergency details and log,
@@ -340,7 +341,9 @@ connection between the device and your own Famio server and uses no other
 push provider. On iOS, delivery in the background without Apple Push is
 limited. Which kinds of notifications a member switched off, the server keeps
 with their account. It sends notifications of those kinds on no channel, not to
-ntfy or browsers either, and does not keep them for the devices.
+ntfy or browsers either, and does not keep them for the devices. The devices
+keep the choice for the notifications they show themselves, per account and
+server, and delete it when signing out.
 
 ## No telemetry by the project
 

@@ -135,6 +135,7 @@ void main() {
         ('Termine', true),
         ('Ämter und Punkte', true),
         ('Orte und Standort', true),
+        ('Sicherheit', true),
         ('Einkauf', true),
         ('Familie und Famio', true),
       ]) {
@@ -142,11 +143,19 @@ void main() {
         expect(tile(tester, title).value, on, reason: title);
         expect(tile(tester, title).onChanged, isNotNull, reason: title);
       }
-      await show(tester, 'Notfälle und Sicherheit');
-      final always = tile(tester, 'Notfälle und Sicherheit');
+      await show(tester, 'Immer an');
+      final always = tile(tester, 'Immer an');
       expect(always.value, isTrue);
       expect(always.onChanged, isNull);
-      expect(find.textContaining('Immer an'), findsOneWidget);
+      // What else always comes, also of the family's security (#344).
+      for (final always in [
+        'Bitte abholen',
+        'Beitritt über Home Assistant',
+        'Ankunft wird erwartet',
+        'E-Mail-Eingang angehalten',
+      ]) {
+        expect(find.textContaining(always), findsOneWidget, reason: always);
+      }
       expect(
         find.textContaining('Erinnerungen, die du selbst einstellst'),
         findsOneWidget,
@@ -244,6 +253,49 @@ void main() {
       message('c2', 'Bin da');
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(shown, ['Bin da']);
+      reminders.detach();
+    });
+
+    test('arrivals switched off: check-ins still come, "Bitte abholen" '
+        'always', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final reminders = (await ReminderService.create(prefs))!;
+      var choices = const NoticeChoices(off: {NoticeCategory.places});
+      reminders.noticeChoices = () => choices;
+      final engine = SyncEngine(
+        store: LocalStore.open(':memory:')..setMeta('members', _members),
+        api: FamioApiClient('localhost:1'),
+        memberId: 'm1',
+      );
+      reminders.attach(engine);
+      var n = 0;
+      Future<void> alert({String? checkIn}) async {
+        final id = 'abcdef${n++}';
+        engine.put(
+          Collections.locationAlerts,
+          id,
+          LocationAlert(
+            id: id,
+            memberId: 'k1',
+            placeId: 'school',
+            placeName: '',
+            arrived: true,
+            at: DateTime.now().add(Duration(seconds: 1 + n)),
+            checkIn: checkIn,
+          ).toData(),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+
+      await alert();
+      await alert(checkIn: 'Alles ok');
+      expect(shown, ['Mia: Alles ok']);
+      choices = const NoticeChoices(
+        off: {NoticeCategory.places, NoticeCategory.safety},
+      );
+      await alert(checkIn: 'Alles ok');
+      await alert(checkIn: 'Bitte abholen');
+      expect(shown, ['Mia: Alles ok', 'Mia: Bitte abholen']);
       reminders.detach();
     });
   });

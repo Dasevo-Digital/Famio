@@ -61,14 +61,16 @@ Unverschlüsselt auf dem Gerät bleiben:
 Live-Aktivitäten und Live-Updates zeigen auf dem Sperrbildschirm, also ohne
 Entsperren, was gerade läuft: Timer des Kinder-Protokolls (Schlaf, Stillen,
 Spaziergang), Kochtimer, den eigenen Notruf und den eigenen Weg mit „Bin
-unterwegs“. Namen und Art zeigen sie nur, wenn auf dem Gerät „Inhalte
-anzeigen“ eingeschaltet und die App-Sperre aus ist; sonst nur „Famio – Timer
-läuft seit 14:05“ oder „Notruf läuft“. Sie folgen den Rechten der Einträge:
+unterwegs“. Namen und Art zeigen sie nur, wenn auf dem Gerät „Namen auf dem
+Sperrbildschirm“ eingeschaltet ist (standardmäßig aus), „Inhalte anzeigen“
+eingeschaltet und die App-Sperre aus ist; sonst nur „Famio – Timer läuft seit
+14:05“ oder „Notruf läuft“. Sie folgen den Rechten der Einträge:
 Ein Gerät zeigt nur Timer, die es sehen darf. Famio nutzt dafür keinen
 Push-Dienst von Apple oder Google: Die App startet, ändert und beendet sie
 selbst, solange sie läuft. Wird ein Timer auf einem anderen Gerät gestoppt,
-verschwindet er hier beim nächsten Abgleich, während Famio läuft, sonst nach
-spätestens zwölf Stunden; iOS beendet sie nach acht Stunden. Sie lassen sich
+verschwindet er hier beim nächsten Abgleich, während Famio läuft, sonst unter
+Android nach spätestens zwölf Stunden; iOS zeigt ihn dann nur abgeschwächt
+und beendet ihn nach acht Stunden. Sie lassen sich
 je Gerät unter Einstellungen → Dieses Gerät ausschalten, beim Abmelden enden
 sie.
 
@@ -346,7 +348,9 @@ zwischen Gerät und eigenem Famio-Server und verwendet keinen fremden
 Pushanbieter. Auf iOS ist Hintergrundzustellung ohne Apple Push eingeschränkt.
 Welche Arten von Mitteilungen ein Mitglied abgeschaltet hat, speichert der
 Server zu seinem Konto. Mitteilungen dieser Arten verschickt er auf keinem Weg,
-auch nicht an ntfy oder Browser, und legt sie nicht für die Geräte ab.
+auch nicht an ntfy oder Browser, und legt sie nicht für die Geräte ab. Die
+Geräte halten die Wahl für die Mitteilungen vor, die sie selbst zeigen, je
+Konto und Server, und löschen sie beim Abmelden.
 
 ## Keine projektseitige Telemetrie
 

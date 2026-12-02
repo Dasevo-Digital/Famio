@@ -40,10 +40,12 @@ struct FamioLiveActivity: Widget {
             Text(context.state.title)
               .font(.headline)
               .lineLimit(1)
+              .privacySensitive()
             Text(context.state.subtitle)
               .font(.subheadline)
               .foregroundStyle(.secondary)
               .lineLimit(1)
+              .privacySensitive()
           }
           .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -82,13 +84,17 @@ struct LockScreenView: View {
         .frame(width: 36)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
+        // Hidden where the phone hides private data of widgets while
+        // locked; names come only if switched on in Famio anyway.
         Text(state.title)
           .font(.headline)
           .lineLimit(1)
+          .privacySensitive()
         Text(state.subtitle)
           .font(.subheadline)
           .foregroundStyle(.secondary)
           .lineLimit(2)
+          .privacySensitive()
       }
       Spacer(minLength: 8)
       LiveClock(state: state)

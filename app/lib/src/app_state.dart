@@ -120,7 +120,7 @@ class AppState extends ChangeNotifier {
   late final LiveActivities live = LiveActivities(
     _prefs,
     lock: lock,
-    hidden: () => hiddenModules,
+    hidden: hiddenModulesChanges,
   );
 
   /// Plain copies for other apps. Linux's temp folder is shared by all users
@@ -255,9 +255,12 @@ class AppState extends ChangeNotifier {
   }
 
   /// The kinds of notifications the member switched off (#344); kept for
-  /// the notifications this device makes itself from what it syncs.
+  /// the notifications this device makes itself from what it syncs. Per
+  /// account and server: another account on this device has its own, and
+  /// signing out takes them away. Before a session: all on.
   NoticeChoices get noticeChoices {
-    final raw = _prefs.getString(_noticeChoicesKey);
+    final key = _noticeChoicesKey(engine);
+    final raw = key == null ? null : _prefs.getString(key);
     if (raw == null) return const NoticeChoices();
     try {
       return NoticeChoices.fromJson(
@@ -268,21 +271,48 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  static const _noticeChoicesKey = 'noticeChoices';
+  /// Where the kinds of [engine]'s member are kept on this device.
+  String? _noticeChoicesKey(SyncEngine? engine) => engine == null
+      ? null
+      : '$noticeChoicesPrefix${serverUrl ?? ''}|${engine.memberId}';
+
+  /// Prefix of the kept kinds (#344); before they were kept per account,
+  /// one key without anything after it.
+  static const noticeChoicesPrefix = 'noticeChoices:';
 
   Future<void> setNoticeChoices(NoticeChoices value) async {
-    final saved = await engine!.api.setNoticeChoices(value);
-    await _prefs.setString(_noticeChoicesKey, jsonEncode(saved.toJson()));
+    final engine = this.engine!;
+    final saved = await engine.api.setNoticeChoices(value);
+    await _keepNoticeChoices(engine, saved);
     notifyListeners();
   }
 
-  Future<void> _loadNoticeChoices(FamioApiClient api) async {
+  /// The member's kinds as the server has them now, also kept for this
+  /// device; null offline or with an older server (then the kept ones
+  /// stay). At the start of a session, back in the foreground (changed on
+  /// another device meanwhile) and on the settings page.
+  Future<NoticeChoices?> reloadNoticeChoices() async {
+    final engine = this.engine;
+    if (engine == null) return null;
     try {
-      final choices = await api.noticeChoices();
-      await _prefs.setString(_noticeChoicesKey, jsonEncode(choices.toJson()));
+      final choices = await engine.api.noticeChoices();
+      await _keepNoticeChoices(engine, choices);
+      return choices;
     } on ApiError {
       // Offline or an older server (no such page): keep what we had.
+      return null;
     }
+  }
+
+  /// Only for the session they belong to: one that ended meanwhile keeps
+  /// nothing.
+  Future<void> _keepNoticeChoices(
+    SyncEngine engine,
+    NoticeChoices choices,
+  ) async {
+    final key = _noticeChoicesKey(engine);
+    if (key == null || !identical(this.engine, engine)) return;
+    await _prefs.setString(key, jsonEncode(choices.toJson()));
   }
 
   late SecureVault vault;
@@ -355,8 +385,14 @@ class AppState extends ChangeNotifier {
   /// Tile server for maps set by the admins; null uses OpenStreetMap.
   String? mapTileUrl;
 
-  /// Areas the family switched off (section names, e.g. `budget`).
-  Set<String> hiddenModules = const {};
+  /// Areas the family switched off (section names, e.g. `budget`; server
+  /// settings); [hiddenModulesChanges] tells when they change.
+  Set<String> get hiddenModules => hiddenModulesChanges.value;
+  set hiddenModules(Set<String> value) {
+    if (!setEquals(value, hiddenModules)) hiddenModulesChanges.value = value;
+  }
+
+  final hiddenModulesChanges = ValueNotifier<Set<String>>(const {});
 
   /// Mails of approved senders land in the family inbox: the address to
   /// write to ('' if the admins gave none); null while that is off.
@@ -373,6 +409,8 @@ class AppState extends ChangeNotifier {
     onResume: () {
       engine?.resumed();
       if (engine == null) unawaited(checkSharingWithoutSession());
+      // Kinds of notifications switched on another device meanwhile.
+      if (engine != null) unawaited(reloadNoticeChoices());
     },
   );
 
@@ -391,6 +429,8 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     _lifecycle;
     _prefs = await SharedPreferences.getInstance();
+    // Kept for all accounts alike before (#344): now per account.
+    unawaited(_prefs.remove('noticeChoices'));
     highContrast.value = _prefs.getBool('highContrast') ?? false;
     themeMode.value =
         ThemeMode.values
@@ -1030,6 +1070,8 @@ class AppState extends ChangeNotifier {
       }
     }
     await _reminders?.clear();
+    // The member's kinds of notifications go with the session (#344).
+    if (_noticeChoicesKey(engine) case final key?) await _prefs.remove(key);
     if (!kIsWeb) await HomeWidgetSync.clear();
     // Nothing of the family stays on the lock screen (#629).
     await live.detach().catchError((Object _) {});
@@ -1372,7 +1414,7 @@ class AppState extends ChangeNotifier {
       return weather.enabled && place != null ? weather.cached(place) : null;
     };
     _loadQuietHours(api);
-    _loadNoticeChoices(api);
+    unawaited(reloadNoticeChoices());
     if (this.engine == engine) _reminders?.attach(engine);
     _loadConfig(api);
     refreshTwoFactor();

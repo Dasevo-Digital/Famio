@@ -96,6 +96,12 @@ void main() {
     expect(fever, lessThan(long));
   });
 
+  testWidgets('a year fills more than the 20 pages the PDF package allows '
+      'by default', (tester) async {
+    final all = reportText(report(365), ReportSection.values.toSet());
+    expect(await pages(tester, all), greaterThan(20));
+  });
+
   testWidgets('very long texts are cut so that a row fits on a page', (
     tester,
   ) async {

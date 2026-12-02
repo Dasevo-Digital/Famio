@@ -115,9 +115,11 @@ class QuietHours {
 
 /// The kinds of notifications a member can switch off (#344), see
 /// [NoticeChoices]. Emergencies (SOS, a parent's ring or request to check
-/// in) and notices about the account's security (a new sign-in, a family
-/// export) have none: they always arrive. Reminders a member set on their
-/// own devices (appointments, tasks, medications) are no notices of the
+/// in, a child's "Bitte abholen") and notices about the account's and the
+/// family's security (a new sign-in, a family export, a member who joined
+/// through Home Assistant, a watched arrival, a mail inbox that stopped)
+/// have none: they always arrive. Reminders a member set on their own
+/// devices (appointments, tasks, medications) are no notices of the
 /// server and follow none of these.
 enum NoticeCategory {
   /// Messages in the chats.
@@ -132,9 +134,14 @@ enum NoticeCategory {
   /// Chores and points: requests and their approval.
   chores,
 
-  /// Arrivals and departures at places, check-ins, trips, a phone's
-  /// battery or one that went quiet.
+  /// Arrivals and departures at places, the own way ("Bin unterwegs").
   places,
+
+  /// What the family should hear about when somebody may need them:
+  /// check-ins, an expected arrival that did not come, a phone that went
+  /// quiet or whose battery runs out. On unless switched off itself:
+  /// switching off [places] leaves it on.
+  safety,
 
   /// What is still open on the shopping lists, at a shop.
   shopping,

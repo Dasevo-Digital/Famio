@@ -201,13 +201,92 @@ void main() {
       expect(medicationIsFor(emils, emil), isTrue);
       final noOne = Medication(id: 'x', name: 'Salbe', start: DateTime(2026));
       expect(medicationIsFor(noOne, mia), isFalse);
-      // The first name of a longer one.
-      final miaSophie = Child(
+      // A first name alone is no proof: Papa "Max" is not his son.
+      final son = Child(
         id: 'c3',
-        name: 'Mia Sophie',
+        name: 'Max Müller',
         birthDate: DateTime(2026),
       );
-      expect(medicationIsFor(ibuprofen, miaSophie), isTrue);
+      final papas = Medication(
+        id: 'm4',
+        name: 'Blutdrucktabletten',
+        personName: 'Max',
+        times: ['08:00'],
+        start: DateTime(2026),
+      );
+      expect(medicationIsFor(papas, son), isFalse);
+      // The son's full name still counts for a plan without a link.
+      expect(
+        medicationIsFor(
+          Medication(
+            id: 'm5',
+            name: 'Fiebersaft',
+            personName: 'max  müller',
+            start: DateTime(2026),
+          ),
+          son,
+        ),
+        isTrue,
+      );
+    });
+
+    test('a plan linked to the child in the editor (#342)', () {
+      final son = Child(
+        id: 'c3',
+        name: 'Max Müller',
+        birthDate: DateTime(2026),
+      );
+      final linked = Medication(
+        id: 'm6',
+        name: 'Fiebersaft',
+        personName: 'Max Müller',
+        childId: 'c3',
+        start: DateTime(2026),
+      );
+      expect(medicationIsFor(linked, son), isTrue);
+      // Kept through the record, also by an app that does not know it.
+      final back = Medication.fromRecord(
+        SyncRecord(
+          collection: Collections.medications,
+          id: 'm6',
+          data: linked.toData(),
+          updatedAt: 1,
+        ),
+      );
+      expect(back.childId, 'c3');
+      expect(medicationIsFor(back, son), isTrue);
+      // Not for another child of the same name.
+      expect(
+        medicationIsFor(
+          linked,
+          Child(id: 'c4', name: 'Max Müller', birthDate: DateTime(2020)),
+        ),
+        isFalse,
+      );
+      // The child's surname changed: still the child.
+      expect(
+        medicationIsFor(
+          linked,
+          Child(id: 'c3', name: 'Max Schmidt', birthDate: DateTime(2026)),
+        ),
+        isTrue,
+      );
+      // An older app changed the person, keeping the link it does not
+      // know: no longer the child's.
+      final papas = Medication.fromRecord(
+        SyncRecord(
+          collection: Collections.medications,
+          id: 'm6',
+          data: {...linked.toData(), 'personName': 'Papa'},
+          updatedAt: 2,
+        ),
+      );
+      expect(medicationIsFor(papas, son), isFalse);
+      // Without a link, the data has no such field.
+      expect(
+        Medication(id: 'x', name: 'Salbe', start: DateTime(2026)).toData(),
+        isNot(contains('childId')),
+      );
     });
 
     test('doses from the log and the plans, each once, in time order', () {
@@ -389,6 +468,61 @@ void main() {
       {23: (6 * 60 + 30 + 90 + 4 * 60, 3), 24: (6 * 60, 1), 29: (120, 1)},
     );
     expect(r.count(ReportSection.sleep), 4);
+  });
+
+  test('a timer nobody stopped counts no time and is marked (#342)', () {
+    // Asleep on Friday evening, and nobody stopped it: "running" for two
+    // days by now.
+    final forgotten = log(LogKind.sleep, DateTime(2026, 11, 27, 20, 5));
+    final nursing = log(LogKind.breast, DateTime(2026, 11, 28, 6));
+    final r = buildDoctorReport(
+      child: mia,
+      logs: [
+        forgotten,
+        nursing,
+        log(
+          LogKind.sleep,
+          DateTime(2026, 11, 28, 13),
+          end: DateTime(2026, 11, 28, 14),
+        ),
+        // Running for an hour: counts up to now as before.
+        log(LogKind.sleep, DateTime(2026, 11, 29, 22)),
+      ],
+      period: week,
+      now: DateTime(2026, 11, 29, 23),
+    );
+    expect(
+      {for (final s in r.sleep) s.day.day: s.sleep.inMinutes},
+      {27: 0, 28: 60, 29: 60},
+    );
+    expect(r.food.single.breast, Duration.zero);
+    expect(r.food.single.breastFeeds, 1);
+    expect(r.unfinishedOn(DateTime(2026, 11, 27), LogKind.sleep), [
+      DateTime(2026, 11, 27, 20, 5),
+    ]);
+    useLanguage('de');
+    final text = reportText(r, {ReportSection.sleep, ReportSection.food});
+    final sleep = text.tables.first.rows;
+    expect(sleep.first[1].text, '–');
+    expect(sleep.first[1].note, 'nicht beendet (Beginn 20:05)');
+    expect(sleep[1][1].note, isEmpty);
+    expect(
+      text.tables.last.rows.single[1].note,
+      'nicht beendet (Beginn 06:00)',
+    );
+    // In the other languages too.
+    for (final (language, said) in [
+      ('en', 'not ended (started'),
+      ('es', 'sin terminar (inicio'),
+    ]) {
+      useLanguage(language);
+      expect(
+        reportText(r, {ReportSection.sleep}).plain,
+        contains(said),
+        reason: language,
+      );
+    }
+    useLanguage('de');
   });
 
   test('food and drink per day', () {

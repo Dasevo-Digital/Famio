@@ -18,7 +18,8 @@ CalendarEvent _read(Map<String, Object?> data) => CalendarEvent.fromRecord(
 /// Several reminders per appointment (#345); older apps know only the
 /// single `reminderMinutes`.
 void main() {
-  test('kept earliest first, each once, at most five', () {
+  test('kept earliest first, each once, at most five: the five closest '
+      'to the start', () {
     final e = CalendarEvent(
       id: 'e',
       title: 'Zahnarzt',
@@ -26,9 +27,68 @@ void main() {
       end: DateTime(2026, 12, 10, 10),
       reminders: const [60, 1440, 60, 15, 0, 5, 120],
     );
-    expect(e.reminders, [1440, 120, 60, 15, 5]);
-    expect(e.reminderMinutes, 1440);
+    expect(e.reminders, [120, 60, 15, 5, 0]);
+    expect(e.reminderMinutes, 120);
     expect(CalendarEvent.maxReminders, 5);
+    // After the start counts as close as before it; of two as close, the
+    // one before it.
+    expect(
+      CalendarEvent.normalizeReminders(const [10080, 2880, 1440, -60, 60, -30]),
+      [2880, 1440, 60, -30, -60],
+    );
+    expect(
+      CalendarEvent.normalizeReminders(const [-60, 60, 30, -30, 10, -10]),
+      [60, 30, 10, -10, -30],
+    );
+  });
+
+  test('reminders more than a year before or after the start are left '
+      'out', () {
+    // CalendarEvent.maxReminderMinutes.
+    const year = 366 * 24 * 60;
+    final e = CalendarEvent(
+      id: 'e',
+      title: 'Zahnarzt',
+      start: DateTime(2026, 12, 10, 9),
+      end: DateTime(2026, 12, 10, 10),
+      reminders: const [150000000000, year, year + 1, -year, -year - 1, 60],
+    );
+    expect(e.reminders, [year, 60, -year]);
+    // Also the extremes of an int, and as the single field.
+    expect(
+      CalendarEvent.normalizeReminders(const [
+        -9223372036854775807 - 1,
+        9223372036854775807,
+      ]),
+      isEmpty,
+    );
+    expect(
+      CalendarEvent(
+        id: 'e',
+        title: 'x',
+        start: DateTime(2026, 12, 10, 9),
+        end: DateTime(2026, 12, 10, 10),
+        reminderMinutes: -150000000000,
+      ).reminders,
+      isEmpty,
+    );
+    // Read from a record: the list without them, its earliest named.
+    expect(
+      _read({
+        'reminderMinutes': 150000000000,
+        'reminders': [150000000000, 60, -600000],
+      }).reminders,
+      [60],
+    );
+    expect(_read({'reminderMinutes': 1e12}).reminders, isEmpty);
+    expect(_read({'reminderMinutes': double.infinity}).reminders, isEmpty);
+    expect(
+      _read({
+        'reminderMinutes': 60,
+        'reminders': [double.infinity, 60, double.nan],
+      }).reminders,
+      [60],
+    );
   });
 
   test('a round trip keeps the list and writes the earliest for older '

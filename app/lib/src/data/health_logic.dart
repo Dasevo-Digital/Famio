@@ -75,6 +75,18 @@ class DaySummary {
 
 DateTime _dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
 
+/// A timer of the log (sleep, nursing, walk) still running after this long
+/// is one nobody stopped.
+const forgottenTimerAfter = Duration(hours: 12);
+
+/// Whether [log] is a timer nobody stopped: running for [forgottenTimerAfter]
+/// or longer at [now]. The lock screen no longer shows it (#629), the report
+/// for the doctor counts no time for it and marks it as not ended (#342).
+bool timerForgotten(ChildLog log, DateTime now) =>
+    log.kind.timed &&
+    log.end == null &&
+    now.difference(log.start) >= forgottenTimerAfter;
+
 /// Totals for [day]; sleep and nursing count only the part inside the day
 /// (a night's sleep is split at midnight). The day runs from midnight to
 /// midnight of [calendar]: the device's by default, the family's for the

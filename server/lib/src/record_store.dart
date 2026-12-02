@@ -999,7 +999,7 @@ class RecordStore {
             },
           );
         }
-        incoming = _keepEventReminders(incoming, existing);
+        incoming = _eventReminders(incoming, existing);
         if (existing != null && !canAccess(existing, userId)) {
           // Echo only the supplied key, never the inaccessible contents.
           // Role changes can revoke access without a per-record revocation.
@@ -2189,26 +2189,48 @@ class RecordStore {
     return incoming.copyWith(data: data);
   }
 
-  /// An older app knows only an appointment's single reminder
-  /// (`reminderMinutes`, the earliest) and leaves out the list it does not
-  /// know (#345). While that single reminder is unchanged the stored list
-  /// stays; a changed or removed one counts alone (see
-  /// CalendarEvent.remindersIn).
-  static SyncRecord _keepEventReminders(SyncRecord next, SyncRecord? previous) {
-    if (next.collection != Collections.events ||
-        next.deleted ||
-        previous == null ||
-        previous.deleted ||
-        next.data.containsKey('reminders')) {
-      return next;
+  /// An appointment's reminders, stored as every app reads them (#345,
+  /// see CalendarEvent.remindersIn).
+  ///
+  /// An older app knows only the single reminder (`reminderMinutes`, the
+  /// earliest). Without a merge it leaves out the list it does not know:
+  /// while that single reminder is unchanged the stored list stays. Apps
+  /// from 2.0.53 on keep the unknown list when they change the single one:
+  /// a single reminder that is no longer the list's earliest replaces the
+  /// list, or the reminders taken away there would come back once the
+  /// single one is set back.
+  ///
+  /// Values more than a year before or after the start are left out, not
+  /// refused (CalendarEvent.maxReminderMinutes): every reader leaves them
+  /// out anyway, and the rest of the appointment (from a child's app, an
+  /// older one or a calendar app) stays. Refusing it would block all of it
+  /// for a value nobody can do anything with.
+  static SyncRecord _eventReminders(SyncRecord next, SyncRecord? previous) {
+    if (next.collection != Collections.events || next.deleted) return next;
+    var data = next.data;
+    final stored = previous == null || previous.deleted
+        ? null
+        : previous.data['reminders'];
+    if (!data.containsKey('reminders') &&
+        stored is List &&
+        stored.length > 1 &&
+        data['reminderMinutes'] == previous!.data['reminderMinutes']) {
+      data = {...data, 'reminders': stored};
     }
-    final stored = previous.data['reminders'];
-    return stored is List &&
-            stored.length > 1 &&
-            next.data['reminderMinutes'] == previous.data['reminderMinutes']
-        ? next.copyWith(data: {...next.data, 'reminders': stored})
-        : next;
+    final list = data.containsKey('reminders');
+    if (!list && !data.containsKey('reminderMinutes')) return next;
+    final reminders = CalendarEvent.remindersIn(data);
+    final normalized = {
+      ...data,
+      'reminderMinutes': reminders.firstOrNull,
+      if (list) 'reminders': reminders,
+    };
+    return identical(data, next.data) && _sameJson(normalized, next.data)
+        ? next
+        : next.copyWith(data: normalized);
   }
+
+  static bool _sameJson(Object? a, Object? b) => jsonEncode(a) == jsonEncode(b);
 
   /// A client that omits the attachment field cannot tell us it removed
   /// the files. Preserve the stored references, including for old offline

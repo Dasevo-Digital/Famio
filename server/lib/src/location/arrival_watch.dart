@@ -301,7 +301,7 @@ class ArrivalWatcher {
           tag: 'round_pushpin',
           place: true,
           target: const NoticeTarget.section('location'),
-          category: NoticeCategory.places,
+          category: NoticeCategory.safety,
         );
       }
       final said = doubt == null
@@ -324,7 +324,7 @@ class ArrivalWatcher {
         tag: 'hourglass',
         place: true,
         target: const NoticeTarget.section('location'),
-        category: NoticeCategory.places,
+        category: NoticeCategory.safety,
       );
     }
 
@@ -333,7 +333,8 @@ class ArrivalWatcher {
   }
 
   /// After a notice: the arrival, once, to the adults who do not hear of
-  /// it anyway (those notified of arrivals at [place] get that notice).
+  /// it anyway (those notified of arrivals at [place] get that notice,
+  /// unless they switched such notices off).
   void _followUp(
     ArrivalWatch watch,
     FamilyMember member,
@@ -355,7 +356,13 @@ class ArrivalWatcher {
       'UPDATE arrival_notices SET arrived_at = ? WHERE watch_id = ? AND day = ?',
       [now.millisecondsSinceEpoch, watch.id, key],
     );
-    final to = _adults(member.id).difference(place.notifyMemberIds.toSet());
+    // Arrival notices are "Orte und Standort": who switched those off but
+    // heard of the missing arrival ("Sicherheit") hears of it here.
+    final told = {
+      for (final id in place.notifyMemberIds)
+        if (push?.noticeChoices(id).allows(NoticeCategory.places) ?? true) id,
+    };
+    final to = _adults(member.id).difference(told);
     if (to.isEmpty) return;
     final name = member.name;
     final time = _time(arrived, location());
@@ -372,7 +379,7 @@ class ArrivalWatcher {
         tag: 'round_pushpin',
         place: true,
         target: const NoticeTarget.section('location'),
-        category: NoticeCategory.places,
+        category: NoticeCategory.safety,
       ),
       records.get(Collections.memberLocations, member.id),
     );
@@ -380,7 +387,7 @@ class ArrivalWatcher {
 
   /// The adults but [memberId]: they decide about watches and see where
   /// everybody is. Whether a notice reaches each of them (the kind
-  /// "Orte und Standort" switched off, the position not theirs to see)
+  /// "Sicherheit" switched off, the position not theirs to see)
   /// [PushService.deliver] decides.
   Set<String> _adults(String memberId) => {
     for (final m in accounts.members())

@@ -7,6 +7,9 @@ import '../data/doctor_report.dart';
 // Its own library: the web app fetches the PDF package only when someone
 // makes a report (see deferred_sections.dart).
 
+/// Pages a report may have: far more than a year of a full log needs.
+const maxReportPages = 1000;
+
 /// The report for the doctor (#342) as an A4 document: who and when on
 /// top, then a table per part. Black and grey only, so that it prints well
 /// in black and white; tables go on over pages with their column titles.
@@ -76,6 +79,8 @@ Future<pw.Document> doctorReportDocument(ReportText report) async {
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
+      // A year of a baby's log fills far more than the package's 20 pages.
+      maxPages: maxReportPages,
       margin: const pw.EdgeInsets.fromLTRB(36, 32, 36, 28),
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
       header: (context) => context.pageNumber == 1

@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/family_data.dart';
+import '../data/health_logic.dart';
 import '../design/palette.dart';
 import '../environment.dart';
 import '../l10n.dart';
@@ -48,8 +49,9 @@ class LiveItem {
   final DateTime start;
   final DateTime? end;
 
-  /// It ends by itself by then, also when Famio no longer runs: a timer
-  /// nobody stopped stays no longer.
+  /// Too old by then, also when Famio no longer runs: a timer nobody
+  /// stopped. Android ends it then (a timeout of the notification); iOS
+  /// only dims it (its stale date) and ends it itself after eight hours.
   final DateTime staleAt;
 
   /// What a tap opens, or null: Famio opens where it was.
@@ -141,7 +143,7 @@ class SosLive {
 
 /// What runs right now in [engine]'s family, as this device may show it on
 /// the lock screen. Names and kinds only with [details] (see
-/// [LiveActivities]); otherwise "Famio: Timer läuft seit 14:05".
+/// [LiveActivities.details]); otherwise "Famio: Timer läuft seit 14:05".
 ///
 /// * Running timers of the children's log (sleep, nursing, walk) that this
 ///   device sees: the server gives it only the records it may see.
@@ -196,8 +198,7 @@ List<LiveItem> liveItems(
       for (final child in engine.children)
         for (final log in engine.childLogs(child.id))
           // A timer nobody stopped (from days ago) is not running.
-          if (log.running && now.difference(log.start) < LiveActivities.maxAge)
-            (child, log),
+          if (log.running && !timerForgotten(log, now)) (child, log),
     ]..sort((a, b) => a.$2.start.compareTo(b.$2.start));
     for (final (child, log) in running) {
       final since = tr.liveSince(time.format(log.start));
@@ -268,24 +269,26 @@ List<LiveItem> liveItems(
 /// and the own way somewhere. iPhone (iOS 16.2 and later) and Android only.
 ///
 /// Famio has no Apple push: the app itself starts, changes and ends them
-/// while it runs, when the family's data changes (a sync) or Famio comes to
-/// the front. Their clocks count on the device by themselves. A timer
-/// stopped on another phone while this Famio sleeps stays until Famio runs
-/// again, or until it is too old ([LiveItem.staleAt]; iOS ends them after
-/// eight hours anyway).
+/// while it runs, when the family's data changes (a sync), the server's
+/// settings hide a section or Famio comes to the front. Their clocks count
+/// on the device by themselves. A timer stopped on another phone while this
+/// Famio sleeps stays until Famio runs again; on Android until it is too
+/// old ([LiveItem.staleAt]), on iOS, which only dims it then, until iOS
+/// ends it after eight hours.
 ///
 /// The lock screen can be read without unlocking: names and kinds only if
-/// "Inhalte anzeigen" is on ([OwnPush.detailsKey]) and the app lock is off,
+/// this device shows them there ([namesKey], off unless switched on),
+/// "Inhalte anzeigen" is on ([OwnPush.detailsKey]) and the app lock is off;
 /// otherwise "Famio – Timer läuft seit 14:05". Switched off per device, and
 /// signing out ends them all.
 class LiveActivities {
   LiveActivities(
     this._prefs, {
     required this._lock,
-    Set<String> Function()? hidden,
+    ValueListenable<Set<String>>? hidden,
     this.debounce = const Duration(milliseconds: 500),
     DateTime Function()? now,
-  }) : _hidden = hidden ?? (() => const {}),
+  }) : _hidden = hidden ?? ValueNotifier(const {}),
        _now = now ?? DateTime.now;
 
   static const channel = MethodChannel('famio/live');
@@ -293,8 +296,14 @@ class LiveActivities {
   /// Per device; on unless switched off.
   static const enabledKey = 'live.enabled';
 
-  /// A running timer of the log older than this is one nobody stopped.
-  static const maxAge = Duration(hours: 12);
+  /// Per device: names and kinds on the lock screen ("Lena schläft"). Off
+  /// unless switched on: the lock screen shows them to anyone who holds
+  /// the phone, also children's names and when they sleep.
+  static const namesKey = 'live.names';
+
+  /// A running timer of the log older than this is one nobody stopped
+  /// (see [timerForgotten]).
+  static const maxAge = forgottenTimerAfter;
 
   /// An emergency alarm shows for at most this long.
   static const sosAge = Duration(hours: 1);
@@ -324,7 +333,9 @@ class LiveActivities {
 
   final SharedPreferences _prefs;
   final AppLock _lock;
-  final Set<String> Function() _hidden;
+
+  /// The sections the server's settings hide: their timers go.
+  final ValueListenable<Set<String>> _hidden;
   final DateTime Function() _now;
 
   /// Changes of the family's data are gathered this long.
@@ -352,26 +363,47 @@ class LiveActivities {
 
   bool get enabled => _prefs.getBool(enabledKey) ?? true;
 
-  /// Names and kinds on the lock screen: only with "Inhalte anzeigen" and
-  /// without the app lock.
-  bool get details =>
-      (_prefs.getBool(OwnPush.detailsKey) ?? true) && !_lock.enabled;
+  /// Whether names are switched on for the lock screen ([namesKey]).
+  bool get names => _prefs.getBool(namesKey) ?? false;
 
-  /// Whether this device shows them now: false where the system's settings
-  /// switched them off for Famio, or before iOS 16.2.
-  Future<bool> available() async {
-    if (!supported) return false;
+  /// Names and kinds on the lock screen: only if switched on ([names]),
+  /// with "Inhalte anzeigen" and without the app lock.
+  bool get details =>
+      names && (_prefs.getBool(OwnPush.detailsKey) ?? true) && !_lock.enabled;
+
+  /// Whether this device shows them now: [LiveAvailability.on], off in the
+  /// system's settings for Famio, or none at all (before iOS 16.2).
+  Future<LiveAvailability> availability() async {
+    if (!supported) return LiveAvailability.unsupported;
     try {
-      return await channel.invokeMethod<bool>('supported') ?? false;
-    } on PlatformException {
-      return false;
+      return switch (await channel.invokeMethod<String>('status')) {
+        'on' => LiveAvailability.on,
+        'unsupported' => LiveAvailability.unsupported,
+        _ => LiveAvailability.off,
+      };
     } on MissingPluginException {
-      return false;
+      // A device side without the question: it has them, maybe off.
+      try {
+        return await channel.invokeMethod<bool>('supported') ?? false
+            ? LiveAvailability.on
+            : LiveAvailability.off;
+      } on PlatformException {
+        return LiveAvailability.off;
+      } on MissingPluginException {
+        return LiveAvailability.off;
+      }
+    } on PlatformException {
+      return LiveAvailability.off;
     }
   }
 
   Future<void> setEnabled(bool value) async {
     await _prefs.setBool(enabledKey, value);
+    refresh();
+  }
+
+  Future<void> setNames(bool value) async {
+    await _prefs.setBool(namesKey, value);
     refresh();
   }
 
@@ -418,6 +450,8 @@ class LiveActivities {
       _lock.addListener(_lockChanged);
       kitchenTimers.addListener(refresh);
       sos.addListener(refresh);
+      // A section the admins hide goes from the lock screen too.
+      _hidden.addListener(refresh);
     } else {
       _sub?.cancel();
       _sub = null;
@@ -426,6 +460,7 @@ class LiveActivities {
       _lock.removeListener(_lockChanged);
       kitchenTimers.removeListener(refresh);
       sos.removeListener(refresh);
+      _hidden.removeListener(refresh);
     }
   }
 
@@ -462,7 +497,7 @@ class LiveActivities {
         engine,
         now: _now(),
         details: details,
-        hidden: _hidden(),
+        hidden: _hidden.value,
         kitchen: kitchenTimers.value,
         sos: sos.value,
       ))
@@ -490,4 +525,15 @@ class LiveActivities {
       }
     }
   }
+}
+
+/// Whether a device can show [LiveActivities].
+enum LiveAvailability {
+  on,
+
+  /// Switched off for Famio in the system's settings.
+  off,
+
+  /// Not on this device: iPhones before iOS 16.2, computers, browsers.
+  unsupported,
 }

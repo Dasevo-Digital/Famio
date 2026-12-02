@@ -312,8 +312,9 @@ class _QuietHoursCardState extends State<QuietHoursCard> {
 
 /// Which kinds of notifications reach the member (#344): on every device,
 /// in browsers and through ntfy, as the server sends none of a kind
-/// switched off. Emergencies and the account's security always come;
-/// reminders the member set themselves are no notices of the server.
+/// switched off. Emergencies and the account's and family's security always
+/// come (see NoticeCategory); reminders the member set themselves are no
+/// notices of the server.
 class NoticeKindsCard extends StatefulWidget {
   const NoticeKindsCard({super.key});
 
@@ -356,6 +357,13 @@ class _NoticeKindsCardState extends State<NoticeKindsCard> {
       tr.pushKindPlaces,
       tr.pushKindPlacesSubtitle,
     ),
+    // Its own switch: who wants no arrivals still hears when one is missing.
+    (
+      NoticeCategory.safety,
+      AppIcons.shieldCheck,
+      tr.pushKindSafety,
+      tr.pushKindSafetySubtitle,
+    ),
     (
       NoticeCategory.shopping,
       AppIcons.shoppingCartSimple,
@@ -377,12 +385,9 @@ class _NoticeKindsCardState extends State<NoticeKindsCard> {
   }
 
   Future<void> _refresh() async {
-    try {
-      final choices = await AppScope.read(context).engine!.api.noticeChoices();
-      if (mounted) setState(() => _choices = choices);
-    } on ApiError {
-      // Offline or an older server: show what this device knows.
-    }
+    // Also kept for what this device shows itself (#344).
+    final choices = await AppScope.read(context).reloadNoticeChoices();
+    if (choices != null && mounted) setState(() => _choices = choices);
   }
 
   Future<void> _save(NoticeChoices value) async {

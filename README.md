@@ -65,7 +65,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Dokumente mit Sichtbarkeit pro Dokument und Ablauf-Erinnerung, optional aus Paperless-ngx; Briefe und Formulare mit der Kamera als PDF scannen (Ränder werden erkannt) | ✅ (Scannen: Android, iOS) |
 | Kinder: Meilensteine von der Geburt bis ins Erwachsenenalter (Sinne, Bewegung, Sprache, Denken, Miteinander, Selbstständigkeit, Körper mit Fontanellen und Zähnen, Pubertät nach Geschlecht), Entwicklungsphasen mit Erklärung, U1–J2 und STIKO-Impfungen abhaken, Erinnerungen, WHO-Wachstumskurven, Fußlänge | ✅ |
 | Baby-Protokoll: Stillen, Fläschchen, Getränke, Schlaf, Spaziergänge, Windeln (Pipi, Kacka, Stuhl mit Menge, Beschaffenheit und Farbe), Fotos an Einträgen, Fieber, Medikamente mit Timern und Diagrammen, Wochen- und Monatsübersicht mit Getränken nach Art | ✅ |
-| Bericht für den Arzt: Protokoll eines Zeitraums (3 bis 30 Tage oder frei gewählt) als PDF mit Fieber pro Tag, Medikamentengaben aus Protokoll und Medikamentenplan, Symptomen, Windeln und Stuhl, Schlaf, Essen und Trinken, Wachstum, Vorsorge und Notizen; Teile abwählbar, entsteht auf dem Gerät (nur Erwachsene) | ✅ |
+| Bericht für den Arzt: Protokoll eines Zeitraums (3 bis 30 Tage oder frei gewählt) als PDF mit Fieber pro Tag, Medikamentengaben aus Protokoll und Medikamentenplan (Pläne, die im Editor für das Kind gewählt wurden, ältere bei genau gleichem vollem Namen), Symptomen, Windeln und Stuhl, Schlaf, Essen und Trinken, Wachstum, Vorsorge und Notizen; ein Timer, den niemand gestoppt hat (älter als 12 Stunden), zählt keine Zeit und steht als „nicht beendet“ darin; Teile abwählbar, entsteht auf dem Gerät (nur Erwachsene) | ✅ |
 | Notfall-Seite pro Kind (offline) und Familienkontakte | ✅ |
 | Land der Familie (Deutschland, Österreich, Schweiz): Notruf- und Beratungsnummern, Feiertage je Bundesland oder Kanton, in Österreich die Schulferien; außerhalb Deutschlands keine deutschen Fristen für U-Untersuchungen, Impfungen und Mutterschutz | ✅ |
 | Geburtstage (Mitglieder, Kinder, Kontakte) im Kalender mit Erinnerung | ✅ |
@@ -81,7 +81,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Rollen: Erwachsen, Kind, Gast (Großeltern/Babysitter mit eingeschränkter Sicht) | ✅ |
 | Betreuungszugang für Babysitter, Großeltern oder Nachbarn (eingerichtet von erwachsenen Administratoren): höchstens 31 Tage, per Einladung oder QR-Code; zeigt nur die ausgewählten Kinder, ab Beginn der Betreuung ihre Termine im Zeitraum, ausgewählte Kontakte und Notrufnummern, Notfallinfos und Medikamente nur, wenn ausdrücklich angehakt; endet von selbst, früher beendbar oder verlängerbar, danach ist das Konto weg | ✅ |
 | Ein bestehendes Konto über einen einmaligen, fünf Minuten gültigen QR-Code mit einem neuen Gerät koppeln | ✅ |
-| Eigene Push-Benachrichtigungen ohne ntfy/Google (Android auch bei geschlossener App), Web Push für die Web-App, alternativ über ntfy; Mitteilungen je Art abschaltbar (Notfälle und Sicherheit immer an) | ✅ |
+| Eigene Push-Benachrichtigungen ohne ntfy/Google (Android auch bei geschlossener App), Web Push für die Web-App, alternativ über ntfy; Mitteilungen je Art abschaltbar (Notfälle, „Bitte abholen“ und Hinweise zur Sicherheit von Konto und Familie immer an) | ✅ |
 | Wandanzeige fürs Küchen-Tablet | ✅ |
 | Texterkennung auf dem Gerät für Fotos, Scans und PDFs. Aus einem Schulbrief mit Frist können Termin und Aufgabe als getrennt prüfbare Entwürfe mit demselben Originalanhang entstehen. Termine unterstützen Fotos und Dateien. | ✅ |
 | Kommentare an Terminen, Umfragen im Chat, Listen-Vorlagen (Packlisten) | ✅ |
@@ -89,7 +89,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Medikamentenplan mit Erinnerung und Vorrat | ✅ |
 | Wochenvorschau (sonntags 18 Uhr) und auf Wunsch ein Tagesüberblick am Morgen (Termine, Fahrten, fällige Aufgaben, Abfall, Geburtstage, Essen, Wetter) als Mitteilung | ✅ |
 | Widget für den Startbildschirm | ✅ Android (iOS: braucht bezahlten Apple-Entwickler-Account) |
-| Was gerade läuft, auf dem Sperrbildschirm: Timer des Baby-Protokolls (Schlaf, Stillen, Spaziergang), Kochtimer, der eigene Notruf und „Bin unterwegs“ mit selbst weiterzählender Uhr; Namen nur mit „Inhalte anzeigen“ und ohne App-Sperre, sonst „Famio – Timer läuft“; je Gerät abschaltbar, ohne Push-Dienst von Apple oder Google (die App aktualisiert sie, solange sie läuft) | ✅ iOS 16.2+ (Live-Aktivitäten, Dynamic Island), Android (Live-Updates ab Android 16, sonst laufende Mitteilung) |
+| Was gerade läuft, auf dem Sperrbildschirm: Timer des Baby-Protokolls (Schlaf, Stillen, Spaziergang), Kochtimer, der eigene Notruf und „Bin unterwegs“ mit selbst weiterzählender Uhr; Namen nur, wenn auf dem Gerät „Namen auf dem Sperrbildschirm“ eingeschaltet ist (standardmäßig aus), mit „Inhalte anzeigen“ und ohne App-Sperre, sonst „Famio – Timer läuft“; ein Bereich, den die Server-Verwaltung ausblendet, verschwindet auch dort; je Gerät abschaltbar, ohne Push-Dienst von Apple oder Google (die App aktualisiert sie, solange sie läuft) | ✅ iOS 16.2+ (Live-Aktivitäten, Dynamic Island), Android (Live-Updates ab Android 16, sonst laufende Mitteilung) |
 | Web-App im Browser und in der Home-Assistant-Seitenleiste (Add-on als Server oder nur als Client) | ✅ |
 | „Teilen an Famio“: Text, Links, Fotos und Dateien aus anderen Apps in den Familien-Eingang, auf die Einkaufsliste (eine Zeile, ein Artikel), als Aufgabe, Notiz oder Dokument oder in den Familien-Chat; am Computer Dateien ins Fenster ziehen | ✅ Android, iOS, macOS, Windows, Linux |
 | Multi-Device-Sync, offlinefähig, Rechte pro Datensatz | ✅ |
@@ -193,7 +193,12 @@ früheste zuerst); jede wird eine eigene Mitteilung. Ältere Apps kennen nur
 eine Erinnerung (`reminderMinutes`): Famio schreibt dort die früheste mit. Ändert
 oder löscht eine ältere App diese eine, gilt nur noch sie; sonst bleiben die
 übrigen erhalten. Kalender-Apps bekommen über CalDAV eine VALARM je
-Erinnerung, und ihre Alarme vor oder nach dem Beginn kommen zurück.
+Erinnerung, und ihre Alarme vor oder nach dem Beginn kommen zurück. Alarme,
+die jemand in einer Kalender-App oder einem abonnierten Kalender stellt,
+gelten wie in Famio gestellte für alle Teilnehmenden. Erinnerungen mehr als
+366 Tage vor oder nach dem Beginn lässt Famio weg (auch der Server
+speichert sie nicht); von mehr als fünf bleiben die fünf, die dem Beginn am
+nächsten liegen.
 
 | Plattform | Verhalten |
 |---|---|
@@ -641,18 +646,26 @@ gewohnt. Eine eigene Liste der Mitteilungen in der App gibt es nicht.
 | Aufgaben (`tasks`) | neu zugewiesene Aufgaben, Zusagen und offene Zusagen zu Aufgaben |
 | Termine (`events`) | neue Termine für einen, Kommentare, Zusagen und offene Zusagen zu Fahrten |
 | Ämter und Punkte (`chores`) | Anfragen, Bestätigungen und Ablehnungen |
-| Orte und Standort (`places`) | Ankunft und Abfahrt, nicht angekommen, Check-ins, „Bin unterwegs“, Akku, ein Handy meldet sich nicht |
+| Orte und Standort (`places`) | Ankunft und Abfahrt an Orten, „Bin unterwegs“ |
+| Sicherheit (`safety`) | Check-ins, eine erwartete Ankunft fehlt (und die Ankunft danach), ein Handy meldet sich nicht, Akku fast leer |
 | Einkauf (`shopping`) | offene Einkäufe beim Ankommen im Laden |
-| Familie und Famio (`family`) | neue Mitglieder über Home Assistant, neue Version, ablaufende Installation |
+| Familie und Famio (`family`) | Ende eines Betreuungszugangs, neue Version, ablaufende Installation |
+
+„Sicherheit“ ist eine eigene Art: Wer Ankunft und Abfahrt abschaltet, erfährt
+weiter, wenn eine erwartete Ankunft fehlt; sie lässt sich einzeln abschalten.
 
 Immer an und nicht abschaltbar: Notruf und „Notfall beendet“, Klingeln, die
-Bitte um einen Check-in, eine neue Anmeldung und der Export aller Daten.
+Bitte um einen Check-in, der Check-in „Bitte abholen“ (in jeder Sprache), eine
+neue Anmeldung, der Export aller Daten, ein neues Mitglied über Home
+Assistant, der Hinweis „Ankunft wird erwartet“ an den, auf dessen Ankunft
+gewartet wird, und „E-Mail-Eingang angehalten“.
 Erinnerungen, die man selbst stellt (Termine, Aufgaben, Medikamente,
 Tagesüberblick), plant das Gerät selbst; die Schalter gelten für sie nicht.
 Chat- und Ortsmeldungen, die eine App ohne eigene Push-Verbindung selbst
 anzeigt, folgen ihnen dagegen, ebenso die Ortsmeldungen eines Handys, das den
-Standort teilt. Ältere Apps zeigen die Schalter nicht, der Server wendet sie
-trotzdem an.
+Standort teilt. Dafür hält jedes Gerät die Wahl je Konto und Server vor,
+fragt sie beim Zurückkehren in die App neu ab und löscht sie beim Abmelden.
+Ältere Apps zeigen die Schalter nicht, der Server wendet sie trotzdem an.
 
 **Web-App (Web Push):** Unter Einstellungen → Push-Benachrichtigungen lässt
 sich der Browser anmelden. Dann kommen Mitteilungen auch, wenn kein Tab offen

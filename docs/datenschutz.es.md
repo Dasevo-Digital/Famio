@@ -69,14 +69,16 @@ pantalla de bloqueo, es decir, sin desbloquear, lo que está en marcha: los
 temporizadores del registro de los niños (sueño, lactancia, paseo), los
 temporizadores de cocina, la propia llamada de emergencia y el propio camino
 con «Voy de camino». Muestran nombres y tipos solo si en el dispositivo está
+activado «Nombres en la pantalla de bloqueo» (desactivado por defecto), está
 activado «Mostrar contenido» y el bloqueo de la app está desactivado; si no,
 solo «Famio – Temporizador en marcha desde las 14:05» o «Emergencia en
 curso». Siguen los permisos de las entradas: un dispositivo solo muestra los
 temporizadores que puede ver. Famio no usa para ello ningún servicio push de
 Apple ni de Google: la app las inicia, cambia y termina ella misma mientras
 se ejecuta. Si un temporizador se detiene en otro dispositivo, desaparece
-aquí en la siguiente sincronización mientras Famio se ejecuta; si no, como
-muy tarde al cabo de doce horas; iOS las termina al cabo de ocho horas. Se
+aquí en la siguiente sincronización mientras Famio se ejecuta; si no, en
+Android como muy tarde al cabo de doce horas; iOS entonces solo lo atenúa y
+lo termina al cabo de ocho horas. Se
 pueden desactivar por dispositivo en Ajustes → Este dispositivo y terminan
 al cerrar sesión.
 
@@ -371,7 +373,9 @@ proveedor push ajeno. En iOS, la entrega en segundo plano sin Apple Push está
 limitada. Los tipos de notificaciones que un miembro ha desactivado los guarda
 el servidor con su cuenta. Las notificaciones de esos tipos no las envía por
 ninguna vía, tampoco a ntfy ni a navegadores, y no las guarda para los
-dispositivos.
+dispositivos. Los dispositivos guardan la elección para las notificaciones
+que muestran ellos mismos, por cuenta y servidor, y la borran al cerrar
+sesión.
 
 ## Sin telemetría del proyecto
 

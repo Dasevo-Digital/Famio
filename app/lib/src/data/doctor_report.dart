@@ -173,6 +173,7 @@ class DoctorReport {
     this.growth = const [],
     this.checkups = const [],
     this.notes = const [],
+    this.unfinished = const {},
   });
 
   final Child child;
@@ -215,6 +216,16 @@ class DoctorReport {
   /// their notes), in time order.
   final List<ReportEntry> notes;
 
+  /// Timers nobody stopped ([timerForgotten]) by the day they started on:
+  /// they count no time, the tables say they did not end.
+  final Map<DateTime, List<ReportEntry>> unfinished;
+
+  /// The start times of the timers of [kind] that did not end on [day].
+  List<DateTime> unfinishedOn(DateTime day, LogKind kind) => [
+    for (final e in unfinished[day] ?? const <ReportEntry>[])
+      if (e.log.kind == kind) e.at,
+  ];
+
   int count(ReportSection section) => counts[section] ?? 0;
 
   /// The parts of [chosen] that have something, in the report's order.
@@ -231,13 +242,22 @@ class DoctorReport {
 String _key(String name) =>
     withoutEmoji(name).toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
 
-/// Whether [plan] is for [child]: the person it is for is the child's name
-/// (as the plan editor offers it) or its first name.
+/// Whether [plan] is for [child]: linked to it in the plan editor
+/// ([Medication.childId]), or, written before the link (or by an older
+/// app), for a person with exactly the child's full name. A first name
+/// alone is no proof: a father "Max" is no son "Max Müller".
+///
+/// An older app keeps the link it does not know when it changes the
+/// person: a link counts while the person still has the child's first
+/// name (a changed surname of the child keeps it) or none.
 bool medicationIsFor(Medication plan, Child child) {
   final person = _key(plan.personName);
-  if (person.isEmpty) return false;
   final name = _key(child.name);
-  return person == name || person == name.split(' ').first;
+  if (plan.childId case final id?) {
+    return id == child.id &&
+        (person.isEmpty || person.split(' ').first == name.split(' ').first);
+  }
+  return person.isNotEmpty && person == name;
 }
 
 /// A dose in the log and one ticked off in a plan within this time of each
@@ -248,7 +268,9 @@ const sameDoseWithin = Duration(minutes: 30);
 /// (measurements, check-ups, vaccinations) and the medication [plans]
 /// (only those for the child count, see [medicationIsFor]), with
 /// [calendar] deciding where a day begins. Running sleeps count up to
-/// [now]. Only entries in the period are looked at, however long the log.
+/// [now]; a timer nobody stopped ([timerForgotten]) counts no time and is
+/// marked as not ended (else a forgotten sleep counted 24 hours a day).
+/// Only entries in the period are looked at, however long the log.
 DoctorReport buildDoctorReport({
   required Child child,
   required List<ChildLog> logs,
@@ -268,9 +290,16 @@ DoctorReport buildDoctorReport({
   // all that reach into it (a night's sleep on both days).
   final starting = <ChildLog>[];
   final byDay = <DateTime, List<ChildLog>>{};
+  // Forgotten timers by the day they started on.
+  final unfinished = <DateTime, List<ReportEntry>>{};
   var sleeps = 0;
-  for (final l in logs) {
-    if (l.childId != child.id || !l.start.isBefore(until)) continue;
+  for (final original in logs) {
+    if (original.childId != child.id || !original.start.isBefore(until)) {
+      continue;
+    }
+    // Counted as ended at its start: no time, on its first day only.
+    final forgotten = timerForgotten(original, now);
+    final l = forgotten ? original.copyWith(end: original.start) : original;
     var end = l.kind.timed ? (l.end ?? now) : l.start;
     if (end.isBefore(l.start)) end = l.start;
     final reaches = l.kind.timed && l.start != end
@@ -278,6 +307,11 @@ DoctorReport buildDoctorReport({
         : !l.start.isBefore(from);
     if (!reaches) continue;
     if (inPeriod(l.start)) starting.add(l);
+    if (forgotten && inPeriod(l.start)) {
+      (unfinished[dayOf(l.start)] ??= []).add(
+        ReportEntry(local(l.start), original),
+      );
+    }
     if (l.kind == LogKind.sleep) sleeps++;
     var day = dayOf(l.start.isBefore(from) ? from : l.start);
     // The last day it reaches, the end itself excluded.
@@ -384,6 +418,7 @@ DoctorReport buildDoctorReport({
     final logsOfDay = byDay[day];
     if (logsOfDay == null) continue;
     final s = summarize(logsOfDay, day, now, calendar);
+    final open = unfinished[day] ?? const <ReportEntry>[];
     if (s.diapers > 0) {
       final d = DiaperDay(s);
       for (final l in logsOfDay) {
@@ -396,7 +431,10 @@ DoctorReport buildDoctorReport({
       }
       diapers.add(d);
     }
-    if (s.sleep > Duration.zero) sleep.add(s);
+    if (s.sleep > Duration.zero ||
+        open.any((e) => e.log.kind == LogKind.sleep)) {
+      sleep.add(s);
+    }
     if (s.feedings > 0 || s.drinks > 0) {
       food.add(s);
       feedings += s.feedings + s.drinks;
@@ -473,6 +511,7 @@ DoctorReport buildDoctorReport({
     growth: growth,
     checkups: checkups,
     notes: notes,
+    unfinished: unfinished,
     counts: {
       ReportSection.info: infoFields,
       ReportSection.fever: fever.fold(0, (n, d) => n + d.readings.length),
@@ -618,6 +657,11 @@ ReportText reportText(DoctorReport report, Set<ReportSection> chosen) {
     return text.isEmpty ? '–' : text;
   }
 
+  // Timers nobody stopped: "nicht beendet (Beginn 21:05)".
+  String notEnded(List<DateTime> starts) => starts.isEmpty
+      ? ''
+      : tr.reportTimerNotEnded(starts.map(time.format).join(', '));
+
   final child = withoutEmoji(report.child.name);
   final period = report.period;
   final range = '${date.format(period.first)} – ${date.format(period.last)}';
@@ -748,7 +792,10 @@ ReportText reportText(DoctorReport report, Set<ReportSection> chosen) {
           for (final s in report.sleep)
             [
               ReportCell(day.format(s.day)),
-              ReportCell(durationLabel(s.sleep)),
+              ReportCell(
+                s.sleep > Duration.zero ? durationLabel(s.sleep) : '–',
+                note: notEnded(report.unfinishedOn(s.day, LogKind.sleep)),
+              ),
               ReportCell('${s.sleeps}'),
             ],
         ],
@@ -772,6 +819,7 @@ ReportText reportText(DoctorReport report, Set<ReportSection> chosen) {
                   s.breastFeeds,
                   s.breast > Duration.zero ? durationLabel(s.breast) : null,
                 ),
+                note: notEnded(report.unfinishedOn(s.day, LogKind.breast)),
               ),
               ReportCell(
                 withAmount(s.bottles, s.milkMl > 0 ? ml(s.milkMl) : null),

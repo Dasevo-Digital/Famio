@@ -901,7 +901,8 @@ class FamioApi {
         brief: t('Neues Familienmitglied'),
         tag: 'bust_in_silhouette',
         target: const NoticeTarget.section('settings'),
-        category: NoticeCategory.family,
+        // Somebody new reads the family's data: the admins always hear it
+        // (#344), as of a new sign-in.
       ),
       null,
     );

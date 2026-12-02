@@ -482,7 +482,7 @@ class SosService {
         brief: t('Akku fast leer'),
         tag: 'battery',
         target: const NoticeTarget.section('location'),
-        category: NoticeCategory.places,
+        category: NoticeCategory.safety,
       ),
       about,
     );
@@ -508,7 +508,7 @@ class SosService {
         brief: t('Ein Handy meldet sich nicht'),
         tag: 'warning',
         target: const NoticeTarget.section('location'),
-        category: NoticeCategory.places,
+        category: NoticeCategory.safety,
       ),
       records.get(Collections.memberLocations, member.id),
     );

@@ -23,6 +23,7 @@ class Medication {
     this.notes = '',
     this.careIds = const [],
     this.asNeeded = false,
+    this.childId,
   });
 
   factory Medication.fromRecord(SyncRecord r) => Medication(
@@ -43,6 +44,7 @@ class Medication {
     notes: r.data['notes'] as String? ?? '',
     careIds: [for (final m in r.data['careIds'] as List? ?? []) m as String],
     asNeeded: r.data['asNeeded'] as bool? ?? false,
+    childId: r.data['childId'] as String?,
   );
 
   final String id;
@@ -50,6 +52,12 @@ class Medication {
 
   /// Who takes it ("Mia", "Oma").
   final String personName;
+
+  /// The child it is for, when chosen as one of the family's children in
+  /// the editor (#342): its report for the doctor lists the plan. Plans
+  /// written before, or for anyone else, have none. Older apps keep it as
+  /// a field they do not know.
+  final String? childId;
 
   /// As prescribed, e.g. "1 Tablette" – free text.
   final String dose;
@@ -94,6 +102,7 @@ class Medication {
     notes: notes,
     careIds: ids,
     asNeeded: asNeeded,
+    childId: childId,
   );
 
   /// Only when needed (no schedule, no reminders).
@@ -146,6 +155,7 @@ class Medication {
     'notes': notes,
     'careIds': careIds,
     'asNeeded': asNeeded,
+    'childId': ?childId,
     SyncRecord.visibilityKey: careIds.isEmpty ? null : careIds,
   };
 }
