@@ -5,17 +5,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../l10n.dart';
 import '../platform/opened_files.dart';
+import '../platform/temporary_copies.dart';
 import '../app_state.dart';
 import '../platform/upload_bytes.dart';
 import 'package:famio_client/famio_client.dart';
 
 /// Desktop: files dragged onto the window are shared to Famio. They are
 /// read right away (the macOS sandbox allows it only during the drop) into
-/// copies in the temporary folder; the originals are never touched, the
+/// copies in the temporary folder (Linux: the user's own, see
+/// [TemporaryCopies.dropFolder]); the originals are never touched, the
 /// copies are removed after use like shared files on Android.
 class FileDropZone extends StatefulWidget {
   const FileDropZone({super.key, required this.child, required this.onFiles});
@@ -37,9 +38,7 @@ class _FileDropZoneState extends State<FileDropZone> {
 
   Future<void> _take(List<DropItem> items) async {
     final limit = AppScope.read(context).engine!.maxUploadBytes;
-    final dir = Directory(
-      p.join((await getTemporaryDirectory()).path, 'famio-drop'),
-    )..createSync(recursive: true);
+    final dir = await TemporaryCopies.dropFolder();
     final files = <SharedFile>[];
     for (final item in items.take(_maxFiles)) {
       if (FileSystemEntity.isDirectorySync(item.path)) continue;
@@ -54,7 +53,8 @@ class _FileDropZoneState extends State<FileDropZone> {
       try {
         if (await item.length() > limit) continue;
         final name = item.name.isEmpty ? p.basename(item.path) : item.name;
-        final copy = File(p.join(dir.path, '${newId()}-$name'));
+        final copy = File(p.join(dir.path, '${newId()}-$name'))..createSync();
+        await TemporaryCopies.keepPrivate(copy.path);
         await copyUploadFile(copy, item.openRead(), maxBytes: limit);
         files.add((
           path: copy.path,

@@ -159,6 +159,33 @@ class ReminderService {
   /// When iOS stops opening this app (a build from the Mac), if it does.
   DateTime? Function()? profileExpires;
 
+  /// This device's key for the signatures of planned reminders, from the
+  /// system keystore (#514).
+  Future<String?> Function()? signingKey;
+  List<int>? _key;
+
+  /// Without the keystore: a key of this run of the app only, kept in
+  /// memory. Its signatures tell nobody anything either; after the next
+  /// start they no longer match, and everything is planned anew once.
+  static final _runKey = [
+    for (var i = 0; i < 32; i++) Random.secure().nextInt(256),
+  ];
+
+  Future<List<int>> _signatureKey() async {
+    if (_key case final key?) return key;
+    try {
+      final hex = await signingKey?.call();
+      if (hex == null || hex.length < 32) return _runKey;
+      return _key = [
+        for (var i = 0; i + 1 < hex.length; i += 2)
+          int.parse(hex.substring(i, i + 2), radix: 16),
+      ];
+    } catch (_) {
+      // The keystore is busy: the next planning tries again.
+      return _runKey;
+    }
+  }
+
   /// Plans again, e.g. after a setting changed.
   void refresh() => _reschedule();
 
@@ -425,15 +452,18 @@ class ReminderService {
   Future<void> _schedule(List<DueReminder> due) async {
     await _moveToNative();
     final previous = _scheduled();
-    final wanted = {for (final r in due) r.notificationId: _signature(r)};
+    final key = await _signatureKey();
+    final wanted = {for (final r in due) r.notificationId: _signature(r, key)};
     // One whose time has come is no longer due, but the system may still
     // show it: cancelling it would take it off the screen before the person
     // read it (at the next sync, every six hours). It stays until dismissed,
-    // and in the list, so signing out still removes it (clear).
+    // and in the list, so signing out still removes it (clear). Its time
+    // is past, so it is never wanted again: no signature is kept for it,
+    // not even an older one (#514).
     final shown = await _shownIds();
     final kept = {
       for (final e in previous.entries)
-        if (!wanted.containsKey(e.key) && shown.contains(e.key)) e.key: e.value,
+        if (!wanted.containsKey(e.key) && shown.contains(e.key)) e.key: '',
     };
 
     for (final id in previous.keys) {
@@ -496,12 +526,16 @@ class ReminderService {
   }
 
   /// What a scheduled reminder looked like, to tell a changed one. Only a
-  /// hash is kept: the texts name medications, children and appointments,
-  /// and the preferences are plain files that go into device backups
-  /// (#514).
+  /// keyed hash is kept: the texts name medications, children and
+  /// appointments, and the preferences are plain files that go into device
+  /// backups. A plain hash of so few words could be guessed back from a
+  /// list of medicines, names and times (#514); without this device's key
+  /// from the keystore it cannot. Signatures of an older version (or
+  /// another key) differ: each reminder is planned once anew, under its
+  /// own id, which replaces the planned one.
   /// With what it opens: reminders planned before that existed get it at
   /// the next planning (#385).
-  String _signature(DueReminder r) => sha256
+  String _signature(DueReminder r, List<int> key) => Hmac(sha256, key)
       .convert(
         utf8.encode(
           '${r.at.millisecondsSinceEpoch}|${_title(r)}|${_text(r)}'

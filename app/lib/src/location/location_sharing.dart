@@ -239,6 +239,10 @@ class LocationSharing {
     if (!supported) return;
     final token = await _channel.invokeMethod<String>('token');
     if (token == null) return;
+    // An access without a switched-on service is a leftover: the iPhone's
+    // keychain keeps it when the app is deleted, and signing in after a new
+    // installation would share again by itself (#501).
+    if (!(await status()).enabled) return;
     if (memberId != null) {
       final owner = await LocationSharing.owner();
       if (owner != null && owner.memberId != memberId) {

@@ -27,12 +27,14 @@ void main() {
   late List<String> phone;
   late List<String> server;
   late bool keeps;
+  late bool enabled;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     phone = [];
     server = [];
     keeps = false;
+    enabled = true;
     LocationSharing.debugSupported = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_channel, (call) async {
@@ -40,7 +42,11 @@ void main() {
           if (call.method == 'start' && !keeps) {
             throw PlatformException(code: 'not_saved');
           }
-          return call.method == 'token' ? 'running-token' : null;
+          return switch (call.method) {
+            'token' => 'running-token',
+            'status' => {'enabled': enabled},
+            _ => null,
+          };
         });
     // What the phone's own token asks the server.
     LocationSharing.debugHttpClient = MockClient((r) async {
@@ -104,8 +110,26 @@ void main() {
       certificatePin: null,
       device: 'Pixel',
     );
-    expect(phone.take(2), ['token', 'start']);
+    expect(phone.take(3), ['token', 'status', 'start']);
     expect(phone, isNot(contains('stop')));
     expect(server, isEmpty);
+  });
+
+  // The iPhone's keychain keeps the access when the app is deleted, the
+  // switched-on state goes with the app: after a new installation, signing
+  // in must not share again by itself with the old access (#501).
+  test('an access left without a switched-on service is not started '
+      '(#501)', () async {
+    enabled = false;
+    await LocationSharing.refresh(
+      serverUrl: 'https://famio.test/',
+      certificatePin: null,
+      device: 'iPhone',
+      memberId: 'm1',
+      api: app(),
+    );
+    expect(phone, isNot(contains('start')));
+    expect(server, isEmpty);
+    expect(await LocationSharing.owner(), isNull);
   });
 }

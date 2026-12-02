@@ -8,6 +8,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 /**
  * Letters and forms with the camera (`famio/scan`): Google's document
@@ -61,6 +62,10 @@ class ScanChannel(private val activity: Activity, messenger: BinaryMessenger) {
             runCatching {
                 activity.contentResolver.openInputStream(it)?.use { input -> input.readBytes() }
             }.getOrNull()
+        }
+        // The scanner leaves its PDF in Famio's cache; read, it goes (#515).
+        uri?.takeIf { it.scheme == "file" }?.path?.let {
+            SharedCopy.deleteCopy(File(it), activity.cacheDir)
         }
         result.success(bytes)
         return true

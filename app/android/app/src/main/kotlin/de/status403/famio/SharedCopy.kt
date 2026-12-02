@@ -43,4 +43,16 @@ object SharedCopy {
      */
     fun fromOtherApp(scheme: String?, owner: String?, ownPackage: String) =
         scheme == "content" && owner != ownPackage
+
+    /**
+     * Deletes [file] if it lies in [cacheDir], e.g. the PDF the document
+     * scanner copies into `mlkit_docscan_ui_client` there (#515); anything
+     * elsewhere stays. True if it was deleted.
+     */
+    fun deleteCopy(file: File, cacheDir: File): Boolean {
+        val cache = runCatching { cacheDir.canonicalFile }.getOrNull() ?: return false
+        val target = runCatching { file.canonicalFile }.getOrNull() ?: return false
+        if (!target.path.startsWith(cache.path + File.separator)) return false
+        return target.isFile && target.delete()
+    }
 }

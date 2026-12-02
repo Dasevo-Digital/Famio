@@ -1,6 +1,6 @@
 # Información sobre privacidad de Famio
 
-Versión: 1 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
+Versión: 2 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
 
 Esta es una traducción de la versión alemana. Si ambas difieren, prevalece
 la versión alemana.
@@ -32,6 +32,11 @@ de archivos para el uso sin conexión. Su clave permanece en el llavero del
 dispositivo; en iPhone y iPad ambas quedan excluidas de la copia de seguridad
 del dispositivo. En Linux sin llavero, la clave se guarda en los ajustes de la
 app tras el consentimiento.
+El llavero de iPhone y iPad conserva sus entradas aunque se borre la app: tras
+una nueva instalación, Famio elimina en el primer inicio lo que la instalación
+anterior dejó allí (sesión, claves, acceso para compartir la ubicación). En el
+servidor, sus accesos terminan tras 90 días sin uso o al momento en «Mis
+dispositivos».
 En Android, las filas del widget de la pantalla de inicio «Famio hoy» y el
 acceso de los servicios en segundo plano (notificaciones propias, compartir
 ubicación) se guardan cifrados con una clave del Android Keystore; las filas
@@ -41,9 +46,11 @@ Sin cifrar en el dispositivo quedan:
 
 - la copia de un documento que alguien abre en otra app; se elimina en la
   siguiente limpieza, como muy tarde al cabo de una hora;
-- las fotos y los archivos que la cámara, el selector de archivos y el
-  escáner dejan para Famio, hasta que el sistema operativo vacía la caché de
-  la app;
+- las fotos y los archivos que la cámara, el selector de archivos, el
+  escáner y «Compartir» dejan para Famio; Famio los borra al cerrar sesión y
+  en el siguiente inicio, en cuanto tienen más de una hora (en Linux, los
+  archivos arrastrados a la ventana esperan en una carpeta que solo puede
+  abrir el usuario);
 - los mosaicos de mapa en caché y, en el iPhone, los lugares de la familia
   para los avisos de lugares y las coordenadas del lugar del tiempo;
 - los textos de los avisos mostrados, si «Mostrar contenido» está activado;

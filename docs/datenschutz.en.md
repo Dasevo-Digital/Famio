@@ -1,6 +1,6 @@
 # Privacy information for Famio
 
-As of: 1 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
+As of: 2 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
 
 This is a translation of the German version. If the two differ, the German
 version applies.
@@ -29,6 +29,11 @@ database, also encrypted, and a file cache for offline use. Their key stays
 in the device's keychain; on iPhone and iPad both are excluded from the
 device backup. On Linux without a keychain the key is kept in the app's
 settings once the user agrees.
+The keychain of iPhone and iPad keeps entries even when the app is deleted:
+after a new installation, Famio removes at its first start what the former
+installation left there (session, keys, access for location sharing). On the
+server, its accesses end after 90 days without use, or at once under "My
+devices".
 On Android, the rows of the home screen widget "Famio today" and the access
 of the background services (own notifications, location sharing) are
 encrypted with a key from the Android Keystore; the widget's rows are only
@@ -38,8 +43,10 @@ Not encrypted on the device are:
 
 - a copy of a document someone opens in another app; it is removed at the
   next clean-up after one hour at the latest;
-- photos and files that the camera, the file picker and the scanner leave
-  for Famio, until the operating system empties the app's cache;
+- photos and files that the camera, the file picker, the scanner and
+  "Share" leave for Famio; Famio deletes them when signing out and at the
+  next start once they are older than one hour (on Linux, files dragged onto
+  the window wait in a folder only the user can open);
 - cached map tiles, and on the iPhone the family's places for place
   notifications and the coordinates of the weather location;
 - the texts of notifications shown, if "Show contents" is switched on; for

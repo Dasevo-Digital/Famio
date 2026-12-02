@@ -131,13 +131,29 @@ class SecureVault {
     final existing = await read('deviceKey');
     if (existing != null) return existing;
     deviceKeyCreated = true;
-    final random = Random.secure();
-    final key = List.generate(
-      32,
-      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ).join();
+    final key = _randomHex(32);
     await write('deviceKey', key);
     return key;
+  }
+
+  /// Key for the signatures of planned reminders (#514), created once; null
+  /// without the system keystore: next to the signatures in plain
+  /// preferences it would protect nothing.
+  Future<String?> reminderKey() async {
+    if (_storage == null) return null;
+    final existing = await read('reminderKey');
+    if (existing != null) return existing;
+    final key = _randomHex(32);
+    await write('reminderKey', key);
+    return key;
+  }
+
+  static String _randomHex(int bytes) {
+    final random = Random.secure();
+    return List.generate(
+      bytes,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
   }
 
   /// Version 0.5 kept the token in plain preferences under `token`, up to

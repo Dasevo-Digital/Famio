@@ -69,4 +69,27 @@ class SharedCopyTest {
         assertFalse(SharedCopy.fromOtherApp("file", null, own))
         assertFalse(SharedCopy.fromOtherApp(null, null, own))
     }
+
+    /** The scanner's PDF in Famio's cache goes once read, nothing else (#515). */
+    @Test
+    fun deletesOnlyCopiesInTheCache() {
+        val root = kotlin.io.path.createTempDirectory("famio-scan").toFile()
+        try {
+            val cache = File(root, "cache").apply { mkdirs() }
+            val scans = File(cache, "mlkit_docscan_ui_client").apply { mkdirs() }
+            val pdf = File(scans, "scan.pdf").apply { writeText("pdf") }
+            val outside = File(root, "elsewhere.pdf").apply { writeText("pdf") }
+            val sneaky = File(scans, "../../elsewhere.pdf")
+
+            assertFalse(SharedCopy.deleteCopy(outside, cache))
+            assertFalse(SharedCopy.deleteCopy(sneaky, cache))
+            assertTrue(outside.exists())
+            assertFalse(SharedCopy.deleteCopy(scans, cache))
+            assertTrue(SharedCopy.deleteCopy(pdf, cache))
+            assertFalse(pdf.exists())
+            assertFalse(SharedCopy.deleteCopy(File(scans, "gone.pdf"), cache))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

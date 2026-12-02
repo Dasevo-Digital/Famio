@@ -167,6 +167,40 @@ class OpenedFilesTests: XCTestCase {
     XCTAssertNil(OpenedFiles.calendarFile(at: temp, limit: 64))
     XCTAssertNil(OpenedFiles.calendarFile(at: temp.appendingPathComponent("gone.ics")))
   }
+
+  /// iOS's copies in Documents/Inbox are Famio's to delete, nothing else
+  /// (#515).
+  func testOnlyCopiesInTheInboxAreFamios() throws {
+    let documents = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let inbox = documents.appendingPathComponent("Inbox")
+    try manager.createDirectory(at: inbox, withIntermediateDirectories: true)
+    defer { try? manager.removeItem(at: documents) }
+    let copy = inbox.appendingPathComponent("Termine.ics")
+    XCTAssertTrue(OpenedFiles.isInboxCopy(copy, documents: documents))
+    XCTAssertFalse(
+      OpenedFiles.isInboxCopy(documents.appendingPathComponent("Termine.ics"), documents: documents))
+    XCTAssertFalse(
+      OpenedFiles.isInboxCopy(
+        inbox.appendingPathComponent("sub/Termine.ics"), documents: documents))
+    XCTAssertFalse(OpenedFiles.isInboxCopy(URL(string: "famio://open")!, documents: documents))
+  }
+}
+
+class FormerInstallTests: XCTestCase {
+  /// The keychain outlives a deleted app; only a new installation forgets
+  /// what is left there, an updated one keeps its session (#501).
+  func testOnlyANewInstallationForgetsTheKeychain() {
+    XCTAssertTrue(FormerInstall.isNewInstall(preferenceKeys: [], supportFiles: []))
+    // System frameworks add their own keys; hidden files are no data.
+    XCTAssertTrue(
+      FormerInstall.isNewInstall(
+        preferenceKeys: ["AKLastLocale", "NSLanguages"], supportFiles: [".DS_Store"]))
+    XCTAssertFalse(
+      FormerInstall.isNewInstall(preferenceKeys: ["flutter.serverUrl"], supportFiles: []))
+    XCTAssertFalse(
+      FormerInstall.isNewInstall(preferenceKeys: ["famio.location.enabled"], supportFiles: []))
+    XCTAssertFalse(FormerInstall.isNewInstall(preferenceKeys: [], supportFiles: ["famio_m1.db"]))
+  }
 }
 
 class PrivacyCoverTests: XCTestCase {

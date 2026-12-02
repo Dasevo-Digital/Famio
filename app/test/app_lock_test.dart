@@ -414,6 +414,35 @@ void main() {
       expect(out, isTrue);
     });
 
+    testWidgets('signing out there shows that it is busy (#498)', (
+      tester,
+    ) async {
+      final l = await tester.runAsync(lock);
+      device.works = false;
+      // Offline: the last sync waits for its time-out.
+      final done = Completer<void>();
+      var calls = 0;
+      await tester.pumpWidget(
+        gate(
+          l!,
+          asking: (_) {
+            calls++;
+            return done.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abmelden'));
+      await tester.pump();
+      expect(find.text('Abmelden …'), findsOneWidget);
+      await tester.tap(find.text('Abmelden …'));
+      await tester.pump();
+      expect(calls, 1);
+      done.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Abmelden'), findsOneWidget);
+    });
+
     testWidgets('signing out there asks about changes it would lose (#337)', (
       tester,
     ) async {

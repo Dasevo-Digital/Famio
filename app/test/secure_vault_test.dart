@@ -35,4 +35,25 @@ void main() {
       'certPin': 'p2',
     });
   });
+
+  // The signatures of planned reminders are keyed with a secret of this
+  // device (#514): made once, kept in the keystore, the same after the
+  // next start; never in the plain preferences.
+  test('keeps one reminder key in the keystore (#514)', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final vault = await SecureVault.open(prefs);
+    final key = await vault.reminderKey();
+    expect(key, matches(RegExp(r'^[0-9a-f]{64}$')));
+    expect(await vault.reminderKey(), key);
+    expect(await (await SecureVault.open(prefs)).reminderKey(), key);
+    expect(prefs.getKeys().where((k) => k.contains('reminderKey')), isEmpty);
+  });
+
+  test('has no reminder key without a keystore (#514)', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    expect(await SecureVault.memory(prefs).reminderKey(), isNull);
+  });
 }

@@ -17,6 +17,9 @@ import VisionKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // Before anything reads the keychain: what a deleted installation left
+    // there goes (#501).
+    FormerInstall.settle()
     // Also when iOS relaunches the app in the background for a location
     // event: sharing continues without the Flutter UI.
     LocationReporter.shared.resumeIfEnabled()
@@ -170,6 +173,97 @@ extension CGImagePropertyOrientation {
     case .right: self = .right
     case .rightMirrored: self = .rightMirrored
     @unknown default: self = .up
+    }
+  }
+}
+
+/// The keychain outlives the app: deleted and installed again, Famio would
+/// find the former installation's session, keys and location access, and
+/// signing in again would resume sharing with the old access by itself
+/// (#501). The preferences and files go with the app, so their absence
+/// tells a new installation; a marker in the preferences remembers that
+/// this one was checked. An installation updating to this version has its
+/// preferences (`flutter.…`, `famio.…`) or databases already and keeps
+/// everything. Accesses of the former installation still valid on the
+/// server end there unused (sessions and location access after 90 days),
+/// or when removed under "Meine Geräte".
+enum FormerInstall {
+  static let markerKey = "famio.installed"
+
+  /// The keychain services Famio writes: the Dart vault
+  /// (flutter_secure_storage) and the location service.
+  static let services = ["flutter_secure_storage_service", "de.status403.famio.location"]
+
+  private static var settled = false
+  private static var observers: [NSObjectProtocol] = []
+
+  /// Whether nothing of an earlier start of this installation exists: none
+  /// of Famio's own preferences ([preferenceKeys] of the app's domain;
+  /// system frameworks may add others) and no file in Application Support.
+  static func isNewInstall(preferenceKeys: [String], supportFiles: [String]) -> Bool {
+    !preferenceKeys.contains { $0.hasPrefix("flutter.") || $0.hasPrefix("famio.") }
+      && !supportFiles.contains { !$0.hasPrefix(".") }
+  }
+
+  /// Checks once per installation; at the first launch with readable data.
+  static func settle() {
+    guard !settled else { return }
+    let defaults = UserDefaults.standard
+    if defaults.bool(forKey: markerKey) {
+      settled = true
+      return
+    }
+    // Before the first unlock after a restart the preferences read as empty
+    // and the keychain is locked: decide once they can be read.
+    guard UIApplication.shared.isProtectedDataAvailable else {
+      waitForData()
+      return
+    }
+    let keys = Array(
+      (defaults.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "") ?? [:]).keys)
+    let support = FileManager.default.urls(
+      for: .applicationSupportDirectory, in: .userDomainMask
+    ).first
+    let files =
+      support.flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? []
+    if isNewInstall(preferenceKeys: keys, supportFiles: files) {
+      // Not removed (the keychain is busy): again when Famio comes to the
+      // front, or at the next launch.
+      guard forgetKeychain() else {
+        waitForData()
+        return
+      }
+      // Nor any location monitoring iOS may still hold for the app.
+      LocationReporter.shared.stop()
+    }
+    defaults.set(true, forKey: markerKey)
+    settled = true
+    for observer in observers { NotificationCenter.default.removeObserver(observer) }
+    observers = []
+  }
+
+  private static func waitForData() {
+    guard observers.isEmpty else { return }
+    let center = NotificationCenter.default
+    for name in [
+      UIApplication.protectedDataDidBecomeAvailableNotification,
+      UIApplication.didBecomeActiveNotification,
+    ] {
+      observers.append(
+        center.addObserver(forName: name, object: nil, queue: .main) { _ in settle() })
+    }
+  }
+
+  /// Removes Famio's keychain entries; false if one could not be removed.
+  static func forgetKeychain() -> Bool {
+    services.allSatisfy { service in
+      let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: service,
+        kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
+      ]
+      let status = SecItemDelete(query as CFDictionary)
+      return status == errSecSuccess || status == errSecItemNotFound
     }
   }
 }
@@ -376,6 +470,21 @@ final class OpenedFiles: NSObject, FlutterSceneLifeCycleDelegate {
     return data
   }
 
+  /// Whether [url] is iOS's copy of a file opened with Famio: without
+  /// opening documents in place, iOS copies them into Documents/Inbox.
+  static func isInboxCopy(
+    _ url: URL,
+    documents: URL? = FileManager.default.urls(
+      for: .documentDirectory, in: .userDomainMask
+    ).first
+  ) -> Bool {
+    guard url.isFileURL, let documents else { return false }
+    let inbox = documents.appendingPathComponent("Inbox", isDirectory: true)
+      .resolvingSymlinksInPath().standardizedFileURL.path
+    return url.resolvingSymlinksInPath().standardizedFileURL
+      .deletingLastPathComponent().path == inbox
+  }
+
   /// The links taken last, and when: Flutter may hand the same ones over
   /// as well (see SceneDelegate).
   private var lastLinks: (urls: [URL], at: Date)?
@@ -411,7 +520,11 @@ final class OpenedFiles: NSObject, FlutterSceneLifeCycleDelegate {
     guard let url = urls.first(where: \.isFileURL) else { return false }
     let access = url.startAccessingSecurityScopedResource()
     defer { if access { url.stopAccessingSecurityScopedResource() } }
-    guard let data = Self.calendarFile(at: url) else { return false }
+    let data = Self.calendarFile(at: url)
+    // iOS put a copy into Documents/Inbox and leaves it there: read (or
+    // not readable), it goes (#515).
+    if Self.isInboxCopy(url) { try? FileManager.default.removeItem(at: url) }
+    guard let data else { return false }
     pending = (url.lastPathComponent, data)
     channel?.invokeMethod("opened", arguments: nil)
     return true

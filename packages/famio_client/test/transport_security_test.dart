@@ -31,6 +31,26 @@ void main() {
     }
   });
 
+  // Names of the home network are no internet names: Famio is reached
+  // there like at a home IP address, not with HTTPS on port 443 (#498).
+  test('names of the home network are the home network', () {
+    for (final host in [
+      'fritz.box',
+      'nas.fritz.box:8765',
+      'famio.internal',
+      'server.home',
+      'pi.localdomain',
+      'nas.lan',
+      'famio.home.arpa',
+    ]) {
+      expect(of(host), TransportSecurity.localNetwork, reason: host);
+    }
+    // Real domains that merely look alike stay on the internet.
+    for (final host in ['box.example.org', 'myhome.de', 'internal.example']) {
+      expect(of(host), TransportSecurity.insecure, reason: host);
+    }
+  });
+
   test('plain http to the internet is insecure', () {
     for (final host in [
       'famio.example.org',

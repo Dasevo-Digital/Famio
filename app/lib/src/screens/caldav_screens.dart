@@ -145,8 +145,8 @@ class _CalDavAppsSectionState extends State<CalDavAppsSection> {
           ),
         ],
         onSubmit: () async {
-          // Checked before the password: an empty or host-less address
-          // ended in an unhandled error (#498).
+          // Checked before the password is asked: an empty or broken
+          // address says so in the form, not as an error behind it (#498).
           final Uri url;
           try {
             url = FamioApiClient.normalizeUrl(address.text);

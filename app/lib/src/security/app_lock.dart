@@ -548,7 +548,8 @@ class _LockScreenState extends State<_LockScreen> {
 
   Future<void> _signOut() async {
     if (_signingOut) return;
-    _signingOut = true;
+    // Offline the last sync waits for its time-out: "Abmelden …" (#498).
+    setState(() => _signingOut = true);
     try {
       await widget.onSignOut((unsent) async {
         if (!mounted) return false;
@@ -572,7 +573,11 @@ class _LockScreenState extends State<_LockScreen> {
         return answer.future;
       });
     } finally {
-      _signingOut = false;
+      if (mounted) {
+        setState(() => _signingOut = false);
+      } else {
+        _signingOut = false;
+      }
     }
   }
 
@@ -766,7 +771,10 @@ class _LockScreenState extends State<_LockScreen> {
             ),
           ] else if (lock.failed) ...[
             const SizedBox(height: 8),
-            TextButton(onPressed: _signOut, child: Text(tr.settingsSignOut)),
+            TextButton(
+              onPressed: _signingOut ? null : _signOut,
+              child: Text(_signingOut ? tr.signOutBusy : tr.settingsSignOut),
+            ),
           ],
         ],
       ],

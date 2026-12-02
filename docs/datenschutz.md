@@ -1,6 +1,6 @@
 # Datenschutzinformationen für Famio
 
-Stand: 1. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
+Stand: 2. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
 
 ## Verantwortlichkeit
 
@@ -27,6 +27,11 @@ ebenfalls verschlüsselte lokale Datenbank und einen Dateicache für den
 Offlinebetrieb. Ihr Schlüssel bleibt im Schlüsselbund des Geräts; auf iPhone
 und iPad sind beide von der Gerätesicherung ausgenommen. Unter Linux ohne
 Schlüsselbund liegt der Schlüssel nach Zustimmung in den App-Einstellungen.
+Der Schlüsselbund von iPhone und iPad behält Einträge, auch wenn die App
+gelöscht wird: Nach einer neuen Installation entfernt Famio beim ersten Start,
+was die frühere Installation dort hinterlassen hat (Sitzung, Schlüssel,
+Zugang der Standortfreigabe). Beim Server enden deren Zugänge nach 90 Tagen
+ohne Nutzung oder sofort über „Meine Geräte“.
 Auf Android liegen die Zeilen des Startbildschirm-Widgets „Famio heute“ und
 die Zugänge der Hintergrunddienste (eigene Mitteilungen, Standort teilen)
 verschlüsselt, mit einem Schlüssel aus dem Android-Keystore; die Zeilen des
@@ -36,8 +41,10 @@ Unverschlüsselt auf dem Gerät bleiben:
 
 - eine Kopie eines Dokuments, das jemand in einer anderen App öffnet; sie wird
   nach spätestens einer Stunde beim nächsten Aufräumen entfernt;
-- Fotos und Dateien, die Kamera, Dateiauswahl und Scanner für Famio ablegen,
-  bis das Betriebssystem den Zwischenspeicher der App leert;
+- Fotos und Dateien, die Kamera, Dateiauswahl, Scanner und „Teilen“ für
+  Famio ablegen; Famio löscht sie beim Abmelden und beim nächsten Start,
+  sobald sie älter als eine Stunde sind (unter Linux liegen auf das Fenster
+  gezogene Dateien bis dahin in einem Ordner, den nur der Nutzer öffnen kann);
 - zwischengespeicherte Kartenkacheln, auf dem iPhone die Orte der Familie für
   Ortsmeldungen und die Koordinaten des Wetterorts;
 - Texte angezeigter Mitteilungen, wenn „Inhalte anzeigen“ eingeschaltet ist;

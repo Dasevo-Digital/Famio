@@ -23,6 +23,8 @@ import 'secure_vault.dart';
 import 'data/app_update.dart';
 import 'data/country.dart';
 import 'data/holidays.dart';
+import 'platform/local_network.dart';
+import 'platform/temporary_copies.dart';
 import 'reminders/reminder_service.dart';
 import 'security/app_lock.dart';
 import 'weather/weather.dart';
@@ -355,6 +357,9 @@ class AppState extends ChangeNotifier {
       );
     }
     unawaited(_noteAppVersion());
+    // Copies of photos, scans and files of earlier runs (#515); recent ones
+    // may belong to the share that started the app, they stay.
+    unawaited(TemporaryCopies.clean(all: false));
     await _checkWaitingChanges();
     try {
       vault = await SecureVault.open(_prefs);
@@ -509,38 +514,9 @@ class AppState extends ChangeNotifier {
     try {
       return await _resolveServer(input, trust: trust);
     } on ApiError catch (e) {
+      // On an iPhone, the home network may need allowing first (#498).
       throw withLocalNetworkHint(e, input);
     }
-  }
-
-  /// On an iPhone or iPad, a home network address that cannot be reached
-  /// is most often Famio without access to the local network: iOS then
-  /// answers "no route to host" or lets the connection time out, and the
-  /// family only read "no network connection" (#498).
-  @visibleForTesting
-  static ApiError withLocalNetworkHint(ApiError e, String input, {bool? ios}) {
-    final onIos = ios ?? (!kIsWeb && Platform.isIOS);
-    if (!onIos || e.code != 'network') return e;
-    final Uri host;
-    try {
-      host = FamioApiClient.normalizeUrl(input).replace(scheme: 'http');
-    } on FormatException {
-      return e;
-    }
-    if (FamioApiClient.transportSecurity(host) !=
-        TransportSecurity.localNetwork) {
-      return e;
-    }
-    final blocked = {
-      ClientTexts.unreachable('No route to host'),
-      ClientTexts.unreachable('timed out'),
-    };
-    if (!blocked.contains(e.message)) return e;
-    return ApiError(
-      e.status,
-      e.code,
-      '${e.message}\n${tr.appLocalNetworkAccessIos}',
-    );
   }
 
   Future<ResolvedServer> _resolveServer(
@@ -1016,6 +992,9 @@ class AppState extends ChangeNotifier {
       // Not available on this platform.
     }
     final pruned = await _stopSession(keepOnlyUnsent: unsent > 0);
+    // Nothing is uploaded any more: the plain copies of photos, scans and
+    // files the pickers, the scanner and the share sheet left go (#515).
+    if (!kIsWeb) unawaited(TemporaryCopies.clean(all: true));
     if (member != null && !kIsWeb) {
       final support = await _supportDir();
       if (unsent > 0 && !pruned) {
@@ -1319,6 +1298,7 @@ class AppState extends ChangeNotifier {
         !hiddenModules.contains(ServerSettings.subscriptionsModule) &&
         !hiddenModules.contains(FamioSection.budget.name);
     _reminders?.profileExpires = () => profileExpires.value;
+    _reminders?.signingKey = vault.reminderKey;
     _reminders?.dayWeather = () {
       final weather = WeatherService(_prefs);
       final place = weatherPlace(engine.places);

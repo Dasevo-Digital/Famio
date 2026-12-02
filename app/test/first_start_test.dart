@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/l10n.dart';
+import 'package:famio/src/platform/local_network.dart';
 import 'package:famio/src/widgets/open_in_maps.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
@@ -104,6 +105,79 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text(tr.settingsInvalidServerAddress), findsOneWidget);
+    });
+  });
+
+  // iOS asks whether Famio may reach the home network; refused, the server
+  // at home seems to have no route. The message says where to allow it
+  // (#498).
+  group('the local network on an iPhone', () {
+    ApiError noRoute() => ApiError(
+      0,
+      'network',
+      ClientTexts.unreachable(
+        const SocketException(
+          'Connection failed (OS Error: No route to host, errno = 65)',
+        ),
+      ),
+    );
+
+    test('a server at home that cannot be reached names the setting', () {
+      for (final address in [
+        '192.168.1.20',
+        'https://192.168.1.20:8766',
+        'famio.local:8765',
+        'nas.fritz.box',
+        'http://[fd00::5]:8765',
+      ]) {
+        final error = withLocalNetworkHint(
+          noRoute(),
+          address,
+          platform: TargetPlatform.iOS,
+        );
+        expect(
+          error.message,
+          endsWith(tr.connectLocalNetworkHint),
+          reason: address,
+        );
+        expect(error.code, 'network');
+      }
+    });
+
+    test('nothing to allow elsewhere', () {
+      final cases = [
+        // Android and the computers do not ask.
+        (noRoute(), '192.168.1.20', TargetPlatform.android),
+        (noRoute(), '192.168.1.20', TargetPlatform.macOS),
+        // A server on the internet, or this device itself.
+        (noRoute(), 'famio.example.org', TargetPlatform.iOS),
+        (noRoute(), 'localhost:8765', TargetPlatform.iOS),
+        // Reached, it refused: the access is there.
+        (
+          ApiError(
+            0,
+            'network',
+            ClientTexts.unreachable(
+              const SocketException('Connection refused'),
+            ),
+          ),
+          '192.168.1.20',
+          TargetPlatform.iOS,
+        ),
+        // Not a network failure.
+        (
+          const ApiError(0, 'tls', 'Zertifikat'),
+          '192.168.1.20',
+          TargetPlatform.iOS,
+        ),
+      ];
+      for (final (error, address, platform) in cases) {
+        expect(
+          withLocalNetworkHint(error, address, platform: platform).message,
+          error.message,
+          reason: '$address $platform',
+        );
+      }
     });
   });
 
