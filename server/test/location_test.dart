@@ -174,6 +174,25 @@ void main() {
     expect(app.records.get(Collections.trips, kidId)?.deleted, isTrue);
   });
 
+  test('an unreadable old place does not make reports fail', () async {
+    final told = <(List<String>, PushNotice)>[];
+    app.push.onNotice = (ids, notice, _) => told.add((ids, notice));
+    // A row from before the records were checked.
+    app.db.execute(
+      "UPDATE records SET data = ? WHERE collection = 'places' AND id = 'home'",
+      ['{"name": 5, "latitude": 1, "longitude": 1}'],
+    );
+    final now = DateTime.now().toUtc();
+    await ok('POST', 'api/location/report', kidToken, {
+      'fixes': [fix(school, now)],
+    });
+    // The other place still works.
+    expect(
+      told.where((t) => t.$2.body.contains('Schule')).expand((t) => t.$1),
+      contains(parentId),
+    );
+  });
+
   test('hiding the location module pauses phones and keeps nothing', () async {
     final now = DateTime.now().toUtc();
     await ok('POST', 'api/location/report', kidToken, {

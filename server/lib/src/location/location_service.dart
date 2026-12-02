@@ -281,10 +281,7 @@ class LocationService {
     var placeId = status.placeId;
     var placeSince = status.placeSince;
     var placeUnknown = status.placeUnknown;
-    final places = {
-      for (final r in records.all(Collections.places))
-        r.id: Place.fromRecord(r),
-    };
+    final places = _places();
     if (placeId != null && !places.containsKey(placeId)) {
       placeId = null; // The place was deleted.
       placeSince = null;
@@ -711,12 +708,25 @@ class LocationService {
     at: at,
   );
 
+  /// The family's places by id; an old record that no longer reads (from
+  /// before the records were checked) is left out, so it cannot make every
+  /// report fail.
+  Map<String, Place> _places() {
+    final places = <String, Place>{};
+    for (final r in records.all(Collections.places)) {
+      if (r.deleted) continue;
+      try {
+        places[r.id] = Place.fromRecord(r);
+      } catch (_) {
+        continue;
+      }
+    }
+    return places;
+  }
+
   bool _sendAlerts(String memberId, List<LocationAlert> alerts) {
     if (alerts.isEmpty) return false;
-    final places = {
-      for (final r in records.all(Collections.places))
-        r.id: Place.fromRecord(r),
-    };
+    final places = _places();
     return records.writeAsServer([
       for (final a in alerts)
         for (final recipient in places[a.placeId]?.notifyMemberIds ?? [])
