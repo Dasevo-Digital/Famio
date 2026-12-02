@@ -65,6 +65,7 @@ class UpdateNotices {
         tag: 'arrow_up',
         // Tapped, the app looks for its update and installs it.
         target: const NoticeTarget.page(NoticeTarget.update),
+        category: NoticeCategory.family,
       ),
       null,
     );

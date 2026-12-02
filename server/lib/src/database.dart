@@ -453,6 +453,14 @@ const _migrations = [
   -- The same as the index of the UNIQUE constraint on rev.
   DROP INDEX IF EXISTS records_rev;
   ''',
+  '''
+  -- Which kinds of notifications a member switched off (#344), as
+  -- NoticeChoices JSON. Without a row all arrive.
+  CREATE TABLE notice_choices (
+    member_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    config TEXT NOT NULL
+  );
+  ''',
 ];
 
 /// Opens (and migrates) the SQLite database at [path]; `:memory:` for tests.

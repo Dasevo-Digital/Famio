@@ -244,6 +244,37 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// The kinds of notifications the member switched off (#344); kept for
+  /// the notifications this device makes itself from what it syncs.
+  NoticeChoices get noticeChoices {
+    final raw = _prefs.getString(_noticeChoicesKey);
+    if (raw == null) return const NoticeChoices();
+    try {
+      return NoticeChoices.fromJson(
+        (jsonDecode(raw) as Map).cast<String, Object?>(),
+      );
+    } on FormatException {
+      return const NoticeChoices();
+    }
+  }
+
+  static const _noticeChoicesKey = 'noticeChoices';
+
+  Future<void> setNoticeChoices(NoticeChoices value) async {
+    final saved = await engine!.api.setNoticeChoices(value);
+    await _prefs.setString(_noticeChoicesKey, jsonEncode(saved.toJson()));
+    notifyListeners();
+  }
+
+  Future<void> _loadNoticeChoices(FamioApiClient api) async {
+    try {
+      final choices = await api.noticeChoices();
+      await _prefs.setString(_noticeChoicesKey, jsonEncode(choices.toJson()));
+    } on ApiError {
+      // Offline or an older server (no such page): keep what we had.
+    }
+  }
+
   late SecureVault vault;
   bool insecureVaultConsentRequired = false;
   ReminderService? _reminders;
@@ -1298,6 +1329,7 @@ class AppState extends ChangeNotifier {
     }
     _reminders?.ownPushActive = () => push.active;
     _reminders?.quietHours = () => quietHours;
+    _reminders?.noticeChoices = () => noticeChoices;
     _reminders?.weekPreview = () => weekPreview;
     _reminders?.departure = () => departureMode;
     _reminders?.dayPreview = () => dayPreview;
@@ -1316,6 +1348,7 @@ class AppState extends ChangeNotifier {
       return weather.enabled && place != null ? weather.cached(place) : null;
     };
     _loadQuietHours(api);
+    _loadNoticeChoices(api);
     if (this.engine == engine) _reminders?.attach(engine);
     _loadConfig(api);
     refreshTwoFactor();

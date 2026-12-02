@@ -124,6 +124,21 @@ extension _NotificationRoutes on FamioApi {
     return _json(quiet.toJson());
   }
 
+  /// The kinds of notices the member switched off (#344). Only their own:
+  /// there is no way to change those of somebody else.
+  Response _noticeChoices(Request request) {
+    final member = _auth(request);
+    return _json(_push.noticeChoices(member.id).toJson());
+  }
+
+  /// Unknown kinds (of a newer app) are left out.
+  Future<Response> _setNoticeChoices(Request request) async {
+    final member = _auth(request);
+    final choices = NoticeChoices.fromJson(await _body(request));
+    _push.setNoticeChoices(member.id, choices);
+    return _json(choices.toJson());
+  }
+
   NoticeBox get _box =>
       notices ??
       (throw ApiException(404, 'not_found', t('Benachrichtigungen fehlen')));

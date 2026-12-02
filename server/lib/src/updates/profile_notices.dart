@@ -1,3 +1,4 @@
+import 'package:famio_shared/famio_shared.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../accounts.dart';
@@ -48,6 +49,7 @@ class ProfileNotices {
           ),
           brief: t('Famio läuft bald ab'),
           tag: 'hourglass',
+          category: NoticeCategory.family,
         ),
         null,
       );

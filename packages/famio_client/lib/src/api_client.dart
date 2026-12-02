@@ -1321,6 +1321,15 @@ class FamioApiClient {
         await _send('PUT', 'api/me/quiet-hours', quiet.toJson()),
       );
 
+  /// The kinds of notifications the member switched off (#344).
+  Future<NoticeChoices> noticeChoices() async =>
+      NoticeChoices.fromJson(await _send('GET', 'api/me/notice-kinds'));
+
+  Future<NoticeChoices> setNoticeChoices(NoticeChoices choices) async =>
+      NoticeChoices.fromJson(
+        await _send('PUT', 'api/me/notice-kinds', choices.toJson()),
+      );
+
   Future<String> locationDeviceToken(String device) async =>
       (await _send('POST', 'api/location/device-token', {
             'device': device,

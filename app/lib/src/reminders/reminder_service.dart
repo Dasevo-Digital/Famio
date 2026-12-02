@@ -302,6 +302,14 @@ class ReminderService {
   /// themselves stay loud.
   QuietHours Function()? quietHours;
 
+  /// The kinds of notifications the member switched off (#344): also those
+  /// this device shows itself without Famio's own push (chat, places).
+  /// Reminders the member set themselves follow none of them.
+  NoticeChoices Function()? noticeChoices;
+
+  bool _wanted(NoticeCategory category) =>
+      noticeChoices?.call().allows(category) ?? true;
+
   bool _quiet({bool place = false}) {
     final quiet = quietHours?.call();
     if (quiet == null || (place && quiet.placesLoud)) return false;
@@ -616,6 +624,7 @@ class ReminderService {
     _chatSeen = fresh.last.sentAt;
     final state = WidgetsBinding.instance.lifecycleState;
     if (state == AppLifecycleState.resumed) return;
+    if (!_wanted(NoticeCategory.chat)) return;
     for (final m in fresh.take(3)) {
       final author = engine.member(m.authorId)?.name ?? 'Famio';
       _plugin.show(
@@ -653,6 +662,7 @@ class ReminderService {
         .toList();
     if (fresh.isEmpty) return;
     _placesSeen = fresh.last.at;
+    if (!_wanted(NoticeCategory.places)) return;
     // A sharing Android phone gets them from its location service, also
     // with the app closed; it uses the same notification ids.
     final sharing =

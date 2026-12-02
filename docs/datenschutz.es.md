@@ -295,7 +295,10 @@ conexión necesarios para iniciar sesión.
 **Conexión push propia.** La variante push directa de Famio mantiene una
 conexión entre el dispositivo y tu propio servidor de Famio y no usa ningún
 proveedor push ajeno. En iOS, la entrega en segundo plano sin Apple Push está
-limitada.
+limitada. Los tipos de notificaciones que un miembro ha desactivado los guarda
+el servidor con su cuenta. Las notificaciones de esos tipos no las envía por
+ninguna vía, tampoco a ntfy ni a navegadores, y no las guarda para los
+dispositivos.
 
 ## Sin telemetría del proyecto
 

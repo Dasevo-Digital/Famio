@@ -79,7 +79,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Routinen für Kinder (Morgen/Abend-Checklisten mit Bildern) | ✅ |
 | Rollen: Erwachsen, Kind, Gast (Großeltern/Babysitter mit eingeschränkter Sicht) | ✅ |
 | Ein bestehendes Konto über einen einmaligen, fünf Minuten gültigen QR-Code mit einem neuen Gerät koppeln | ✅ |
-| Eigene Push-Benachrichtigungen ohne ntfy/Google (Android auch bei geschlossener App), Web Push für die Web-App, alternativ über ntfy | ✅ |
+| Eigene Push-Benachrichtigungen ohne ntfy/Google (Android auch bei geschlossener App), Web Push für die Web-App, alternativ über ntfy; Mitteilungen je Art abschaltbar (Notfälle und Sicherheit immer an) | ✅ |
 | Wandanzeige fürs Küchen-Tablet | ✅ |
 | Texterkennung auf dem Gerät für Fotos, Scans und PDFs. Aus einem Schulbrief mit Frist können Termin und Aufgabe als getrennt prüfbare Entwürfe mit demselben Originalanhang entstehen. Termine unterstützen Fotos und Dateien. | ✅ |
 | Kommentare an Terminen, Umfragen im Chat, Listen-Vorlagen (Packlisten) | ✅ |
@@ -513,6 +513,32 @@ offen (höchstens 300 s), bis etwas Neues kommt (Long-Polling).
 
 Pro Gerät lässt sich einstellen, ob Namen und Texte angezeigt werden.
 
+**Welche Mitteilungen?** Unter Einstellungen → Push-Benachrichtigungen schaltet
+jedes Mitglied Arten ab, für alle seine Geräte, Browser und ntfy zugleich
+(`GET`/`PUT /api/me/notice-kinds`, `{"off": ["chat", …]}`; unbekannte Arten
+lässt der Server weg). Was abgeschaltet ist, schickt der Server auf keinem Weg
+und legt es auch nicht für die Geräte ab; in Famio selbst steht alles wie
+gewohnt. Eine eigene Liste der Mitteilungen in der App gibt es nicht.
+
+| Art (`off`) | Mitteilungen |
+|---|---|
+| Chat-Nachrichten (`chat`) | neue Nachrichten in Familie und Direktchats |
+| Aufgaben (`tasks`) | neu zugewiesene Aufgaben, Zusagen und offene Zusagen zu Aufgaben |
+| Termine (`events`) | neue Termine für einen, Kommentare, Zusagen und offene Zusagen zu Fahrten |
+| Ämter und Punkte (`chores`) | Anfragen, Bestätigungen und Ablehnungen |
+| Orte und Standort (`places`) | Ankunft und Abfahrt, Check-ins, „Bin unterwegs“, Akku, ein Handy meldet sich nicht |
+| Einkauf (`shopping`) | offene Einkäufe beim Ankommen im Laden |
+| Familie und Famio (`family`) | neue Mitglieder über Home Assistant, neue Version, ablaufende Installation |
+
+Immer an und nicht abschaltbar: Notruf und „Notfall beendet“, Klingeln, die
+Bitte um einen Check-in, eine neue Anmeldung und der Export aller Daten.
+Erinnerungen, die man selbst stellt (Termine, Aufgaben, Medikamente,
+Tagesüberblick), plant das Gerät selbst; die Schalter gelten für sie nicht.
+Chat- und Ortsmeldungen, die eine App ohne eigene Push-Verbindung selbst
+anzeigt, folgen ihnen dagegen, ebenso die Ortsmeldungen eines Handys, das den
+Standort teilt. Ältere Apps zeigen die Schalter nicht, der Server wendet sie
+trotzdem an.
+
 **Web-App (Web Push):** Unter Einstellungen → Push-Benachrichtigungen lässt
 sich der Browser anmelden. Dann kommen Mitteilungen auch, wenn kein Tab offen
 ist. Der Browser gibt dafür eine Adresse bei seinem Push-Dienst heraus
@@ -542,7 +568,8 @@ eintragen (`https://ntfy.sh/<geheimer-name>` oder ein eigener ntfy-Server,
 optional mit Token). Öffentliche Ziele müssen HTTPS verwenden; ein privater
 oder HTTP-ntfy-Server braucht die ausdrückliche Serverfreigabe
 `FAMIO_ALLOW_PRIVATE_PUSH_HOSTS=true`. Der Server meldet dort neue Nachrichten, zugewiesene
-Aufgaben, Termin-Kommentare, Ämter-Anfragen und Ortsmeldungen. Ohne
+Aufgaben, Termin-Kommentare, Ämter-Anfragen und Ortsmeldungen (außer den
+abgeschalteten Arten). Ohne
 „Details“ enthält die Meldung nur einen Hinweis wie „Neue Nachricht“ –
 Namen und Inhalte verlassen den Server dann nicht.
 

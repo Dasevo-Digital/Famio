@@ -249,6 +249,7 @@ class SosService {
         brief: t('Notfall beendet'),
         tag: 'white_check_mark',
         target: NoticeTarget.sos(record.id),
+        // Part of the emergency: never switched off (#344).
       ),
       record,
     );
@@ -383,6 +384,8 @@ class SosService {
         brief: t('Bitte um einen Check-in'),
         tag: 'wave',
         target: const NoticeTarget.section('location'),
+        // An adult asks this one person: like a ring, never switched off
+        // (#344).
       ),
       null,
     );
@@ -479,6 +482,7 @@ class SosService {
         brief: t('Akku fast leer'),
         tag: 'battery',
         target: const NoticeTarget.section('location'),
+        category: NoticeCategory.places,
       ),
       about,
     );
@@ -504,6 +508,7 @@ class SosService {
         brief: t('Ein Handy meldet sich nicht'),
         tag: 'warning',
         target: const NoticeTarget.section('location'),
+        category: NoticeCategory.places,
       ),
       records.get(Collections.memberLocations, member.id),
     );

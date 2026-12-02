@@ -112,3 +112,69 @@ class QuietHours {
     'placesLoud': placesLoud,
   };
 }
+
+/// The kinds of notifications a member can switch off (#344), see
+/// [NoticeChoices]. Emergencies (SOS, a parent's ring or request to check
+/// in) and notices about the account's security (a new sign-in, a family
+/// export) have none: they always arrive. Reminders a member set on their
+/// own devices (appointments, tasks, medications) are no notices of the
+/// server and follow none of these.
+enum NoticeCategory {
+  /// Messages in the chats.
+  chat,
+
+  /// A task given to the member, a reply to whom takes over a task.
+  tasks,
+
+  /// A new appointment for the member, comments, replies to lifts.
+  events,
+
+  /// Chores and points: requests and their approval.
+  chores,
+
+  /// Arrivals and departures at places, check-ins, trips, a phone's
+  /// battery or one that went quiet.
+  places,
+
+  /// What is still open on the shopping lists, at a shop.
+  shopping,
+
+  /// The family and Famio itself: a new member, a new version, a build
+  /// that stops opening.
+  family,
+}
+
+/// Which kinds of notifications reach a member, on every device and
+/// channel (Famio's own push, the Android service, browsers, ntfy); see
+/// `/api/me/notice-kinds`. All are on unless switched off.
+class NoticeChoices {
+  const NoticeChoices({this.off = const {}});
+
+  /// Unknown kinds (of a newer Famio) are left out.
+  factory NoticeChoices.fromJson(Map<String, Object?> json) => NoticeChoices(
+    off: {
+      if (json['off'] case final List<Object?> names)
+        for (final name in names)
+          ?NoticeCategory.values.where((c) => c.name == name).firstOrNull,
+    },
+  );
+
+  final Set<NoticeCategory> off;
+
+  /// Whether notices of [category] reach the member; those without one
+  /// always do.
+  bool allows(NoticeCategory? category) =>
+      category == null || !off.contains(category);
+
+  NoticeChoices withCategory(NoticeCategory category, {required bool on}) =>
+      NoticeChoices(
+        off: on ? ({...off}..remove(category)) : {...off, category},
+      );
+
+  Map<String, Object?> toJson() => {
+    'off': [
+      for (final c in NoticeCategory.values)
+        if (off.contains(c)) c.name,
+    ],
+  };
+}

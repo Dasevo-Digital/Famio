@@ -346,6 +346,8 @@ class FamioApi {
       ..get('/api/members/reachability', _reachability)
       ..get('/api/me/quiet-hours', _quietHours)
       ..put('/api/me/quiet-hours', _setQuietHours)
+      ..get('/api/me/notice-kinds', _noticeChoices)
+      ..put('/api/me/notice-kinds', _setNoticeChoices)
       ..get('/api/notifications', _notices)
       ..get('/api/notifications/link/<key>', _noticeLink)
       ..post('/api/notifications/device-token', _noticeDeviceToken)
@@ -616,6 +618,7 @@ class FamioApi {
         brief: t('Neue Anmeldung bei Famio'),
         tag: 'key',
         target: const NoticeTarget.page(NoticeTarget.devices),
+        // The account's security: never switched off (#344).
       ),
       null,
     );
@@ -750,6 +753,7 @@ class FamioApi {
         brief: t('Neues Familienmitglied'),
         tag: 'bust_in_silhouette',
         target: const NoticeTarget.section('settings'),
+        category: NoticeCategory.family,
       ),
       null,
     );

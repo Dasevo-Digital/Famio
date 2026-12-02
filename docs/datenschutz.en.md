@@ -270,7 +270,9 @@ for signing in.
 **Famio's own push connection.** Famio's direct push option keeps a
 connection between the device and your own Famio server and uses no other
 push provider. On iOS, delivery in the background without Apple Push is
-limited.
+limited. Which kinds of notifications a member switched off, the server keeps
+with their account. It sends notifications of those kinds on no channel, not to
+ntfy or browsers either, and does not keep them for the devices.
 
 ## No telemetry by the project
 

@@ -97,6 +97,8 @@ class _PushSettingsScreenState extends State<PushSettingsScreen> {
               const SizedBox(height: 12),
               const QuietHoursCard(),
               const SizedBox(height: 12),
+              const NoticeKindsCard(),
+              const SizedBox(height: 12),
               // Reminders the device makes itself, not in the browser.
               if (!kIsWeb) ...[
                 const _WeekPreviewCard(),
@@ -302,6 +304,142 @@ class _QuietHoursCardState extends State<QuietHoursCard> {
               onChanged: _busy ? null : (v) => _save(q.copyWith(placesLoud: v)),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Which kinds of notifications reach the member (#344): on every device,
+/// in browsers and through ntfy, as the server sends none of a kind
+/// switched off. Emergencies and the account's security always come;
+/// reminders the member set themselves are no notices of the server.
+class NoticeKindsCard extends StatefulWidget {
+  const NoticeKindsCard({super.key});
+
+  @override
+  State<NoticeKindsCard> createState() => _NoticeKindsCardState();
+}
+
+class _NoticeKindsCardState extends State<NoticeKindsCard> {
+  late NoticeChoices _choices = AppScope.read(context).noticeChoices;
+  var _busy = false;
+
+  static List<(NoticeCategory, IconData, String, String)> get _kinds => [
+    (
+      NoticeCategory.chat,
+      AppIcons.chatsCircle,
+      tr.pushKindChat,
+      tr.pushKindChatSubtitle,
+    ),
+    (
+      NoticeCategory.tasks,
+      AppIcons.listChecks,
+      tr.pushKindTasks,
+      tr.pushKindTasksSubtitle,
+    ),
+    (
+      NoticeCategory.events,
+      AppIcons.calendarBlank,
+      tr.pushKindEvents,
+      tr.pushKindEventsSubtitle,
+    ),
+    (
+      NoticeCategory.chores,
+      AppIcons.star,
+      tr.pushKindChores,
+      tr.pushKindChoresSubtitle,
+    ),
+    (
+      NoticeCategory.places,
+      AppIcons.mapPin,
+      tr.pushKindPlaces,
+      tr.pushKindPlacesSubtitle,
+    ),
+    (
+      NoticeCategory.shopping,
+      AppIcons.shoppingCartSimple,
+      tr.pushKindShopping,
+      tr.pushKindShoppingSubtitle,
+    ),
+    (
+      NoticeCategory.family,
+      AppIcons.usersThree,
+      tr.pushKindFamily,
+      tr.pushKindFamilySubtitle,
+    ),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final choices = await AppScope.read(context).engine!.api.noticeChoices();
+      if (mounted) setState(() => _choices = choices);
+    } on ApiError {
+      // Offline or an older server: show what this device knows.
+    }
+  }
+
+  Future<void> _save(NoticeChoices value) async {
+    final previous = _choices;
+    setState(() {
+      _choices = value;
+      _busy = true;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await AppScope.read(context).setNoticeChoices(value);
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _choices = previous);
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr.pushKindsTitle, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(tr.pushKindsHint, style: theme.textTheme.bodySmall),
+          for (final (category, icon, title, subtitle) in _kinds)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(icon),
+              title: Text(title),
+              subtitle: Text(subtitle),
+              value: _choices.allows(category),
+              onChanged: _busy
+                  ? null
+                  : (on) => _save(_choices.withCategory(category, on: on)),
+            ),
+          // Shown switched on, and it stays so.
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(AppIcons.siren),
+            title: Text(tr.pushKindAlways),
+            subtitle: Text(tr.pushKindAlwaysSubtitle),
+            value: true,
+            onChanged: null,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              tr.pushKindsOwnReminders,
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
         ],
       ),
     );

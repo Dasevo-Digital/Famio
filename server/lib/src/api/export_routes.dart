@@ -74,6 +74,7 @@ extension _ExportRoutes on FamioApi {
         ),
         brief: t('Daten der Familie exportiert'),
         tag: 'package',
+        // Who read everything: never switched off (#344).
       ),
       null,
     );

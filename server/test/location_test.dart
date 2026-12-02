@@ -407,6 +407,50 @@ void main() {
     expect(app.records.currentRev, rev);
   });
 
+  test('place notices switched off (#344): the sharing phone shows none, '
+      'nor those of that time once they are on again', () async {
+    await ok('PUT', 'api/me/notice-kinds', parentToken, {
+      'off': [NoticeCategory.places.name],
+    });
+    final now = DateTime.now().toUtc();
+    await ok('POST', 'api/location/report', kidToken, {
+      'fixes': [fix(home, now.subtract(const Duration(minutes: 2)))],
+    });
+    await app.push.idle;
+    // Stored as before, but told to nobody.
+    expect(alertsFor(parentId).single.text('Mia'), contains('Zuhause'));
+    var report = await ok('POST', 'api/location/report', parentToken, {
+      'fixes': <Object>[],
+      'alertsSince': 0,
+    });
+    expect(report['alerts'], isNull);
+    expect(app.notices.after(parentId, 0), isEmpty);
+
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await ok('PUT', 'api/me/notice-kinds', parentToken, {'off': <String>[]});
+    report = await ok('POST', 'api/location/report', parentToken, {
+      'fixes': <Object>[],
+      'alertsSince': 0,
+    });
+    expect(report['alerts'], isEmpty);
+
+    // Newer ones come again.
+    await ok('POST', 'api/location/report', kidToken, {
+      'fixes': [fix(school, DateTime.now().toUtc())],
+    });
+    await app.push.idle;
+    report = await ok('POST', 'api/location/report', parentToken, {
+      'fixes': <Object>[],
+      'alertsSince': 0,
+    });
+    final texts = [
+      for (final a in report['alerts'] as List) (a as Map)['text'] as String,
+    ];
+    expect(texts, contains('Mia ist bei „Schule“ angekommen'));
+    expect(texts, isNot(contains('Mia ist bei „Zuhause“ angekommen')));
+    expect(app.notices.after(parentId, 0), isNotEmpty);
+  });
+
   test('a coarse fix does not move the pin away from the place', () async {
     final t0 = DateTime.now().toUtc().subtract(const Duration(minutes: 30));
     // Precise at school, then a cell fix near home that still covers it,

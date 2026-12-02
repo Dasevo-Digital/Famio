@@ -27,6 +27,7 @@ class PushNotice {
     this.urgent = false,
     this.stillValid,
     this.target,
+    this.category,
   });
 
   final Set<String> to;
@@ -52,12 +53,23 @@ class PushNotice {
 
   /// What tapping it opens in the app (#385).
   final NoticeTarget? target;
+
+  /// The kind a member may switch off (#344); none for emergencies and the
+  /// account's security, which always arrive (see NoticeChoices).
+  final NoticeCategory? category;
 }
 
 /// The task or appointment [r] is, as a notice target.
 NoticeTarget? _recordTarget(SyncRecord r) => switch (r.collection) {
   Collections.tasks => NoticeTarget.task(r.id),
   Collections.events => NoticeTarget.event(r.id),
+  _ => null,
+};
+
+/// The kind of a notice about the task or appointment [r].
+NoticeCategory? _recordCategory(SyncRecord r) => switch (r.collection) {
+  Collections.tasks => NoticeCategory.tasks,
+  Collections.events => NoticeCategory.events,
   _ => null,
 };
 
@@ -263,6 +275,77 @@ class PushService {
     [memberId, jsonEncode(quiet.toJson())],
   );
 
+  // --- kinds -----------------------------------------------------------------
+
+  /// The kinds of notices [memberId] switched off (#344).
+  NoticeChoices noticeChoices(String memberId) =>
+      _choices[memberId] ??= _readChoices(memberId);
+
+  final _choices = <String, NoticeChoices>{};
+
+  NoticeChoices _readChoices(String memberId) {
+    final row = _db.select(
+      'SELECT config FROM notice_choices WHERE member_id = ?',
+      [memberId],
+    ).firstOrNull;
+    if (row == null) return const NoticeChoices();
+    try {
+      return NoticeChoices.fromJson(
+        (jsonDecode(row['config'] as String) as Map).cast<String, Object?>(),
+      );
+    } on FormatException {
+      return const NoticeChoices();
+    }
+  }
+
+  void setNoticeChoices(String memberId, NoticeChoices choices) {
+    final before = noticeChoices(memberId);
+    final placesOn =
+        !before.allows(NoticeCategory.places) &&
+        choices.allows(NoticeCategory.places);
+    _db.execute(
+      'INSERT INTO notice_choices (member_id, config) VALUES (?, ?)'
+      ' ON CONFLICT DO UPDATE SET config = excluded.config',
+      [
+        memberId,
+        jsonEncode({
+          ...choices.toJson(),
+          _placesOnKey: placesOn
+              ? DateTime.now().millisecondsSinceEpoch
+              : placesOnSince(memberId)?.millisecondsSinceEpoch,
+        }),
+      ],
+    );
+    _choices[memberId] = choices;
+  }
+
+  static const _placesOnKey = 'placesOnAt';
+
+  /// When [memberId] last switched place notices on again: a sharing phone
+  /// that asks for the place notices since before does not get those of
+  /// the time they were off.
+  DateTime? placesOnSince(String memberId) {
+    final row = _db.select(
+      'SELECT config FROM notice_choices WHERE member_id = ?',
+      [memberId],
+    ).firstOrNull;
+    try {
+      return switch (row == null
+          ? null
+          : (jsonDecode(row['config'] as String) as Map)[_placesOnKey]) {
+        final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
+        _ => null,
+      };
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Whether [notice] reaches [memberId] at all: emergencies always do,
+  /// other kinds unless the member switched them off.
+  bool wants(String memberId, PushNotice notice) =>
+      notice.urgent || noticeChoices(memberId).allows(notice.category);
+
   /// Whether [notice] reaches [memberId] silently right now.
   bool isQuiet(String memberId, PushNotice notice, {DateTime? now}) {
     if (notice.urgent) return false;
@@ -360,6 +443,7 @@ class PushService {
               brief: t('Neue Rückmeldung'),
               tag: 'clipboard',
               target: _recordTarget(parent),
+              category: _recordCategory(parent),
             ),
             parent,
             budget: budget,
@@ -528,6 +612,7 @@ class PushService {
           brief: t('Eine Zuständigkeit wartet auf deine Rückmeldung'),
           tag: 'clipboard',
           target: _recordTarget(record),
+          category: _recordCategory(record),
         ),
         record,
       );
@@ -578,6 +663,7 @@ class PushService {
         }),
         brief: t('Offene Einkäufe'),
         tag: 'shopping_cart',
+        category: NoticeCategory.shopping,
         place: true,
         target: const NoticeTarget.section('shopping'),
       ),
@@ -604,6 +690,7 @@ class PushService {
           // Phones that share their location show arrivals themselves,
           // but not check-ins: those get their own tag.
           tag: alert.checkIn != null ? 'wave' : 'round_pushpin',
+          category: NoticeCategory.places,
           place: true,
           target: const NoticeTarget.section('location'),
         ),
@@ -632,6 +719,7 @@ class PushService {
         TripMode.car => 'car',
         TripMode.transit => 'bus',
       },
+      category: NoticeCategory.places,
       place: true,
       target: const NoticeTarget.section('location'),
     );
@@ -657,6 +745,7 @@ class PushService {
       brief: t('Neue Nachricht'),
       tag: 'speech_balloon',
       target: NoticeTarget.chat(m.chatId),
+      category: NoticeCategory.chat,
     );
   }
 
@@ -678,6 +767,7 @@ class PushService {
       brief: t('{count} neue Nachrichten', {'count': count}),
       tag: last.tag,
       target: last.target,
+      category: last.category,
     );
   }
 
@@ -700,6 +790,7 @@ class PushService {
       brief: t('Neue Aufgabe für dich'),
       tag: 'white_check_mark',
       target: NoticeTarget.task(r.id),
+      category: NoticeCategory.tasks,
     );
   }
 
@@ -730,6 +821,7 @@ class PushService {
       brief: brief,
       tag: 'calendar',
       target: NoticeTarget.event(c.eventId),
+      category: NoticeCategory.events,
     );
   }
 
@@ -748,6 +840,7 @@ class PushService {
       brief: brief,
       tag: 'calendar',
       target: NoticeTarget.event(r.id),
+      category: NoticeCategory.events,
     );
   }
 
@@ -776,6 +869,7 @@ class PushService {
         brief: t('Eine Anfrage bei den Ämtern wartet'),
         tag: 'star',
         target: const NoticeTarget.section('chores'),
+        category: NoticeCategory.chores,
       );
     }
     if (was == PointStatus.pending &&
@@ -797,6 +891,7 @@ class PushService {
             : t('Deine Anfrage wurde abgelehnt'),
         tag: ok ? 'star' : 'no_entry',
         target: const NoticeTarget.section('chores'),
+        category: NoticeCategory.chores,
       );
     }
     return null;
@@ -848,9 +943,12 @@ class PushService {
   }) {
     final first = build();
     if (first.to.isEmpty) return;
+    // Kinds a member switched off go nowhere, neither to the devices nor
+    // to ntfy or browsers; nor do they count for the budget (#344).
     final allowed = [
       for (final id in first.to)
         if ((about == null || records.canAccess(about, id)) &&
+            wants(id, first) &&
             (budget == null || first.urgent || budget.take(id)))
           id,
     ];

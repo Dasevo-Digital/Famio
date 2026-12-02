@@ -81,16 +81,23 @@ extension _LocationRoutes on FamioApi {
     // must not wait for the next position report).
     final since = (body['alertsSince'] as num?)?.toInt();
     final names = {for (final m in accounts.members()) m.id: m.name};
+    // Switched off (#344): the phone shows none either, nor those stored
+    // in that time once they are on again.
+    final wanted =
+        push?.noticeChoices(member.id).allows(NoticeCategory.places) ?? true;
+    final on = push?.placesOnSince(member.id)?.millisecondsSinceEpoch ?? 0;
     return _json({
       ...result.toJson(),
-      if (since != null)
+      if (since != null && wanted)
         'alerts': [
           for (final r in records.all(
             Collections.locationAlerts,
             visibleToMember: member.id,
           ))
             if (LocationAlert.fromRecord(r) case final a
-                when a.at.millisecondsSinceEpoch > since && a.checkIn == null)
+                when a.at.millisecondsSinceEpoch > since &&
+                    r.updatedAt >= on &&
+                    a.checkIn == null)
               {
                 'id': a.id,
                 'text': a.text(names[a.memberId] ?? t('Jemand')),

@@ -273,6 +273,9 @@ und Verbindungsdaten.
 **Eigene Push-Verbindung.** Famios direkte Push-Variante hält eine Verbindung
 zwischen Gerät und eigenem Famio-Server und verwendet keinen fremden
 Pushanbieter. Auf iOS ist Hintergrundzustellung ohne Apple Push eingeschränkt.
+Welche Arten von Mitteilungen ein Mitglied abgeschaltet hat, speichert der
+Server zu seinem Konto. Mitteilungen dieser Arten verschickt er auf keinem Weg,
+auch nicht an ntfy oder Browser, und legt sie nicht für die Geräte ab.
 
 ## Keine projektseitige Telemetrie
 
