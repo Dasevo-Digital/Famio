@@ -87,6 +87,22 @@ android {
         }
     }
 
+    // Native libraries compressed in the APK (#600): the arm64 package
+    // shrinks from about 34 to 17 MB, a server update downloads half. Android
+    // unpacks them once at install, so the app takes a little more space on
+    // the phone.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    // Famio speaks German, English and Spanish: the other languages of the
+    // libraries' resources only make the APK bigger.
+    androidResources {
+        localeFilters += listOf("de", "en", "es")
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")

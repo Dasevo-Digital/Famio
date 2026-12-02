@@ -828,10 +828,13 @@ wenn die neueste Sicherung älter als 36 Stunden ist) oder Prometheus
 Linux-Pakete seiner eigenen Version aus dem öffentlichen GitHub-Release und
 bietet sie den Apps an (`/api/app-update`). 64-Bit-Handys bekommen ab 2.0.6
 das kleinere Paket `…-android-arm64.apk`, alle anderen das für alle Handys.
-Ab 2.0.7 lädt das kleine Paket (rund 32 statt 87 MB) die Modelle für Text-
-und Barcode-Erkennung beim ersten Gebrauch einmal über die Google-Play-Dienste
-(die Bilder bleiben auf dem Handy); das Paket für alle Handys hat sie
-eingebaut. Handys ohne Play-Dienste und alle, die unter Einstellungen →
+Ab 2.0.7 lädt das kleine Paket die Modelle für Text- und Barcode-Erkennung
+beim ersten Gebrauch einmal über die Google-Play-Dienste (die Bilder bleiben
+auf dem Handy); das Paket für alle Handys hat sie eingebaut. Seit 2.0.68
+liegen die nativen Bibliotheken komprimiert im Paket und es enthält nur die
+drei Sprachen von Famio: rund 17 MB für 64-Bit-Handys und 44 MB für alle
+(vorher 34 und 92 MB). Android packt die Bibliotheken bei der Installation
+einmal aus. Handys ohne Play-Dienste und alle, die unter Einstellungen →
 „Erkennung ohne Google Play“ einschalten, bekommen das Paket für alle Handys
 (gebaut mit `-P famioArm64=true`, siehe `app/android/app/build.gradle.kts`).
 Hat der Server alle Pakete seiner Version, bekommt jedes Mitglied, auf dessen

@@ -22,11 +22,13 @@ for name in ['flutter_service_worker.js']:
     path = os.path.join(web, name)
     if os.path.exists(path):
         os.remove(path)
-# Only the CanvasKit renderer is used (dart2js build): the other engines and
-# debug symbols would only make the server packages bigger.
+# Only the CanvasKit renderer is used (dart2js build): the other engines,
+# the WebParagraph variant (loaded only with preferWebParagraph, #601) and
+# debug symbols would only make the server packages bigger. The chromium
+# variant stays: Chrome and Edge load it.
 kit = os.path.join(web, 'canvaskit')
 for name in os.listdir(kit):
-    if re.match(r'(skwasm|wimp|experimental_webparagraph)', name):
+    if re.match(r'(skwasm|wimp|experimental_webparagraph|webparagraph)', name):
         path = os.path.join(kit, name)
         shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
 for root, _, files in os.walk(kit):
