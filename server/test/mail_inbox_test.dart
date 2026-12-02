@@ -305,7 +305,8 @@ void main() {
   test('the sender check reads the receiving server header', () {
     bool ok(String header) =>
         MailInbox.senderConfirmed(header, 'eltern@schule.example');
-    expect(ok('mx; dmarc=pass'), isTrue);
+    expect(ok('mx; dmarc=pass header.from=schule.example'), isTrue);
+    expect(ok('mx; dmarc=pass header.from=SCHULE.example'), isTrue);
     expect(ok('mx; dkim=pass header.d=schule.example'), isTrue);
     expect(ok('mx; dkim=pass header.i=@mail.schule.example'), isTrue);
     // A pass for the parent domain counts, a top-level domain never does.

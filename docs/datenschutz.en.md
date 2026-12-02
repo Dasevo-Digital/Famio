@@ -262,12 +262,15 @@ in the name of the assigned member, and marks them as read in the mailbox;
 the emails stay there, Famio deletes nothing. Of emails from other senders
 the server reads only sender, subject, date, Message-ID and the mail server's
 check results and leaves them untouched. For every email it looked at, the
-server keeps its number in the folder, a hash of its Message-ID and the
-outcome, so that no email is taken over twice. User name and password of the
-mailbox are stored in the encrypted database of the Famio server and go to
-no app. The sender address of an email can be forged: Famio relies on the
-check of the receiving mail server (SPF, DKIM, DMARC); if that server adds no
-check result, the sender address alone decides.
+server keeps its number in the folder, a hash of its Message-ID, sender, date
+and subject and the outcome, so that no email is taken over twice, and
+forgets this after a year. User name and password of the mailbox are stored
+in the encrypted database of the Famio server and go to no app; the stored
+password only applies to the same server and user name. The sender address
+of an email can be forged: Famio relies on the check of the receiving mail
+server (SPF, DKIM, DMARC). If a checking mail server is entered, only its
+check results count; otherwise the topmost one of an email, and if the mail
+server adds none, the sender address alone decides.
 
 **Home Assistant.** A service account for Home Assistant receives positions,
 events (private ones only as time taken), tasks, lists, finances and the

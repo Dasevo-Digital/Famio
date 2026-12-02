@@ -11,6 +11,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../api_exception.dart';
 import '../record_store.dart';
 import '../i18n.dart';
+import '../security.dart' show withoutHiddenMarks;
 
 const _maxThumbPixels = 30 * 1000 * 1000;
 
@@ -459,7 +460,11 @@ class FileStore {
 
   static String _safeName(String name) {
     final base = p.basename(name.replaceAll(r'\', '/')).trim();
-    final cleaned = base.replaceAll(RegExp(r'[\x00-\x1f"]'), '');
+    // Neither control characters nor marks that turn the name around
+    // ("rechnung\u202Efdp.exe", #626).
+    final cleaned = withoutHiddenMarks(
+      base.replaceAll(RegExp(r'[\x00-\x1f\x7f-\x9f"]'), ''),
+    ).trim();
     if (cleaned.isEmpty) return 'datei';
     return cleaned.length > 200
         ? cleaned.substring(cleaned.length - 200)

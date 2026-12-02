@@ -266,12 +266,15 @@ markiert sie im Postfach als gelesen; die Mails bleiben dort, Famio löscht
 nichts. Von Mails anderer Absender liest der Server nur Absender, Betreff,
 Datum, Message-ID und die Prüfergebnisse des Mailservers und lässt sie
 unberührt. Der Server merkt sich von jeder angesehenen Mail ihre Nummer im
-Ordner, einen Prüfwert ihrer Message-ID und das Ergebnis, damit keine Mail
-zweimal übernommen wird. Benutzername und Passwort des Postfachs liegen in der
-verschlüsselten Datenbank des Famio-Servers und gehen an keine App. Die
-Absenderadresse einer Mail lässt sich fälschen: Famio verlässt sich auf die
-Prüfung des empfangenden Mailservers (SPF, DKIM, DMARC); fügt dieser kein
-Prüfergebnis hinzu, entscheidet allein die Absenderadresse.
+Ordner, einen Prüfwert aus Message-ID, Absender, Datum und Betreff und das
+Ergebnis, damit keine Mail zweimal übernommen wird, und vergisst das nach einem
+Jahr. Benutzername und Passwort des Postfachs liegen in der verschlüsselten
+Datenbank des Famio-Servers und gehen an keine App; das gespeicherte Passwort
+gilt nur für denselben Server und Benutzernamen. Die Absenderadresse einer Mail
+lässt sich fälschen: Famio verlässt sich auf die Prüfung des empfangenden
+Mailservers (SPF, DKIM, DMARC). Ist ein prüfender Mailserver eingetragen,
+zählen nur dessen Prüfergebnisse; sonst das oberste einer Mail, und fügt der
+Mailserver keines hinzu, entscheidet allein die Absenderadresse.
 
 **Home Assistant.** Ein Dienstkonto für Home Assistant erhält Positionen,
 Termine (vertrauliche nur als belegte Zeit), Aufgaben, Listen, Finanzen und den

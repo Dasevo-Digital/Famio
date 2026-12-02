@@ -84,6 +84,7 @@ class FamioServerApp {
     String? testListServices,
     int passwordRounds = Accounts.defaultIterations,
     SecurityContext? mailTlsContext,
+    void Function(String line)? serverLog,
   }) : dataDir = dataDir,
        trustProxy = trustProxy,
        ingressAuth = ingressAuth {
@@ -281,7 +282,10 @@ class FamioServerApp {
       onChanged: () => hub.notifyRev(records.currentRev),
       lookup: lookup,
       tlsContext: mailTlsContext,
-      log: auditLog,
+      // Problems of the mailbox to the server's log, the mails filed to
+      // the audit log.
+      log: serverLog ?? _logProblem,
+      audit: auditLog,
     );
     photoVault = PhotoVaultLink(
       db: db,
@@ -384,6 +388,7 @@ class FamioServerApp {
     LoginThrottle? throttle,
     void Function(String line)? auditLog,
     SecurityContext? mailTlsContext,
+    void Function(String line)? serverLog,
   }) {
     initTimeZones();
     return FamioServerApp(
@@ -401,6 +406,7 @@ class FamioServerApp {
       throttle: throttle,
       passwordRounds: testPasswordRounds,
       mailTlsContext: mailTlsContext,
+      serverLog: serverLog,
     );
   }
 
@@ -428,6 +434,9 @@ class FamioServerApp {
 
   /// Peers whose forwarded headers were ignored, each named once in the log.
   final _ignoredPeers = <String>{};
+
+  static void _logProblem(String line) =>
+      stderr.writeln('${DateTime.now().toIso8601String()} $line');
 
   void _ignoredProxy(String peer) {
     if (_ignoredPeers.length >= 20 || !_ignoredPeers.add(peer)) return;

@@ -452,7 +452,8 @@ extension _AdminRoutes on FamioApi {
     await lists?.disconnectAll();
     await paperless?.configure(null);
     await photoVault?.disconnect();
-    mailInbox?.disconnect();
+    // After a run still going: it must not file into what is wiped.
+    await mailInbox?.disconnect();
     final count = records.wipe();
     final fileCount = files.deleteAll();
     locations?.deleteAll();

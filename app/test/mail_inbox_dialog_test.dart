@@ -54,6 +54,9 @@ void main() {
     'imported': 3,
     'unknown': 2,
     'unverified': 1,
+    'failed': 1,
+    'authservId': '',
+    'seenAuthservId': 'mx.example.org',
     'running': false,
     'lastRun': '2026-12-01T08:00:00Z',
     'lastError': lastError,
@@ -133,6 +136,16 @@ void main() {
     );
     expect(find.textContaining('Absender-Prüfung'), findsWidgets);
     expect(find.widgetWithText(TextField, 'mama@example.org'), findsOneWidget);
+    expect(find.textContaining('mit einem Hinweis im Eingang'), findsOneWidget);
+
+    // The checking server of the newest mail is taken over with a tap.
+    expect(find.textContaining('Empfehlung: den prüfenden'), findsOneWidget);
+    final take = find.text('Übernehmen');
+    await tester.ensureVisible(take);
+    await tester.tap(take);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'mx.example.org'), findsOneWidget);
+    expect(find.text('Übernehmen'), findsNothing);
 
     // Only members who may file into the inbox can be chosen.
     await tester.tap(find.text('Absender hinzufügen'));
@@ -155,6 +168,7 @@ void main() {
     // An empty password keeps the stored one.
     expect(body['password'], '');
     expect(body['host'], 'imap.example.com');
+    expect(body['authservId'], 'mx.example.org');
     expect(body['port'], 993);
     expect(body['senders'], [
       {'address': 'mama@example.org', 'memberId': me.id},

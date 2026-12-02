@@ -33,6 +33,7 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
   // l10n: Name des Posteingangs auf jedem Mailserver
   final _folder = TextEditingController(text: 'INBOX');
   final _address = TextEditingController();
+  final _authserv = TextEditingController();
   final _senders = <_SenderRow>[];
   var _security = 'tls';
   var _enabled = true;
@@ -52,7 +53,15 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
 
   @override
   void dispose() {
-    for (final c in [_host, _port, _username, _password, _folder, _address]) {
+    for (final c in [
+      _host,
+      _port,
+      _username,
+      _password,
+      _folder,
+      _address,
+      _authserv,
+    ]) {
       c.dispose();
     }
     for (final s in _senders) {
@@ -73,6 +82,7 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
     // l10n: Name des Posteingangs auf jedem Mailserver
     _folder.text = json['folder'] as String? ?? 'INBOX';
     _address.text = json['address'] as String? ?? '';
+    _authserv.text = json['authservId'] as String? ?? '';
     for (final s in _senders) {
       s.address.dispose();
     }
@@ -120,6 +130,7 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
         password: _password.text,
         folder: _folder.text.trim(),
         address: _address.text.trim(),
+        authservId: _authserv.text.trim(),
         senders: [
           for (final s in _senders)
             if (s.address.text.trim().isNotEmpty)
@@ -171,6 +182,7 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
     final lastRun = DateTime.tryParse('${_info['lastRun'] ?? ''}');
     final unknown = (_info['unknown'] as num?)?.toInt() ?? 0;
     final unverified = (_info['unverified'] as num?)?.toInt() ?? 0;
+    final failed = (_info['failed'] as num?)?.toInt() ?? 0;
     return [
       if (_info['running'] == true)
         tr.adminMailChecking
@@ -183,6 +195,7 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
         ),
       if (unknown > 0) tr.adminMailUnknown(unknown),
       if (unverified > 0) tr.adminMailUnverified(unverified),
+      if (failed > 0) tr.adminMailFailed(failed),
     ];
   }
 
@@ -314,6 +327,8 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
                         helperMaxLines: 3,
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    ..._authservField(c),
                     const SizedBox(height: 16),
                     Text(
                       tr.adminMailSenders,
@@ -384,6 +399,47 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
         ),
       ],
     );
+  }
+
+  /// The mail server whose sender checks count: what the newest mail
+  /// shows can be taken over with a tap; a hint while it is empty.
+  List<Widget> _authservField(FamioColors c) {
+    final seen = '${_info['seenAuthservId'] ?? ''}';
+    final entered = _authserv.text.trim().toLowerCase();
+    return [
+      TextField(
+        controller: _authserv,
+        keyboardType: TextInputType.url,
+        autocorrect: false,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          labelText: tr.adminMailAuthserv,
+          helperText: tr.adminMailAuthservHint,
+          helperMaxLines: 4,
+        ),
+      ),
+      if (seen.isNotEmpty && seen != entered)
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                tr.adminMailAuthservSeen(seen),
+                style: TextStyle(color: c.inkSoft),
+              ),
+            ),
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() => _authserv.text = seen),
+              child: Text(tr.adminMailAuthservTake),
+            ),
+          ],
+        ),
+      if (_configured && entered.isEmpty) ...[
+        const SizedBox(height: 4),
+        Text(tr.adminMailAuthservMissing, style: TextStyle(color: c.inkSoft)),
+      ],
+    ];
   }
 
   /// One approved sender: address, then the member it files for.

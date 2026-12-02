@@ -734,7 +734,10 @@ class FamioApiClient {
   Future<Map<String, Object?>> mailInbox() => _send('GET', 'api/admin/mail');
 
   /// Saves the mailbox and checks it in the background; an empty
-  /// [password] keeps the stored one. [senders]: `{address, memberId}`.
+  /// [password] keeps the stored one (only for the same server, port,
+  /// encryption and user name). [senders]: `{address, memberId}`.
+  /// [authservId]: the mail server whose sender checks count ('' for the
+  /// topmost one).
   Future<Map<String, Object?>> saveMailInbox({
     required bool enabled,
     required String host,
@@ -745,6 +748,7 @@ class FamioApiClient {
     required String folder,
     required String address,
     required List<Map<String, Object?>> senders,
+    String authservId = '',
   }) => _send('PUT', 'api/admin/mail', {
     'enabled': enabled,
     'host': host,
@@ -755,13 +759,15 @@ class FamioApiClient {
     'folder': folder,
     'address': address,
     'senders': senders,
+    'authservId': authservId,
   });
 
   Future<Map<String, Object?>> deleteMailInbox() =>
       _send('DELETE', 'api/admin/mail');
 
-  /// Checks the mailbox now and answers with the result (a first check
-  /// with many mails takes a while; the server goes on after a time-out).
+  /// Checks the mailbox now and answers with the result. The server
+  /// answers after two minutes at the latest ("running": the check goes
+  /// on), within this request's time limit.
   Future<Map<String, Object?>> checkMailInbox() =>
       _send('POST', 'api/admin/mail/check', null, const Duration(minutes: 3));
 

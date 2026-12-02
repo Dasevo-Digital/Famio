@@ -26,10 +26,12 @@ extension _MailRoutes on FamioApi {
     return _json(info);
   }
 
-  /// Checks the mailbox now (also to test it) and answers with the result.
+  /// Checks the mailbox now (also to test it, and after refused logins)
+  /// and answers with the result, or with "running" after
+  /// [MailInbox.checkWait].
   Future<Response> _adminCheckMail(Request request) async {
     _admin(request);
-    await _mail.check();
+    await _mail.checkNow();
     return _json(_mail.info());
   }
 }

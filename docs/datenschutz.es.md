@@ -289,12 +289,15 @@ se quedan allí, Famio no borra nada. De los correos de otros remitentes el
 servidor solo lee remitente, asunto, fecha, Message-ID y los resultados de
 comprobación del servidor de correo, y no los toca. De cada correo revisado
 el servidor guarda su número en la carpeta, un valor de comprobación de su
-Message-ID y el resultado, para no incorporar ningún correo dos veces. El
-nombre de usuario y la contraseña del buzón se guardan en la base de datos
-cifrada del servidor de Famio y no llegan a ninguna app. La dirección del
-remitente de un correo se puede falsificar: Famio se basa en la comprobación
-del servidor de correo receptor (SPF, DKIM, DMARC); si este no añade ningún
-resultado, decide solo la dirección del remitente.
+Message-ID, remitente, fecha y asunto y el resultado, para no incorporar
+ningún correo dos veces, y lo olvida al cabo de un año. El nombre de usuario
+y la contraseña del buzón se guardan en la base de datos cifrada del servidor
+de Famio y no llegan a ninguna app; la contraseña guardada solo vale para el
+mismo servidor y nombre de usuario. La dirección del remitente de un correo
+se puede falsificar: Famio se basa en la comprobación del servidor de correo
+receptor (SPF, DKIM, DMARC). Si se indica un servidor de correo que comprueba,
+solo cuentan sus resultados; si no, el superior de un correo, y si el
+servidor de correo no añade ninguno, decide solo la dirección del remitente.
 
 **Home Assistant.** Una cuenta de servicio para Home Assistant recibe
 posiciones, eventos (los privados solo como tiempo ocupado), tareas, listas,

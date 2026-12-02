@@ -850,8 +850,20 @@ const sharedEn = <String, String>{
   "Server|Höchstens {count} Absender.": "At most {count} senders.",
   "Server|Bitte nur den Server des Postfachs eintragen, z. B. imap.example.com.":
       "Please enter only the server of the mailbox, e.g. imap.example.com.",
-  "Server|Das Postfach ließ sich nicht abrufen ({error}).":
-      "The mailbox could not be checked ({error}).",
+  "Server|Das Postfach ließ sich nicht abrufen.":
+      "The mailbox could not be checked.",
+  "Server|Server, Port, Verschlüsselung oder Benutzername sind geändert: bitte das Passwort des Postfachs erneut eintragen.":
+      "Server, port, encryption or user name changed: please enter the password of the mailbox again.",
+  "Server|Den prüfenden Mailserver bitte so eintragen, wie er in den E-Mails steht, z. B. mx.example.org.":
+      "Please enter the checking mail server as it appears in the emails, e.g. mx.example.org.",
+  "Server|Die Einstellungen ließen sich nicht speichern.":
+      "The settings could not be saved.",
+  "Server|Der Mailserver hat Benutzername oder Passwort dreimal nacheinander abgelehnt. Famio versucht es erst wieder, wenn die Einstellungen gespeichert werden oder jemand „Jetzt prüfen“ wählt.":
+      "The mail server rejected the user name or password three times in a row. Famio only tries again when the settings are saved or someone chooses “Check now”.",
+  "Server|Die E-Mail ließ sich nicht in angemessener Zeit lesen und liegt weiter im Postfach.":
+      "The email could not be read in reasonable time and stays in the mailbox.",
+  "Server|Die E-Mail ließ sich nach mehreren Versuchen nicht abrufen und liegt weiter im Postfach.":
+      "The email could not be fetched after several attempts and stays in the mailbox.",
   "Server|Der Mailserver {host} ist nicht erreichbar ({error}).":
       "The mail server {host} cannot be reached ({error}).",
   "Server|Die verschlüsselte Verbindung zu {host} kam nicht zustande, etwa weil das Zertifikat nicht gültig ist ({error}).":
@@ -865,8 +877,8 @@ const sharedEn = <String, String>{
   "Server|Der Mailserver antwortet nicht.": "The mail server does not answer.",
   "Server|Der Abruf hat zu lange gedauert und wurde abgebrochen.":
       "Checking took too long and was stopped.",
-  "Server|Der Mailserver hat unerwartet geantwortet ({error}).":
-      "The mail server gave an unexpected answer ({error}).",
+  "Server|Der Mailserver hat unerwartet geantwortet.":
+      "The mail server gave an unexpected answer.",
   "Server|{name} (mehr als {count} Anhänge)":
       "{name} (more than {count} attachments)",
   "Server|{name} (größer als {mb} MB)": "{name} (larger than {mb} MB)",

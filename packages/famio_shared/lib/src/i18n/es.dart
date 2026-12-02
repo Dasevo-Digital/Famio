@@ -875,8 +875,20 @@ const sharedEs = <String, String>{
   "Server|Höchstens {count} Absender.": "Como máximo {count} remitentes.",
   "Server|Bitte nur den Server des Postfachs eintragen, z. B. imap.example.com.":
       "Introduce solo el servidor del buzón, p. ej. imap.example.com.",
-  "Server|Das Postfach ließ sich nicht abrufen ({error}).":
-      "No se pudo consultar el buzón ({error}).",
+  "Server|Das Postfach ließ sich nicht abrufen.":
+      "No se pudo consultar el buzón.",
+  "Server|Server, Port, Verschlüsselung oder Benutzername sind geändert: bitte das Passwort des Postfachs erneut eintragen.":
+      "Han cambiado el servidor, el puerto, el cifrado o el nombre de usuario: vuelve a introducir la contraseña del buzón.",
+  "Server|Den prüfenden Mailserver bitte so eintragen, wie er in den E-Mails steht, z. B. mx.example.org.":
+      "Introduce el servidor de correo que comprueba tal como aparece en los correos, p. ej. mx.example.org.",
+  "Server|Die Einstellungen ließen sich nicht speichern.":
+      "No se pudo guardar la configuración.",
+  "Server|Der Mailserver hat Benutzername oder Passwort dreimal nacheinander abgelehnt. Famio versucht es erst wieder, wenn die Einstellungen gespeichert werden oder jemand „Jetzt prüfen“ wählt.":
+      "El servidor de correo rechazó tres veces seguidas el nombre de usuario o la contraseña. Famio solo vuelve a intentarlo cuando se guarda la configuración o alguien elige «Comprobar ahora».",
+  "Server|Die E-Mail ließ sich nicht in angemessener Zeit lesen und liegt weiter im Postfach.":
+      "El correo no se pudo leer en un tiempo razonable y sigue en el buzón.",
+  "Server|Die E-Mail ließ sich nach mehreren Versuchen nicht abrufen und liegt weiter im Postfach.":
+      "El correo no se pudo descargar tras varios intentos y sigue en el buzón.",
   "Server|Der Mailserver {host} ist nicht erreichbar ({error}).":
       "No se puede acceder al servidor de correo {host} ({error}).",
   "Server|Die verschlüsselte Verbindung zu {host} kam nicht zustande, etwa weil das Zertifikat nicht gültig ist ({error}).":
@@ -891,8 +903,8 @@ const sharedEs = <String, String>{
       "El servidor de correo no responde.",
   "Server|Der Abruf hat zu lange gedauert und wurde abgebrochen.":
       "La consulta tardó demasiado y se interrumpió.",
-  "Server|Der Mailserver hat unerwartet geantwortet ({error}).":
-      "El servidor de correo respondió de forma inesperada ({error}).",
+  "Server|Der Mailserver hat unerwartet geantwortet.":
+      "El servidor de correo respondió de forma inesperada.",
   "Server|{name} (mehr als {count} Anhänge)":
       "{name} (más de {count} archivos adjuntos)",
   "Server|{name} (größer als {mb} MB)": "{name} (más de {mb} MB)",

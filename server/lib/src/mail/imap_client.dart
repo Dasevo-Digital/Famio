@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../remote_url_policy.dart' show HostLookup;
@@ -140,6 +141,10 @@ class ImapClient {
 
   static const _maxLine = 64 * 1024;
   static const _maxResponseText = 4 * 1024 * 1024;
+
+  /// The UIDs of a search come on one line: 200,000 of them fit (unread
+  /// mails of unknown senders stay in the mailbox and add up).
+  static const _maxSearchLine = 4 * 1024 * 1024;
   static const _maxSearchResults = 200000;
 
   /// What one command may bring beyond [maxLiteral] (headers of several
@@ -262,7 +267,7 @@ class ImapClient {
       ImapFailure.unreachable,
       lastError is SocketException
           ? lastError.osError?.message ?? lastError.message
-          : '$lastError',
+          : 'connection failed',
     );
   }
 
@@ -300,7 +305,7 @@ class ImapClient {
                     ImapFailure.tls,
                     error is TlsException
                         ? error.osError?.message ?? error.message
-                        : '$error',
+                        : 'handshake failed',
                   ),
           );
         }
@@ -426,6 +431,7 @@ class ImapClient {
     await _refusable(
       () => _command(
         ['UID SEARCH $criteria'],
+        lineLimit: _maxSearchLine,
         untagged: (r) {
           if (r.kind != 'SEARCH') return;
           for (final word in r.text.split(' ')) {
@@ -510,7 +516,7 @@ class ImapClient {
   Future<void> _greeting() async {
     final r = await _read();
     if (r.tag != '*') {
-      throw ImapException(ImapFailure.protocol, 'no greeting');
+      throw ImapException(ImapFailure.protocol, 'no IMAP greeting');
     }
     switch (r.status) {
       case 'OK':
@@ -518,10 +524,12 @@ class ImapClient {
       case 'PREAUTH':
         _preauth = true;
         _codeCapabilities(r);
+      // Not what the server said: what answers on a port in the home
+      // network that is no mail server must not be shown (#626).
       case 'BYE':
-        throw ImapException(ImapFailure.closed, r.text);
+        throw ImapException(ImapFailure.closed, 'BYE');
       default:
-        throw ImapException(ImapFailure.protocol, 'greeting: ${r.head}');
+        throw ImapException(ImapFailure.protocol, 'no IMAP greeting');
     }
   }
 
@@ -546,6 +554,7 @@ class ImapClient {
     void Function(_Response r)? untagged,
     String Function(String challenge)? onContinue,
     bool logout = false,
+    int lineLimit = _maxLine,
   }) async {
     _check();
     final wire = _wire ?? (throw ImapException(ImapFailure.closed));
@@ -579,7 +588,7 @@ class ImapClient {
     out.add(const [13, 10]);
     await wire.write(out.takeBytes());
     while (true) {
-      final r = await _read();
+      final r = await _read(lineLimit);
       if (r.tag == '*') {
         _untagged(r, untagged, logout);
         continue;
@@ -626,15 +635,15 @@ class ImapClient {
   }
 
   /// One response: its lines and the literals between them.
-  Future<_Response> _read() async {
+  Future<_Response> _read([int lineLimit = _maxLine]) async {
     final wire = _wire ?? (throw ImapException(ImapFailure.closed));
     final segments = <Uint8List>[];
     final literals = <Uint8List>[];
     var total = 0;
     while (true) {
-      final line = await wire.readLine(_maxLine);
+      final line = await wire.readLine(lineLimit);
       total += line.length;
-      if (total > _maxResponseText || literals.length > 10000) {
+      if (total > max(_maxResponseText, lineLimit) || literals.length > 10000) {
         throw ImapException(ImapFailure.protocol, 'response too large');
       }
       final literal = _literalAtEnd(line);
@@ -745,10 +754,12 @@ String modifiedUtf7(String name) {
   return out.toString();
 }
 
-/// A NO from the server.
-class _Refused implements Exception {
-  _Refused(this.text);
-  final String text;
+/// A NO from the server: an [ImapException] of its own, so one that is
+/// not caught on the way reads as "refused" like every other.
+class _Refused extends ImapException {
+  _Refused(String text) : super(ImapFailure.refused, text);
+
+  String get text => detail;
 }
 
 /// A string sent as a literal.
@@ -906,7 +917,7 @@ class _Wire {
     _subscription = _socket.listen(
       _onEvent,
       onError: (Object e, StackTrace _) =>
-          fail(ImapException(ImapFailure.closed, '$e')),
+          fail(ImapException(ImapFailure.closed, 'connection error')),
       onDone: () {
         _ended = true;
         _wake();

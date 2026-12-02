@@ -354,8 +354,22 @@ String newSetupCode() {
 /// Characters that break a line or reorder text: control characters, the
 /// Unicode line and paragraph separators and the bidirectional overrides.
 final _unsafeText = RegExp(
-  r'[\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]',
+  r'[\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069'
+  r'\u200B\u200E\u200F\u061C\u2060\uFEFF]',
 );
+
+/// Marks nobody sees that turn text around or hide in it: the
+/// bidirectional embeddings, overrides, isolates and marks (U+202A–U+202E,
+/// U+2066–U+2069, U+200E/U+200F, U+061C) and the invisible spaces
+/// (U+200B, U+2060, U+FEFF). Joiners (U+200C/U+200D) stay: emoji and some
+/// scripts need them. In names of files and subjects of mails
+/// `rechnung\u202Efdp.exe` would read as "rechnungexe.pdf" (#626).
+final _hiddenMarks = RegExp(
+  r'[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\u200B\u2060\uFEFF]',
+);
+
+/// [text] without [_hiddenMarks].
+String withoutHiddenMarks(String text) => text.replaceAll(_hiddenMarks, '');
 
 /// [text] on one line: a name from a device must not start a new line in
 /// the log, nor turn text around (#615).

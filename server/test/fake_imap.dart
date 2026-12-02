@@ -71,6 +71,18 @@ class FakeImap {
   /// Answers UID STORE with NO (a read-only mailbox).
   var refuseStore = false;
 
+  /// Answers the fetch of this UID's body with NO.
+  int? refuseBody;
+
+  /// Called when the body of a UID is asked for, before the answer.
+  void Function(int uid)? onBody;
+
+  /// Answers STARTTLS with NO.
+  var refuseStartTls = false;
+
+  /// A first line of its own instead of the IMAP greeting.
+  String? greeting;
+
   /// Sends a line of its own right after "begin TLS", still in plain text
   /// (as an attacker in between would, STARTTLS injection).
   var injectAfterStartTls = false;
@@ -124,7 +136,7 @@ class FakeImap {
         if (startTls && !secure && offerStartTls) 'STARTTLS',
         if (!secure && startTls) 'LOGINDISABLED',
       ].join(' ');
-      c.send('* OK [CAPABILITY ${caps()}] Fake IMAP ready\r\n');
+      c.send(greeting ?? '* OK [CAPABILITY ${caps()}] Fake IMAP ready\r\n');
       var selected = false;
       while (true) {
         final line = await c.line();
@@ -144,6 +156,10 @@ class FakeImap {
           case 'NOOP':
             c.send('$tag OK done\r\n');
           case 'STARTTLS':
+            if (refuseStartTls) {
+              c.send('$tag NO [UNAVAILABLE] not today\r\n');
+              continue;
+            }
             if (!startTls || secure || !offerStartTls || tls == null) {
               c.send('$tag BAD no\r\n');
               continue;
@@ -214,10 +230,14 @@ class FakeImap {
             }
             final since = RegExp(r'SINCE (\S+)').firstMatch(upper)?[1];
             final from = since == null ? null : _searchDate(since);
+            final set = RegExp(r'SEARCH UID (\S+)').firstMatch(upper)?[1];
+            final last = mails.isEmpty ? 0 : mails.last.uid;
+            final inSet = set == null ? null : _uidRanges(set, last);
             final found = [
               for (final m in mails)
                 if ((!upper.contains('UNSEEN') || !m.seen) &&
-                    (from == null || !m.received.isBefore(from)))
+                    (from == null || !m.received.isBefore(from)) &&
+                    (inSet == null || inSet(m.uid)))
                   m.uid,
             ];
             c.send('* SEARCH ${found.join(' ')}\r\n$tag OK done\r\n');
@@ -225,9 +245,17 @@ class FakeImap {
             final words = rest.split(' ');
             final uids = _uidSet(words[2]);
             final items = rest.substring(rest.indexOf('(') + 1);
+            var refused = false;
             for (final (i, m) in mails.indexed) {
               if (!uids.contains(m.uid)) continue;
               if (items.contains('BODY.PEEK[]')) {
+                onBody?.call(m.uid);
+                if (refuseBody == m.uid) {
+                  // Answered after the loop: NO for the whole command.
+                  c.send('$tag NO [UNAVAILABLE] cannot read it\r\n');
+                  refused = true;
+                  break;
+                }
                 if (stallBody == m.uid) {
                   await c.closed;
                   return;
@@ -262,7 +290,7 @@ class FakeImap {
               c.sendBytes(header);
               c.send(')\r\n');
             }
-            c.send('$tag OK Fetch completed\r\n');
+            if (!refused) c.send('$tag OK Fetch completed\r\n');
           case 'UID STORE':
             if (refuseStore) {
               c.send('$tag NO [READ-ONLY] Mailbox is read-only\r\n');
@@ -298,6 +326,20 @@ class FakeImap {
       }
     }
     return out;
+  }
+
+  /// Whether a UID is in a set with ranges and `*` (the highest UID).
+  static bool Function(int) _uidRanges(String text, int last) {
+    final ranges = <(int, int)>[];
+    for (final part in text.split(',')) {
+      final ends = [
+        for (final end in part.split(':')) end == '*' ? last : int.parse(end),
+      ];
+      final a = ends.first;
+      final b = ends.last;
+      ranges.add(a <= b ? (a, b) : (b, a));
+    }
+    return (uid) => ranges.any((r) => uid >= r.$1 && uid <= r.$2);
   }
 
   static DateTime _searchDate(String text) {

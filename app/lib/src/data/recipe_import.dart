@@ -11,8 +11,15 @@ Uri? linkIn(String text) {
     caseSensitive: false,
   ).firstMatch(text);
   if (match == null) return null;
-  final link = match[0]!.replaceFirst(RegExp(r'[.,;:!?)\]]+$'), '');
-  final url = Uri.tryParse(link);
+  // Punctuation after the address belongs to the sentence. Stripped from
+  // the end by hand: a pattern anchored at the end is tried again from
+  // every mark of a long run of them (quadratic, #626).
+  final found = match[0]!;
+  var end = found.length;
+  while (end > 0 && '.,;:!?)]'.contains(found[end - 1])) {
+    end--;
+  }
+  final url = Uri.tryParse(found.substring(0, end));
   return url != null && url.host.isNotEmpty ? url : null;
 }
 

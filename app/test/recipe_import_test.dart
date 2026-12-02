@@ -156,6 +156,18 @@ void main() {
     expect(linkIn('https://'), isNull);
   });
 
+  test('a long run of punctuation in a shared link takes linear time', () {
+    // A pattern anchored at the end tried again from every mark: 40,000
+    // of them took minutes (#626).
+    final clock = Stopwatch()..start();
+    expect(
+      linkIn('https://rezepte.test/a${'.' * 40000}b!!'),
+      Uri.parse('https://rezepte.test/a${'.' * 40000}b'),
+    );
+    expect(linkIn('https://rezepte.test/a${')' * 40000}'), isNotNull);
+    expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+  });
+
   test('the photo may be a reference inside the @graph', () {
     // As Chefkoch and sites with Yoast describe it.
     const page = '''

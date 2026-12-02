@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:mime/mime.dart' as mime;
+
+import '../security.dart' show withoutHiddenMarks;
 
 /// What one e-mail may make the server do: every mail is hostile input.
 class MailLimits {
@@ -78,14 +81,22 @@ class MailHeaders {
   /// The subject, encoded words decoded.
   String get subject => decodeWords(first('subject') ?? '').trim();
 
-  /// The addresses of the From field (normally one).
-  List<MailAddress> get from => parseAddressList(first('from') ?? '');
+  /// The sender: the one address of the one From field, read as strictly
+  /// as [parseSender] does; empty for anything else (no From, two From
+  /// fields, a list, a group).
+  List<MailAddress> get from {
+    final fields = all('from');
+    if (fields.length != 1) return const [];
+    final sender = parseSender(fields.single);
+    return sender == null ? const [] : [sender];
+  }
 
   /// The Message-ID without angle brackets, or null.
   String? get messageId {
     final raw = first('message-id')?.trim() ?? '';
+    if (raw.isEmpty || raw.length > 1000) return null;
     final match = RegExp(r'<([^<>\s]{1,500})>').firstMatch(raw);
-    return match?[1] ?? (raw.isEmpty || raw.length > 500 ? null : raw);
+    return match?[1] ?? (raw.length > 500 ? null : raw);
   }
 
   /// The Date field, if it can be read.
@@ -162,6 +173,58 @@ ParsedMail parseMail(
     attachments: collected.attachments,
     skippedParts: walk.skipped,
   );
+}
+
+/// Reading the message took longer than allowed (see [parseMailIsolated]).
+class MailTooComplex implements Exception {
+  const MailTooComplex();
+}
+
+/// [parseMail] in an isolate of its own, stopped after [limit]: whatever a
+/// message does to the reader (charsets, HTML, nesting), the server goes on
+/// and the isolate is killed, not waited for (#626). Throws
+/// [MailTooComplex] when time runs out, [MailFormatException] when the
+/// message cannot be read.
+Future<ParsedMail> parseMailIsolated(
+  Uint8List bytes, {
+  MailLimits limits = const MailLimits(),
+  Duration limit = const Duration(seconds: 30),
+}) async {
+  final answer = ReceivePort();
+  final Isolate isolate;
+  try {
+    isolate = await Isolate.spawn(_parseInIsolate, (
+      answer.sendPort,
+      bytes,
+      limits,
+    ), onExit: answer.sendPort);
+  } catch (_) {
+    answer.close();
+    rethrow;
+  }
+  try {
+    final message = await answer.first.timeout(
+      limit,
+      onTimeout: () => throw const MailTooComplex(),
+    );
+    return switch (message) {
+      final ParsedMail mail => mail,
+      _ => throw const MailFormatException('unreadable'),
+    };
+  } finally {
+    isolate.kill(priority: Isolate.immediate);
+    answer.close();
+  }
+}
+
+void _parseInIsolate((SendPort, Uint8List, MailLimits) job) {
+  final (reply, bytes, limits) = job;
+  try {
+    reply.send(parseMail(bytes, limits: limits));
+  } catch (_) {
+    // Nothing of the message's content back: only that it failed.
+    reply.send(null);
+  }
 }
 
 // --- header ------------------------------------------------------------------
@@ -310,91 +373,278 @@ List<int> _decodeQ(String text) {
   return out;
 }
 
-/// The addresses of an address list (`"Name" <a@b>, c@d, Group: e@f;`).
+/// The addresses of an address list (`"Name" <a@b>, c@d, Group: e@f;`),
+/// each read like [parseSender]; what cannot be read is left out.
 List<MailAddress> parseAddressList(String value) {
   final out = <MailAddress>[];
-  // Split at commas outside quotes, angle brackets and comments.
-  final parts = <String>[];
+  // Split at commas and semicolons outside quotes, angle brackets and
+  // comments, and drop a group's name ("Eltern: a@b, c@d;").
   final current = StringBuffer();
   var quoted = false;
-  var angle = 0;
+  var angle = false;
   var comment = 0;
+  void take() {
+    final sender = parseSender(current.toString());
+    if (sender != null) out.add(sender);
+    current.clear();
+  }
+
   for (var i = 0; i < value.length; i++) {
     final ch = value[i];
-    if (quoted) {
+    if (quoted || comment > 0) {
       current.write(ch);
       if (ch == r'\' && i + 1 < value.length) {
         current.write(value[++i]);
-      } else if (ch == '"') {
+      } else if (quoted && ch == '"') {
         quoted = false;
+      } else if (!quoted && ch == '(') {
+        comment++;
+      } else if (!quoted && ch == ')') {
+        comment--;
       }
       continue;
     }
     switch (ch) {
       case '"':
         quoted = true;
-      case '<':
-        angle++;
-      case '>':
-        if (angle > 0) angle--;
       case '(':
-        comment++;
-      case ')':
-        if (comment > 0) comment--;
-      case ',' || ';' when angle == 0 && comment == 0:
-        parts.add(current.toString());
+        comment = 1;
+      case '<':
+        angle = true;
+      case '>':
+        angle = false;
+      case ',' || ';' when !angle:
+        take();
+        continue;
+      case ':' when !angle:
+        // A group's name.
         current.clear();
         continue;
     }
     current.write(ch);
   }
-  parts.add(current.toString());
-  for (var part in parts) {
-    // A group's name: "Eltern: a@b, c@d;".
-    final colon = _outsideQuotes(part, ':');
-    if (colon >= 0 && !part.substring(0, colon).contains('<')) {
-      part = part.substring(colon + 1);
-    }
-    part = part.trim();
-    if (part.isEmpty) continue;
-    final open = part.lastIndexOf('<');
-    final close = part.lastIndexOf('>');
-    String address;
-    String name;
-    if (open >= 0 && close > open) {
-      address = part.substring(open + 1, close);
-      name = part.substring(0, open);
-    } else {
-      address = part.replaceAll(RegExp(r'\([^()]*\)'), '');
-      name = RegExp(r'\(([^()]*)\)').firstMatch(part)?[1] ?? '';
-    }
-    address = normalizeAddress(address);
-    if (address.isEmpty) continue;
-    name = decodeWords(name.trim());
-    if (name.length >= 2 && name.startsWith('"') && name.endsWith('"')) {
-      name = name.substring(1, name.length - 1).replaceAll(r'\"', '"');
-    }
-    out.add(MailAddress(name.trim(), address));
-  }
+  take();
   return out;
 }
 
-int _outsideQuotes(String text, String char) {
-  var quoted = false;
-  for (var i = 0; i < text.length; i++) {
-    if (text[i] == '"') quoted = !quoted;
-    if (!quoted && text[i] == char) return i;
+/// The one address of a From field, or null if the field is anything but
+/// one plain address: a list, a group, a second angle address, a line
+/// break, unbalanced quotes, comments or brackets.
+///
+/// Read the way a mail server checking the sender (DMARC) reads it:
+/// comments (also nested ones) go first, quoted strings are text, and
+/// only then the angle brackets count. `a@evil.example (<b@school.example>)`
+/// is a@evil.example, whatever a mail program shows (#626).
+MailAddress? parseSender(String value) {
+  final name = StringBuffer();
+  final bare = StringBuffer();
+  String? comment;
+  String? angle;
+  var quotedText = false;
+  var i = 0;
+  while (i < value.length) {
+    final c = value.codeUnitAt(i);
+    if (c == 0x0d || c == 0x0a || c == 0x00) return null;
+    switch (c) {
+      case 0x28: // ( a comment, maybe nested
+        final start = i + 1;
+        var depth = 1;
+        i++;
+        while (i < value.length && depth > 0) {
+          final d = value.codeUnitAt(i);
+          if (d == 0x0d || d == 0x0a || d == 0x00) return null;
+          if (d == 0x5c) {
+            i += 2;
+            continue;
+          }
+          if (d == 0x28) depth++;
+          if (d == 0x29) depth--;
+          i++;
+        }
+        if (depth > 0 || i > value.length) return null;
+        comment ??= value.substring(start, i - 1);
+        // A comment separates like white space.
+        name.write(' ');
+        bare.write(' ');
+        continue;
+      case 0x22: // "a quoted string"
+        if (angle != null) return null;
+        i++;
+        var closed = false;
+        while (i < value.length) {
+          final d = value.codeUnitAt(i);
+          if (d == 0x0d || d == 0x0a || d == 0x00) return null;
+          if (d == 0x5c && i + 1 < value.length) {
+            name.writeCharCode(value.codeUnitAt(i + 1));
+            i += 2;
+            continue;
+          }
+          i++;
+          if (d == 0x22) {
+            closed = true;
+            break;
+          }
+          name.writeCharCode(d);
+        }
+        if (!closed) return null;
+        quotedText = true;
+        continue;
+      case 0x3c: // <local@domain>
+        if (angle != null) return null;
+        final close = value.indexOf('>', i + 1);
+        if (close < 0) return null;
+        final inside = value.substring(i + 1, close).trim();
+        for (final d in inside.codeUnits) {
+          if (d <= 0x20 ||
+              d == 0x3c ||
+              d == 0x28 ||
+              d == 0x29 ||
+              d == 0x22 ||
+              d == 0x2c ||
+              d == 0x3b ||
+              d == 0x3a ||
+              d == 0x5c) {
+            return null;
+          }
+        }
+        angle = inside;
+        i = close + 1;
+        continue;
+      case 0x3e || 0x2c || 0x3b || 0x3a || 0x5c: // > , ; : \
+        // A list, a group or a stray bracket.
+        return null;
+    }
+    // Only white space after the angle address.
+    if (angle != null && c != 0x20 && c != 0x09) return null;
+    name.writeCharCode(c);
+    bare.writeCharCode(c);
+    i++;
   }
-  return -1;
+  String address;
+  String shown;
+  if (angle != null) {
+    address = angle;
+    shown = name.toString();
+  } else {
+    // local@domain without brackets: the name may only be a comment.
+    if (quotedText) return null;
+    address = bare.toString().trim();
+    if (address.contains(' ') || address.contains('\t')) return null;
+    shown = comment ?? '';
+  }
+  final normalized = normalizeAddress(address);
+  if (normalized.isEmpty) return null;
+  return MailAddress(
+    decodeWords(shown.trim()).replaceAll(RegExp(r'\s+'), ' ').trim(),
+    normalized,
+  );
 }
 
-/// `local@domain` in lower case without surrounding space, or '' if it is
-/// none.
+/// `local@domain` without surrounding space, or '' if it is none. Only
+/// ASCII letters are folded to lower case (a Unicode lower case turns the
+/// Kelvin sign into a "k"); the domain is in its ASCII form (punycode,
+/// `xn--…`), as mail servers write it in their checks.
 String normalizeAddress(String address) {
-  var a = address.trim().toLowerCase();
-  if (a.startsWith('mailto:')) a = a.substring(7);
-  final valid = RegExp(r'^[^\s@<>(),;:"\[\]]{1,64}@[^\s@<>(),;:"\[\]]{1,253}$');
-  return valid.hasMatch(a) && !a.endsWith('.') ? a : '';
+  var a = address.trim();
+  if (asciiLower(a).startsWith('mailto:')) a = a.substring(7);
+  final at = a.lastIndexOf('@');
+  if (at <= 0 || at > 64) return '';
+  final domain = asciiDomain(a.substring(at + 1));
+  if (domain == null) return '';
+  final out = '${asciiLower(a.substring(0, at))}@$domain';
+  final valid = RegExp(
+    r'^[^\s@<>(),;:"\[\]\\]{1,64}@[^\s@<>(),;:"\[\]\\]{1,253}$',
+  );
+  return valid.hasMatch(out) ? out : '';
+}
+
+/// [text] with A–Z as a–z and nothing else changed.
+String asciiLower(String text) {
+  final units = text.codeUnits;
+  if (!units.any((c) => c >= 0x41 && c <= 0x5a)) return text;
+  return String.fromCharCodes([
+    for (final c in units) c >= 0x41 && c <= 0x5a ? c + 0x20 : c,
+  ]);
+}
+
+/// A domain in its ASCII form: labels in lower case, labels with other
+/// letters as punycode (`kita-müller.example` → `xn--kita-mller-…`).
+/// Null if it is no domain. Letters outside ASCII are not folded: a
+/// look-alike stays different.
+String? asciiDomain(String domain) {
+  var d = domain.trim();
+  if (d.endsWith('.')) return null;
+  if (d.isEmpty || d.length > 253) return null;
+  final labels = <String>[];
+  for (final label in d.split('.')) {
+    if (label.isEmpty) return null;
+    if (label.codeUnits.every((c) => c < 0x80)) {
+      labels.add(asciiLower(label));
+      continue;
+    }
+    if (label.runes.length > 63) return null;
+    labels.add('xn--${_punycode(label)}');
+  }
+  d = labels.join('.');
+  return d.length <= 253 ? d : null;
+}
+
+/// RFC 3492: [label] (with letters outside ASCII) as punycode.
+String _punycode(String label) {
+  const base = 36, tMin = 1, tMax = 26, skew = 38, damp = 700;
+  final points = label.runes.toList();
+  final out = StringBuffer();
+  for (final c in points) {
+    if (c < 0x80) out.writeCharCode(c < 0x5b && c > 0x40 ? c + 0x20 : c);
+  }
+  final basic = out.length;
+  var handled = basic;
+  if (basic > 0) out.write('-');
+  int adapt(int delta, int count, bool first) {
+    delta = first ? delta ~/ damp : delta ~/ 2;
+    delta += delta ~/ count;
+    var k = 0;
+    while (delta > ((base - tMin) * tMax) ~/ 2) {
+      delta ~/= base - tMin;
+      k += base;
+    }
+    return k + (base - tMin + 1) * delta ~/ (delta + skew);
+  }
+
+  void digit(int d) => out.writeCharCode(d < 26 ? 0x61 + d : 0x30 + d - 26);
+  var n = 0x80;
+  var delta = 0;
+  var bias = 72;
+  while (handled < points.length) {
+    var m = 0x10ffff + 1;
+    for (final c in points) {
+      if (c >= n && c < m) m = c;
+    }
+    delta += (m - n) * (handled + 1);
+    n = m;
+    for (final c in points) {
+      if (c < n) delta++;
+      if (c != n) continue;
+      var q = delta;
+      for (var k = base; ; k += base) {
+        final t = k <= bias
+            ? tMin
+            : k >= bias + tMax
+            ? tMax
+            : k - bias;
+        if (q < t) break;
+        digit(t + (q - t) % (base - t));
+        q = (q - t) ~/ (base - t);
+      }
+      digit(q);
+      bias = adapt(delta, handled + 1, handled == basic);
+      delta = 0;
+      handled++;
+    }
+    delta++;
+    n++;
+  }
+  return out.toString();
 }
 
 const _months = {
@@ -414,6 +664,7 @@ const _months = {
 
 /// An RFC 5322 date (`Tue, 1 Dec 2026 08:15:00 +0100`), or null.
 DateTime? parseMailDate(String value) {
+  if (value.length > 200) return null;
   final m = RegExp(
     r'(\d{1,2})\s+([A-Za-z]{3})\w*\s+(\d{2,4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([+-]\d{4}|[A-Za-z]{1,5})?',
   ).firstMatch(value);
@@ -492,12 +743,9 @@ DateTime? parseMailDate(String value) {
     }
     final extended = name.endsWith('*');
     if (extended) name = name.substring(0, name.length - 1);
-    final star = RegExp(r'^(.+)\*(\d{1,3})$').firstMatch(name);
+    final star = _section(name);
     if (star != null) {
-      split.putIfAbsent(star[1]!, () => {})[int.parse(star[2]!)] = (
-        text,
-        extended,
-      );
+      split.putIfAbsent(star.$1, () => {})[star.$2] = (text, extended);
     } else if (extended) {
       split.putIfAbsent(name, () => {})[0] = (text, true);
     } else {
@@ -525,6 +773,17 @@ DateTime? parseMailDate(String value) {
     params[name] = decodeCharset(bytes.takeBytes(), charset ?? 'utf-8');
   }
   return (type, params);
+}
+
+/// `name*12` → (name, 12); null for a name without a section number.
+(String, int)? _section(String name) {
+  final star = name.lastIndexOf('*');
+  if (star <= 0) return null;
+  final digits = name.length - star - 1;
+  if (digits < 1 || digits > 3) return null;
+  final number = name.substring(star + 1);
+  if (!number.codeUnits.every((c) => c >= 0x30 && c <= 0x39)) return null;
+  return (name.substring(0, star), int.parse(number));
 }
 
 List<int> _percentDecode(String text) {
@@ -759,14 +1018,15 @@ class _Walk {
         (name != null && (type == 'text/plain' || type == 'text/html')) ||
         !(type == 'text/plain' || type == 'text/html' || type.isEmpty);
     if (!attached) {
-      final body = _decoded(headers, start, end, text: true);
       final charset = params['charset'];
       if (type == 'text/html') {
-        final html = body.length > limits.maxHtmlBytes
-            ? Uint8List.sublistView(body, 0, limits.maxHtmlBytes)
-            : body;
+        final html = _decoded(headers, start, end, limit: limits.maxHtmlBytes);
         _addText(into, htmlToText(decodeCharset(html, charset)), 1);
       } else {
+        // Only as much as the text takes (a character is at most four
+        // bytes): a mail of 25 MB of text is not decoded as a whole.
+        final room = max(0, limits.maxTextChars - into.text.length);
+        final body = _decoded(headers, start, end, limit: room * 4 + 4);
         final text = decodeCharset(body, charset);
         _addText(
           into,
@@ -901,21 +1161,29 @@ class _Walk {
     return true;
   }
 
-  /// The body from [start] to [end] after its Content-Transfer-Encoding.
-  Uint8List _decoded(
-    MailHeaders headers,
-    int start,
-    int end, {
-    bool text = false,
-  }) {
-    final raw = Uint8List.sublistView(bytes, start, end);
+  /// The body from [start] to [end] after its Content-Transfer-Encoding;
+  /// with [limit] only its first [limit] bytes (and not more decoded than
+  /// they need).
+  Uint8List _decoded(MailHeaders headers, int start, int end, {int? limit}) {
     final encoding =
         headers.first('content-transfer-encoding')?.trim().toLowerCase() ?? '';
-    return switch (encoding) {
+    if (limit != null) {
+      // Base64 takes four bytes for three, quoted-printable up to three
+      // for one, both with line breaks.
+      final room = encoding == 'base64' || encoding == 'quoted-printable'
+          ? limit * 4 + 64
+          : limit;
+      if (end - start > room) end = start + room;
+    }
+    final raw = Uint8List.sublistView(bytes, start, end);
+    final decoded = switch (encoding) {
       'base64' => decodeBase64Lenient(raw),
       'quoted-printable' => decodeQuotedPrintable(raw),
       _ => raw,
     };
+    return limit != null && decoded.length > limit
+        ? Uint8List.sublistView(decoded, 0, limit)
+        : decoded;
   }
 }
 
@@ -933,9 +1201,9 @@ String? _fileName(Map<String, String> disposition, Map<String, String> type) {
       .replaceAll(r'\', '/')
       .split('/')
       .last
-      .replaceAll(RegExp(r'[\x00-\x1f\x7f"]'), '')
-      .trim();
-  return cleaned.isEmpty ? null : cleaned;
+      .replaceAll(RegExp(r'[\x00-\x1f\x7f-\x9f"]'), '');
+  final shown = withoutHiddenMarks(cleaned).trim();
+  return shown.isEmpty ? null : shown;
 }
 
 String _safeName(String? name, String type, Uint8List bytes, int number) {
@@ -1025,7 +1293,9 @@ String htmlToText(String html) {
       }
       final close = html.indexOf('>', i + 1);
       if (close < 0) break;
-      final tag = html.substring(i + 1, close);
+      // The attributes Famio reads are near the start: a tag of
+      // megabytes is not searched as a whole.
+      final tag = html.substring(i + 1, min(close, i + 1 + 4096));
       i = close + 1;
       final ending = tag.startsWith('/');
       final name = RegExp(
@@ -1164,17 +1434,25 @@ String _entities(String text) {
 
 /// Line breaks unified, trailing space and control characters removed,
 /// at most one empty line in a row.
+///
+/// Linear in the length of [text]: no pattern that is tried again from
+/// every space of a long run of them (#626).
 String _tidy(String text) {
   final lines = text
       .replaceAll('\r\n', '\n')
       .replaceAll('\r', '\n')
       .replaceAll(RegExp(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]'), '')
-      .split('\n')
-      .map((l) => l.replaceAll(RegExp(r'[ \t ]+$'), ''))
-      .toList();
+      .split('\n');
   final out = StringBuffer();
   var empty = 0;
-  for (final line in lines) {
+  for (var line in lines) {
+    var end = line.length;
+    while (end > 0) {
+      final c = line.codeUnitAt(end - 1);
+      if (c != 0x20 && c != 0x09 && c != 0xa0) break;
+      end--;
+    }
+    if (end < line.length) line = line.substring(0, end);
     if (line.trim().isEmpty) {
       empty++;
       continue;

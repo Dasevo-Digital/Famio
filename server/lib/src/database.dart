@@ -465,8 +465,10 @@ const _migrations = [
   -- E-mails of the family's mailbox the server looked at (e-mail inbox):
   -- the mailbox (a hash of server, user and folder), the folder's
   -- UIDVALIDITY and the mail's UID, so none is filed twice; a hash of its
-  -- Message-ID for when the server renumbers the folder; what became of
-  -- it (imported, unknown sender, unverified, duplicate, failed).
+  -- Message-ID, sender, date and subject for when the server renumbers
+  -- the folder; what became of it (imported, unknown sender, unverified,
+  -- duplicate, failed, recheck, retry, gone) and how often its fetch was
+  -- tried.
   CREATE TABLE mail_seen (
     mailbox TEXT NOT NULL,
     validity INTEGER NOT NULL,
@@ -474,6 +476,7 @@ const _migrations = [
     message_id TEXT,
     outcome TEXT NOT NULL,
     at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (mailbox, validity, uid)
   );
   CREATE INDEX mail_seen_message ON mail_seen(mailbox, message_id);

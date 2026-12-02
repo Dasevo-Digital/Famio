@@ -14,6 +14,7 @@ import '../files/file_store.dart';
 import '../i18n.dart';
 import '../record_store.dart';
 import '../remote_url_policy.dart' show HostLookup;
+import '../security.dart' show oneLine, withoutHiddenMarks;
 import 'imap_client.dart';
 import 'mail_message.dart';
 
@@ -46,6 +47,7 @@ class MailInboxConfig {
     this.senders = const [],
     this.enabled = true,
     this.connectedAt = 0,
+    this.authservId = '',
   });
 
   factory MailInboxConfig.fromJson(Map<String, Object?> json) =>
@@ -65,6 +67,7 @@ class MailInboxConfig {
         ],
         enabled: json['enabled'] as bool? ?? true,
         connectedAt: json['connectedAt'] as int? ?? 0,
+        authservId: json['authservId'] as String? ?? '',
       );
 
   final String host;
@@ -82,12 +85,24 @@ class MailInboxConfig {
   /// When this mailbox was set up (ms): mails from a week before on count.
   final int connectedAt;
 
+  /// The receiving mail server whose checks count ("authserv-id" of its
+  /// Authentication-Results headers, e.g. `mx.example.org`); '' if not set.
+  final String authservId;
+
   /// The same mailbox: server, user and folder. A hash, so the table of
   /// what was seen holds no names.
   String get mailbox => sha256
-      .convert(utf8.encode('$host:$port:${username.toLowerCase()}:$folder'))
+      .convert(utf8.encode('$host:$port:${asciiLower(username)}:$folder'))
       .toString()
       .substring(0, 32);
+
+  /// Whether [other] is the same server with the same user: a stored
+  /// password is only kept for that one (#626).
+  bool sameLogin(MailInboxConfig other) =>
+      host == other.host &&
+      port == other.port &&
+      security == other.security &&
+      username == other.username;
 
   Map<String, Object?> toJson() => {
     'host': host,
@@ -100,11 +115,24 @@ class MailInboxConfig {
     'senders': [for (final s in senders) s.toJson()],
     'enabled': enabled,
     'connectedAt': connectedAt,
+    'authservId': authservId,
   };
 }
 
 /// What the check of a mail's sender found.
 enum _Verdict { unknown, unverified, approved }
+
+/// What became of a mail looked at.
+enum _Step {
+  /// Filed (now or before): marked as read.
+  filed,
+
+  /// Left as it is: another sender, not confirmed, or tried again later.
+  left,
+
+  /// No more mails in this run: the rest follows in the next.
+  stop,
+}
 
 /// What became of filing a mail.
 enum _Filed {
@@ -113,8 +141,22 @@ enum _Filed {
   /// The configuration changed meanwhile: the next run takes it.
   later,
 
+  /// The sender's member may no longer file (removed, now a guest): looked
+  /// at again when the settings are saved.
+  recheck,
+
   /// The sync refused the entry: not tried again.
   refused,
+}
+
+/// Why a mail is filed with a note instead of its content.
+enum _Problem { tooLarge, unreadable, tooComplex, notFetched }
+
+/// What one run may still do.
+class _Budget {
+  var headers = MailInbox.maxHeadersPerRun;
+  var bodies = MailInbox.maxPerRun;
+  var stopped = false;
 }
 
 /// The family's e-mail inbox: the server fetches new mails from a mailbox
@@ -124,8 +166,9 @@ enum _Filed {
 ///
 /// Mails stay in the mailbox; filed ones are marked as read. Mails of other
 /// senders, and mails whose sender the receiving mail server could not
-/// confirm, are left untouched and only counted. Every mail is filed once
-/// ([_seenTable]), also when marking it fails or the folder is renumbered.
+/// confirm, are left untouched and only counted. Every mail is looked at
+/// once ([_seenTable]): each run only searches above the highest UID seen,
+/// so unread mails of unknown senders piling up cost nothing (#626).
 class MailInbox {
   MailInbox({
     required this.db,
@@ -137,8 +180,11 @@ class MailInbox {
     this.lookup = InternetAddress.lookup,
     this.tlsContext,
     this.log,
+    this.audit,
     this.interval = const Duration(minutes: 5),
     this.runLimit = const Duration(minutes: 10),
+    this.checkWait = const Duration(minutes: 2),
+    this.parseLimit = const Duration(seconds: 30),
     this.connectTimeout = const Duration(seconds: 30),
     this.idleTimeout = const Duration(seconds: 60),
     this.limits = const MailLimits(),
@@ -162,12 +208,23 @@ class MailInbox {
   /// Trusted certificates other than the system's (tests).
   final SecurityContext? tlsContext;
 
-  /// Operational problems for the server log; each once, not per run.
+  /// Operational problems for the server log; each once, not per run, and
+  /// never with words of the mail server or of a foreign error.
   final void Function(String line)? log;
+
+  /// The audit log: mails filed in a member's name.
+  final void Function(String line)? audit;
   final Duration interval;
 
   /// A run that takes longer is stopped.
   final Duration runLimit;
+
+  /// How long "check now" waits for the run before it answers (the run
+  /// goes on); below the apps' time limit for the request.
+  final Duration checkWait;
+
+  /// Reading one mail in its isolate may take this long.
+  final Duration parseLimit;
   final Duration connectTimeout;
   final Duration idleTimeout;
   final MailLimits limits;
@@ -177,11 +234,24 @@ class MailInbox {
   static const _statusKey = 'mailInbox.status';
   static const _seenTable = 'mail_seen';
 
-  /// Mails looked at in one run; the rest follow in the next.
+  /// Whole mails fetched in one run; the rest follow in the next.
   static const maxPerRun = 50;
+
+  /// Headers looked at in one run (cheap: a few fields each).
+  static const maxHeadersPerRun = 1000;
 
   /// Headers fetched in one command.
   static const _batch = 20;
+
+  /// A mail whose fetch broke off this often is filed with a note.
+  static const maxAttempts = 3;
+
+  /// Refused logins in a row after which only saving the settings or
+  /// "check now" tries again (no locked account at the provider).
+  static const maxLoginFailures = 3;
+
+  /// What was seen is kept this long (the newest row of a folder always).
+  static const keepSeen = Duration(days: 365);
 
   /// Text of a mail kept in its inbox entry.
   static const maxText = 20000;
@@ -202,6 +272,10 @@ class MailInbox {
 
   /// How many senders may be approved.
   static const maxSenders = 200;
+
+  static const _headerItems =
+      'UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE '
+      'MESSAGE-ID AUTHENTICATION-RESULTS)]';
 
   Timer? _timer;
   Future<void>? _running;
@@ -258,6 +332,14 @@ class MailInbox {
         : null;
   }
 
+  Map<String, Object?> get _status =>
+      (_setting(_statusKey) as Map?)?.cast<String, Object?>() ?? {};
+
+  void _putStatus(Map<String, Object?> changes) =>
+      _put(_statusKey, {..._status, ...changes});
+
+  int get _loginFailures => (_status['loginFailures'] as num?)?.toInt() ?? 0;
+
   /// Approved senders whose member may still file into the inbox (adults
   /// and children; not guests, service accounts or removed members).
   List<MailSender> _validSenders(MailInboxConfig c) => [
@@ -271,7 +353,6 @@ class MailInbox {
   /// What the admin screen shows; never the password.
   Map<String, Object?> info() {
     final c = config;
-    final status = (_setting(_statusKey) as Map?)?.cast<String, Object?>();
     return {
       'configured': c != null,
       if (c != null) ...{
@@ -283,13 +364,15 @@ class MailInbox {
         'passwordSet': c.password.isNotEmpty,
         'folder': c.folder,
         'address': c.address,
+        'authservId': c.authservId,
         'senders': [for (final s in _validSenders(c)) s.toJson()],
         'imported': _count(c.mailbox, 'imported'),
         'unknown': _count(c.mailbox, 'unknown'),
         'unverified': _count(c.mailbox, 'unverified'),
+        'failed': _count(c.mailbox, 'failed'),
       },
       'running': _running != null,
-      ...?status,
+      ..._status,
     };
   }
 
@@ -301,11 +384,14 @@ class MailInbox {
     return {'address': c.address};
   }
 
-  /// Saves the mailbox (keeping the stored password if none is given) and
-  /// checks it right away in the background; null removes it.
+  /// Saves the mailbox and checks it right away in the background; null
+  /// removes it. The stored password is kept when none is given, but only
+  /// for the same server, port, encryption and user: else an admin
+  /// session could send it to a server of its own (#626).
   Future<Map<String, Object?>> configure(Map<String, Object?>? body) async {
     if (body == null) {
       _forget();
+      await idle;
       return info();
     }
     final old = config;
@@ -330,15 +416,32 @@ class MailInbox {
         t('Bitte den Benutzernamen des Postfachs eintragen.'),
       );
     }
-    final password =
-        body['password'] is String && (body['password'] as String).isNotEmpty
-        ? body['password'] as String
-        : old?.password ?? '';
-    if (password.isEmpty) {
+    final given = body['password'] is String ? body['password'] as String : '';
+    final login = MailInboxConfig(
+      host: host,
+      port: port,
+      security: security,
+      username: username,
+      password: given,
+    );
+    final String password;
+    if (given.isNotEmpty) {
+      password = given;
+    } else if (old == null) {
       throw ApiException.badRequest(
         'password_required',
         t('Bitte das Passwort des Postfachs eintragen.'),
       );
+    } else if (!old.sameLogin(login)) {
+      throw ApiException.badRequest(
+        'password_required',
+        t(
+          'Server, Port, Verschlüsselung oder Benutzername sind geändert: '
+          'bitte das Passwort des Postfachs erneut eintragen.',
+        ),
+      );
+    } else {
+      password = old.password;
     }
     if (password.length > 1000) {
       throw ApiException.badRequest(
@@ -362,6 +465,7 @@ class MailInbox {
         t('„{address}“ ist keine E-Mail-Adresse.', {'address': addressText}),
       );
     }
+    final authservId = _authservId('${body['authservId'] ?? ''}');
     final senders = <MailSender>[];
     for (final s in body['senders'] as List? ?? const []) {
       if (s is! Map) continue;
@@ -417,25 +521,47 @@ class MailInbox {
       enabled: body['enabled'] as bool? ?? true,
       // A new mailbox: from a week before on.
       connectedAt: same ? old.connectedAt : _clock().millisecondsSinceEpoch,
+      authservId: authservId,
     );
     _generation++;
     _client?.abort();
-    _put(_key, c.toJson());
-    // Senders and connection may now be fine: look again at what was left.
-    db.execute(
-      'DELETE FROM $_seenTable WHERE mailbox = ? AND outcome IN (?, ?)',
-      [c.mailbox, 'unknown', 'unverified'],
-    );
-    if (!same) db.execute('DELETE FROM settings WHERE key = ?', [_statusKey]);
+    try {
+      _put(_key, c.toJson());
+      // What was seen of another mailbox is of no use any more.
+      db.execute('DELETE FROM $_seenTable WHERE mailbox <> ?', [c.mailbox]);
+      // Senders and connection may now be fine: look again at what was
+      // left (the next run, after new mails).
+      db.execute(
+        'UPDATE $_seenTable SET outcome = ? '
+        'WHERE mailbox = ? AND outcome IN (?, ?)',
+        ['recheck', c.mailbox, 'unknown', 'unverified'],
+      );
+      if (same) {
+        // A new password, perhaps: signing in is tried again.
+        _putStatus({'loginFailures': 0});
+      } else {
+        db.execute('DELETE FROM settings WHERE key = ?', [_statusKey]);
+      }
+    } catch (_) {
+      // Never the database's words: they would name the password.
+      log?.call('[e-mail] Einstellungen nicht gespeichert');
+      throw ApiException(
+        500,
+        'not_saved',
+        t('Die Einstellungen ließen sich nicht speichern.'),
+      );
+    }
     _failures = 0;
     _retryAt = null;
     if (c.enabled) unawaited(check());
     return info();
   }
 
-  /// Removes the mailbox (on "delete all data" also what was seen).
-  void disconnect() {
+  /// Removes the mailbox, waits for a run still going and forgets what was
+  /// seen ("delete all data").
+  Future<void> disconnect() async {
     _forget();
+    await idle;
     db.execute('DELETE FROM $_seenTable');
   }
 
@@ -449,7 +575,7 @@ class MailInbox {
 
   /// A host name or address, without scheme, port or path.
   static String _host(String input) {
-    var host = input.trim().toLowerCase();
+    var host = asciiLower(input.trim());
     if (host.startsWith('[') && host.endsWith(']')) {
       host = host.substring(1, host.length - 1);
     }
@@ -471,28 +597,58 @@ class MailInbox {
     return host;
   }
 
-  /// Fetches and files new mails; runs never overlap. [check] is also the
-  /// admin's "check now": it does not wait for the next try after failures.
-  /// A run of a configuration changed since is not waited for as if it were
-  /// this one: the new run follows it.
-  Future<void> check() {
+  /// The checking mail server as it appears in the headers, or ''.
+  static String _authservId(String input) {
+    final id = asciiLower(input.trim());
+    final valid = id.length <= 255 && id.codeUnits.every(_hostChar);
+    if (!valid) {
+      throw ApiException.badRequest(
+        'invalid_authserv_id',
+        t(
+          'Den prüfenden Mailserver bitte so eintragen, wie er in den '
+          'E-Mails steht, z. B. mx.example.org.',
+        ),
+      );
+    }
+    return id;
+  }
+
+  /// Fetches and files new mails; runs never overlap, and a check never
+  /// fails (what went wrong is in the status). After [maxLoginFailures]
+  /// refused logins only a [manual] check ("check now") signs in again.
+  /// A run of a configuration changed since is not waited for as if it
+  /// were this one: the new run follows it.
+  Future<void> check({bool manual = false}) {
     final running = _running;
     if (running != null && _runningGeneration == _generation) return running;
     _runningGeneration = _generation;
     late final Future<void> run;
     run = (running ?? Future<void>.value())
         .then((_) {}, onError: (Object _) {})
-        .then((_) => _run())
+        .then((_) => _run(manual))
+        .then(
+          (_) {},
+          onError: (Object e) {
+            // Not even the status could be written: the server goes on.
+            log?.call('[e-mail] Abruf abgebrochen (${e.runtimeType})');
+          },
+        )
         .whenComplete(() {
           if (identical(_running, run)) _running = null;
         });
     return _running = run;
   }
 
-  Future<void> _run() async {
+  /// "Check now": a check that also signs in after refused logins, waited
+  /// for at most [checkWait].
+  Future<void> checkNow() =>
+      check(manual: true).timeout(checkWait, onTimeout: () {});
+
+  Future<void> _run(bool manual) async {
     if (_stopped) return;
     final c = config;
     if (c == null || !c.enabled) return;
+    if (!manual && _loginFailures >= maxLoginFailures) return;
     final generation = _generation;
     // Like Paperless-ngx, the mailbox is set by an admin: addresses in the
     // home network are fine (RemoteUrlPolicy guards what members enter).
@@ -509,20 +665,26 @@ class MailInbox {
     );
     final deadline = Timer(runLimit, client.abort);
     try {
+      _prune();
       await client.connect();
-      await client.login(c.username, c.password);
+      try {
+        await client.login(c.username, c.password);
+      } on ImapException catch (e) {
+        if (e.failure != ImapFailure.login) rethrow;
+        if (generation == _generation) _loginRefused();
+        return;
+      }
       final folder = await client.select(c.folder);
       await _fetchNew(client, c, folder, generation);
       await client.logout();
       if (generation == _generation) _succeeded();
     } on ImapException catch (e) {
-      if (generation == _generation) _failed(_describe(e, c));
+      if (generation == _generation) _failed(_describe(e, c), e.failure.name);
     } catch (e) {
-      // Whatever else went wrong stays in the status: the server goes on.
+      // Never the words of a foreign error: a database error names the
+      // values it was given, the text of a mail among them (#626).
       if (generation == _generation) {
-        _failed(
-          t('Das Postfach ließ sich nicht abrufen ({error}).', {'error': '$e'}),
-        );
+        _failed(t('Das Postfach ließ sich nicht abrufen.'), '${e.runtimeType}');
       }
     } finally {
       deadline.cancel();
@@ -531,10 +693,13 @@ class MailInbox {
     }
   }
 
-  /// The failure in plain words.
+  /// The failure in plain words. What the mail server said is never part
+  /// of it: an answer of something else in the home network would show
+  /// what runs there (#626).
   String _describe(ImapException e, MailInboxConfig c) {
     final error = e.detail.isEmpty ? e.failure.name : e.detail;
     return switch (e.failure) {
+      // From this computer (the name, the connection, the certificate).
       ImapFailure.unreachable => t(
         'Der Mailserver {host} ist nicht erreichbar ({error}).',
         {'host': c.host, 'error': error},
@@ -558,10 +723,9 @@ class MailInbox {
       ImapFailure.aborted => t(
         'Der Abruf hat zu lange gedauert und wurde abgebrochen.',
       ),
-      ImapFailure.protocol || ImapFailure.refused || ImapFailure.closed => t(
-        'Der Mailserver hat unerwartet geantwortet ({error}).',
-        {'error': error},
-      ),
+      ImapFailure.protocol ||
+      ImapFailure.refused ||
+      ImapFailure.closed => t('Der Mailserver hat unerwartet geantwortet.'),
     };
   }
 
@@ -573,22 +737,45 @@ class MailInbox {
     _failures = 0;
     _retryAt = null;
     final now = _clock().toUtc().toIso8601String();
-    _put(_statusKey, {'lastRun': now, 'lastSuccess': now, 'lastError': null});
+    _putStatus({
+      'lastRun': now,
+      'lastSuccess': now,
+      'lastError': null,
+      'loginFailures': 0,
+    });
   }
 
-  void _failed(String error) {
+  void _failed(String error, String kind) {
     _failures++;
     _retryAt = _clock().add(_backoff[min(_failures, _backoff.length) - 1]);
-    if (error != _loggedError) {
+    if (kind != _loggedError) {
       // Once per kind of failure, not every five minutes.
-      log?.call('[e-mail] Postfach nicht abrufbar: $error');
-      _loggedError = error;
+      log?.call('[e-mail] Postfach nicht abrufbar ($kind)');
+      _loggedError = kind;
     }
-    _put(_statusKey, {
-      ...?(_setting(_statusKey) as Map?)?.cast<String, Object?>(),
+    _putStatus({
       'lastRun': _clock().toUtc().toIso8601String(),
       'lastError': error,
     });
+  }
+
+  /// The mail server refused the login. After [maxLoginFailures] in a row
+  /// no run signs in until the settings are saved or "check now": many
+  /// providers lock an account after a few wrong passwords.
+  void _loginRefused() {
+    final count = _loginFailures + 1;
+    _failed(
+      count >= maxLoginFailures
+          ? t(
+              'Der Mailserver hat Benutzername oder Passwort dreimal '
+              'nacheinander abgelehnt. Famio versucht es erst wieder, wenn '
+              'die Einstellungen gespeichert werden oder jemand „Jetzt '
+              'prüfen“ wählt.',
+            )
+          : t('Der Mailserver hat Benutzername oder Passwort abgelehnt.'),
+      'login',
+    );
+    _putStatus({'loginFailures': count});
   }
 
   // --- fetching ---------------------------------------------------------------
@@ -607,24 +794,87 @@ class MailInbox {
       c.connectedAt,
       isUtc: true,
     ).subtract(const Duration(days: 7));
-    final uids = await client.uidSearch(
-      'UNSEEN SINCE ${ImapClient.searchDate(since)}',
-    );
-    final seen = _seenUids(mailbox, validity);
+    final window = 'UNSEEN SINCE ${ImapClient.searchDate(since)}';
+    final known = _seen(mailbox, validity);
+    final high = known.keys.fold(0, max);
+    final budget = _Budget();
+    final latest = <String, Object?>{};
+    // New mails first: only above the highest UID looked at ("n:*" also
+    // finds the last mail when there is none above).
     final fresh = [
-      for (final uid in uids)
-        if (!seen.contains(uid)) uid,
-    ].take(maxPerRun).toList();
-    for (var i = 0; i < fresh.length; i += _batch) {
-      final batch = fresh.sublist(i, min(i + _batch, fresh.length));
-      final heads = await client.uidFetch(
-        batch,
-        'UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE '
-        'MESSAGE-ID AUTHENTICATION-RESULTS)]',
+      for (final uid in await client.uidSearch('UID ${high + 1}:* $window'))
+        if (!known.containsKey(uid)) uid,
+    ];
+    if (!await _lookAt(
+      client,
+      c,
+      validity,
+      fresh,
+      known,
+      budget,
+      latest,
+      generation,
+    )) {
+      return;
+    }
+    // Then those to look at again: after new settings, or whose fetch
+    // broke off.
+    final pending = [
+      for (final MapEntry(:key, :value) in known.entries)
+        if (value.$1 == 'recheck' || value.$1 == 'retry') key,
+    ]..sort();
+    if (pending.isNotEmpty && !budget.stopped && budget.headers > 0) {
+      final still = (await client.uidSearch('UID 1:$high $window')).toSet();
+      if (generation != _generation) return;
+      for (final uid in pending) {
+        // Read, deleted or moved meanwhile: nothing left to do.
+        if (!still.contains(uid)) {
+          _remember(mailbox, validity, uid, null, 'gone');
+        }
+      }
+      await _lookAt(
+        client,
+        c,
+        validity,
+        [
+          for (final uid in pending)
+            if (still.contains(uid)) uid,
+        ],
+        known,
+        budget,
+        latest,
+        generation,
       );
+    }
+    if (generation == _generation && latest['id'] is String) {
+      _putStatus({'seenAuthservId': latest['id']});
+    }
+  }
+
+  /// Looks at [uids] in ascending order; false if the configuration
+  /// changed meanwhile.
+  Future<bool> _lookAt(
+    ImapClient client,
+    MailInboxConfig c,
+    int validity,
+    List<int> uids,
+    Map<int, (String, int)> known,
+    _Budget budget,
+    Map<String, Object?> latest,
+    int generation,
+  ) async {
+    for (var i = 0; i < uids.length; i += _batch) {
+      if (generation != _generation) return false;
+      if (budget.stopped || budget.headers <= 0) return true;
+      final batch = uids.sublist(
+        i,
+        min(i + min(_batch, budget.headers), uids.length),
+      );
+      budget.headers -= batch.length;
+      final heads = await client.uidFetch(batch, _headerItems);
       final filed = <int>[];
       for (final head in heads) {
-        if (generation != _generation) return;
+        if (generation != _generation) return false;
         final bytes = head.section('BODY[HEADER');
         MailHeaders headers;
         try {
@@ -635,11 +885,31 @@ class MailInbox {
           // Unreadable: nobody known sent it.
           headers = const MailHeaders([]);
         }
-        if (await _handle(client, c, validity, head, headers, generation)) {
-          filed.add(head.uid);
+        // The checking server of the newest mail: offered to the admin.
+        final topmost = headers.first('authentication-results');
+        final id = topmost == null ? null : authservIdOf(topmost);
+        if (id != null && head.uid >= ((latest['uid'] as int?) ?? 0)) {
+          latest
+            ..['uid'] = head.uid
+            ..['id'] = id;
+        }
+        final step = await _handle(
+          client,
+          c,
+          validity,
+          head,
+          headers,
+          known[head.uid]?.$2 ?? 0,
+          budget,
+          generation,
+        );
+        if (generation != _generation) return false;
+        if (step == _Step.filed) filed.add(head.uid);
+        if (step == _Step.stop) {
+          budget.stopped = true;
+          break;
         }
       }
-      if (generation != _generation) return;
       if (filed.isNotEmpty) {
         try {
           await client.markSeen(filed);
@@ -649,67 +919,113 @@ class MailInbox {
         }
       }
     }
+    return true;
   }
 
-  /// Looks at one mail; true if it was filed (or was filed before) and so
-  /// is to be marked as read.
-  Future<bool> _handle(
+  /// Looks at one mail.
+  Future<_Step> _handle(
     ImapClient client,
     MailInboxConfig c,
     int validity,
     ImapMessage head,
     MailHeaders headers,
+    int attempts,
+    _Budget budget,
     int generation,
   ) async {
     final mailbox = c.mailbox;
     final (verdict, sender) = _check(headers, c);
-    final messageId = headers.messageId == null
-        ? null
-        : _hash('$mailbox:${headers.messageId}');
+    final fingerprint = _fingerprint(mailbox, headers);
     if (verdict != _Verdict.approved) {
-      _remember(mailbox, validity, head.uid, messageId, verdict.name);
-      return false;
+      _remember(mailbox, validity, head.uid, fingerprint, verdict.name);
+      return _Step.left;
     }
     final (from, member) = sender!;
     final id = _recordId(mailbox, validity, head.uid);
     if (records.get(Collections.inbox, id) != null ||
-        (messageId != null && _importedBefore(mailbox, messageId))) {
+        (fingerprint != null && _importedBefore(mailbox, fingerprint))) {
       // Filed before: renumbered folder, or a second copy of the mail.
-      _remember(mailbox, validity, head.uid, messageId, 'duplicate');
-      return true;
+      _remember(mailbox, validity, head.uid, fingerprint, 'duplicate');
+      return _Step.filed;
     }
     ParsedMail? mail;
+    _Problem? problem;
     final size = head.size ?? 0;
-    if (size <= limits.maxMessageBytes) {
-      final full = await client.uidFetch([head.uid], 'UID BODY.PEEK[]');
-      if (generation != _generation) return false;
-      final bytes = full.firstOrNull?.section('BODY[]');
+    if (attempts >= maxAttempts) {
+      // Its fetch broke off three times: filed with a note, so it no
+      // longer holds up the others (#626).
+      problem = _Problem.notFetched;
+    } else if (size > limits.maxMessageBytes) {
+      problem = _Problem.tooLarge;
+    } else {
+      if (budget.bodies <= 0) return _Step.stop;
+      budget.bodies--;
+      // Counted before the fetch: one that ends the connection is counted
+      // too.
+      _remember(
+        mailbox,
+        validity,
+        head.uid,
+        fingerprint,
+        'retry',
+        attempts: attempts + 1,
+      );
+      final List<ImapMessage> full;
       try {
-        if (bytes != null) mail = parseMail(bytes, limits: limits);
-      } catch (_) {
-        // Whatever the mail does to the reader: filed with a note, it stays
-        // in the mailbox, and the next run does not try it again.
+        full = await client.uidFetch([head.uid], 'UID BODY.PEEK[]');
+      } on ImapException catch (e) {
+        // A NO for this one mail: the others go on, this one comes again.
+        if (e.failure == ImapFailure.refused) return _Step.left;
+        rethrow;
       }
+      if (generation != _generation) return _Step.left;
+      final bytes = full.firstOrNull?.section('BODY[]');
+      if (bytes == null) return _Step.left;
+      try {
+        // In an isolate of its own: whatever the mail does to the reader,
+        // the server goes on (#626).
+        mail = await parseMailIsolated(
+          bytes,
+          limits: limits,
+          limit: parseLimit,
+        );
+      } on MailTooComplex {
+        problem = _Problem.tooComplex;
+      } catch (_) {
+        problem = _Problem.unreadable;
+      }
+      if (generation != _generation) return _Step.left;
     }
-    if (generation != _generation) return false;
     final filed = await _file(
       id: id,
       member: member,
       from: from,
       headers: mail?.headers ?? headers,
       mail: mail,
-      tooLarge: size > limits.maxMessageBytes ? size : null,
+      problem: problem,
+      size: size,
       generation: generation,
     );
     switch (filed) {
       case _Filed.later:
-        return false;
+        return _Step.left;
+      case _Filed.recheck:
+        _remember(mailbox, validity, head.uid, fingerprint, 'unknown');
+        return _Step.left;
       case _Filed.refused:
-        _remember(mailbox, validity, head.uid, messageId, 'failed');
-        return false;
+        _remember(mailbox, validity, head.uid, fingerprint, 'failed');
+        return _Step.left;
       case _Filed.stored:
-        _remember(mailbox, validity, head.uid, messageId, 'imported');
-        return true;
+        _remember(
+          mailbox,
+          validity,
+          head.uid,
+          fingerprint,
+          problem == _Problem.notFetched || problem == _Problem.tooComplex
+              ? 'failed'
+              : 'imported',
+        );
+        return _Step.filed;
     }
   }
 
@@ -719,6 +1035,7 @@ class MailInbox {
     MailHeaders headers,
     MailInboxConfig c,
   ) {
+    // Exactly one From field with exactly one address (see [parseSender]).
     final from = headers.from;
     if (from.length != 1) return (_Verdict.unknown, null);
     final address = from.single;
@@ -727,24 +1044,85 @@ class MailInbox {
     ).where((s) => s.address == address.address).firstOrNull;
     final member = sender == null ? null : accounts.byId(sender.memberId);
     if (member == null) return (_Verdict.unknown, null);
-    final results = headers.first('authentication-results');
-    if (results != null && !senderConfirmed(results, address.address)) {
+    if (!confirmedBy(
+      headers.all('authentication-results'),
+      address.address,
+      authservId: c.authservId,
+    )) {
       return (_Verdict.unverified, null);
     }
     return (_Verdict.approved, (address, member));
   }
 
-  /// Whether the receiving server's Authentication-Results header confirms
-  /// [from]: no DMARC failure, and DMARC passed or SPF or DKIM passed for
-  /// the domain of [from] (or one of its subdomains, or the other way
+  /// Whether the Authentication-Results headers [results] (topmost first)
+  /// confirm [from].
+  ///
+  /// With [authservId] only headers of that server count, all of them,
+  /// wherever they stand: none of them, or a DMARC failure in one, and
+  /// the sender is not confirmed. Without it the topmost header counts,
+  /// which the receiving server adds above whatever the sender wrote; no
+  /// header at all leaves it to the From (#626).
+  static bool confirmedBy(
+    List<String> results,
+    String from, {
+    String authservId = '',
+  }) {
+    if (authservId.isEmpty) {
+      return results.isEmpty || senderConfirmed(results.first, from);
+    }
+    var confirmed = false;
+    var found = false;
+    for (final header in results) {
+      if (authservIdOf(header) != authservId) continue;
+      found = true;
+      final (fail, pass) = _results(header, from);
+      if (fail) return false;
+      confirmed = confirmed || pass;
+    }
+    return found && confirmed;
+  }
+
+  /// Whether one Authentication-Results [header] confirms [from]: no DMARC
+  /// failure, and DMARC passed for the domain of [from] or SPF or DKIM
+  /// passed for that domain (or one of its subdomains, or the other way
   /// round). A pass for a domain that has nothing to do with the sender's
-  /// proves nothing: anyone can send for their own domain.
+  /// proves nothing: anyone can send for their own domain. A pass without
+  /// the domain it is for neither (#626).
   static bool senderConfirmed(String header, String from) {
-    final domain = from.substring(from.lastIndexOf('@') + 1).toLowerCase();
+    final (fail, pass) = _results(header, from);
+    return !fail && pass;
+  }
+
+  /// The server that wrote [header] (its "authserv-id", in lower case), or
+  /// null if it is not named.
+  static String? authservIdOf(String header) {
+    final end = header.indexOf(';');
+    var first = end < 0 ? header : header.substring(0, end);
+    first = _withoutComments(first).trim();
+    if (first.isEmpty || first.contains('=')) return null;
+    final space = first.indexOf(RegExp(r'\s'));
+    final id = asciiLower(space < 0 ? first : first.substring(0, space));
+    // A host name only: what is shown to the admin to take over.
+    return id.isEmpty || id.length > 255 || !id.codeUnits.every(_hostChar)
+        ? null
+        : id;
+  }
+
+  static bool _hostChar(int c) =>
+      (c >= 0x61 && c <= 0x7a) ||
+      (c >= 0x30 && c <= 0x39) ||
+      c == 0x2e ||
+      c == 0x2d ||
+      c == 0x5f;
+
+  /// (a DMARC failure, a pass that confirms [from]) in [header].
+  static (bool, bool) _results(String header, String from) {
+    final domain = asciiDomain(from.substring(from.lastIndexOf('@') + 1));
+    if (domain == null) return (false, false);
     bool aligned(String? other) {
-      if (other == null) return true;
-      var d = other.toLowerCase();
-      d = d.substring(d.lastIndexOf('@') + 1);
+      if (other == null) return false;
+      final d = asciiDomain(other.substring(other.lastIndexOf('@') + 1));
+      if (d == null) return false;
       // A parent domain only with at least two labels: nobody can sign
       // or send for a whole top-level domain.
       return d == domain ||
@@ -753,13 +1131,10 @@ class MailInbox {
     }
 
     // Comments are no results ("(sender IP is …)").
-    var text = header;
-    for (var i = 0; i < 5 && text.contains('('); i++) {
-      text = text.replaceAll(RegExp(r'\([^()]*\)'), ' ');
-    }
+    final text = _withoutComments(header);
     var spf = false;
     var dkim = false;
-    var dmarcPass = false;
+    var dmarc = false;
     // The first part names the server that checked; it has no "=" and is
     // passed over below (some servers leave it out).
     for (final part in text.split(';')) {
@@ -770,12 +1145,12 @@ class MailInbox {
         caseSensitive: false,
       ).firstMatch(words.first);
       if (result == null) continue;
-      final method = result[1]!.toLowerCase();
-      final value = result[2]!.toLowerCase();
-      String? property(List<String> names) {
+      final method = asciiLower(result[1]!);
+      final value = asciiLower(result[2]!);
+      String? property(String name) {
         for (final word in words.skip(1)) {
           final eq = word.indexOf('=');
-          if (eq > 0 && names.contains(word.substring(0, eq).toLowerCase())) {
+          if (eq > 0 && asciiLower(word.substring(0, eq)) == name) {
             return word.substring(eq + 1).replaceAll('"', '');
           }
         }
@@ -784,33 +1159,60 @@ class MailInbox {
 
       switch (method) {
         case 'dmarc':
-          if (value == 'fail') return false;
-          if (value == 'pass') dmarcPass = true;
-        case 'spf':
+          if (value == 'fail') return (true, false);
+          // Only a pass for the domain of this From.
+          final checked = property('header.from');
           if (value == 'pass' &&
-              aligned(property(['smtp.mailfrom', 'smtp.from']))) {
+              checked != null &&
+              asciiDomain(checked) == domain) {
+            dmarc = true;
+          }
+        case 'spf':
+          // The envelope sender only; HELO names a server, not a sender.
+          if (value == 'pass' && aligned(property('smtp.mailfrom'))) {
             spf = true;
           }
         case 'dkim':
-          if (value == 'pass' && aligned(property(['header.d', 'header.i']))) {
+          if (value == 'pass' &&
+              aligned(property('header.d') ?? property('header.i'))) {
             dkim = true;
           }
       }
     }
-    return dmarcPass || spf || dkim;
+    return (false, dmarc || spf || dkim);
   }
 
-  /// Files the mail as an inbox entry by [member]. Without [mail] (too
-  /// large: [tooLarge] bytes, or not readable) with a note instead.
+  static String _withoutComments(String text) {
+    for (var i = 0; i < 5 && text.contains('('); i++) {
+      text = text.replaceAll(RegExp(r'\([^()]*\)'), ' ');
+    }
+    return text;
+  }
+
+  /// Whether [member] may still file mails of [from]: still an adult or a
+  /// child, and still the member the sender is approved for.
+  bool _stillFiles(FamilyMember member, MailAddress from) {
+    final c = config;
+    return c != null &&
+        _mayFile(accounts.byId(member.id)) &&
+        c.senders.any(
+          (s) => s.address == from.address && s.memberId == member.id,
+        );
+  }
+
+  /// Files the mail as an inbox entry by [member]. Without [mail] with a
+  /// note about the [problem] instead.
   Future<_Filed> _file({
     required String id,
     required FamilyMember member,
     required MailAddress from,
     required MailHeaders headers,
     required ParsedMail? mail,
-    required int? tooLarge,
+    required _Problem? problem,
+    required int size,
     required int generation,
   }) async {
+    if (!_stillFiles(member, from)) return _Filed.recheck;
     final refs = <Map<String, Object?>>[];
     final left = <String>[];
     var smallPictures = 0;
@@ -864,7 +1266,9 @@ class MailInbox {
     }
     if (generation != _generation) return _Filed.later;
     final name = from.name.isNotEmpty ? from.name : from.address;
-    final subject = headers.subject.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final subject = withoutHiddenMarks(
+      headers.subject,
+    ).replaceAll(RegExp(r'\s+'), ' ').trim();
     final title = subject.isNotEmpty
         ? _cut(subject, 200)
         : inLanguage(language, () => t('E-Mail von {name}', {'name': name}));
@@ -875,13 +1279,21 @@ class MailInbox {
         from: from,
         date: headers.date,
         language: language,
-        problem: switch (tooLarge) {
-          final size? => t(
+        problem: switch (problem) {
+          _Problem.tooLarge => t(
             'Die E-Mail ist zu groß ({mb} MB) und liegt weiter im Postfach.',
             {'mb': (size / (1024 * 1024)).ceil()},
           ),
-          null when mail == null => t(
+          _Problem.unreadable => t(
             'Die E-Mail ließ sich nicht lesen und liegt weiter im Postfach.',
+          ),
+          _Problem.tooComplex => t(
+            'Die E-Mail ließ sich nicht in angemessener Zeit lesen und liegt '
+            'weiter im Postfach.',
+          ),
+          _Problem.notFetched => t(
+            'Die E-Mail ließ sich nach mehreren Versuchen nicht abrufen und '
+            'liegt weiter im Postfach.',
           ),
           null => null,
         },
@@ -899,6 +1311,9 @@ class MailInbox {
       createdAt: now,
       createdBy: member.id,
     );
+    // Once more, with nothing waited for until the entry is written: the
+    // member may have become a guest while the files were saved.
+    if (!_stillFiles(member, from)) return _Filed.recheck;
     // Through the members' own way in: as if they had filed it themselves,
     // with every rule of the sync (who sees it, files, sizes).
     try {
@@ -922,6 +1337,12 @@ class MailInbox {
     }
     final stored = records.get(Collections.inbox, id);
     if (stored == null || stored.deleted) return _Filed.refused;
+    audit?.call(
+      oneLine(
+        '[audit] E-Mail-Eingang: eine E-Mail im Namen von '
+        '@${member.username} abgelegt',
+      ),
+    );
     onChanged();
     return _Filed.stored;
   }
@@ -980,38 +1401,69 @@ class MailInbox {
   static String _recordId(String mailbox, int validity, int uid) =>
       'mail-${_hash('$mailbox:$validity:$uid')}';
 
-  Set<int> _seenUids(String mailbox, int validity) => {
+  /// The same mail again (a second copy, a renumbered folder): Message-ID,
+  /// sender, date and subject. The Message-ID alone would let another
+  /// mail with the same one pass for it (#626).
+  static String? _fingerprint(String mailbox, MailHeaders headers) {
+    final messageId = headers.messageId;
+    if (messageId == null) return null;
+    return _hash(
+      [
+        mailbox,
+        messageId,
+        headers.first('from') ?? '',
+        headers.first('date') ?? '',
+        headers.first('subject') ?? '',
+      ].join('\n'),
+    );
+  }
+
+  /// UID → (outcome, attempts) of the folder.
+  Map<int, (String, int)> _seen(String mailbox, int validity) => {
     for (final row in db.select(
-      'SELECT uid FROM $_seenTable WHERE mailbox = ? AND validity = ?',
+      'SELECT uid, outcome, attempts FROM $_seenTable'
+      ' WHERE mailbox = ? AND validity = ?',
       [mailbox, validity],
     ))
-      row['uid'] as int,
+      row['uid'] as int: (row['outcome'] as String, row['attempts'] as int),
   };
 
-  bool _importedBefore(String mailbox, String messageId) => db.select(
+  bool _importedBefore(String mailbox, String fingerprint) => db.select(
     'SELECT 1 FROM $_seenTable WHERE mailbox = ? AND message_id = ?'
     ' AND outcome = ? LIMIT 1',
-    [mailbox, messageId, 'imported'],
+    [mailbox, fingerprint, 'imported'],
   ).isNotEmpty;
 
   void _remember(
     String mailbox,
     int validity,
     int uid,
-    String? messageId,
-    String outcome,
-  ) => db.execute(
+    String? fingerprint,
+    String outcome, {
+    int attempts = 0,
+  }) => db.execute(
     'INSERT OR REPLACE INTO $_seenTable'
-    ' (mailbox, validity, uid, message_id, outcome, at)'
-    ' VALUES (?, ?, ?, ?, ?, ?)',
+    ' (mailbox, validity, uid, message_id, outcome, at, attempts)'
+    ' VALUES (?, ?, ?, ?, ?, ?, ?)',
     [
       mailbox,
       validity,
       uid,
-      messageId,
+      fingerprint,
       outcome,
       _clock().millisecondsSinceEpoch,
+      attempts,
     ],
+  );
+
+  /// Forgets what was seen more than [keepSeen] ago; the newest row of a
+  /// folder stays, it says where the next search begins.
+  void _prune() => db.execute(
+    'DELETE FROM $_seenTable WHERE at < ? AND uid < ('
+    'SELECT MAX(s.uid) FROM $_seenTable s'
+    ' WHERE s.mailbox = $_seenTable.mailbox'
+    ' AND s.validity = $_seenTable.validity)',
+    [_clock().subtract(keepSeen).millisecondsSinceEpoch],
   );
 
   int _count(String mailbox, String outcome) =>
