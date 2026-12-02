@@ -1083,6 +1083,7 @@ http.Client _adminApi() {
         'users': [for (final u in users) u.toJson()],
       },
       '/api/admin/overview' => overview.toJson(),
+      '/api/me/care' => _careSheet().toJson(),
       '/api/me/push' => {
         'targets': [
           {
@@ -1130,6 +1131,99 @@ http.Client _adminApi() {
   });
 }
 
+/// Oma Ute with a care access until the day after tomorrow (#316).
+final _carer = FamilyMember(
+  id: 'ute',
+  username: 'ute',
+  displayName: 'Ute',
+  relation: 'Oma',
+  color: 0xFF8E6CC9,
+  role: MemberRole.guest,
+  careUntil: DateUtils.dateOnly(
+    DateTime.now(),
+  ).add(const Duration(days: 2, hours: 18)),
+);
+
+/// What Oma Ute sees: two children, a few appointments, numbers and the
+/// health facts Sarah ticked.
+CareSheet _careSheet() {
+  final now = DateTime.now();
+  final today = DateUtils.dateOnly(now);
+  return CareSheet(
+    scope: CareScope(
+      from: today.add(const Duration(hours: 7)),
+      until: _carer.careUntil!,
+      childIds: const ['mia'],
+      memberIds: const ['lena'],
+      contactIds: const ['kita'],
+      emergency: true,
+      medicationIds: const ['med-salbu'],
+    ),
+    children: [
+      CareChild(
+        id: 'mia',
+        name: 'Mia',
+        color: 0xFFF2A541,
+        birthDate: DateTime(2022, 4, 5),
+        emergency: const EmergencyInfo(
+          bloodType: 'A+',
+          allergies: 'Erdnüsse',
+          note: 'Schläft mit dem Kuschelhasen',
+        ),
+        doctor: const FamilyContact(
+          id: 'doc',
+          name: 'Dr. Kinderärztin',
+          phone: '+49 30 1234567',
+        ),
+      ),
+      const CareChild(id: 'lena', name: 'Lena', color: 0xFF2A9D6E),
+    ],
+    appointments: [
+      CareAppointment(
+        eventId: 'e1',
+        title: 'Kita abholen',
+        start: today.add(const Duration(days: 1, hours: 15)),
+        end: today.add(const Duration(days: 1, hours: 15, minutes: 30)),
+        location: 'Kita Sonnenschein',
+        who: const ['Ute'],
+        mine: true,
+      ),
+      CareAppointment(
+        eventId: 'e2',
+        title: 'Schwimmkurs',
+        start: today.add(const Duration(days: 1, hours: 16, minutes: 30)),
+        end: today.add(const Duration(days: 1, hours: 17, minutes: 15)),
+        location: 'Hallenbad',
+        who: const ['Lena'],
+        bringer: 'Ute',
+        picker: 'Tom',
+      ),
+      CareAppointment(
+        eventId: 'e3',
+        title: 'Laternenfest',
+        start: today.add(const Duration(days: 2)),
+        end: today.add(const Duration(days: 3)),
+        allDay: true,
+        who: const ['Lena'],
+      ),
+    ],
+    contacts: const [
+      FamilyContact(id: 'kita', name: 'Kita Sonnenschein', phone: '030 987654'),
+    ],
+    medications: [
+      Medication(
+        id: 'med-salbu',
+        name: 'Salbutamol',
+        personName: 'Mia',
+        dose: '1 Hub',
+        asNeeded: true,
+        start: today.subtract(const Duration(days: 30)),
+      ),
+    ],
+    by: 'Sarah',
+  );
+}
+
 void main() {
   // German screenshots, like test/flutter_test_config.dart (not used for
   // tool/).
@@ -1148,6 +1242,7 @@ void main() {
     WidgetTester tester,
     Size size, {
     bool signedIn = true,
+    bool asCarer = false,
     Brightness? brightness,
     List<String> hiddenModules = const [],
     double ratio = 2,
@@ -1190,12 +1285,16 @@ void main() {
       final engine = SyncEngine(
         store: store,
         api: FamioApiClient('famio.example.org', httpClient: _adminApi()),
-        memberId: 'mama',
+        memberId: asCarer ? _carer.id : 'mama',
       );
-      _seed(engine);
-      _seedExtras(engine);
+      // A carer's sync brings nothing: its page comes from the server.
+      if (!asCarer) {
+        _seed(engine);
+        _seedExtras(engine);
+      }
+      if (asCarer) state.serverUrl = 'https://famio.example.org/';
       state
-        ..me = _members.first
+        ..me = asCarer ? _carer : _members.first
         ..engine = engine
         ..ownPush = OwnPush(
           await SharedPreferences.getInstance(),
@@ -1861,6 +1960,65 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Einrichten').first);
     await tester.pumpAndSettle();
     await _shot(tester, key, 'desktop_33_sso');
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('care setup phone', (tester) async {
+    final key = await start(tester, phone);
+    await tester.tap(find.byTooltip('Mehr'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Einstellungen').last);
+    await tester.pumpAndSettle();
+    await go(tester, 'Server-Verwaltung');
+    await go(tester, 'Mitglied hinzufügen');
+    await go(tester, 'Betreuung einrichten');
+    await tester.enterText(find.byType(TextField).first, 'Ute');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    for (final chip in [
+      find.widgetWithText(ChoiceChip, 'Oma'),
+      find.widgetWithText(FilterChip, 'Lena'),
+    ]) {
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+    }
+    await tester.scrollUntilVisible(
+      find.text('Gesundheitsdaten', findRichText: true).evaluate().isEmpty
+          ? find.textContaining('Notfallinfos')
+          : find.textContaining('Gesundheitsdaten'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_40_betreuung_einrichten');
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('care home phone', (tester) async {
+    final key = await start(tester, phone, asCarer: true);
+    await _shot(tester, key, 'phone_41_betreuung_start');
+    final list = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('Kita abholen'),
+      200,
+      scrollable: list,
+    );
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_42_betreuung_termine');
+    await tester.scrollUntilVisible(
+      find.text('Salbutamol · Mia'),
+      200,
+      scrollable: list,
+    );
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_43_betreuung_medikamente');
     await tester.pump(const Duration(seconds: 1));
   });
 

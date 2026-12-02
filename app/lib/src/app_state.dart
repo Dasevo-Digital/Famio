@@ -964,11 +964,18 @@ class AppState extends ChangeNotifier {
   /// ending it on the phone takes the parents' code, also when its app
   /// session was signed out on another device (#611). If that token ended
   /// too, the service stops at its next report by itself.
+  /// An ended care access (#316) is like a removed account: nothing of it
+  /// stays.
   Future<void> _endedElsewhere(SyncEngine engine) {
-    final removed = engine.lastError?.code == 'account_removed';
+    final code = engine.lastError?.code;
+    final removed = code == 'account_removed' || code == 'care_ended';
     return _endSession(
       engine,
-      notice: removed ? tr.appAccountRemoved : tr.appSessionHasExpiredPlease,
+      notice: code == 'care_ended'
+          ? tr.careEndedNotice
+          : removed
+          ? tr.appAccountRemoved
+          : tr.appSessionHasExpiredPlease,
       keepUnsent: !removed,
       keepSharing: !removed,
     );

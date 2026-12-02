@@ -19,6 +19,8 @@ class Invite {
     required this.displayName,
     required this.expiresAt,
     this.createdBy,
+    this.care,
+    this.relation,
   });
 
   final String id;
@@ -29,11 +31,21 @@ class Invite {
   final DateTime expiresAt;
   final String? createdBy;
 
+  /// For a care access (#316): what whoever redeems it gets to see, until
+  /// when. They join as a guest limited to it.
+  final CareScope? care;
+
+  /// How the family calls the newcomer („Oma“), see
+  /// [FamilyMember.relation].
+  final String? relation;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'role': role.name,
     'displayName': displayName,
     'expiresAt': expiresAt.toUtc().toIso8601String(),
+    'relation': ?relation,
+    'careUntil': ?care?.until.toUtc().toIso8601String(),
   };
 }
 
@@ -63,15 +75,25 @@ class Invites {
     displayName: row['display_name'] as String,
     expiresAt: DateTime.fromMillisecondsSinceEpoch(row['expires_at'] as int),
     createdBy: row['created_by'] as String?,
+    care: switch (row['care']) {
+      final String json => CareScope.fromJson((jsonDecode(json) as Map).cast()),
+      _ => null,
+    },
+    relation: row['relation'] as String?,
   );
 
   /// A new invitation and its code ("ABCD-EFGH"), shown once.
+  /// With [care] the newcomer joins as a guest limited to it (#316); the
+  /// invitation ends with the care access at the latest.
   (Invite, String) create({
     required MemberRole role,
     required String createdBy,
     String displayName = '',
     Duration valid = validFor,
+    CareScope? care,
+    String? relation,
   }) {
+    if (care != null) role = MemberRole.guest;
     if (role == MemberRole.service) {
       throw ApiException.badRequest(
         'invalid_role',
@@ -84,16 +106,21 @@ class Invites {
     ]);
     final code = '${raw.substring(0, 4)}-${raw.substring(4)}';
     final now = DateTime.now();
+    var expires = now.add(valid);
+    if (care != null && care.until.isBefore(expires)) expires = care.until;
     final invite = Invite(
       id: newId(),
       role: role,
       displayName: displayName.trim(),
-      expiresAt: now.add(valid),
+      expiresAt: expires,
       createdBy: createdBy,
+      care: care,
+      relation: FamilyMember.cleanRelation(relation),
     );
     _db.execute(
       'INSERT INTO invites (id, code_hash, role, display_name, created_by,'
-      ' created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      ' created_at, expires_at, care, relation)'
+      ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         invite.id,
         _hash(code),
@@ -102,6 +129,8 @@ class Invites {
         createdBy,
         now.millisecondsSinceEpoch,
         invite.expiresAt.millisecondsSinceEpoch,
+        care == null ? null : jsonEncode(care.toJson()),
+        invite.relation,
       ],
     );
     return (invite, code);
@@ -152,12 +181,15 @@ class Invites {
     return invite;
   }
 
-  /// Creates the member for [code]; the invitation is used up.
+  /// Creates the member for [code]; the invitation is used up. A care
+  /// access starts in the same transaction ([startCare]): its guest never
+  /// exists without the limits.
   Future<FamilyMember> redeem(
     String code, {
     required String username,
     required String displayName,
     required String password,
+    void Function(FamilyMember member, Invite invite)? startCare,
   }) async {
     final invite = find(code);
     if (invite == null) {
@@ -189,18 +221,27 @@ class Invites {
           t('Diese Einladung wurde gerade schon benutzt.'),
         );
       }
-      final member = accounts.create(
+      var member = accounts.create(
         username: username,
         displayName: name.isEmpty ? username : name,
         passwordHash: hash,
-        role: invite.role,
+        role: invite.care == null ? invite.role : MemberRole.guest,
       );
+      if (invite.relation != null) {
+        member = accounts.update(member.id, relation: invite.relation);
+      }
+      if (invite.care != null) {
+        if (startCare == null) {
+          throw StateError('care invitation without care access');
+        }
+        startCare(member, invite);
+      }
       _db.execute('UPDATE invites SET used_by = ? WHERE id = ?', [
         member.id,
         invite.id,
       ]);
       _db.execute('COMMIT');
-      return member;
+      return accounts.byId(member.id) ?? member;
     } catch (_) {
       _db.execute('ROLLBACK');
       rethrow;

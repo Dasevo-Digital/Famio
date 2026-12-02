@@ -60,6 +60,8 @@ extension _InviteRoutes on FamioApi {
       'role': invite.role.name,
       'displayName': invite.displayName,
       'expiresAt': invite.expiresAt.toUtc().toIso8601String(),
+      // A care access (#316): until when, not what it shares.
+      'careUntil': ?invite.care?.until.toUtc().toIso8601String(),
     });
   }
 
@@ -72,8 +74,16 @@ extension _InviteRoutes on FamioApi {
       username: body['username'] as String? ?? '',
       displayName: body['displayName'] as String? ?? '',
       password: body['password'] as String? ?? '',
+      startCare: (member, invite) =>
+          _care.start(member.id, invite.care!, createdBy: invite.createdBy),
     );
-    _audit(member, 'ist der Familie per Einladung beigetreten');
+    _audit(
+      member,
+      member.isCarer
+          ? 'ist per Einladung mit einem Betreuungszugang bis '
+                '${member.careUntil!.toUtc().toIso8601String()} beigetreten'
+          : 'ist der Familie per Einladung beigetreten',
+    );
     hub.notifyMembersChanged();
     if (calendarAccess?.reapply() ?? false) hub.notifyRev(records.currentRev);
     return _session(member, body['device'] as String?, method: 'invite');

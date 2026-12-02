@@ -99,6 +99,17 @@ historial de ubicación de cualquier miembro y exportar los datos de toda la
 familia (véase más abajo). Quien abre Famio por primera vez desde la barra
 lateral de Home Assistant es invitado hasta que un administrador fija su rol.
 
+Un acceso de cuidado, por ejemplo para una niñera, los abuelos o los vecinos,
+es una cuenta de invitado para un periodo de 31 días como máximo. No recibe
+datos de la familia mediante la sincronización, solo un resumen que el
+servidor compone de nuevo en cada consulta: los nombres de los niños elegidos,
+sus citas en el periodo, los contactos elegidos y los números de emergencia.
+Los datos de emergencia de los niños (datos de salud como alergias,
+enfermedades previas y pediatra) y los planes de medicación solo aparecen si
+un administrador los marca expresamente al configurarlo. Las citas
+confidenciales solo aparecen si la persona que cuida participa en ellas. Para
+el uso sin conexión, el último resumen queda en la base de datos local cifrada.
+
 ## Conservación y eliminación
 
 - Las sesiones caducan tras 90 días sin uso y pueden revocarse por
@@ -153,6 +164,11 @@ lateral de Home Assistant es invitado hasta que un administrador fija su rol.
   La eliminación llega a los dispositivos con la siguiente sincronización.
   Antes se desconectan las conexiones con apps de listas, Paperless-ngx,
   PhotoVault y el buzón de correo, para que sus entradas no vuelvan.
+- Un acceso de cuidado termina solo en el momento elegido; un administrador
+  puede terminarlo antes o prolongarlo. Entonces el servidor elimina la cuenta
+  como al eliminar una cuenta y avisa a los administradores. La app borra todo
+  lo relacionado en cuanto vuelve a conectar con el servidor; hasta entonces,
+  el último resumen queda cifrado en el dispositivo.
 - Los adultos y los invitados pueden eliminar su cuenta ellos mismos en la
   app; las cuentas de niños las elimina un adulto en la administración del
   servidor.

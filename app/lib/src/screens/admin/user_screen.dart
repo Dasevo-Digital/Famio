@@ -119,98 +119,108 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
             ],
           ),
         ),
-        ListHeading(tr.adminRole, color: accent),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _RolePicker(
-            role: m.role,
-            // Asked first: one tap changes what someone sees and may do,
-            // on their own account with the password (#487).
-            onChanged: (r) {
-              if (r == m.role) return;
-              _confirmThen(
-                tr.adminRoleChangeTitle,
-                isMe
-                    ? tr.adminRoleChangeOwnBody(r.label)
-                    : tr.adminRoleChangeBody(m.name, r.label),
-                tr.commonChange,
-                () async {
-                  final password = isMe ? await _ownPassword() : null;
-                  if (isMe && password == null) return;
-                  await _run(
-                    () => _api.updateUser(
-                      m.id,
-                      role: r,
-                      isAdmin: _canAdminister(r) ? null : false,
-                      password: password,
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-        ),
-        if (m.isService) ...[
-          ListHeading(tr.adminMayChange, color: accent),
+        // A care access keeps its role; it ends or gets another end (#316).
+        if (m.careUntil case final until?)
+          ..._careAccess(context, m, until, accent)
+        else ...[
+          ListHeading(tr.adminRole, color: accent),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final a in ServiceAccess.values)
-                      ChoiceChip(
-                        label: Text(a.label),
-                        selected: m.serviceAccess == a,
-                        onSelected: (_) =>
-                            _run(() => _api.updateUser(m.id, serviceAccess: a)),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(switch (m.serviceAccess) {
-                  ServiceAccess.full => tr.adminLikeAdultCreateChange,
-                  ServiceAccess.everyday => tr.adminOnlyTickOffTasks,
-                  ServiceAccess.readOnly => tr.adminSeesEverythingSharedFamily,
-                }, style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-          ),
-        ],
-        SwitchListTile(
-          secondary: const Icon(AppIcons.shieldUser),
-          title: Text(tr.settingsAdministrator),
-          subtitle: Text(tr.adminMayManageMembersChange),
-          value: m.isAdmin,
-          onChanged: _canAdminister(m.role)
-              ? (v) => _confirmThen(
-                  v
-                      ? tr.adminMakeAdminTitle(m.name)
-                      : isMe
-                      ? tr.adminTakeOwnAdminTitle
-                      : tr.adminTakeAdminTitle(m.name),
-                  v
-                      ? tr.adminMakeAdminBody(m.name)
-                      : isMe
-                      ? tr.adminTakeOwnAdminBody
-                      : tr.adminTakeAdminBody(m.name),
-                  v ? tr.adminMakeAdminAction : tr.adminTakeAdminAction,
+            child: _RolePicker(
+              role: m.role,
+              // Asked first: one tap changes what someone sees and may do,
+              // on their own account with the password (#487).
+              onChanged: (r) {
+                if (r == m.role) return;
+                _confirmThen(
+                  tr.adminRoleChangeTitle,
+                  isMe
+                      ? tr.adminRoleChangeOwnBody(r.label)
+                      : tr.adminRoleChangeBody(m.name, r.label),
+                  tr.commonChange,
                   () async {
-                    final own = isMe && !v;
-                    final password = own ? await _ownPassword() : null;
-                    if (own && password == null) return;
+                    final password = isMe ? await _ownPassword() : null;
+                    if (isMe && password == null) return;
                     await _run(
-                      () =>
-                          _api.updateUser(m.id, isAdmin: v, password: password),
+                      () => _api.updateUser(
+                        m.id,
+                        role: r,
+                        isAdmin: _canAdminister(r) ? null : false,
+                        password: password,
+                      ),
                     );
                   },
-                )
-              : null,
-        ),
-        ListHeading(tr.sectionCalendar, color: accent),
-        _MemberCalendars(member: m, isMe: isMe),
+                );
+              },
+            ),
+          ),
+          if (m.isService) ...[
+            ListHeading(tr.adminMayChange, color: accent),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final a in ServiceAccess.values)
+                        ChoiceChip(
+                          label: Text(a.label),
+                          selected: m.serviceAccess == a,
+                          onSelected: (_) => _run(
+                            () => _api.updateUser(m.id, serviceAccess: a),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(switch (m.serviceAccess) {
+                    ServiceAccess.full => tr.adminLikeAdultCreateChange,
+                    ServiceAccess.everyday => tr.adminOnlyTickOffTasks,
+                    ServiceAccess.readOnly =>
+                      tr.adminSeesEverythingSharedFamily,
+                  }, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+          ],
+          SwitchListTile(
+            secondary: const Icon(AppIcons.shieldUser),
+            title: Text(tr.settingsAdministrator),
+            subtitle: Text(tr.adminMayManageMembersChange),
+            value: m.isAdmin,
+            onChanged: _canAdminister(m.role)
+                ? (v) => _confirmThen(
+                    v
+                        ? tr.adminMakeAdminTitle(m.name)
+                        : isMe
+                        ? tr.adminTakeOwnAdminTitle
+                        : tr.adminTakeAdminTitle(m.name),
+                    v
+                        ? tr.adminMakeAdminBody(m.name)
+                        : isMe
+                        ? tr.adminTakeOwnAdminBody
+                        : tr.adminTakeAdminBody(m.name),
+                    v ? tr.adminMakeAdminAction : tr.adminTakeAdminAction,
+                    () async {
+                      final own = isMe && !v;
+                      final password = own ? await _ownPassword() : null;
+                      if (own && password == null) return;
+                      await _run(
+                        () => _api.updateUser(
+                          m.id,
+                          isAdmin: v,
+                          password: password,
+                        ),
+                      );
+                    },
+                  )
+                : null,
+          ),
+          ListHeading(tr.sectionCalendar, color: accent),
+          _MemberCalendars(member: m, isMe: isMe),
+        ],
         ListHeading(tr.adminSign, color: accent),
         ListTile(
           leading: const Icon(AppIcons.password),
@@ -327,6 +337,77 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
           ),
         ],
       ],
+    );
+  }
+
+  List<Widget> _careAccess(
+    BuildContext context,
+    FamilyMember m,
+    DateTime until,
+    Color accent,
+  ) => [
+    ListHeading(tr.careAdminHeading, color: accent),
+    ListTile(
+      leading: const Icon(AppIcons.hourglassMedium),
+      title: Text(
+        tr.careAdminEnds(
+          DateFormat.MMMMEEEEd(appLanguage).add_Hm().format(until.toLocal()),
+        ),
+      ),
+      subtitle: Text(tr.careAdminEndsHint),
+      trailing: TextButton(
+        onPressed: () => _moveCareEnd(m, until.toLocal()),
+        child: Text(tr.careChangeEnd),
+      ),
+    ),
+    ListTile(
+      leading: Icon(AppIcons.calendarX, color: FamioColors.of(context).danger),
+      title: Text(
+        tr.careEndNow,
+        style: TextStyle(color: FamioColors.of(context).danger),
+      ),
+      onTap: () => _confirmThen(
+        tr.careEndNow,
+        tr.careEndNowBody(m.name),
+        tr.careEnd,
+        () async {
+          final navigator = Navigator.of(context);
+          final messenger = ScaffoldMessenger.of(context);
+          final engine = AppScope.read(context).engine!;
+          try {
+            await _api.endCare(m.id);
+            await engine.refreshMembers();
+            messenger.showSnackBar(SnackBar(content: Text(tr.careEnded)));
+            navigator.pop();
+          } on ApiError catch (e) {
+            messenger.showSnackBar(SnackBar(content: Text(e.message)));
+          }
+        },
+      ),
+    ),
+  ];
+
+  /// Another end of a care access: a day, then the time.
+  Future<void> _moveCareEnd(FamilyMember m, DateTime until) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final day = await showFamioDatePicker(
+      context: context,
+      initialDate: until.isBefore(today) ? today : until,
+      firstDate: today,
+      lastDate: today.add(CareScope.maxLength),
+    );
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(until),
+    );
+    if (time == null || !mounted) return;
+    await _run(
+      () => _api.moveCareEnd(
+        m.id,
+        DateTime(day.year, day.month, day.day, time.hour, time.minute),
+      ),
+      done: tr.careEndMoved,
     );
   }
 

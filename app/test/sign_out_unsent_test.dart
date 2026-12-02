@@ -50,8 +50,8 @@ class _Server {
   /// Where the devices' syncs started.
   final since = <int>[];
 
-  /// Sessions of accounts the server removed.
-  final _removed = <String>{};
+  /// Sessions of accounts the server removed, with the reason.
+  final _removed = <String, String>{};
 
   String get url => 'http://127.0.0.1:${_http.port}/';
 
@@ -70,11 +70,11 @@ class _Server {
   /// A new password elsewhere: every session of this server ends.
   void endSessions() => _tokens.clear();
 
-  /// An admin removed the account [id].
-  void removeAccount(String id) {
+  /// An admin removed the account [id] (or its care access ended, #316).
+  void removeAccount(String id, {String reason = 'account_removed'}) {
     for (final e in [..._tokens.entries]) {
       if (e.value == id) {
-        _removed.add(e.key);
+        _removed[e.key] = reason;
         _tokens.remove(e.key);
       }
     }
@@ -99,12 +99,10 @@ class _Server {
       _tokens[token] = account['id']!;
       answer(200, {'token': token, 'member': account});
     } else if (member == null) {
-      answer(
-        401,
-        _removed.contains(token)
-            ? {'error': 'account_removed', 'message': 'Konto entfernt'}
-            : {'error': 'unauthorized', 'message': 'Sitzung abgelaufen'},
-      );
+      answer(401, switch (_removed[token]) {
+        final String reason => {'error': reason, 'message': 'Konto entfernt'},
+        null => {'error': 'unauthorized', 'message': 'Sitzung abgelaufen'},
+      });
     } else if (path.endsWith('api/sync')) {
       if (offline) {
         answer(503, {'error': 'unavailable', 'message': 'Nicht erreichbar'});
@@ -486,6 +484,30 @@ void main() {
         WaitingChanges.read(await SharedPreferences.getInstance()),
         isNull,
       );
+    });
+
+    test('a care access that ended: nothing is kept, the notice says '
+        'why (#316)', () async {
+      final state = AppState();
+      await state.init();
+      server.offline = true;
+      await state.signIn(at(server), 'mama', 'geheim');
+      final engine = state.engine!;
+      engine.put(Collections.tasks, 't1', const {'title': 'Offline gemacht'});
+      await engine.sync();
+      server
+        ..offline = false
+        ..removeAccount('m1', reason: 'care_ended');
+      unawaited(engine.sync());
+      await _until('signed out', () => state.me == null);
+      await _until('database closed', () => state.engine == null);
+      expect(
+        state.notice,
+        'Die Betreuung ist beendet. Famio hat ihre Daten auf diesem Gerät '
+        'gelöscht.',
+      );
+      expect(database('m1').existsSync(), isFalse);
+      expect(state.waitingChanges, isNull);
     });
 
     test('signing in: copies set aside are kept 30 days (#561)', () async {

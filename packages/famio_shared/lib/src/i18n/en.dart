@@ -1615,4 +1615,31 @@ const sharedEn = <String, String>{
   "SchoolHolidayPeriod|Hl. Rupert (schulfrei)": "St. Rupert (no school)",
   "SchoolHolidayPeriod|Tag der Volksabstimmung (schulfrei an Pflichtschulen)":
       "Carinthian Plebiscite Day (no school at compulsory schools)",
+  "Server|Betreuung nicht verfügbar": "Care access not available",
+  "Server|Diesen Betreuungszugang gibt es nicht":
+      "This care access does not exist",
+  "Server|Das Ende der Betreuung muss in der Zukunft liegen":
+      "The end of the care access must be in the future",
+  "Server|Die Betreuung muss vor ihrem Ende beginnen":
+      "The care access must begin before it ends",
+  "Server|Eine Betreuung beginnt höchstens {days} Tage im Voraus":
+      "A care access begins at most {days} days ahead",
+  "Server|Eine Betreuung dauert höchstens {days} Tage":
+      "A care access lasts at most {days} days",
+  "Server|Bitte angeben, bis wann die Betreuung geht":
+      "Please say until when the care access lasts",
+  "Server|Ungültige Auswahl für die Betreuung":
+      "Invalid selection for the care access",
+  "Server|Bitte mindestens ein Kind auswählen":
+      "Please choose at least one child",
+  "Server|Die Betreuung ist beendet.": "The care access has ended.",
+  "Server|Mit einem Betreuungszugang nicht verfügbar":
+      "Not available with a care access",
+  "Server|Betreuung beendet": "Care access ended",
+  "Server|Der Betreuungszugang von {name} ist abgelaufen. Das Konto wurde entfernt.":
+      "{name}'s care access has run out. The account was removed.",
+  "Server|Der Betreuungszugang von {name} wurde beendet. Das Konto wurde entfernt.":
+      "{name}'s care access was ended. The account was removed.",
+  "Server|Ein Betreuungszugang bleibt, wie er ist. Beende ihn und lade die Person neu ein.":
+      "A care access stays as it is. End it and invite the person again.",
 };

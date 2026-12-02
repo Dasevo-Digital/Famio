@@ -1661,4 +1661,30 @@ const sharedEs = <String, String>{
   "SchoolHolidayPeriod|Hl. Rupert (schulfrei)": "San Ruperto (sin clase)",
   "SchoolHolidayPeriod|Tag der Volksabstimmung (schulfrei an Pflichtschulen)":
       "Día del Plebiscito de Carintia (sin clase en la escuela obligatoria)",
+  "Server|Betreuung nicht verfügbar": "Acceso de cuidado no disponible",
+  "Server|Diesen Betreuungszugang gibt es nicht":
+      "Este acceso de cuidado no existe",
+  "Server|Das Ende der Betreuung muss in der Zukunft liegen":
+      "El final del acceso de cuidado debe estar en el futuro",
+  "Server|Die Betreuung muss vor ihrem Ende beginnen":
+      "El acceso de cuidado debe empezar antes de terminar",
+  "Server|Eine Betreuung beginnt höchstens {days} Tage im Voraus":
+      "Un acceso de cuidado empieza como mucho con {days} días de antelación",
+  "Server|Eine Betreuung dauert höchstens {days} Tage":
+      "Un acceso de cuidado dura como mucho {days} días",
+  "Server|Bitte angeben, bis wann die Betreuung geht":
+      "Indica hasta cuándo dura el acceso de cuidado",
+  "Server|Ungültige Auswahl für die Betreuung":
+      "Selección no válida para el acceso de cuidado",
+  "Server|Bitte mindestens ein Kind auswählen": "Elige al menos un niño",
+  "Server|Die Betreuung ist beendet.": "El acceso de cuidado ha terminado.",
+  "Server|Mit einem Betreuungszugang nicht verfügbar":
+      "No disponible con un acceso de cuidado",
+  "Server|Betreuung beendet": "Acceso de cuidado terminado",
+  "Server|Der Betreuungszugang von {name} ist abgelaufen. Das Konto wurde entfernt.":
+      "El acceso de cuidado de {name} ha caducado. Se ha eliminado la cuenta.",
+  "Server|Der Betreuungszugang von {name} wurde beendet. Das Konto wurde entfernt.":
+      "Se ha terminado el acceso de cuidado de {name}. Se ha eliminado la cuenta.",
+  "Server|Ein Betreuungszugang bleibt, wie er ist. Beende ihn und lade die Person neu ein.":
+      "Un acceso de cuidado se queda como está. Termínalo e invita de nuevo a la persona.",
 };

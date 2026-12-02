@@ -28,6 +28,7 @@ export 'src/models/trash.dart';
 export 'src/models/budget.dart';
 export 'src/models/subscription.dart';
 export 'src/models/calendar_sync.dart';
+export 'src/models/care.dart';
 export 'src/models/chat.dart';
 export 'src/models/child_log.dart';
 export 'src/models/chores.dart';

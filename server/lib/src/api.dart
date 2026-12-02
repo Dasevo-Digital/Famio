@@ -45,6 +45,7 @@ import 'settings.dart';
 import 'family/repeating_tasks.dart';
 import 'backup/backup_job.dart';
 import 'metrics.dart';
+import 'family/care.dart';
 import 'family/invites.dart';
 import 'family/sos.dart';
 import 'hub.dart';
@@ -64,6 +65,7 @@ part 'api/app_update_routes.dart';
 part 'api/admin_routes.dart';
 part 'api/auth_routes.dart';
 part 'api/calendar_routes.dart';
+part 'api/care_routes.dart';
 part 'api/export_routes.dart';
 part 'api/file_routes.dart';
 part 'api/trash_routes.dart';
@@ -125,6 +127,7 @@ class FamioApi {
     this.notices,
     this.sos,
     this.invites,
+    this.care,
     this.backups,
     this.metrics,
     this.metricsToken,
@@ -212,6 +215,9 @@ class FamioApi {
 
   /// Invitations for new members; null in some tests.
   final Invites? invites;
+
+  /// Care accesses for a period (#316); null in some tests.
+  final CareAccess? care;
 
   /// Nightly backups; null when switched off.
   final BackupJob? backups;
@@ -379,6 +385,11 @@ class FamioApi {
       ..delete('/api/admin/invites/<id>', _revokeInvite)
       ..post('/api/auth/invite/check', _checkInvite)
       ..post('/api/auth/invite', _redeemInvite)
+      ..get('/api/admin/care', _careAccesses)
+      ..post('/api/admin/care', _createCare)
+      ..patch('/api/admin/care/<id>', _updateCare)
+      ..delete('/api/admin/care/<id>', _endCareNow)
+      ..get('/api/me/care', _careSheet)
       ..patch('/api/admin/users/<id>', _adminUpdateUser)
       ..put('/api/admin/users/<id>/password', _adminResetPassword)
       ..delete('/api/admin/users/<id>', _deleteMember)
@@ -563,6 +574,92 @@ class FamioApi {
   void _audit(FamilyMember actor, String action) =>
       auditLog?.call(oneLine('[audit] ${_who(actor)} $action'));
 
+  /// The devices of an ended care access keep nothing of it (#316), as of
+  /// a removed account.
+  ApiException _careEnded() =>
+      ApiException(401, 'care_ended', t('Die Betreuung ist beendet.'));
+
+  /// A care access only reads what is shared with it (#316): no uploads,
+  /// no calendar apps, nothing of its own beside its profile.
+  void _refuseCarer(FamilyMember member) {
+    if (member.isCarer) {
+      throw ApiException(
+        403,
+        'forbidden',
+        t('Mit einem Betreuungszugang nicht verfügbar'),
+      );
+    }
+  }
+
+  /// Ends the care access of [memberId] (#316): its devices are told why
+  /// (`care_ended`) and keep nothing of it; the account and what only it
+  /// could see go, as when an admin removes a member. A carer neither
+  /// connects calendars nor lists (guests may not), so nothing goes out to
+  /// other apps. The admins and whoever set it up hear of it once, but not
+  /// [by], who ended it early; null when it ran out.
+  void endCare(String memberId, {FamilyMember? by}) {
+    final carer = accounts.byId(memberId);
+    final createdBy = care?.createdBy(memberId);
+    care?.remove(memberId);
+    if (carer == null) return;
+    records.purgeMember(memberId);
+    invites?.revokeBy(memberId);
+    accounts.delete(memberId, reason: 'care_ended');
+    locations?.memberDeleted(memberId);
+    if (by == null) {
+      auditLog?.call(
+        oneLine(
+          '[audit] Der Betreuungszugang von ${_who(carer)} ist abgelaufen '
+          'und wurde entfernt',
+        ),
+      );
+    } else {
+      _audit(
+        by,
+        by.id == memberId
+            ? 'hat den eigenen Betreuungszugang beendet'
+            : 'hat den Betreuungszugang von ${_who(carer)} beendet',
+      );
+    }
+    final to = {
+      for (final m in accounts.members())
+        if (m.isAdmin || (m.id == createdBy && m.isAdult)) m.id,
+    }..remove(by?.id);
+    push?.deliver(
+      () => PushNotice(
+        to: to,
+        title: t('Betreuung beendet'),
+        body: by == null
+            ? t(
+                'Der Betreuungszugang von {name} ist abgelaufen. Das Konto wurde entfernt.',
+                {'name': carer.name},
+              )
+            : t(
+                'Der Betreuungszugang von {name} wurde beendet. Das Konto wurde entfernt.',
+                {'name': carer.name},
+              ),
+        brief: t('Betreuung beendet'),
+        tag: 'bust_in_silhouette',
+        target: const NoticeTarget.section('settings'),
+        category: NoticeCategory.family,
+      ),
+      null,
+    );
+    hub.notifyMembersChanged();
+    calendarAccess?.reapply();
+    hub.notifyRev(records.currentRev);
+  }
+
+  /// Ends the care accesses whose time ran out (each minute, see
+  /// `FamioServerApp.startBackgroundJobs`); returns how many.
+  int endExpiredCare({DateTime? now}) {
+    final ended = care?.endedAt(now ?? DateTime.now()) ?? const <String>[];
+    for (final id in ended) {
+      endCare(id);
+    }
+    return ended.length;
+  }
+
   /// A phone's location-only session ended, however it was signed out
   /// (see [Accounts.onLocationSessionEnded]): sharing ended on that phone,
   /// nothing it measured stays visible (#594). Also when it went unused
@@ -641,15 +738,25 @@ class FamioApi {
     token ??= _bearer(request);
     final member = token == null ? null : accounts.userForToken(token);
     if (member == null) {
-      if (token != null && accounts.endedReason(token) == 'account_removed') {
-        // The app then keeps nothing of the account (#560).
-        throw ApiException(
-          401,
-          'account_removed',
-          t('Dieses Konto wurde vom Server entfernt.'),
-        );
+      switch (token == null ? null : accounts.endedReason(token)) {
+        case 'account_removed':
+          // The app then keeps nothing of the account (#560).
+          throw ApiException(
+            401,
+            'account_removed',
+            t('Dieses Konto wurde vom Server entfernt.'),
+          );
+        case 'care_ended':
+          throw _careEnded();
       }
       throw ApiException(401, 'unauthorized', t('Nicht angemeldet'));
+    }
+    // A care access ends on time, also between the runs of the job that
+    // removes it (#316).
+    if (member.careUntil case final until?
+        when !until.isAfter(DateTime.now())) {
+      endCare(member.id);
+      throw _careEnded();
     }
     _checkTwoFactorPolicy(request, member, token!);
     // Push messages go out in the language of the member's app.

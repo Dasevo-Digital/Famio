@@ -13,6 +13,7 @@ extension _AccountRoutes on FamioApi {
 
   Future<Response> _createAppPassword(Request request) async {
     final member = _auth(request);
+    _refuseCarer(member);
     final body = await _body(request);
     // It outlives every session, so a stolen one must not leave one behind.
     await _confirmPassword(request, member, body: body);
@@ -33,6 +34,7 @@ extension _AccountRoutes on FamioApi {
   /// makes the device trust it. [url] is the address the app uses.
   Future<Response> _appleProfile(Request request) async {
     final member = _auth(request);
+    _refuseCarer(member);
     final body = await _body(request);
     await _confirmPassword(request, member, body: body);
     final base = Uri.tryParse(body['url'] as String? ?? '');
@@ -167,6 +169,11 @@ extension _AccountRoutes on FamioApi {
       throw ApiException(403, 'reauth_required', t('Bestätigungscode falsch'));
     }
     throttle.succeeded(address, '#delete:${member.id}');
+    if (member.isCarer) {
+      // Ends the care access early, and the admins hear of it (#316).
+      endCare(member.id, by: member);
+      return _json({'ok': true});
+    }
     // First, so nothing of the deletion reaches their calendars and lists
     // in other apps.
     await caldav?.disconnectUser(member.id);

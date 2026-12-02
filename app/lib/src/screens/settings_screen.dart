@@ -440,7 +440,7 @@ class SettingsScreen extends StatelessWidget {
                 style: TextStyle(color: c.danger),
               ),
               subtitle: Text(context.l10n.settingsDeleteAccountSubtitle),
-              onTap: () => _deleteAccount(context),
+              onTap: () => deleteOwnAccount(context),
             ),
           ListHeading(context.l10n.settingsAbout, color: accent),
           VersionTile(api: engine.api),
@@ -535,97 +535,100 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+}
 
-  Future<void> _deleteAccount(BuildContext context) async {
-    final state = AppScope.read(context);
-    final me = state.me!;
-    final engine = state.engine!;
-    // The server keeps the last administrator (#500): say why and what to
-    // do before asking for a password.
-    final admins = engine.members.where((m) => m.isAdmin && !m.isService);
-    if (me.isAdmin && admins.length <= 1) {
-      final others = engine.members.any((m) => m.id != me.id && m.isAdult);
-      final open = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(tr.settingsLastAdminTitle),
-          content: Text(
-            others ? tr.settingsLastAdminOthers : tr.settingsLastAdminAlone,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(tr.commonClose),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(tr.settingsOpenAdministration),
-            ),
-          ],
-        ),
-      );
-      if (open == true && context.mounted) {
-        await Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => adminPage()));
-      }
-      return;
-    }
-    // Accounts that sign in without a password (SSO, passkey) have none to
-    // type in.
-    var hasPassword = true;
-    try {
-      hasPassword = await engine.api.hasPassword();
-    } on ApiError {
-      // Offline: the deletion itself will tell.
-    }
-    if (!context.mounted) return;
-    final password = TextEditingController();
-    final code = TextEditingController();
-    var confirmed = false;
-    await showDialog<void>(
+/// Deletes the signed-in member's own account, after asking for the
+/// password (and the second factor). Also a carer's, which ends its care
+/// access early (#316).
+Future<void> deleteOwnAccount(BuildContext context) async {
+  final state = AppScope.read(context);
+  final me = state.me!;
+  final engine = state.engine!;
+  // The server keeps the last administrator (#500): say why and what to
+  // do before asking for a password.
+  final admins = engine.members.where((m) => m.isAdmin && !m.isService);
+  if (me.isAdmin && admins.length <= 1) {
+    final others = engine.members.any((m) => m.id != me.id && m.isAdult);
+    final open = await showDialog<bool>(
       context: context,
-      builder: (context) => FormDialog(
-        title: tr.settingsDeleteAccountConfirm,
-        submitLabel: tr.settingsDeleteAccountButton,
-        controllers: [password, code],
-        fields: [
-          Text(tr.settingsAccountSessionsPersonalConnections),
-          if (hasPassword)
-            PasswordReveal(
-              builder: (_, obscure, toggle) => TextField(
-                controller: password,
-                obscureText: obscure,
-                contextMenuBuilder: PasswordReveal.contextMenu,
-                autofocus: true,
-                decoration: InputDecoration(
-                  suffixIcon: toggle,
-                  labelText: context.l10n.settingsPasswordConfirm,
-                ),
-              ),
-            ),
-          TextField(
-            controller: code,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: context.l10n.settingsTwoFactorCode,
-            ),
+      builder: (context) => AlertDialog(
+        title: Text(tr.settingsLastAdminTitle),
+        content: Text(
+          others ? tr.settingsLastAdminOthers : tr.settingsLastAdminAlone,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(tr.commonClose),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(tr.settingsOpenAdministration),
           ),
         ],
-        onSubmit: () async {
-          await state.engine!.api.deleteMyAccount(
-            password: password.text,
-            code: code.text.trim().isEmpty ? null : code.text.trim(),
-          );
-          confirmed = true;
-        },
       ),
     );
-    if (confirmed && context.mounted) {
-      await state.signOut(
-        notice: tr.settingsAccountNameWasDeleted(me.displayName),
-      );
+    if (open == true && context.mounted) {
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => adminPage()));
     }
+    return;
+  }
+  // Accounts that sign in without a password (SSO, passkey) have none to
+  // type in.
+  var hasPassword = true;
+  try {
+    hasPassword = await engine.api.hasPassword();
+  } on ApiError {
+    // Offline: the deletion itself will tell.
+  }
+  if (!context.mounted) return;
+  final password = TextEditingController();
+  final code = TextEditingController();
+  var confirmed = false;
+  await showDialog<void>(
+    context: context,
+    builder: (context) => FormDialog(
+      title: tr.settingsDeleteAccountConfirm,
+      submitLabel: tr.settingsDeleteAccountButton,
+      controllers: [password, code],
+      fields: [
+        Text(tr.settingsAccountSessionsPersonalConnections),
+        if (hasPassword)
+          PasswordReveal(
+            builder: (_, obscure, toggle) => TextField(
+              controller: password,
+              obscureText: obscure,
+              contextMenuBuilder: PasswordReveal.contextMenu,
+              autofocus: true,
+              decoration: InputDecoration(
+                suffixIcon: toggle,
+                labelText: context.l10n.settingsPasswordConfirm,
+              ),
+            ),
+          ),
+        TextField(
+          controller: code,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: context.l10n.settingsTwoFactorCode,
+          ),
+        ),
+      ],
+      onSubmit: () async {
+        await state.engine!.api.deleteMyAccount(
+          password: password.text,
+          code: code.text.trim().isEmpty ? null : code.text.trim(),
+        );
+        confirmed = true;
+      },
+    ),
+  );
+  if (confirmed && context.mounted) {
+    await state.signOut(
+      notice: tr.settingsAccountNameWasDeleted(me.displayName),
+    );
   }
 }
 

@@ -77,8 +77,19 @@ class RecordStore {
   /// Called after [writeAsServer] stored changes.
   void Function(List<SyncRecord> stored)? onServerStored;
 
+  /// Whether [userId] has a care access for a period (#316): a guest who
+  /// receives no record at all and changes nothing. What is shared with
+  /// them the server puts together itself (`CareAccess.sheet`), so nothing
+  /// else of the family can reach them – not through the sync, the trash,
+  /// an export, files, calendar feeds or notifications, which all ask
+  /// [canAccess].
+  bool Function(String userId)? isCarer;
+
+  bool _carer(String userId) => isCarer?.call(userId) ?? false;
+
   /// Whether [userId] may receive [r]: its audience and the member's role.
   bool canAccess(SyncRecord r, String userId) {
+    if (_carer(userId)) return false;
     if (r.collection == Collections.assignmentResponses && !r.deleted) {
       final parent = _assignmentTarget(r);
       if (parent == null || parent.deleted || !canAccess(parent, userId)) {
@@ -821,6 +832,7 @@ class RecordStore {
   SyncResponse sync(SyncRequest request, String userId, {String? session}) {
     final now = DateTime.now().millisecondsSinceEpoch;
     final role = _role(userId);
+    final carer = _carer(userId);
     final access = role == MemberRole.service
         ? accessOf?.call(userId) ?? ServiceAccess.full
         : ServiceAccess.full;
@@ -888,6 +900,22 @@ class RecordStore {
 
     _transaction(() {
       for (final change in accepted) {
+        if (carer) {
+          // A care access only reads, and what it reads is not here: the
+          // device drops what it made up (only the key goes back).
+          rejected.add(
+            SyncRecord(
+              collection: change.collection,
+              id: change.id,
+              data: const {},
+              deleted: true,
+              updatedAt: revokedAt,
+              updatedBy: serverMemberId,
+            ),
+          );
+          refuse(change);
+          continue;
+        }
         var incoming = change.copyWith(
           updatedBy: userId,
           updatedAt: min(change.updatedAt, now + _maxClockSkew.inMilliseconds),
@@ -1363,6 +1391,24 @@ class RecordStore {
     List<SyncWriteIssue> refused = const [],
     String? zoneKey,
   }) {
+    final zone = assignmentLocation?.call();
+    if (_carer(userId)) {
+      // Nothing of the family's records: the care sheet has what is shared.
+      return SyncResponse(
+        rev: currentRev,
+        serverTime: now,
+        changes: const [],
+        rejected: rejected,
+        unsupported: unsupported,
+        reset: reset,
+        scope: scope,
+        blocked: blocked,
+        refused: refused,
+        timeZone: zone?.name,
+        timeZoneRules: _zoneRulesFor(zone, zoneKey),
+        maxUploadBytes: maxUploadBytes?.call(),
+      );
+    }
     final rows = _db.select(pullQuery(role), [since, userId, pageSize + 1]);
     var size = pageSize;
     // Never between a revocation and the record of the same rev, which a
@@ -1383,7 +1429,6 @@ class RecordStore {
             canAccess(r, userId))
           _shown(r, role),
     ];
-    final zone = assignmentLocation?.call();
     return SyncResponse(
       rev: hasMore ? page.last.rev : currentRev,
       serverTime: now,

@@ -121,6 +121,8 @@ class CalDavServer {
       );
     }
     final (member, password) = login;
+    // A care access gets what is shared with it in the app only (#316).
+    if (member.isCarer) return _status(403);
     final context = _Context(member, password);
 
     final segments = [

@@ -27,6 +27,7 @@ import 'lists/list_sync.dart';
 import 'dav/google_oauth.dart';
 import 'backup/backup_job.dart';
 import 'metrics.dart';
+import 'family/care.dart';
 import 'family/invites.dart';
 import 'family/sos.dart';
 import 'family/allowance_job.dart';
@@ -236,6 +237,8 @@ class FamioServerApp {
       onChanged: () => hub.notifyRev(records.currentRev),
     );
     invites = Invites(db, accounts);
+    care = CareAccess(db, accounts: accounts, records: records);
+    records.isCarer = care.isCarer;
     backups = backupDir == 'off'
         ? null
         : BackupJob(
@@ -371,6 +374,7 @@ class FamioServerApp {
       notices: notices,
       sos: sos,
       invites: invites,
+      care: care,
       backups: backups,
       mfa: mfa,
       passkeys: Passkeys(db),
@@ -513,6 +517,9 @@ class FamioServerApp {
   late final SosService sos;
   late final Invites invites;
 
+  /// Care accesses for a period (#316).
+  late final CareAccess care;
+
   /// Nightly backups; null when switched off (`FAMIO_BACKUP_DIR=off`).
   late final BackupJob? backups;
 
@@ -577,7 +584,10 @@ class FamioServerApp {
     locations.followClock();
     arrivals.collectGarbage();
     arrivals.check();
+    api.endExpiredCare();
     _assignmentTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      // A care access ends on time (#316).
+      api.endExpiredCare();
       push.remindAssignments();
       // Time windows close and pauses run out without a report (#576).
       locations.followClock();

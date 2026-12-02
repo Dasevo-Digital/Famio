@@ -138,48 +138,14 @@ class _InviteScreenState extends State<InviteScreen> {
               onPressed: _busy ? null : _create,
             ),
           ] else ...[
-            Center(
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                color: Colors.white,
-                child: QrImageView(
-                  data: link!.encode(),
-                  size: 240,
-                  backgroundColor: Colors.white,
-                ),
+            InviteCodeView(
+              link: link!,
+              code: created.code!,
+              validity: tr.inviteRoleValidUntilUntil(
+                created.role.label,
+                _until.format(created.expiresAt),
               ),
-            ),
-            const SizedBox(height: 12),
-            Center(
-              child: SelectableText(
-                created.code!,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 3,
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Center(
-              child: Text(
-                tr.inviteRoleValidUntilUntil(
-                  created.role.label,
-                  _until.format(created.expiresAt),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(tr.inviteScanQrCodeFamio),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              icon: const Icon(AppIcons.copy),
-              label: Text(tr.inviteCopyInvitationText),
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: text));
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(tr.inviteCopied)));
-              },
+              copyText: text,
             ),
             TextButton(
               onPressed: () => setState(() {
@@ -204,12 +170,16 @@ class _InviteScreenState extends State<InviteScreen> {
                       title: Text(
                         i.displayName.isEmpty ? i.role.label : i.displayName,
                       ),
-                      subtitle: Text(
-                        tr.inviteRoleUntilUntil(
+                      subtitle: Text(switch (i.careUntil) {
+                        final until? => tr.careInviteOpen(
+                          _until.format(until),
+                          _until.format(i.expiresAt),
+                        ),
+                        null => tr.inviteRoleUntilUntil(
                           i.role.label,
                           _until.format(i.expiresAt),
                         ),
-                      ),
+                      }),
                       trailing: IconButton(
                         tooltip: tr.inviteWithdraw,
                         icon: const Icon(AppIcons.trash),
@@ -224,6 +194,67 @@ class _InviteScreenState extends State<InviteScreen> {
       ),
     );
   }
+}
+
+/// A new invitation to show: its QR code, the code to type, how long it
+/// is valid and its text to send. Also for a care access (#316).
+class InviteCodeView extends StatelessWidget {
+  const InviteCodeView({
+    super.key,
+    required this.link,
+    required this.code,
+    required this.validity,
+    required this.copyText,
+  });
+
+  final InviteLink link;
+  final String code;
+  final String validity;
+  final String copyText;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Center(
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          color: Colors.white,
+          child: QrImageView(
+            data: link.encode(),
+            size: 240,
+            backgroundColor: Colors.white,
+            semanticsLabel: tr.inviteScanQrCode,
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Center(
+        child: SelectableText(
+          code,
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            letterSpacing: 3,
+          ),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Center(child: Text(validity, textAlign: TextAlign.center)),
+      const SizedBox(height: 16),
+      Text(tr.inviteScanQrCodeFamio),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        icon: const Icon(AppIcons.copy),
+        label: Text(tr.inviteCopyInvitationText),
+        onPressed: () {
+          Clipboard.setData(ClipboardData(text: copyText));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(tr.inviteCopied)));
+        },
+      ),
+    ],
+  );
 }
 
 /// Stands in for the camera in tests: returns what a scan of the
@@ -401,10 +432,10 @@ class _JoinWithInviteScreenState extends State<JoinWithInviteScreen> {
                     child: Text(tr.commonNext),
                   ),
                 ] else ...[
-                  Text(
-                    tr.inviteYouInvitedRole(invite.role.label),
-                    style: theme.textTheme.titleMedium,
-                  ),
+                  Text(switch (invite.careUntil) {
+                    final until? => tr.careJoinIntro(_until.format(until)),
+                    null => tr.inviteYouInvitedRole(invite.role.label),
+                  }, style: theme.textTheme.titleMedium),
                   const SizedBox(height: 4),
                   Text(tr.inviteChooseHowYouWant),
                   const SizedBox(height: 16),

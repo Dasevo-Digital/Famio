@@ -23,6 +23,7 @@ import '../widgets/data_export.dart';
 import '../widgets/update_check.dart';
 import '../widgets/setup_checklist.dart';
 import 'home_tiles.dart';
+import 'care_screens.dart' show CareSetupScreen;
 import 'invite_screens.dart' show InviteScreen;
 import 'settings_screen.dart' show showChangePasswordDialog;
 import '../environment.dart';
@@ -181,6 +182,13 @@ class _AdminScreenState extends State<AdminScreen> {
               subtitle: Text(tr.adminYouSetPassword),
               onTap: () => Navigator.pop(context, 'create'),
             ),
+            // For a period, limited to what is chosen (#316).
+            ListTile(
+              leading: const Icon(AppIcons.hourglassMedium),
+              title: Text(tr.careSetupTitle),
+              subtitle: Text(tr.careSetupSubtitle),
+              onTap: () => Navigator.pop(context, 'care'),
+            ),
           ],
         ),
       ),
@@ -193,6 +201,11 @@ class _AdminScreenState extends State<AdminScreen> {
         ).push(MaterialPageRoute<void>(builder: (_) => const InviteScreen()));
       case 'create':
         await _addMember();
+      case 'care':
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const CareSetupScreen()),
+        );
+        if (mounted) _refresh();
     }
   }
 
@@ -400,7 +413,16 @@ class _UserList extends StatelessWidget {
                       children: [
                         if (u.member.isAdmin)
                           _Badge(tr.settingsAdministrator, AppIcons.shieldUser),
-                        if (u.member.role != MemberRole.adult)
+                        if (u.member.careUntil case final until?)
+                          _Badge(
+                            tr.careBadgeUntil(
+                              DateFormat.MMMd(
+                                appLanguage,
+                              ).add_Hm().format(until.toLocal()),
+                            ),
+                            AppIcons.hourglassMedium,
+                          )
+                        else if (u.member.role != MemberRole.adult)
                           _Badge(u.member.role.label, switch (u.member.role) {
                             MemberRole.guest => AppIcons.user,
                             MemberRole.service => AppIcons.bot,

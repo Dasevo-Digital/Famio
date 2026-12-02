@@ -90,6 +90,16 @@ any member's location history and export the whole family's data (see
 below). Whoever opens Famio for the first time through the Home Assistant
 sidebar is a guest until an administrator sets their role.
 
+A care access, for a babysitter, grandparents or neighbours, say, is a guest
+account for a period of at most 31 days. It gets no family data through the
+sync, only an overview the server puts together anew at each request: the
+names of the chosen children, their appointments in the period, chosen
+contacts and the emergency numbers. The children's emergency details (health
+data such as allergies, conditions and paediatrician) and medication plans are
+only in it if an administrator explicitly ticks them when setting it up.
+Confidential appointments are only in it if the carer takes part in them. For
+offline use the last overview stays in the encrypted local database.
+
 ## Retention and deletion
 
 - Sessions expire after 90 days without use and can be revoked per device.
@@ -138,6 +148,11 @@ sidebar is a guest until an administrator sets their role.
   reaches the devices with the next sync. Connections to list apps,
   Paperless-ngx, PhotoVault and the email mailbox are disconnected first, so
   that their entries do not come back.
+- A care access ends by itself at the chosen time; an administrator can end
+  it earlier or extend it. Then the server removes the account as when an
+  account is deleted and notifies the administrators. The app deletes
+  everything of it as soon as it next reaches the server; until then the last
+  overview stays encrypted on the device.
 - Adults and guests can delete their account themselves in the app; an
   adult removes children's accounts in the server administration.
 - When an account is deleted, the server removes its emergency details and

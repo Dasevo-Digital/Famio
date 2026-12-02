@@ -504,6 +504,19 @@ extension _AdminRoutes on FamioApi {
     final body = await _body(request);
     final before = accounts.byId(id);
     final role = body['role'] == null ? null : MemberRole.parse(body['role']);
+    if (before != null &&
+        before.isCarer &&
+        ((role != null && role != before.role) ||
+            body['isAdmin'] == true ||
+            body['serviceAccess'] != null)) {
+      // Its limits come with the access: it ends, someone else joins anew.
+      throw ApiException.badRequest(
+        'care_account',
+        t(
+          'Ein Betreuungszugang bleibt, wie er ist. Beende ihn und lade die Person neu ein.',
+        ),
+      );
+    }
     if (id == admin.id &&
         before != null &&
         ((role != null && role != before.role) ||
@@ -632,10 +645,27 @@ extension _AdminRoutes on FamioApi {
     });
   }
 
+  /// A carer gets themselves, the children they look after and the
+  /// adults (to know whom to call), without birthdays (#316).
   Response _members(Request request) {
-    _auth(request);
+    final member = _auth(request);
+    final scope = care?.scopeOf(member.id);
     return _json({
-      'members': [for (final m in accounts.members()) m.toJson()],
+      'members': [
+        for (final m in accounts.members())
+          if (scope == null || m.id == member.id)
+            m.toJson()
+          else if (m.isAdult || scope.memberIds.contains(m.id))
+            FamilyMember(
+              id: m.id,
+              username: m.username,
+              displayName: m.displayName,
+              isAdmin: m.isAdmin,
+              color: m.color,
+              role: m.role,
+              relation: m.relation,
+            ).toJson(),
+      ],
     });
   }
 
@@ -740,6 +770,7 @@ extension _AdminRoutes on FamioApi {
     await lists?.disconnectMember(id);
     records.purgeMember(id);
     invites?.revokeBy(id);
+    care?.remove(id);
     accounts.delete(id);
     locations?.memberDeleted(id);
     if (target != null) _audit(admin, 'hat ${_who(target)} entfernt');

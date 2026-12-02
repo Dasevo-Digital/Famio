@@ -89,6 +89,17 @@ die Daten der ganzen Familie exportieren (siehe unten). Wer Famio über die
 Seitenleiste von Home Assistant zum ersten Mal öffnet, ist zunächst Gast, bis
 ein Administrator die Rolle festlegt.
 
+Ein Betreuungszugang, etwa für Babysitter, Großeltern oder Nachbarn, ist ein
+Gastkonto für einen Zeitraum von höchstens 31 Tagen. Er erhält über den
+Abgleich keine Familiendaten, sondern nur eine Übersicht, die der Server bei
+jedem Abruf neu zusammenstellt: die Namen der ausgewählten Kinder, ihre
+Termine im Zeitraum, ausgewählte Kontakte und die Notrufnummern. Notfallangaben
+der Kinder (Gesundheitsdaten wie Allergien, Vorerkrankungen und Kinderarzt)
+und Medikamentenpläne enthält sie nur, wenn ein Administrator sie beim
+Einrichten ausdrücklich auswählt. Vertrauliche Termine stehen nur darin, wenn
+die betreuende Person selbst beteiligt ist. Für den Offlinebetrieb liegt die
+letzte Übersicht in der verschlüsselten lokalen Datenbank.
+
 ## Aufbewahrung und Löschung
 
 - Sitzungen laufen nach 90 Tagen Inaktivität ab und können je Gerät widerrufen
@@ -140,6 +151,12 @@ ein Administrator die Rolle festlegt.
   Löschung wird beim nächsten Abgleich auf die Geräte übertragen. Verbindungen
   zu Listen-Apps, Paperless-ngx, PhotoVault und dem E-Mail-Postfach werden
   vorher getrennt, damit deren Einträge nicht zurückkommen.
+- Ein Betreuungszugang endet zum gewählten Zeitpunkt von selbst; ein
+  Administrator kann ihn früher beenden oder verlängern. Dann entfernt der
+  Server das Konto wie bei einer Kontolöschung und benachrichtigt die
+  Administratoren. Die App löscht alles dazu, sobald sie den Server das
+  nächste Mal erreicht; bis dahin bleibt die letzte Übersicht verschlüsselt
+  auf dem Gerät.
 - Erwachsene und Gäste können ihr Konto in der App selbst löschen;
   Kinderkonten entfernt ein Erwachsener in der Server-Verwaltung.
 - Wird ein Konto gelöscht, entfernt der Server dessen Notfallangaben und alle

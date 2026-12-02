@@ -63,6 +63,7 @@ class FamilyMember {
     this.role = MemberRole.adult,
     this.serviceAccess = ServiceAccess.full,
     this.relation,
+    this.careUntil,
   });
 
   factory FamilyMember.fromJson(Map<String, Object?> json) => FamilyMember(
@@ -75,6 +76,7 @@ class FamilyMember {
     role: MemberRole.parse(json['role']),
     serviceAccess: ServiceAccess.parse(json['serviceAccess']),
     relation: cleanRelation(json['relation']),
+    careUntil: DateTime.tryParse(json['careUntil'] as String? ?? ''),
   );
 
   /// Longest [relation] the server keeps.
@@ -126,6 +128,14 @@ class FamilyMember {
     return '$relation $displayName';
   }
 
+  /// A care access (#316): a guest who sees until then what an adult
+  /// shared with them (see `CareScope`) and nothing else; the server ends
+  /// the account then. Null for everyone else.
+  final DateTime? careUntil;
+
+  /// A carer with a care access (see [careUntil]).
+  bool get isCarer => careUntil != null;
+
   /// A service account that may not change everything.
   bool get isLimited => isService && serviceAccess != ServiceAccess.full;
 
@@ -146,5 +156,6 @@ class FamilyMember {
     'role': role.name,
     if (isService) 'serviceAccess': serviceAccess.name,
     'relation': ?relation,
+    'careUntil': ?careUntil?.toUtc().toIso8601String(),
   };
 }

@@ -494,6 +494,20 @@ const _migrations = [
     PRIMARY KEY (watch_id, day)
   );
   ''',
+  '''
+  -- Care access for a period (#316): what a babysitter or grandparent sees
+  -- (CareScope JSON) until ends_at, when the account is removed. An
+  -- invitation may carry the scope (and a relation) for whoever redeems it.
+  ALTER TABLE invites ADD COLUMN care TEXT;
+  ALTER TABLE invites ADD COLUMN relation TEXT;
+  CREATE TABLE care_access (
+    member_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL,
+    ends_at INTEGER NOT NULL,
+    created_by TEXT,
+    created_at INTEGER NOT NULL
+  );
+  ''',
 ];
 
 /// Opens (and migrates) the SQLite database at [path]; `:memory:` for tests.

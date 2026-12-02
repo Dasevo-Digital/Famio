@@ -5,6 +5,7 @@ extension _FileRoutes on FamioApi {
   Future<Response> _upload(Request request) async {
     final member = _auth(request);
     _checkWriter(member);
+    _refuseCarer(member);
     final length = request.contentLength;
     if (length != null && length > files.maxBytes) {
       throw ApiException(

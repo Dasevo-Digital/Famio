@@ -400,6 +400,47 @@ class FamioApiClient {
   Future<void> revokeInvite(String id) =>
       _send('DELETE', 'api/admin/invites/${Uri.encodeComponent(id)}');
 
+  // --- care access (#316) ----------------------------------------------------
+
+  /// Admins: a care access for a period, as an invitation. What it shares:
+  /// [scope] (the server checks it is the admin's to share).
+  Future<InviteInfo> createCare(
+    CareScope scope, {
+    String displayName = '',
+    String? relation,
+  }) async => InviteInfo.fromJson(
+    await _send('POST', 'api/admin/care', {
+      ...scope.toJson(),
+      'displayName': displayName,
+      'relation': ?relation,
+    }),
+  );
+
+  /// Admins: the running care accesses.
+  Future<List<CareAccessInfo>> careAccesses() async => [
+    for (final c
+        in (await _send('GET', 'api/admin/care'))['care'] as List? ?? const [])
+      CareAccessInfo.fromJson((c as Map).cast()),
+  ];
+
+  /// Admins: the care access of [memberId] ends at [until] instead.
+  Future<CareAccessInfo> moveCareEnd(String memberId, DateTime until) async =>
+      CareAccessInfo.fromJson(
+        await _send(
+          'PATCH',
+          'api/admin/care/${Uri.encodeComponent(memberId)}',
+          {'until': until.toUtc().toIso8601String()},
+        ),
+      );
+
+  /// Admins: ends the care access of [memberId] now; the account goes.
+  Future<void> endCare(String memberId) =>
+      _send('DELETE', 'api/admin/care/${Uri.encodeComponent(memberId)}');
+
+  /// The carer's own sheet: what is shared with it.
+  Future<CareSheet> careSheet() async =>
+      CareSheet.fromJson(await _send('GET', 'api/me/care'));
+
   // --- two-factor ------------------------------------------------------------
 
   Future<TwoFactorStatus> twoFactorStatus() async =>
@@ -1817,6 +1858,7 @@ class InviteInfo {
     this.id,
     this.displayName = '',
     this.code,
+    this.careUntil,
   });
 
   factory InviteInfo.fromJson(Map<String, Object?> json) => InviteInfo(
@@ -1825,12 +1867,16 @@ class InviteInfo {
     displayName: json['displayName'] as String? ?? '',
     expiresAt: DateTime.parse(json['expiresAt'] as String).toLocal(),
     code: json['code'] as String?,
+    careUntil: DateTime.tryParse(json['careUntil'] as String? ?? '')?.toLocal(),
   );
 
   final String? id;
   final MemberRole role;
   final String displayName;
   final DateTime expiresAt;
+
+  /// For a care access (#316): when it ends.
+  final DateTime? careUntil;
 
   /// Only right after creating it.
   final String? code;

@@ -61,10 +61,16 @@ class Accounts {
 
   List<FamilyMember> members() => [
     for (final row in _db.select(
-      'SELECT * FROM users ORDER BY display_name COLLATE NOCASE',
+      'SELECT *, $_careUntil FROM users ORDER BY display_name COLLATE NOCASE',
     ))
       _member(row),
   ];
+
+  /// When a member's care access ends (#316), as `care_until` of a row from
+  /// `users`; see [FamilyMember.careUntil].
+  static const _careUntil =
+      '(SELECT ends_at FROM care_access c WHERE c.member_id = users.id)'
+      ' AS care_until';
 
   /// The app language of [id] for push messages (German if unknown).
   String languageOf(String id) => _languages[id] ??=
@@ -145,7 +151,9 @@ class Accounts {
   );
 
   FamilyMember? byId(String id) {
-    final rows = _db.select('SELECT * FROM users WHERE id = ?', [id]);
+    final rows = _db.select('SELECT *, $_careUntil FROM users WHERE id = ?', [
+      id,
+    ]);
     return rows.isEmpty ? null : _member(rows.first);
   }
 
@@ -191,19 +199,22 @@ class Accounts {
     return byId(id)!;
   }
 
-  void delete(String userId) {
+  /// [reason]: what its devices are told ([endedReason]), `care_ended`
+  /// when a care access ran out or was ended (#316).
+  void delete(String userId, {String reason = 'account_removed'}) {
     // Its devices learn why the session ended ([endedReason]), and keep
     // nothing of the account then (#560).
     _db.execute(
       'INSERT OR REPLACE INTO ended_sessions (token_hash, reason, at)'
-      " SELECT token_hash, 'account_removed', ? FROM sessions WHERE user_id = ?",
-      [DateTime.now().millisecondsSinceEpoch, userId],
+      ' SELECT token_hash, ?, ? FROM sessions WHERE user_id = ?',
+      [reason, DateTime.now().millisecondsSinceEpoch, userId],
     );
     _db.execute('DELETE FROM users WHERE id = ?', [userId]);
   }
 
   /// Why the session of [token] ended, as long as the server keeps it
-  /// (as long as an unused session would last): `account_removed`, or null
+  /// (as long as an unused session would last): `account_removed`,
+  /// `care_ended`, or null
   /// when it does not know (expired, signed out, never existed).
   String? endedReason(String token) =>
       _db.select('SELECT reason FROM ended_sessions WHERE token_hash = ?', [
@@ -467,7 +478,7 @@ class Accounts {
     };
     return [
       for (final row in _db.select(
-        'SELECT * FROM users ORDER BY display_name COLLATE NOCASE',
+        'SELECT *, $_careUntil FROM users ORDER BY display_name COLLATE NOCASE',
       ))
         AdminUser(
           member: _member(row),
@@ -569,9 +580,10 @@ class Accounts {
 
   /// Returns the member if [password] matches, otherwise null.
   Future<FamilyMember?> verify(String username, String password) async {
-    final rows = _db.select('SELECT * FROM users WHERE username = ?', [
-      username.trim(),
-    ]);
+    final rows = _db.select(
+      'SELECT *, $_careUntil FROM users WHERE username = ?',
+      [username.trim()],
+    );
     if (rows.isEmpty) {
       await _hash(password); // Same work either way: timing reveals nothing.
       return null;
@@ -605,9 +617,10 @@ class Accounts {
     required String displayName,
     void Function(FamilyMember member)? onJoined,
   }) {
-    final rows = _db.select('SELECT * FROM users WHERE ha_user_id = ?', [
-      haUserId,
-    ]);
+    final rows = _db.select(
+      'SELECT *, $_careUntil FROM users WHERE ha_user_id = ?',
+      [haUserId],
+    );
     if (rows.isNotEmpty) return _member(rows.first);
     var username = haUsername.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '');
     if (username.length < 2) username = 'ha_${haUserId.substring(0, 6)}';
@@ -673,8 +686,9 @@ class Accounts {
   FamilyMember? userForToken(String token, {String? scope}) {
     final hash = _tokenHash(token);
     final rows = _db.select(
-      'SELECT u.*, s.last_seen AS session_seen FROM sessions s'
-      ' JOIN users u ON u.id = s.user_id'
+      'SELECT u.*, s.last_seen AS session_seen,'
+      ' (SELECT ends_at FROM care_access c WHERE c.member_id = u.id)'
+      ' AS care_until FROM sessions s JOIN users u ON u.id = s.user_id'
       ' WHERE s.token_hash = ? AND s.last_seen > ? AND s.scope IS ?',
       [hash, _idleCutoff, scope],
     );
@@ -994,6 +1008,10 @@ class Accounts {
     role: MemberRole.parse(row['role']),
     serviceAccess: ServiceAccess.parse(row['service_access']),
     relation: FamilyMember.cleanRelation(row['relation']),
+    careUntil: switch (row['care_until']) {
+      final int ms => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
+      _ => null,
+    },
   );
 
   /// Default of [update]'s birthday: leave it as it is.

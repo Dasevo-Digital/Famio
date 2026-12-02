@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_state.dart';
 import 'design/theme.dart';
+import 'screens/care_screens.dart';
 import 'screens/security_screens.dart';
 import 'screens/connect_screen.dart';
 import 'screens/home_shell.dart';
@@ -170,6 +171,9 @@ class _Root extends StatelessWidget {
           : state.twoFactorGate != null
           // An admin made two-factor login mandatory: nothing else first.
           ? const TwoFactorGateScreen(key: ValueKey('two-factor'))
+          // A care access sees its one page, nothing else of Famio (#316).
+          : state.me?.isCarer ?? false
+          ? const CareHomeScreen(key: ValueKey('care'))
           : const HomeShell(key: ValueKey('home')),
     );
   }
