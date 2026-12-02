@@ -247,13 +247,16 @@ void main() {
       final decoder = img.GifDecoder();
       final info = decoder.startDecode(bytes)!;
       // Move the unused frame outside the canvas. Header traversal and the
-      // first frame remain valid; decoding the entire animation rejects it.
+      // first frame remain valid; decoding the entire animation rejects the
+      // damaged frame (image < 4.13 the whole animation, since then only
+      // the frames from the damaged one on).
       final frame = info.frames[1] as InternalGifImageDesc;
       final descriptor =
           frame.inputPosition - 9 - (frame.colorMap?.numColors ?? 0) * 3;
       bytes[descriptor] = 17;
       bytes[descriptor + 1] = 0;
-      expect(img.GifDecoder().decode(bytes), isNull);
+      final whole = img.GifDecoder().decode(bytes);
+      expect(whole == null || whole.numFrames == 1, isTrue);
       final file = await app.files.save(
         owner: owner.id,
         name: 'animation.gif',

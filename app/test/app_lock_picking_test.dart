@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('every picker Famio opens is announced to the app lock', () {
     final calls = RegExp(
-      r'FilePicker\.(pickFiles|saveFile|getDirectoryPath)\(|'
+      r'FilePicker\.(pickFiles|saveFile|getDirectoryPath|pickDirectory)\(|'
       r'ImagePicker\(\)\.pick\w*\(|'
       r'SharePlus\.instance\.share\(|'
       r"invokeMethod<Uint8List>\('scan'\)",

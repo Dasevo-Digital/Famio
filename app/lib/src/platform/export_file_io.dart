@@ -57,8 +57,10 @@ Future<bool> saveExport({
   final mobile = Platform.isAndroid || Platform.isIOS;
   final directory = mobile
       ? tempDir
-      : await AppLock.picking(
-          () => FilePicker.getDirectoryPath(dialogTitle: dialogTitle),
+      : _folderPath(
+          await AppLock.picking(
+            () => FilePicker.pickDirectory(dialogTitle: dialogTitle),
+          ),
         );
   if (directory == null || cancellation.cancelled) return false;
   await Directory(directory).create(recursive: true);
@@ -104,3 +106,7 @@ Future<bool> saveExport({
     if (!handedOff && await file.exists()) await file.delete();
   }
 }
+
+/// The chosen folder as a path: desktop pickers answer with a file URI.
+String? _folderPath(Uri? folder) =>
+    folder != null && folder.isScheme('file') ? folder.toFilePath() : null;
