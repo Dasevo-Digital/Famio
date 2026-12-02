@@ -328,51 +328,6 @@ void main() {
     return api;
   }
 
-  /// Writes records like another device; none may be turned down.
-  Future<void> put(
-    FamioApiClient api,
-    String collection,
-    Map<String, Map<String, Object?>> records, {
-    int rev = 0,
-  }) async {
-    final answer = await api.sync(
-      SyncRequest(
-        since: 0,
-        changes: [
-          for (final MapEntry(key: id, value: data) in records.entries)
-            SyncRecord(
-              collection: collection,
-              id: id,
-              data: data,
-              updatedAt: DateTime.now().millisecondsSinceEpoch,
-              rev: rev,
-            ),
-        ],
-      ),
-    );
-    expect(answer.rejected.map((r) => r.id), isEmpty);
-  }
-
-  Future<void> remove(
-    FamioApiClient api,
-    String collection,
-    Iterable<String> ids,
-  ) => api.sync(
-    SyncRequest(
-      since: 0,
-      changes: [
-        for (final id in ids)
-          SyncRecord(
-            collection: collection,
-            id: id,
-            data: const {},
-            updatedAt: DateTime.now().millisecondsSinceEpoch,
-            deleted: true,
-          ),
-      ],
-    ),
-  );
-
   /// What the server gives [api] of [collection].
   Future<List<SyncRecord>> fetch(FamioApiClient api, String collection) async {
     final all = <String, SyncRecord>{};
@@ -389,6 +344,62 @@ void main() {
       for (final r in all.values)
         if (!r.deleted) r,
     ];
+  }
+
+  /// Writes records like another device; none may be turned down.
+  Future<void> put(
+    FamioApiClient api,
+    String collection,
+    Map<String, Map<String, Object?>> records, {
+    int? rev,
+  }) async {
+    // Without a revision: the one the server has. Another session of the
+    // same member writing over a newer version counts as crossed (#493).
+    final current = rev == null
+        ? {for (final r in await fetch(api, collection)) r.id: r.rev}
+        : const <String, int>{};
+    final answer = await api.sync(
+      SyncRequest(
+        since: 0,
+        changes: [
+          for (final MapEntry(key: id, value: data) in records.entries)
+            SyncRecord(
+              collection: collection,
+              id: id,
+              data: data,
+              updatedAt: DateTime.now().millisecondsSinceEpoch,
+              rev: rev ?? current[id] ?? 0,
+            ),
+        ],
+      ),
+    );
+    expect(answer.rejected.map((r) => r.id), isEmpty);
+  }
+
+  /// Deletes like another device that has the latest version: a delete
+  /// over a newer one would count as crossed with the app (#493).
+  Future<void> remove(
+    FamioApiClient api,
+    String collection,
+    Iterable<String> ids,
+  ) async {
+    final current = {for (final r in await fetch(api, collection)) r.id: r.rev};
+    await api.sync(
+      SyncRequest(
+        since: 0,
+        changes: [
+          for (final id in ids)
+            SyncRecord(
+              collection: collection,
+              id: id,
+              data: const {},
+              updatedAt: DateTime.now().millisecondsSinceEpoch,
+              deleted: true,
+              rev: current[id] ?? 0,
+            ),
+        ],
+      ),
+    );
   }
 
   String uid(String what) =>
@@ -435,6 +446,8 @@ void main() {
     await tap(tester, find.byTooltip('Kind oder Schwangerschaft hinzufügen'));
     await tap(tester, find.text('Kind hinzufügen').last);
     await waitFor(tester, find.text('Sorgeberechtigte'));
+    // Below the larger colour choice (#485): built once scrolled to.
+    await scrollTo(tester, find.widgetWithText(FilterChip, me.displayName));
     bool chosen(String name) => tester
         .widget<FilterChip>(find.widgetWithText(FilterChip, name))
         .selected;

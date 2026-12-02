@@ -144,13 +144,32 @@ void main() {
     await tap(tester, find.text('Server-Verwaltung'));
     await tap(tester, find.text('Einstellungen').last);
     await waitFor(tester, find.text('Öffentliche Adresse'));
+    // The field is built only near the screen (the list builds lazily);
+    // since the e-mail inbox has its own entry it starts below it.
+    final uploadField = find.widgetWithText(
+      TextField,
+      'Maximale Dateigröße (MB)',
+    );
+    Future<void> showUploadField() async {
+      // The form's list: scrolls downwards (single-line fields scroll
+      // sideways).
+      final list = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+      for (final dy in [-200.0, 200.0]) {
+        for (var i = 0; i < 40 && uploadField.evaluate().isEmpty; i++) {
+          await tester.drag(list.last, Offset(0, dy), warnIfMissed: false);
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+      }
+      await tester.ensureVisible(uploadField);
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+
+    await showUploadField();
     // By label: other fields may show "7" as their hint.
-    String uploadLimit() => tester
-        .widget<TextField>(
-          find.widgetWithText(TextField, 'Maximale Dateigröße (MB)'),
-        )
-        .controller!
-        .text;
+    String uploadLimit() =>
+        tester.widget<TextField>(uploadField).controller!.text;
     expect(uploadLimit(), '7');
 
     // a. Settings back to the defaults (at the end of the list).
@@ -163,6 +182,7 @@ void main() {
     await tap(tester, find.widgetWithText(FilledButton, 'Zurücksetzen'));
     await dialogClosed(tester);
     await waitFor(tester, find.text('Einstellungen auf Standard gesetzt'));
+    await showUploadField();
     expect(uploadLimit(), isEmpty);
     expect((await api.adminOverview()).settings.maxUploadMb, isNull);
 

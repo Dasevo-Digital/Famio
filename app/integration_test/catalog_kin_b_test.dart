@@ -311,7 +311,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
     }
     final seen = <String>{};
-    for (var i = 0; i < 20; i++) {
+    for (var i = 0; i < 40; i++) {
       seen.addAll(onScreen().split(' | '));
       await tester.dragFrom(const Offset(600, 450), const Offset(0, -200));
       await tester.pump(const Duration(milliseconds: 200));
@@ -720,6 +720,22 @@ void main() {
       if (list.id == 'bag') continue;
       await scrollTo(tester, find.text(list.title));
       await tap(tester, find.text(list.title));
+      // The list opens with an animation; a tap on the next title meanwhile
+      // can miss it.
+      await tester.pump(const Duration(milliseconds: 800));
+      final tile = find.ancestor(
+        of: find.text(list.title),
+        matching: find.byType(ExpansionTile),
+      );
+      final opened = find.descendant(
+        of: tile,
+        matching: find.byType(CheckboxListTile),
+      );
+      if (opened.evaluate().isEmpty) {
+        await tap(tester, find.text(list.title));
+        await tester.pump(const Duration(milliseconds: 800));
+      }
+      expect(opened, findsWidgets, reason: '${list.title} open');
     }
     all = await pageTexts(tester);
     for (final there in [
@@ -946,6 +962,8 @@ void main() {
     ]) {
       expect(all, isNot(contains(t)), reason: t);
     }
+    // The card is built once it is near (the list builds lazily).
+    await scrollTo(tester, find.text(de.emergencyDoctorsCh), up: true);
     final doctors = find
         .ancestor(
           of: find.text(de.emergencyDoctorsCh),
@@ -961,6 +979,7 @@ void main() {
     await tester.tap(doctors, warnIfMissed: false);
     await tester.pump(const Duration(seconds: 1));
     expect(launcher.opened, isEmpty, reason: 'nothing is called');
+    await scrollTo(tester, find.text('144 – ${de.emergencyRescue}'), up: true);
     final rescue = find
         .ancestor(
           of: find.text('144 – ${de.emergencyRescue}'),
