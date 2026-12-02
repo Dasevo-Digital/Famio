@@ -550,7 +550,8 @@ void main() {
         .map(InboxItem.fromRecord)
         .firstWhere((i) => i.title == 'Groß');
     expect(large.text, contains('Die E-Mail ist zu groß'));
-    expect(fake.mails.last.seen, isTrue);
+    // Only a note: the mail stays unread in the mailbox (#626).
+    expect(fake.mails.last.seen, isFalse);
   });
 
   test('removing the mailbox and deleting all data', () async {

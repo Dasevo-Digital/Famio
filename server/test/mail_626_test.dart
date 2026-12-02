@@ -56,7 +56,10 @@ void main() {
       expect(sender('attacker@evil.example: kita@school.example'), isNull);
       expect(sender('Eltern: kita@school.example;'), isNull);
       expect(sender('a@evil.example, kita@school.example'), isNull);
-      expect(sender('Müller, Anna <a@school.example>'), isNull);
+      // A list whose first part is an address, even before one name.
+      expect(sender('a@evil.example, Kita <kita@school.example>'), isNull);
+      expect(sender('"a@evil.example", Kita <kita@school.example>'), isNull);
+      expect(sender('Kita <kita@school.example>, a@evil.example'), isNull);
       expect(sender('<a@evil.example> <kita@school.example>'), isNull);
       expect(sender('a@evil.example\rkita@school.example'), isNull);
       expect(sender('"unclosed <kita@school.example>'), isNull);
@@ -212,11 +215,17 @@ void main() {
 
   group('the inbox', () {
     test('with a named checking server only its headers count', () async {
-      h.fake.mails.add(FakeMail(4, letter()));
+      h.fake.mails.addAll([
+        FakeMail(1, letter(messageId: '<b1@example.org>', subject: 'Eins')),
+        FakeMail(2, letter(messageId: '<b2@example.org>', subject: 'Zwei')),
+        FakeMail(4, letter()),
+      ]);
       var info = await h.setUpAndCheck();
-      expect(h.inbox(), hasLength(1));
-      // The checking server of the newest mail, to take over with a tap.
+      expect(h.inbox(), hasLength(3));
+      // The checking server of mails of approved senders, to take over
+      // with a tap.
       expect(info['seenAuthservId'], 'mx.example.org');
+      expect(info['seenAuthservCount'], 3);
 
       info = await h.setUpAndCheck({
         ...h.mailbox(),
@@ -248,7 +257,7 @@ void main() {
       info = await h.check();
       expect(
         h.inbox().map((i) => i.title),
-        unorderedEquals(['Elternbrief Klasse 3a', 'Echt']),
+        unorderedEquals(['Eins', 'Zwei', 'Elternbrief Klasse 3a', 'Echt']),
       );
       expect(info['unverified'], 2);
     });
@@ -329,7 +338,8 @@ void main() {
       expect(noted.text, contains('nach mehreren Versuchen'));
       expect(noted.files, isEmpty);
       expect(info['failed'], 1);
-      expect(h.fake.mails.first.seen, isTrue);
+      // Only a note: the mail itself stays unread, as the note says.
+      expect(h.fake.mails.first.seen, isFalse);
     });
 
     test('a mail that breaks the connection is tried three times', () async {

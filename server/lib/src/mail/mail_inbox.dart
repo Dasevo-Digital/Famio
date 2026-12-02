@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate' show IsolateSpawnException;
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:famio_shared/famio_shared.dart';
@@ -120,7 +122,16 @@ class MailInboxConfig {
 }
 
 /// What the check of a mail's sender found.
-enum _Verdict { unknown, unverified, approved }
+enum _Verdict {
+  /// Another sender (not approved, or its member may no longer file).
+  unknown,
+
+  /// The From cannot be read as one address (a list, a group, two From
+  /// fields …): counted on its own, so the admin sees it.
+  unreadable,
+  unverified,
+  approved,
+}
 
 /// What became of a mail looked at.
 enum _Step {
@@ -159,6 +170,45 @@ class _Budget {
   var stopped = false;
 }
 
+/// One run: the mailbox, the folder and what it did so far.
+class _Run {
+  _Run(this.client, this.config, this.validity, this.known, this.generation);
+
+  final ImapClient client;
+  final MailInboxConfig config;
+  final int validity;
+
+  /// UID → (outcome, attempts) of what was seen before this run.
+  final Map<int, (String, int)> known;
+  final int generation;
+  final budget = _Budget();
+
+  /// UIDs looked at in this run.
+  final looked = <int>{};
+
+  /// Up to here every mail of the scan was looked at.
+  var progress = 0;
+
+  /// The checking server named topmost on mails of approved senders.
+  final authserv = <String>[];
+}
+
+/// Reads a whole message: [parseMailIsolated] (tests read otherwise).
+typedef MailReader =
+    Future<ParsedMail> Function(
+      Uint8List bytes,
+      MailLimits limits,
+      Duration limit,
+      void Function(void Function() stop) onStart,
+    );
+
+Future<ParsedMail> _readIsolated(
+  Uint8List bytes,
+  MailLimits limits,
+  Duration limit,
+  void Function(void Function() stop) onStart,
+) => parseMailIsolated(bytes, limits: limits, limit: limit, onStart: onStart);
+
 /// The family's e-mail inbox: the server fetches new mails from a mailbox
 /// the admin set up (IMAP) and files each mail of an approved sender in the
 /// family inbox (collection `inbox`), in the name of the member the sender
@@ -188,8 +238,11 @@ class MailInbox {
     this.connectTimeout = const Duration(seconds: 30),
     this.idleTimeout = const Duration(seconds: 60),
     this.limits = const MailLimits(),
+    this.onLoginBlocked,
+    MailReader? read,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? DateTime.now,
+       _read = read ?? _readIsolated;
 
   final Database db;
   final RecordStore records;
@@ -228,6 +281,11 @@ class MailInbox {
   final Duration connectTimeout;
   final Duration idleTimeout;
   final MailLimits limits;
+
+  /// Automatic fetching stopped after refused logins: the admins are told
+  /// once.
+  final void Function()? onLoginBlocked;
+  final MailReader _read;
   final DateTime Function() _clock;
 
   static const _key = 'mailInbox';
@@ -279,6 +337,9 @@ class MailInbox {
 
   Timer? _timer;
   Future<void>? _running;
+
+  /// Ends the isolate reading a mail right now, if one does.
+  void Function()? _stopReading;
   int? _runningGeneration;
   ImapClient? _client;
   var _failures = 0;
@@ -304,9 +365,10 @@ class MailInbox {
     _timer?.cancel();
     _timer = null;
     // A run still going ends without writing: the database may be closed
-    // by then.
+    // by then. A mail being read is not waited for.
     _generation++;
     _client?.abort();
+    _stopReading?.call();
   }
 
   /// Completes when no run is going (after [stop], before the database is
@@ -350,9 +412,31 @@ class MailInbox {
   static bool _mayFile(FamilyMember? m) =>
       m != null && (m.isAdult || m.isChild);
 
+  /// The checking mail server to suggest: the one named topmost on at
+  /// least three of the last mails of approved senders, and how often
+  /// (#626). Spam or a forged mail alone cannot put a name there.
+  (String, int)? get _suggestedAuthserv {
+    final seen = (_status['authservSeen'] as List?)?.cast<String>() ?? [];
+    final counts = <String, int>{};
+    for (final id in seen) {
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+    final best = counts.entries.fold<MapEntry<String, int>?>(
+      null,
+      (a, e) => a == null || e.value > a.value ? e : a,
+    );
+    return best == null || best.value < 3 ? null : (best.key, best.value);
+  }
+
+  /// How many of the last mails of approved senders count for the
+  /// suggestion.
+  static const _authservWindow = 10;
+
   /// What the admin screen shows; never the password.
   Map<String, Object?> info() {
     final c = config;
+    final status = _status..remove('authservSeen');
+    final suggested = _suggestedAuthserv;
     return {
       'configured': c != null,
       if (c != null) ...{
@@ -369,10 +453,13 @@ class MailInbox {
         'imported': _count(c.mailbox, 'imported'),
         'unknown': _count(c.mailbox, 'unknown'),
         'unverified': _count(c.mailbox, 'unverified'),
-        'failed': _count(c.mailbox, 'failed'),
+        'unreadable': _count(c.mailbox, 'unreadable'),
+        'failed': _count(c.mailbox, 'failed') + _count(c.mailbox, 'noted'),
       },
       'running': _running != null,
-      ..._status,
+      ...status,
+      'seenAuthservId': suggested?.$1,
+      'seenAuthservCount': suggested?.$2 ?? 0,
     };
   }
 
@@ -530,11 +617,12 @@ class MailInbox {
       // What was seen of another mailbox is of no use any more.
       db.execute('DELETE FROM $_seenTable WHERE mailbox <> ?', [c.mailbox]);
       // Senders and connection may now be fine: look again at what was
-      // left (the next run, after new mails).
+      // left, also at mails that could not be filed (the next run, after
+      // new mails). Mails filed with a note stay as they are.
       db.execute(
-        'UPDATE $_seenTable SET outcome = ? '
-        'WHERE mailbox = ? AND outcome IN (?, ?)',
-        ['recheck', c.mailbox, 'unknown', 'unverified'],
+        'UPDATE $_seenTable SET outcome = ?, attempts = 0 '
+        'WHERE mailbox = ? AND outcome IN (?, ?, ?, ?)',
+        ['recheck', c.mailbox, 'unknown', 'unverified', 'unreadable', 'failed'],
       );
       if (same) {
         // A new password, perhaps: signing in is tried again.
@@ -568,6 +656,7 @@ class MailInbox {
   void _forget() {
     _generation++;
     _client?.abort();
+    _stopReading?.call();
     db.execute('DELETE FROM settings WHERE key IN (?, ?)', [_key, _statusKey]);
     _failures = 0;
     _retryAt = null;
@@ -716,6 +805,10 @@ class MailInbox {
       ImapFailure.login => t(
         'Der Mailserver hat Benutzername oder Passwort abgelehnt.',
       ),
+      ImapFailure.unavailable => t(
+        'Der Mailserver nimmt die Anmeldung gerade nicht an; Famio versucht '
+        'es später wieder.',
+      ),
       ImapFailure.folder => t('Den Ordner „{folder}“ gibt es nicht.', {
         'folder': c.folder,
       }),
@@ -776,9 +869,13 @@ class MailInbox {
       'login',
     );
     _putStatus({'loginFailures': count});
+    // Once, when fetching stops (not again for each "check now").
+    if (count == maxLoginFailures) onLoginBlocked?.call();
   }
 
   // --- fetching ---------------------------------------------------------------
+
+  bool _same(_Run run) => run.generation == _generation;
 
   Future<void> _fetchNew(
     ImapClient client,
@@ -796,85 +893,122 @@ class MailInbox {
     ).subtract(const Duration(days: 7));
     final window = 'UNSEEN SINCE ${ImapClient.searchDate(since)}';
     final known = _seen(mailbox, validity);
-    final high = known.keys.fold(0, max);
-    final budget = _Budget();
-    final latest = <String, Object?>{};
-    // New mails first: only above the highest UID looked at ("n:*" also
-    // finds the last mail when there is none above).
-    final fresh = [
-      for (final uid in await client.uidSearch('UID ${high + 1}:* $window'))
+    final status = _status;
+    // Up to where every mail was looked at (or, before that was kept, the
+    // highest one seen).
+    final scanned = status['scannedValidity'] == validity
+        ? (status['scannedUid'] as num?)?.toInt() ?? 0
+        : known.keys.fold(0, max);
+    final run = _Run(client, c, validity, known, generation);
+
+    // First the mails of approved senders, wherever they are: unread mails
+    // of others piling up must not hold them up (#626).
+    final approved = await _approvedUids(client, c, window);
+    if (!_same(run)) return;
+    final complete = await _lookAt(run, [
+      for (final uid in approved)
         if (!known.containsKey(uid)) uid,
-    ];
-    if (!await _lookAt(
-      client,
-      c,
-      validity,
-      fresh,
-      known,
-      budget,
-      latest,
-      generation,
-    )) {
-      return;
-    }
-    // Then those to look at again: after new settings, or whose fetch
-    // broke off.
-    final pending = [
-      for (final MapEntry(:key, :value) in known.entries)
-        if (value.$1 == 'recheck' || value.$1 == 'retry') key,
-    ]..sort();
-    if (pending.isNotEmpty && !budget.stopped && budget.headers > 0) {
-      final still = (await client.uidSearch('UID 1:$high $window')).toSet();
-      if (generation != _generation) return;
-      for (final uid in pending) {
-        // Read, deleted or moved meanwhile: nothing left to do.
-        if (!still.contains(uid)) {
-          _remember(mailbox, validity, uid, null, 'gone');
-        }
+    ]);
+
+    // Then everything new above the last scan, in order ("n:*" also finds
+    // the last mail when there is none above).
+    if (complete && _same(run)) {
+      run.progress = scanned;
+      final fresh = [
+        for (final uid in await client.uidSearch(
+          'UID ${scanned + 1}:* $window',
+        ))
+          if (!known.containsKey(uid) && !run.looked.contains(uid)) uid,
+      ];
+      final done = await _lookAt(run, fresh, scan: true);
+      if (_same(run)) {
+        _putStatus({'scannedValidity': validity, 'scannedUid': run.progress});
       }
-      await _lookAt(
-        client,
-        c,
-        validity,
-        [
+
+      // Then those to look at again: after new settings, or whose fetch
+      // broke off.
+      final pending = [
+        for (final MapEntry(:key, :value) in known.entries)
+          if ((value.$1 == 'recheck' || value.$1 == 'retry') &&
+              !run.looked.contains(key))
+            key,
+      ]..sort();
+      if (done && _same(run) && pending.isNotEmpty) {
+        final still = (await client.uidSearch(
+          'UID 1:${pending.last} $window',
+        )).toSet();
+        if (!_same(run)) return;
+        for (final uid in pending) {
+          // Read in a mail program, deleted or moved while it waited for
+          // another try: nothing left to do, it is not filed (whoever read
+          // it has seen it).
+          if (!still.contains(uid)) {
+            _remember(mailbox, validity, uid, null, 'gone');
+          }
+        }
+        await _lookAt(run, [
           for (final uid in pending)
             if (still.contains(uid)) uid,
-        ],
-        known,
-        budget,
-        latest,
-        generation,
-      );
+        ]);
+      }
     }
-    if (generation == _generation && latest['id'] is String) {
-      _putStatus({'seenAuthservId': latest['id']});
+    if (_same(run) && run.authserv.isNotEmpty) {
+      final seen = [
+        ...?(status['authservSeen'] as List?)?.cast<String>(),
+        ...run.authserv,
+      ];
+      _putStatus({
+        'authservSeen': seen.sublist(max(0, seen.length - _authservWindow)),
+      });
     }
   }
 
-  /// Looks at [uids] in ascending order; false if the configuration
-  /// changed meanwhile.
-  Future<bool> _lookAt(
+  /// Unread mails in the window of approved senders, as the mail server
+  /// finds them (a FROM search; the sender check follows as for any mail).
+  Future<List<int>> _approvedUids(
     ImapClient client,
     MailInboxConfig c,
-    int validity,
-    List<int> uids,
-    Map<int, (String, int)> known,
-    _Budget budget,
-    Map<String, Object?> latest,
-    int generation,
+    String window,
   ) async {
+    final addresses = [
+      for (final s in _validSenders(c))
+        // A search for other characters would need a charset.
+        if (s.address.codeUnits.every((u) => u > 0x20 && u < 0x7f)) s.address,
+    ];
+    final found = <int>{};
+    for (var i = 0; i < addresses.length; i += 20) {
+      final some = addresses.sublist(i, min(i + 20, addresses.length));
+      found.addAll(await client.uidSearch('$window ${_anyFrom(some)}'));
+    }
+    return found.toList()..sort();
+  }
+
+  /// `OR FROM "a" OR FROM "b" FROM "c"`.
+  static String _anyFrom(List<String> addresses) => addresses.length == 1
+      ? 'FROM "${addresses.single}"'
+      : 'OR FROM "${addresses.first}" ${_anyFrom(addresses.sublist(1))}';
+
+  /// Looks at [uids] in ascending order; false if it stopped before the
+  /// end (no budget left, or the configuration changed). With [scan],
+  /// [_Run.progress] says up to where every mail was looked at.
+  Future<bool> _lookAt(_Run run, List<int> uids, {bool scan = false}) async {
+    final budget = run.budget;
     for (var i = 0; i < uids.length; i += _batch) {
-      if (generation != _generation) return false;
-      if (budget.stopped || budget.headers <= 0) return true;
+      if (!_same(run) || budget.stopped) return false;
+      if (budget.headers <= 0) {
+        budget.stopped = true;
+        return false;
+      }
       final batch = uids.sublist(
         i,
         min(i + min(_batch, budget.headers), uids.length),
       );
       budget.headers -= batch.length;
-      final heads = await client.uidFetch(batch, _headerItems);
+      final heads = await _heads(run, batch);
       final filed = <int>[];
+      var stopped = false;
       for (final head in heads) {
-        if (generation != _generation) return false;
+        if (!_same(run)) return false;
         final bytes = head.section('BODY[HEADER');
         MailHeaders headers;
         try {
@@ -885,57 +1019,76 @@ class MailInbox {
           // Unreadable: nobody known sent it.
           headers = const MailHeaders([]);
         }
-        // The checking server of the newest mail: offered to the admin.
-        final topmost = headers.first('authentication-results');
-        final id = topmost == null ? null : authservIdOf(topmost);
-        if (id != null && head.uid >= ((latest['uid'] as int?) ?? 0)) {
-          latest
-            ..['uid'] = head.uid
-            ..['id'] = id;
-        }
-        final step = await _handle(
-          client,
-          c,
-          validity,
-          head,
-          headers,
-          known[head.uid]?.$2 ?? 0,
-          budget,
-          generation,
-        );
-        if (generation != _generation) return false;
-        if (step == _Step.filed) filed.add(head.uid);
+        final step = await _handle(run, head, headers);
+        if (!_same(run)) return false;
         if (step == _Step.stop) {
-          budget.stopped = true;
+          stopped = budget.stopped = true;
           break;
         }
+        run.looked.add(head.uid);
+        if (scan) run.progress = head.uid;
+        if (step == _Step.filed) filed.add(head.uid);
       }
       if (filed.isNotEmpty) {
         try {
-          await client.markSeen(filed);
+          await run.client.markSeen(filed);
         } on ImapException catch (e) {
           // Read-only folder: filed anyway, and never again (the table).
           if (e.failure != ImapFailure.refused) rethrow;
         }
       }
+      if (stopped) return false;
+      // Mails gone between search and fetch count as looked at.
+      if (scan) run.progress = max(run.progress, batch.last);
     }
     return true;
   }
 
+  /// The headers of [batch]. When the mail server refuses the batch (one
+  /// damaged message, `NO [SERVERBUG]`), one by one: the others go on, the
+  /// refused one is counted like a fetch that broke off (#626).
+  Future<List<ImapMessage>> _heads(_Run run, List<int> batch) async {
+    try {
+      return await run.client.uidFetch(batch, _headerItems);
+    } on ImapException catch (e) {
+      if (e.failure != ImapFailure.refused) rethrow;
+    }
+    final heads = <ImapMessage>[];
+    for (final uid in batch) {
+      if (!_same(run)) break;
+      try {
+        heads.addAll(await run.client.uidFetch([uid], _headerItems));
+      } on ImapException catch (e) {
+        if (e.failure != ImapFailure.refused) rethrow;
+        final attempts = (run.known[uid]?.$2 ?? 0) + 1;
+        _remember(
+          run.config.mailbox,
+          run.validity,
+          uid,
+          null,
+          attempts >= maxAttempts ? 'failed' : 'retry',
+          attempts: attempts,
+        );
+        run.looked.add(uid);
+      }
+    }
+    return heads;
+  }
+
   /// Looks at one mail.
-  Future<_Step> _handle(
-    ImapClient client,
-    MailInboxConfig c,
-    int validity,
-    ImapMessage head,
-    MailHeaders headers,
-    int attempts,
-    _Budget budget,
-    int generation,
-  ) async {
+  Future<_Step> _handle(_Run run, ImapMessage head, MailHeaders headers) async {
+    final c = run.config;
     final mailbox = c.mailbox;
+    final validity = run.validity;
     final (verdict, sender) = _check(headers, c);
     final fingerprint = _fingerprint(mailbox, headers);
+    if (verdict == _Verdict.approved || verdict == _Verdict.unverified) {
+      // The checking server named topmost on mails of approved senders:
+      // suggested to the admin once it is the same on several.
+      final topmost = headers.first('authentication-results');
+      final id = topmost == null ? null : authservIdOf(topmost);
+      if (id != null) run.authserv.add(id);
+    }
     if (verdict != _Verdict.approved) {
       _remember(mailbox, validity, head.uid, fingerprint, verdict.name);
       return _Step.left;
@@ -948,6 +1101,7 @@ class MailInbox {
       _remember(mailbox, validity, head.uid, fingerprint, 'duplicate');
       return _Step.filed;
     }
+    final attempts = run.known[head.uid]?.$2 ?? 0;
     ParsedMail? mail;
     _Problem? problem;
     final size = head.size ?? 0;
@@ -958,8 +1112,8 @@ class MailInbox {
     } else if (size > limits.maxMessageBytes) {
       problem = _Problem.tooLarge;
     } else {
-      if (budget.bodies <= 0) return _Step.stop;
-      budget.bodies--;
+      if (run.budget.bodies <= 0) return _Step.stop;
+      run.budget.bodies--;
       // Counted before the fetch: one that ends the connection is counted
       // too.
       _remember(
@@ -972,29 +1126,35 @@ class MailInbox {
       );
       final List<ImapMessage> full;
       try {
-        full = await client.uidFetch([head.uid], 'UID BODY.PEEK[]');
+        full = await run.client.uidFetch([head.uid], 'UID BODY.PEEK[]');
       } on ImapException catch (e) {
         // A NO for this one mail: the others go on, this one comes again.
         if (e.failure == ImapFailure.refused) return _Step.left;
         rethrow;
       }
-      if (generation != _generation) return _Step.left;
+      if (!_same(run)) return _Step.left;
       final bytes = full.firstOrNull?.section('BODY[]');
       if (bytes == null) return _Step.left;
       try {
         // In an isolate of its own: whatever the mail does to the reader,
-        // the server goes on (#626).
-        mail = await parseMailIsolated(
-          bytes,
-          limits: limits,
-          limit: parseLimit,
-        );
+        // the server goes on, and stopping it does not wait (#626).
+        mail = await _read(bytes, limits, parseLimit, (stop) {
+          _stopReading = stop;
+          if (!_same(run)) stop();
+        });
+      } on MailReadStopped {
+        return _Step.left;
+      } on IsolateSpawnException {
+        // No isolate now: tried again in the next run (counted above).
+        return _Step.left;
       } on MailTooComplex {
         problem = _Problem.tooComplex;
       } catch (_) {
         problem = _Problem.unreadable;
+      } finally {
+        _stopReading = null;
       }
-      if (generation != _generation) return _Step.left;
+      if (!_same(run)) return _Step.left;
     }
     final filed = await _file(
       id: id,
@@ -1004,7 +1164,7 @@ class MailInbox {
       mail: mail,
       problem: problem,
       size: size,
-      generation: generation,
+      generation: run.generation,
     );
     switch (filed) {
       case _Filed.later:
@@ -1016,15 +1176,13 @@ class MailInbox {
         _remember(mailbox, validity, head.uid, fingerprint, 'failed');
         return _Step.left;
       case _Filed.stored:
-        _remember(
-          mailbox,
-          validity,
-          head.uid,
-          fingerprint,
-          problem == _Problem.notFetched || problem == _Problem.tooComplex
-              ? 'failed'
-              : 'imported',
-        );
+        if (problem != null) {
+          // Only a note in the inbox: the mail itself stays unread, as the
+          // note says (#626).
+          _remember(mailbox, validity, head.uid, fingerprint, 'noted');
+          return _Step.left;
+        }
+        _remember(mailbox, validity, head.uid, fingerprint, 'imported');
         return _Step.filed;
     }
   }
@@ -1035,9 +1193,10 @@ class MailInbox {
     MailHeaders headers,
     MailInboxConfig c,
   ) {
-    // Exactly one From field with exactly one address (see [parseSender]).
+    // Exactly one From field with exactly one address (see [parseSender]);
+    // anything else is counted as a sender that cannot be read.
     final from = headers.from;
-    if (from.length != 1) return (_Verdict.unknown, null);
+    if (from.length != 1) return (_Verdict.unreadable, null);
     final address = from.single;
     final sender = _validSenders(
       c,
@@ -1057,11 +1216,11 @@ class MailInbox {
   /// Whether the Authentication-Results headers [results] (topmost first)
   /// confirm [from].
   ///
-  /// With [authservId] only headers of that server count, all of them,
-  /// wherever they stand: none of them, or a DMARC failure in one, and
-  /// the sender is not confirmed. Without it the topmost header counts,
-  /// which the receiving server adds above whatever the sender wrote; no
-  /// header at all leaves it to the From (#626).
+  /// With [authservId] the topmost header of that server counts: the
+  /// receiving server puts its own above whatever the sender wrote, also
+  /// under the same name (#626). Without one of its headers the sender is
+  /// not confirmed. Without [authservId] the topmost header counts; no
+  /// header at all leaves it to the From.
   static bool confirmedBy(
     List<String> results,
     String from, {
@@ -1070,16 +1229,10 @@ class MailInbox {
     if (authservId.isEmpty) {
       return results.isEmpty || senderConfirmed(results.first, from);
     }
-    var confirmed = false;
-    var found = false;
-    for (final header in results) {
-      if (authservIdOf(header) != authservId) continue;
-      found = true;
-      final (fail, pass) = _results(header, from);
-      if (fail) return false;
-      confirmed = confirmed || pass;
-    }
-    return found && confirmed;
+    final header = results
+        .where((h) => authservIdOf(h) == authservId)
+        .firstOrNull;
+    return header != null && senderConfirmed(header, from);
   }
 
   /// Whether one Authentication-Results [header] confirms [from]: no DMARC

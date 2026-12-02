@@ -337,10 +337,13 @@ Praxis oder Verein weiterleitet oder das sie dort angibt. Dazu kommen die
 freigegebenen Absender: je Adresse das Mitglied (Erwachsene oder Kinder), in
 dessen Namen die Mail im Eingang erscheint. Adressen mit Umlauten in der
 Domain speichert Famio in ihrer ASCII-Form (`xn--…`), wie Mailserver sie
-schreiben. Empfohlen ist außerdem der **prüfende Mailserver** des Anbieters,
+schreiben; Groß- und Kleinschreibung und zerlegte Umlaute zählen dabei gleich.
+Domains mit Ersatzzeichen wie dem Kelvin-Zeichen, Vollbreitenbuchstaben oder
+Akzenten, die Famio nicht mit ihrem Buchstaben verbinden kann, nimmt Famio
+nicht an. Empfohlen ist außerdem der **prüfende Mailserver** des Anbieters,
 so wie er in den Mails unter `Authentication-Results` steht (etwa
-`mx.example.org`); die Einstellung zeigt den Namen aus der neuesten Mail zum
-Übernehmen an.
+`mx.example.org`); die Einstellung schlägt ihn zum Übernehmen vor, sobald er
+oben in mindestens drei der letzten Mails freigegebener Absender steht.
 
 Der Server prüft das Postfach alle fünf Minuten und gleich nach dem Speichern
 („Jetzt prüfen“ in der Einstellung):
@@ -361,19 +364,26 @@ Der Server prüft das Postfach alle fünf Minuten und gleich nach dem Speichern
   geprüft hat, ohne dass die Prüfung bestanden ist: DMARC fehlgeschlagen, oder
   weder DMARC noch SPF (Absender des Umschlags) noch DKIM (signierende Domain)
   für die Domain des Absenders bestanden. Ein Ergebnis ohne die geprüfte
-  Domain zählt nicht. Ist der prüfende Mailserver eingetragen, zählen nur
-  seine Kopfzeilen `Authentication-Results`; fehlt seine, gilt der Absender
+  Domain zählt nicht. Ist der prüfende Mailserver eingetragen, zählt nur
+  seine oberste Kopfzeile `Authentication-Results` (darunter kann eine vom
+  Absender stammen, auch unter demselben Namen); fehlt sie, gilt der Absender
   als nicht bestätigt. Sonst zählt die oberste Kopfzeile, und gibt es keine,
   entscheidet die Absenderadresse. Ein From-Feld mit mehreren Adressen, einer
-  Gruppe oder zwei From-Feldern gilt nie als freigegebener Absender.
+  Gruppe oder zwei From-Feldern gilt nie als freigegebener Absender; die
+  Einstellung zählt solche Mails als „Absender nicht lesbar“. Ein Komma im
+  Namen vor der einen Adresse („Müller, Hans <…>“) geht.
 - Beim ersten Abruf zählen nur ungelesene Mails ab einer Woche vor dem
-  Einrichten. Danach sucht der Server nur oberhalb der zuletzt angesehenen
-  Mail; ungelesene Mails anderer Absender kosten so nichts. Je Durchgang holt
-  er höchstens 50 Mails ganz und sieht 1000 Kopfzeilen an, der Rest folgt beim
-  nächsten. Mails über 25 MB holt der Server nicht ab, sie erscheinen mit einem
-  Hinweis, ebenso eine Mail, deren Abruf dreimal abbrach oder die sich nicht
-  in 30 Sekunden lesen ließ. Die übrigen Mails holt der Server unterdessen
-  weiter ab.
+  Einrichten. Mails freigegebener Absender sucht der Server zuerst, danach
+  nur oberhalb der zuletzt angesehenen Mail; ungelesene Mails anderer
+  Absender halten so nichts auf. Je Durchgang holt er höchstens 50 Mails ganz
+  und sieht 1000 Kopfzeilen an, der Rest folgt beim nächsten. Mails über 25 MB
+  holt der Server nicht ab, sie erscheinen mit einem Hinweis, ebenso eine
+  Mail, deren Abruf dreimal abbrach oder die sich nicht in 30 Sekunden lesen
+  ließ; solche Mails bleiben im Postfach ungelesen. Die übrigen Mails holt der
+  Server unterdessen weiter ab. Wird eine Mail, die auf einen weiteren Versuch
+  wartet, inzwischen im Mailprogramm gelesen, kommt sie nicht mehr in den
+  Eingang. Nach dem Speichern der Einstellung versucht Famio Mails, die sich
+  nicht ablegen ließen, noch einmal.
 
 Die Absenderadresse einer Mail lässt sich fälschen. Famio verlässt sich auf die
 Prüfung des empfangenden Mailservers; fügt der Anbieter kein Prüfergebnis
@@ -384,9 +394,10 @@ Verschlüsselung oder Benutzernamen ändert, gibt es erneut ein. Schlägt der
 Abruf fehl (Anmeldung, Zertifikat, nicht erreichbar), zeigt die Einstellung
 den Grund und das Server-Log (nicht das Audit-Log) eine Zeile; der Server
 versucht es nach 5, nach 30 und dann alle 60 Minuten wieder. Lehnt der
-Mailserver die Anmeldung dreimal nacheinander ab, versucht Famio es erst nach
-dem Speichern der Einstellung oder „Jetzt prüfen“ wieder, damit der Anbieter
-das Konto nicht sperrt. Das Zertifikat des Mailservers muss gültig sein; ein
+Mailserver Benutzername oder Passwort dreimal nacheinander ab (eine Absage
+nur für den Moment zählt nicht), versucht Famio es erst nach dem Speichern
+der Einstellung oder „Jetzt prüfen“ wieder, damit der Anbieter das Konto nicht
+sperrt; die Admins bekommen dazu einmal eine Mitteilung. Das Zertifikat des Mailservers muss gültig sein; ein
 Mailserver im Heimnetz geht, wenn sein Zertifikat vertrauenswürdig ist.
 
 ### PhotoVault

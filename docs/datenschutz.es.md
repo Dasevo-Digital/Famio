@@ -296,7 +296,7 @@ de Famio y no llegan a ninguna app; la contraseña guardada solo vale para el
 mismo servidor y nombre de usuario. La dirección del remitente de un correo
 se puede falsificar: Famio se basa en la comprobación del servidor de correo
 receptor (SPF, DKIM, DMARC). Si se indica un servidor de correo que comprueba,
-solo cuentan sus resultados; si no, el superior de un correo, y si el
+solo cuenta su resultado superior; si no, el superior de un correo, y si el
 servidor de correo no añade ninguno, decide solo la dirección del remitente.
 
 **Home Assistant.** Una cuenta de servicio para Home Assistant recibe

@@ -59,6 +59,12 @@ class FakeImap {
   /// Answers LOGIN with NO.
   var refuseLogin = false;
 
+  /// The response code of a refused login.
+  var loginCode = 'AUTHENTICATIONFAILED';
+
+  /// Answers a header fetch that includes this UID with NO.
+  int? refuseHeader;
+
   /// Says nothing at all after the connection (a tarpit).
   var silent = false;
 
@@ -186,7 +192,7 @@ class FakeImap {
                 args[1] == password) {
               c.send('$tag OK [CAPABILITY IMAP4rev1] logged in\r\n');
             } else {
-              c.send('$tag NO [AUTHENTICATIONFAILED] Invalid credentials\r\n');
+              c.send('$tag NO [$loginCode] Invalid credentials\r\n');
             }
           case 'AUTHENTICATE':
             if (!secure) plainLogin = true;
@@ -205,7 +211,7 @@ class FakeImap {
                 decoded[2] == password) {
               c.send('$tag OK logged in\r\n');
             } else {
-              c.send('$tag NO [AUTHENTICATIONFAILED] Invalid credentials\r\n');
+              c.send('$tag NO [$loginCode] Invalid credentials\r\n');
             }
           case 'SELECT':
             final folder = _strings(rest.substring('SELECT '.length)).first;
@@ -233,11 +239,18 @@ class FakeImap {
             final set = RegExp(r'SEARCH UID (\S+)').firstMatch(upper)?[1];
             final last = mails.isEmpty ? 0 : mails.last.uid;
             final inSet = set == null ? null : _uidRanges(set, last);
+            // FROM "a" (ORed, as the inbox asks): the From line holds one.
+            final senders = [
+              for (final m in RegExp(r'FROM "([^"]*)"').allMatches(upper))
+                m[1]!,
+            ];
             final found = [
               for (final m in mails)
                 if ((!upper.contains('UNSEEN') || !m.seen) &&
                     (from == null || !m.received.isBefore(from)) &&
-                    (inSet == null || inSet(m.uid)))
+                    (inSet == null || inSet(m.uid)) &&
+                    (senders.isEmpty ||
+                        senders.any(_fromLine(m.bytes).contains)))
                   m.uid,
             ];
             c.send('* SEARCH ${found.join(' ')}\r\n$tag OK done\r\n');
@@ -246,6 +259,12 @@ class FakeImap {
             final uids = _uidSet(words[2]);
             final items = rest.substring(rest.indexOf('(') + 1);
             var refused = false;
+            if (!items.contains('BODY.PEEK[]') &&
+                refuseHeader != null &&
+                uids.contains(refuseHeader)) {
+              c.send('$tag NO [SERVERBUG] cannot read a message\r\n');
+              continue;
+            }
             for (final (i, m) in mails.indexed) {
               if (!uids.contains(m.uid)) continue;
               if (items.contains('BODY.PEEK[]')) {
@@ -326,6 +345,17 @@ class FakeImap {
       }
     }
     return out;
+  }
+
+  /// The From line of a mail, in upper case.
+  static String _fromLine(Uint8List bytes) {
+    final head = latin1.decode(
+      bytes.length > 4096 ? bytes.sublist(0, 4096) : bytes,
+    );
+    for (final line in head.split('\r\n')) {
+      if (line.toUpperCase().startsWith('FROM:')) return line.toUpperCase();
+    }
+    return '';
   }
 
   /// Whether a UID is in a set with ranges and `*` (the highest UID).

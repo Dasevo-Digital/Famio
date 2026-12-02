@@ -879,6 +879,11 @@ const sharedEn = <String, String>{
       "Checking took too long and was stopped.",
   "Server|Der Mailserver hat unerwartet geantwortet.":
       "The mail server gave an unexpected answer.",
+  "Server|Der Mailserver nimmt die Anmeldung gerade nicht an; Famio versucht es später wieder.":
+      "The mail server does not accept the sign-in right now; Famio tries again later.",
+  "Server|E-Mail-Eingang angehalten": "Email inbox stopped",
+  "Server|Der Mailserver hat die Anmeldung dreimal abgelehnt. Famio holt keine Mails mehr ab, bis das Passwort in der Server-Verwaltung gespeichert oder „Jetzt prüfen“ gewählt wird.":
+      "The mail server rejected the sign-in three times. Famio no longer fetches emails until the password is saved in the server administration or “Check now” is chosen.",
   "Server|{name} (mehr als {count} Anhänge)":
       "{name} (more than {count} attachments)",
   "Server|{name} (größer als {mb} MB)": "{name} (larger than {mb} MB)",

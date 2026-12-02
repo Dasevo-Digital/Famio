@@ -67,7 +67,7 @@ void main() {
     await slow.check();
     final item = h.inbox().single;
     expect(item.text, contains('nicht in angemessener Zeit'));
-    expect(h.fake.mails.single.seen, isTrue);
+    expect(h.fake.mails.single.seen, isFalse);
     expect(slow.info()['failed'], 1);
   });
 

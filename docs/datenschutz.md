@@ -273,7 +273,7 @@ Datenbank des Famio-Servers und gehen an keine App; das gespeicherte Passwort
 gilt nur für denselben Server und Benutzernamen. Die Absenderadresse einer Mail
 lässt sich fälschen: Famio verlässt sich auf die Prüfung des empfangenden
 Mailservers (SPF, DKIM, DMARC). Ist ein prüfender Mailserver eingetragen,
-zählen nur dessen Prüfergebnisse; sonst das oberste einer Mail, und fügt der
+zählt nur dessen oberstes Prüfergebnis; sonst das oberste einer Mail, und fügt der
 Mailserver keines hinzu, entscheidet allein die Absenderadresse.
 
 **Home Assistant.** Ein Dienstkonto für Home Assistant erhält Positionen,

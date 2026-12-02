@@ -905,6 +905,11 @@ const sharedEs = <String, String>{
       "La consulta tardó demasiado y se interrumpió.",
   "Server|Der Mailserver hat unerwartet geantwortet.":
       "El servidor de correo respondió de forma inesperada.",
+  "Server|Der Mailserver nimmt die Anmeldung gerade nicht an; Famio versucht es später wieder.":
+      "El servidor de correo no acepta el inicio de sesión en este momento; Famio lo vuelve a intentar más tarde.",
+  "Server|E-Mail-Eingang angehalten": "Correo a la bandeja detenido",
+  "Server|Der Mailserver hat die Anmeldung dreimal abgelehnt. Famio holt keine Mails mehr ab, bis das Passwort in der Server-Verwaltung gespeichert oder „Jetzt prüfen“ gewählt wird.":
+      "El servidor de correo rechazó el inicio de sesión tres veces. Famio ya no descarga correos hasta que se guarde la contraseña en la administración del servidor o se elija «Comprobar ahora».",
   "Server|{name} (mehr als {count} Anhänge)":
       "{name} (más de {count} archivos adjuntos)",
   "Server|{name} (größer als {mb} MB)": "{name} (más de {mb} MB)",

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math';
@@ -180,47 +181,102 @@ class MailTooComplex implements Exception {
   const MailTooComplex();
 }
 
+/// Reading was stopped from outside (the server stops, the mailbox was
+/// removed; see [parseMailIsolated]).
+class MailReadStopped implements Exception {
+  const MailReadStopped();
+}
+
 /// [parseMail] in an isolate of its own, stopped after [limit]: whatever a
 /// message does to the reader (charsets, HTML, nesting), the server goes on
-/// and the isolate is killed, not waited for (#626). Throws
-/// [MailTooComplex] when time runs out, [MailFormatException] when the
-/// message cannot be read.
+/// and the isolate is killed, not waited for (#626). [onStart] receives a
+/// function that ends it at once (then [MailReadStopped]).
+///
+/// The message goes over and the files come back as
+/// [TransferableTypedData]: no copy of up to 25 MB on each side.
+///
+/// Throws [MailTooComplex] when time runs out, [MailFormatException] when
+/// the message cannot be read, [IsolateSpawnException] when no isolate
+/// could be started (worth another try later).
 Future<ParsedMail> parseMailIsolated(
   Uint8List bytes, {
   MailLimits limits = const MailLimits(),
   Duration limit = const Duration(seconds: 30),
+  void Function(void Function() stop)? onStart,
 }) async {
   final answer = ReceivePort();
   final Isolate isolate;
   try {
     isolate = await Isolate.spawn(_parseInIsolate, (
       answer.sendPort,
-      bytes,
+      TransferableTypedData.fromList([bytes]),
       limits,
     ), onExit: answer.sendPort);
   } catch (_) {
     answer.close();
     rethrow;
   }
+  final done = Completer<Object?>();
+  answer.listen((message) {
+    if (!done.isCompleted) done.complete(message);
+  });
+  void stop() {
+    isolate.kill(priority: Isolate.immediate);
+    if (!done.isCompleted) done.completeError(const MailReadStopped());
+  }
+
+  onStart?.call(stop);
   try {
-    final message = await answer.first.timeout(
+    final message = await done.future.timeout(
       limit,
       onTimeout: () => throw const MailTooComplex(),
     );
-    return switch (message) {
-      final ParsedMail mail => mail,
-      _ => throw const MailFormatException('unreadable'),
-    };
+    if (message is! _ParsedWire) {
+      throw const MailFormatException('unreadable');
+    }
+    final (fields, text, skipped, files) = message;
+    return ParsedMail(
+      headers: MailHeaders(fields),
+      text: text,
+      skippedParts: skipped,
+      attachments: [
+        for (final (name, type, inline, data) in files)
+          MailAttachment(
+            name: name,
+            mime: type,
+            inline: inline,
+            bytes: data.materialize().asUint8List(),
+          ),
+      ],
+    );
   } finally {
     isolate.kill(priority: Isolate.immediate);
     answer.close();
   }
 }
 
-void _parseInIsolate((SendPort, Uint8List, MailLimits) job) {
-  final (reply, bytes, limits) = job;
+/// A parsed message as it comes back from its isolate.
+typedef _ParsedWire = (
+  List<(String, String)>,
+  String,
+  int,
+  List<(String, String, bool, TransferableTypedData)>,
+);
+
+void _parseInIsolate((SendPort, TransferableTypedData, MailLimits) job) {
+  final (reply, data, limits) = job;
   try {
-    reply.send(parseMail(bytes, limits: limits));
+    final mail = parseMail(data.materialize().asUint8List(), limits: limits);
+    final _ParsedWire wire = (
+      mail.headers.fields,
+      mail.text,
+      mail.skippedParts,
+      [
+        for (final a in mail.attachments)
+          (a.name, a.mime, a.inline, TransferableTypedData.fromList([a.bytes])),
+      ],
+    );
+    reply.send(wire);
   } catch (_) {
     // Nothing of the message's content back: only that it failed.
     reply.send(null);
@@ -441,6 +497,7 @@ MailAddress? parseSender(String value) {
   String? comment;
   String? angle;
   var quotedText = false;
+  var comma = false;
   var i = 0;
   while (i < value.length) {
     final c = value.codeUnitAt(i);
@@ -510,8 +567,11 @@ MailAddress? parseSender(String value) {
         angle = inside;
         i = close + 1;
         continue;
-      case 0x3e || 0x2c || 0x3b || 0x3a || 0x5c: // > , ; : \
-        // A list, a group or a stray bracket.
+      case 0x2c: // , in the name: "Müller, Hans <hans@example.org>"
+        if (angle != null) return null;
+        comma = true;
+      case 0x3e || 0x3b || 0x3a || 0x5c: // > ; : \
+        // A group or a stray bracket.
         return null;
     }
     // Only white space after the angle address.
@@ -522,6 +582,12 @@ MailAddress? parseSender(String value) {
   }
   String address;
   String shown;
+  if (comma) {
+    // A comma outside quotes is only taken in the name before the one
+    // angle address, and only in a name without an address in it: a list
+    // ("a@evil.example, Kita <kita@school.example>") stays none (#626).
+    if (angle == null || name.toString().contains('@')) return null;
+  }
   if (angle != null) {
     address = angle;
     shown = name.toString();
@@ -568,9 +634,13 @@ String asciiLower(String text) {
 }
 
 /// A domain in its ASCII form: labels in lower case, labels with other
-/// letters as punycode (`kita-müller.example` → `xn--kita-mller-…`).
-/// Null if it is no domain. Letters outside ASCII are not folded: a
-/// look-alike stays different.
+/// letters as punycode (`Kita-Müller.example` → `xn--kita-mller-…`), the
+/// way IDNA writes them for the usual letters: in lower case, a letter
+/// and its accent as one character (`u` + U+0308 → `ü`). Null if it is no
+/// domain, or one Famio does not take: compatibility forms such as the
+/// Kelvin sign or full-width letters (IDNA would turn them into other
+/// letters), symbols, format characters, or an accent it cannot join
+/// (#626).
 String? asciiDomain(String domain) {
   var d = domain.trim();
   if (d.endsWith('.')) return null;
@@ -582,11 +652,76 @@ String? asciiDomain(String domain) {
       labels.add(asciiLower(label));
       continue;
     }
-    if (label.runes.length > 63) return null;
-    labels.add('xn--${_punycode(label)}');
+    final unicode = _unicodeLabel(label);
+    if (unicode == null) return null;
+    labels.add('xn--${_punycode(unicode)}');
   }
   d = labels.join('.');
   return d.length <= 253 ? d : null;
+}
+
+/// [label] (with letters outside ASCII) joined and in lower case; null
+/// for what it may not hold.
+String? _unicodeLabel(String label) {
+  final joined = <int>[];
+  for (final c in label.runes) {
+    if (c < 0x0300 || c > 0x036f) {
+      joined.add(c);
+      continue;
+    }
+    // An accent after its letter: the letter with it, if there is one.
+    final pairs = _accents[c];
+    final at = joined.isEmpty || pairs == null
+        ? -1
+        : pairs.indexOf(String.fromCharCode(joined.last));
+    if (at < 0 || at.isOdd) return null;
+    joined.last = pairs!.codeUnitAt(at + 1);
+  }
+  for (final c in joined) {
+    if (c < 0x80) continue;
+    // Before lower case: the Kelvin sign would become a plain "k", the
+    // dotted capital I a plain "i".
+    if (!_labelPoint(c)) return null;
+    if (String.fromCharCodes([
+      c,
+    ]).toLowerCase().codeUnits.every((u) => u < 0x80)) {
+      return null;
+    }
+  }
+  final lower = String.fromCharCodes(joined).toLowerCase();
+  final points = lower.runes.toList();
+  if (points.length > 63 || !points.every(_labelPoint)) return null;
+  if (points.every((c) => c < 0x80)) return null;
+  return lower;
+}
+
+/// Letters with an accent, as pairs (letter, letter with the accent).
+const _accents = {
+  0x0300: 'aàeèiìoòuùAÀEÈIÌOÒUÙ',
+  0x0301: 'aáeéiíoóuúyýcćnńsśzźAÁEÉIÍOÓUÚYÝCĆNŃSŚZŹ',
+  0x0302: 'aâeêiîoôuûAÂEÊIÎOÔUÛ',
+  0x0303: 'aãnñoõAÃNÑOÕ',
+  0x0308: 'aäeëiïoöuüyÿAÄEËIÏOÖUÜYŸ',
+  0x030a: 'aåuůAÅUŮ',
+  0x030c: 'cčeěnňrřsšzžCČEĚNŇRŘSŠZŽ',
+  0x0327: 'cçsşCÇSŞ',
+};
+
+/// Whether a domain label (in lower case) may hold [c].
+bool _labelPoint(int c) {
+  if (c < 0x80) {
+    return (c >= 0x61 && c <= 0x7a) || (c >= 0x30 && c <= 0x39) || c == 0x2d;
+  }
+  return !(c <= 0xbf || // Latin-1 spaces and symbols
+      c == 0xd7 ||
+      c == 0xf7 ||
+      (c >= 0x02b0 && c <= 0x036f) || // modifier letters, accents
+      (c >= 0x2000 && c <= 0x2bff) || // punctuation, letterlike (Kelvin)
+      (c >= 0x2e00 && c <= 0x2e7f) ||
+      (c >= 0x3000 && c <= 0x303f) || // ideographic full stop and such
+      (c >= 0xd800 && c <= 0xf8ff) || // private use
+      (c >= 0xfe00 && c <= 0xfe6f) || // variation selectors, small forms
+      c >= 0xff00); // full-width forms, specials, emoji
 }
 
 /// RFC 3492: [label] (with letters outside ASCII) as punycode.

@@ -31,6 +31,7 @@ import 'family/invites.dart';
 import 'family/sos.dart';
 import 'family/allowance_job.dart';
 import 'hub.dart';
+import 'i18n.dart';
 import 'push/notice_box.dart';
 import 'push/push_service.dart';
 import 'push/web_push.dart';
@@ -286,6 +287,7 @@ class FamioServerApp {
       // the audit log.
       log: serverLog ?? _logProblem,
       audit: auditLog,
+      onLoginBlocked: _mailStopped,
     );
     photoVault = PhotoVaultLink(
       db: db,
@@ -434,6 +436,28 @@ class FamioServerApp {
 
   /// Peers whose forwarded headers were ignored, each named once in the log.
   final _ignoredPeers = <String>{};
+
+  /// The mail server refused the login three times: the admins hear that
+  /// mails no longer come in (once).
+  void _mailStopped() {
+    final admins = {
+      for (final m in accounts.members())
+        if (m.isAdmin) m.id,
+    };
+    push.deliver(
+      () => PushNotice(
+        to: admins,
+        title: t('E-Mail-Eingang angehalten'),
+        body: t(
+          'Der Mailserver hat die Anmeldung dreimal abgelehnt. Famio holt keine Mails mehr ab, bis das Passwort in der Server-Verwaltung gespeichert oder „Jetzt prüfen“ gewählt wird.',
+        ),
+        brief: t('E-Mail-Eingang angehalten'),
+        tag: 'warning',
+        target: const NoticeTarget.section('settings'),
+      ),
+      null,
+    );
+  }
 
   static void _logProblem(String line) =>
       stderr.writeln('${DateTime.now().toIso8601String()} $line');

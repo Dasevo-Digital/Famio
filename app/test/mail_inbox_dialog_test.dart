@@ -57,6 +57,8 @@ void main() {
     'failed': 1,
     'authservId': '',
     'seenAuthservId': 'mx.example.org',
+    'seenAuthservCount': 4,
+    'unreadable': 1,
     'running': false,
     'lastRun': '2026-12-01T08:00:00Z',
     'lastError': lastError,
@@ -136,7 +138,12 @@ void main() {
     );
     expect(find.textContaining('Absender-Prüfung'), findsWidgets);
     expect(find.widgetWithText(TextField, 'mama@example.org'), findsOneWidget);
-    expect(find.textContaining('mit einem Hinweis im Eingang'), findsOneWidget);
+    expect(find.textContaining('nicht vollständig abrufen'), findsOneWidget);
+    expect(find.textContaining('nicht lesen kann'), findsOneWidget);
+    expect(
+      find.textContaining('mx.example.org hat 4 der letzten Mails'),
+      findsOneWidget,
+    );
 
     // The checking server of the newest mail is taken over with a tap.
     expect(find.textContaining('Empfehlung: den prüfenden'), findsOneWidget);

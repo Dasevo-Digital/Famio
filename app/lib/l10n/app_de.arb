@@ -5855,7 +5855,7 @@
       }
     }
   },
-  "adminMailFailed": "{count, plural, =1{1 Mail ließ sich nicht abrufen oder lesen; sie steht mit einem Hinweis im Eingang.} other{{count} Mails ließen sich nicht abrufen oder lesen; sie stehen mit einem Hinweis im Eingang.}}",
+  "adminMailFailed": "{count, plural, =1{1 Mail ließ sich nicht vollständig abrufen oder lesen.} other{{count} Mails ließen sich nicht vollständig abrufen oder lesen.}}",
   "@adminMailFailed": {
     "placeholders": {
       "count": {
@@ -5866,11 +5866,22 @@
   "adminMailAuthserv": "Prüfender Mailserver",
   "adminMailAuthservHint": "Der Mailserver des Anbieters, der die Absender prüft (in den Mails unter „Authentication-Results“). Eingetragen zählen nur seine Prüfungen.",
   "adminMailAuthservMissing": "Empfehlung: den prüfenden Mailserver eintragen. Ohne ihn zählt die oberste Prüfung einer Mail, und die kann bei manchen Anbietern vom Absender stammen.",
-  "adminMailAuthservSeen": "Die neueste Mail hat {server} geprüft.",
+  "adminMailAuthservSeen": "{server} hat {count} der letzten Mails freigegebener Absender geprüft.",
   "@adminMailAuthservSeen": {
     "placeholders": {
       "server": {
         "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminMailUnreadable": "{count, plural, =1{1 Mail hat einen Absender, den Famio nicht lesen kann (etwa mehrere Adressen); sie liegt unberührt im Postfach.} other{{count} Mails haben einen Absender, den Famio nicht lesen kann (etwa mehrere Adressen); sie liegen unberührt im Postfach.}}",
+  "@adminMailUnreadable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   },

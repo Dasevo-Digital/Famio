@@ -183,6 +183,7 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
     final unknown = (_info['unknown'] as num?)?.toInt() ?? 0;
     final unverified = (_info['unverified'] as num?)?.toInt() ?? 0;
     final failed = (_info['failed'] as num?)?.toInt() ?? 0;
+    final unreadable = (_info['unreadable'] as num?)?.toInt() ?? 0;
     return [
       if (_info['running'] == true)
         tr.adminMailChecking
@@ -195,6 +196,7 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
         ),
       if (unknown > 0) tr.adminMailUnknown(unknown),
       if (unverified > 0) tr.adminMailUnverified(unverified),
+      if (unreadable > 0) tr.adminMailUnreadable(unreadable),
       if (failed > 0) tr.adminMailFailed(failed),
     ];
   }
@@ -401,10 +403,12 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
     );
   }
 
-  /// The mail server whose sender checks count: what the newest mail
-  /// shows can be taken over with a tap; a hint while it is empty.
+  /// The mail server whose sender checks count: the one named on several
+  /// of the last mails of approved senders can be taken over with a tap; a
+  /// hint while it is empty.
   List<Widget> _authservField(FamioColors c) {
     final seen = '${_info['seenAuthservId'] ?? ''}';
+    final seenCount = (_info['seenAuthservCount'] as num?)?.toInt() ?? 0;
     final entered = _authserv.text.trim().toLowerCase();
     return [
       TextField(
@@ -423,7 +427,7 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
           children: [
             Expanded(
               child: Text(
-                tr.adminMailAuthservSeen(seen),
+                tr.adminMailAuthservSeen(seen, seenCount),
                 style: TextStyle(color: c.inkSoft),
               ),
             ),

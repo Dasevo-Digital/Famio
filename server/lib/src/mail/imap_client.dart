@@ -25,6 +25,10 @@ enum ImapFailure {
   /// User name or password were refused.
   login,
 
+  /// Signing in is not possible for now (`NO [UNAVAILABLE]`, `[INUSE]`,
+  /// `[LIMIT]` …): no word about the password.
+  unavailable,
+
   /// The folder does not exist or cannot be opened.
   folder,
 
@@ -368,7 +372,7 @@ class ImapClient {
     try {
       if (caps.contains('LOGINDISABLED') || (!simple && plain)) {
         if (!plain) {
-          throw ImapException(ImapFailure.login, 'no way to sign in');
+          throw ImapException(ImapFailure.protocol, 'no way to sign in');
         }
         final response = base64.encode(
           utf8.encode('\u0000$user\u0000$password'),
@@ -381,14 +385,16 @@ class ImapClient {
       } else {
         await _command(['LOGIN ', _astring(user), ' ', _astring(password)]);
       }
-    } on _Refused {
+    } on _Refused catch (e) {
       // Without the server's words: what it says about a login may quote it.
-      throw ImapException(ImapFailure.login);
-    } on ImapException catch (e) {
-      if (e.failure == ImapFailure.protocol) {
+      // Only a refusal of the name or password is one (RFC 5530); a NO for
+      // now ([UNAVAILABLE], [INUSE], [LIMIT] …) is not counted as a wrong
+      // password (#626).
+      final code = e.code?.split(' ').first.toUpperCase();
+      if (code == null || _authenticationFailed.contains(code)) {
         throw ImapException(ImapFailure.login);
       }
-      rethrow;
+      throw ImapException(ImapFailure.unavailable, code);
     }
   }
 
@@ -615,7 +621,7 @@ class ImapClient {
         _codeCapabilities(r);
         return r;
       case 'NO':
-        throw _Refused(r.text);
+        throw _Refused(r.text, r.code);
       default:
         throw ImapException(ImapFailure.protocol, r.text);
     }
@@ -678,6 +684,13 @@ class ImapClient {
   }
 
   // --- strings ----------------------------------------------------------------
+
+  /// Response codes of a refused name or password (RFC 5530).
+  static const _authenticationFailed = {
+    'AUTHENTICATIONFAILED',
+    'AUTHORIZATIONFAILED',
+    'EXPIRED',
+  };
 
   static bool _quotable(String value) =>
       value.codeUnits.every((c) => c > 0 && c < 0x80 && c != 13 && c != 10);
@@ -757,7 +770,10 @@ String modifiedUtf7(String name) {
 /// A NO from the server: an [ImapException] of its own, so one that is
 /// not caught on the way reads as "refused" like every other.
 class _Refused extends ImapException {
-  _Refused(String text) : super(ImapFailure.refused, text);
+  _Refused(String text, [this.code]) : super(ImapFailure.refused, text);
+
+  /// The response code (`AUTHENTICATIONFAILED`, `UNAVAILABLE` …).
+  final String? code;
 
   String get text => detail;
 }

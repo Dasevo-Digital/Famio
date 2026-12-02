@@ -269,7 +269,7 @@ in the encrypted database of the Famio server and go to no app; the stored
 password only applies to the same server and user name. The sender address
 of an email can be forged: Famio relies on the check of the receiving mail
 server (SPF, DKIM, DMARC). If a checking mail server is entered, only its
-check results count; otherwise the topmost one of an email, and if the mail
+topmost check result counts; otherwise the topmost one of an email, and if the mail
 server adds none, the sender address alone decides.
 
 **Home Assistant.** A service account for Home Assistant receives positions,
