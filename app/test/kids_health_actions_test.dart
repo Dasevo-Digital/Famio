@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
+import 'package:famio/src/data/country.dart';
 import 'package:famio/src/data/family_data.dart';
 import 'package:famio/src/data/family_extras.dart';
 import 'package:famio/src/data/health_logic.dart';
@@ -657,6 +658,44 @@ void main() {
       await tester.tap(find.text(tr.commonWeek));
       await tester.pumpAndSettle();
       expect(find.text(tr.pregnancyBabyHere), findsNothing);
+      await done(tester);
+    });
+
+    testWidgets('an opened checklist stays open when scrolled away', (
+      tester,
+    ) async {
+      await boot(tester, size: const Size(420, 640));
+      engine.savePregnancy(pregnancy);
+      await open(tester, const PregnancyScreen(pregnancyId: 'p1'));
+      await tester.tap(find.text(tr.pregnancyChecklists));
+      await tester.pumpAndSettle();
+      final last = pregnancyChecklists.last;
+      final title = find.text(last.title);
+      final list = find.byType(Scrollable).last;
+      // All open: the page gets long enough for the last list to be built
+      // again after scrolling up.
+      for (final l in pregnancyChecklists.skip(1)) {
+        await tester.scrollUntilVisible(
+          find.text(l.title),
+          200,
+          scrollable: list,
+        );
+        await tester.tap(find.text(l.title));
+        await tester.pumpAndSettle();
+      }
+      final item = find.text(localChecklistItems(last).last.title);
+      await tester.scrollUntilVisible(item, 200, scrollable: list);
+      // To the top, so the last list is built again, and back.
+      for (var i = 0; i < 20; i++) {
+        await tester.drag(list, const Offset(0, 300));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      expect(title, findsNothing, reason: 'built again when back');
+      await tester.scrollUntilVisible(title, 200, scrollable: list);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(item, 200, scrollable: list);
+      expect(item, findsOneWidget);
       await done(tester);
     });
 

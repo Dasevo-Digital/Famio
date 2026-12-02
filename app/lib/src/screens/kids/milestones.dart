@@ -81,6 +81,8 @@ class _MilestonesView extends StatelessWidget {
           Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
+              // Stays open when scrolled away and built again.
+              key: const PageStorageKey('milestones-earlier'),
               tilePadding: const EdgeInsets.symmetric(horizontal: 8),
               childrenPadding: EdgeInsets.zero,
               title: Text(tr.milestonesReachedEarlierAdd),

@@ -398,6 +398,9 @@ class _ChecklistsView extends StatelessWidget {
             child: SoftCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: ExpansionTile(
+                // Keeps a list open when it is scrolled far away and built
+                // again (the list builds lazily).
+                key: PageStorageKey('pregnancy-checklist-${list.id}'),
                 shape: const Border(),
                 initiallyExpanded: list.id == 'bag',
                 title: Text(list.title),
