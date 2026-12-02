@@ -506,6 +506,47 @@ class AppState extends ChangeNotifier {
     String input, {
     required TrustCertificate trust,
   }) async {
+    try {
+      return await _resolveServer(input, trust: trust);
+    } on ApiError catch (e) {
+      throw withLocalNetworkHint(e, input);
+    }
+  }
+
+  /// On an iPhone or iPad, a home network address that cannot be reached
+  /// is most often Famio without access to the local network: iOS then
+  /// answers "no route to host" or lets the connection time out, and the
+  /// family only read "no network connection" (#498).
+  @visibleForTesting
+  static ApiError withLocalNetworkHint(ApiError e, String input, {bool? ios}) {
+    final onIos = ios ?? (!kIsWeb && Platform.isIOS);
+    if (!onIos || e.code != 'network') return e;
+    final Uri host;
+    try {
+      host = FamioApiClient.normalizeUrl(input).replace(scheme: 'http');
+    } on FormatException {
+      return e;
+    }
+    if (FamioApiClient.transportSecurity(host) !=
+        TransportSecurity.localNetwork) {
+      return e;
+    }
+    final blocked = {
+      ClientTexts.unreachable('No route to host'),
+      ClientTexts.unreachable('timed out'),
+    };
+    if (!blocked.contains(e.message)) return e;
+    return ApiError(
+      e.status,
+      e.code,
+      '${e.message}\n${tr.appLocalNetworkAccessIos}',
+    );
+  }
+
+  Future<ResolvedServer> _resolveServer(
+    String input, {
+    required TrustCertificate trust,
+  }) async {
     final uri = FamioApiClient.normalizeUrl(input);
     final explicitHttp = input.trim().toLowerCase().startsWith('http://');
     if (!input.contains('://') &&
@@ -937,11 +978,18 @@ class AppState extends ChangeNotifier {
         ? await stopWebPush().catchError((Object _) => null)
         : null;
     if (logout) {
+      // Without a connection this would wait for the client's time limit,
+      // twice; the session ends here regardless (#498).
+      const limit = Duration(seconds: 5);
       try {
-        if (webPush != null) await engine.api.unsubscribeWebPush(webPush);
-        await engine.api.logout();
+        if (webPush != null) {
+          await engine.api.unsubscribeWebPush(webPush).timeout(limit);
+        }
+        await engine.api.logout().timeout(limit);
       } on ApiError {
         // Session is removed locally anyway.
+      } on TimeoutException {
+        // Likewise; the server lets the session expire.
       }
     }
     await _reminders?.clear();

@@ -1553,12 +1553,26 @@ class FamioApiClient {
     final local = ip != null
         ? _isLocalIp(ip)
         : host == 'localhost' ||
-              host.endsWith('.local') ||
-              host.endsWith('.lan') ||
-              host.endsWith('.home.arpa') ||
+              _homeNetworkSuffixes.any(
+                (s) => host.endsWith(s) || host == s.substring(1),
+              ) ||
               !host.contains('.');
     return local ? TransportSecurity.localNetwork : TransportSecurity.insecure;
   }
+
+  /// Name endings that exist only inside a home network: mDNS, the ones
+  /// routers hand out (FRITZ!Box, many others) and the reserved ones. No
+  /// public DNS answers for them, so plain HTTP never leaves the house
+  /// (#498). Not ".box" alone: that is a public top-level domain.
+  static const _homeNetworkSuffixes = [
+    '.local',
+    '.lan',
+    '.home.arpa',
+    '.home',
+    '.internal',
+    '.localdomain',
+    '.fritz.box',
+  ];
 
   /// The bytes of an IPv4 or IPv6 address, or null for a host name.
   static List<int>? _ipBytes(String host) {

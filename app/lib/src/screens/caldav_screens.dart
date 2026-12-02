@@ -145,11 +145,23 @@ class _CalDavAppsSectionState extends State<CalDavAppsSection> {
           ),
         ],
         onSubmit: () async {
+          // Checked before the password: an empty or host-less address
+          // ended in an unhandled error (#498).
+          final Uri url;
+          try {
+            url = FamioApiClient.normalizeUrl(address.text);
+          } on FormatException {
+            throw ApiError(
+              0,
+              'invalid_address',
+              tr.settingsInvalidServerAddress,
+            );
+          }
           final password = await askAccountPassword(context);
           if (password == null) throw const FormStepCancelled();
           result = await api.appleProfile(
             password: password,
-            url: FamioApiClient.normalizeUrl(address.text),
+            url: url,
             name: name.text.trim().isEmpty ? null : name.text.trim(),
           );
         },

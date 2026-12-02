@@ -19,6 +19,13 @@ void main() {
       'nas',
       '100.101.1.2', // Tailscale
       'http://[fd00::1]:8765',
+      // Names a router hands out (#498).
+      'fritz.box',
+      'nas.fritz.box:8765',
+      'famio.internal',
+      'server.home',
+      'nas.localdomain',
+      'famio.home.arpa',
     ]) {
       expect(of(host), TransportSecurity.localNetwork, reason: host);
     }
@@ -30,6 +37,10 @@ void main() {
       'http://famio.example.org',
       '8.8.8.8',
       '172.32.0.1',
+      // Public top-level domains that only look like home names.
+      'famio.box',
+      'example.homes',
+      'famio.internals.example.org',
     ]) {
       expect(of(host), TransportSecurity.insecure, reason: host);
     }

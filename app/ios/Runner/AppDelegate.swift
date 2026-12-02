@@ -622,6 +622,9 @@ final class LocationReporter: NSObject, CLLocationManagerDelegate, URLSessionDel
   /// goes inactive for it).
   private var awaitingAlways = false
   private var promptShown = false
+  /// Counts permission requests, so that the timers of an earlier request
+  /// do not answer a later one (#498).
+  private var permissionRequest = 0
   private static let diagnosticKeys = [
     "lastFixAt", "lastSuccessfulUploadAt", "lastServerResponseAt",
     "lastServerStatus", "lastErrorAt", "lastError",
@@ -791,6 +794,8 @@ final class LocationReporter: NSObject, CLLocationManagerDelegate, URLSessionDel
       return
     }
     permissionWaiters.append(result)
+    permissionRequest += 1
+    let request = permissionRequest
     if background {
       awaitingAlways = true
       promptShown = false
@@ -798,7 +803,9 @@ final class LocationReporter: NSObject, CLLocationManagerDelegate, URLSessionDel
       // iOS asks for "always" only once per installation; without a prompt
       // nothing would answer (#498).
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-        guard let self, self.awaitingAlways, !self.promptShown else { return }
+        guard let self, self.permissionRequest == request,
+          self.awaitingAlways, !self.promptShown
+        else { return }
         self.answerPermissionWaiters()
       }
     } else {
@@ -806,7 +813,8 @@ final class LocationReporter: NSObject, CLLocationManagerDelegate, URLSessionDel
     }
     // Nor wait forever if iOS decides otherwise.
     DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
-      self?.answerPermissionWaiters()
+      guard let self, self.permissionRequest == request else { return }
+      self.answerPermissionWaiters()
     }
   }
 
