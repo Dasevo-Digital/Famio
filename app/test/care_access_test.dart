@@ -175,10 +175,10 @@ void main() {
     expect(find.textContaining('Betreuung bis'), findsOneWidget);
   });
 
-  CareSheet sheet() => CareSheet(
+  CareSheet sheet({DateTime? from, DateTime? ends}) => CareSheet(
     scope: CareScope(
-      from: DateTime.now().subtract(const Duration(hours: 1)),
-      until: until,
+      from: from ?? DateTime.now().subtract(const Duration(hours: 1)),
+      until: ends ?? until,
       childIds: const ['mia'],
       emergency: true,
     ),
@@ -290,6 +290,114 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Turnen'), findsOneWidget);
     expect(find.textContaining('ohne Verbindung'), findsOneWidget);
+  });
+
+  testWidgets('past its end the kept page goes, also without connection', (
+    tester,
+  ) async {
+    final ended = DateTime.now().subtract(const Duration(minutes: 1));
+    final uteEnded = FamilyMember(
+      id: 'ute',
+      username: 'ute',
+      displayName: 'Ute',
+      role: MemberRole.guest,
+      careUntil: ended,
+    );
+    final client = MockClient((r) async => http.Response('down', 503));
+    final state = await start(
+      tester,
+      members: [uteEnded],
+      me: 'ute',
+      client: client,
+      seed: (e) => e.store.setMeta(
+        CareHomeScreen.metaKey,
+        jsonEncode({
+          'at': DateTime.now()
+              .subtract(const Duration(days: 1))
+              .toUtc()
+              .toIso8601String(),
+          'sheet': sheet(
+            from: DateTime.now().subtract(const Duration(days: 2)),
+            ends: ended,
+          ).toJson(),
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Turnen'), findsNothing);
+    expect(find.text('Erdnüsse'), findsNothing);
+    expect(find.textContaining('Die Betreuung ist beendet'), findsOneWidget);
+    expect(state.engine!.store.getMeta(CareHomeScreen.metaKey), isNull);
+  });
+
+  testWidgets('before the care begins the page says when', (tester) async {
+    final client = MockClient((r) async {
+      if (r.url.path.endsWith('api/me/care')) {
+        return json(
+          CareSheet(
+            scope: CareScope(
+              from: DateTime.now().add(const Duration(days: 5)),
+              until: DateTime.now().add(const Duration(days: 9)),
+              childIds: const ['mia'],
+            ),
+            children: const [CareChild(id: 'mia', name: 'Mia')],
+          ).toJson(),
+        );
+      }
+      return http.Response('{"error":"offline"}', 503);
+    });
+    await start(tester, members: [ute], me: 'ute', client: client);
+    await tester.pumpAndSettle();
+    expect(find.text('Mia'), findsOneWidget);
+    expect(find.textContaining('Die Betreuung beginnt'), findsOneWidget);
+  });
+
+  testWidgets('a child with admin rights sets up no care access', (
+    tester,
+  ) async {
+    const benAdmin = FamilyMember(
+      id: 'ben',
+      username: 'ben',
+      displayName: 'Ben',
+      role: MemberRole.child,
+      isAdmin: true,
+    );
+    final client = MockClient((r) async {
+      final path = r.url.path;
+      if (path.endsWith('api/admin/users')) {
+        return json({
+          'users': [
+            for (final m in [sarah, benAdmin])
+              {
+                ...m.toJson(),
+                'createdAt': DateTime(2026).millisecondsSinceEpoch,
+                'sessions': const [],
+              },
+          ],
+        });
+      }
+      if (path.endsWith('api/admin/overview')) {
+        return json(
+          ServerOverview(
+            version: '2',
+            startedAt: DateTime(2026),
+            settings: const ServerSettings(),
+            defaults: const ServerSettings(),
+            effective: const ServerSettings(),
+          ).toJson(),
+        );
+      }
+      return http.Response('{"error":"offline"}', 503);
+    });
+    await start(tester, members: [sarah, benAdmin], me: 'ben', client: client);
+    Navigator.of(
+      tester.element(find.byType(Scaffold).first),
+    ).push(MaterialPageRoute<void>(builder: (_) => const AdminScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mitglied hinzufügen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Direkt anlegen'), findsOneWidget);
+    expect(find.text('Betreuung einrichten'), findsNothing);
   });
 
   testWidgets('an admin moves the end or ends it now', (tester) async {

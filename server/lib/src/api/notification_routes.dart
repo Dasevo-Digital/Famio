@@ -148,6 +148,12 @@ extension _NotificationRoutes on FamioApi {
     final token = _bearer(request);
     if (token != null) {
       if (accounts.userForToken(token, scope: _noticeScope) case final m?) {
+        // A care access ends on time here as well (#316), not only at the
+        // next run of the job.
+        if (m.careUntil case final until? when !until.isAfter(DateTime.now())) {
+          endCare(m.id);
+          throw _careEnded();
+        }
         return m;
       }
     }
@@ -172,6 +178,10 @@ extension _NotificationRoutes on FamioApi {
       after,
       timeout: Duration(seconds: wait),
     );
+    // Minutes may have passed: an account gone meanwhile gets nothing.
+    if (_noticeMember(request).id != member.id) {
+      throw ApiException(401, 'unauthorized', t('Nicht angemeldet'));
+    }
     return _json({
       'notices': found,
       'last': found.isEmpty ? after : found.last['id'],

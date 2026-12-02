@@ -162,6 +162,24 @@ class Accounts {
     [userId],
   ).isNotEmpty;
 
+  /// The longest display name, in characters: names go into every list,
+  /// notice and audit line.
+  static const maxDisplayName = 80;
+
+  /// [name] trimmed; throws if it is longer than [maxDisplayName].
+  static String checkDisplayName(String name) {
+    name = name.trim();
+    if (name.runes.length > maxDisplayName) {
+      throw ApiException.badRequest(
+        'invalid_name',
+        t('Der Name ist zu lang (höchstens {count} Zeichen)', {
+          'count': '$maxDisplayName',
+        }),
+      );
+    }
+    return name;
+  }
+
   FamilyMember create({
     required String username,
     required String displayName,
@@ -172,7 +190,7 @@ class Accounts {
   }) {
     _checkAdminRole(role, isAdmin);
     username = username.trim();
-    displayName = displayName.trim();
+    displayName = checkDisplayName(displayName);
     _checkUsername(username);
     if (displayName.isEmpty) displayName = username;
     if (_db.select('SELECT 1 FROM users WHERE username = ?', [
@@ -295,6 +313,7 @@ class Accounts {
     if (displayName != null && displayName.trim().isEmpty) {
       throw ApiException.badRequest('invalid_name', t('Der Name fehlt'));
     }
+    if (displayName != null) displayName = checkDisplayName(displayName);
     _checkAdminRole(role ?? current.role, isAdmin ?? current.isAdmin);
     if (isAdmin == false && current.isAdmin && adminCount <= 1) {
       throw ApiException.badRequest(
@@ -374,12 +393,12 @@ class Accounts {
     }
   }
 
-  /// The member's role; adult for unknown ids (e.g. the server itself).
-  MemberRole roleOf(String userId) {
+  /// The member's role; null for an id that is no member (any more): a
+  /// deleted account, whose requests still on the way get nothing (#316,
+  /// #373).
+  MemberRole? roleOf(String userId) {
     final rows = _db.select('SELECT role FROM users WHERE id = ?', [userId]);
-    return rows.isEmpty
-        ? MemberRole.adult
-        : MemberRole.parse(rows.first.columnAt(0));
+    return rows.isEmpty ? null : MemberRole.parse(rows.first.columnAt(0));
   }
 
   /// What a service account may change; full for everyone else.
@@ -629,9 +648,13 @@ class Accounts {
       candidate = '$username$n';
     }
     final first = !hasUsers;
+    final name = displayName.trim();
     final member = create(
       username: candidate,
-      displayName: displayName,
+      // Home Assistant has no limit of its own: cut, not refused.
+      displayName: name.runes.length > maxDisplayName
+          ? String.fromCharCodes(name.runes.take(maxDisplayName))
+          : name,
       isAdmin: first,
       haUserId: haUserId,
       role: first ? MemberRole.adult : MemberRole.guest,

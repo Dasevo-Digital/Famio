@@ -1654,4 +1654,10 @@ const sharedEn = <String, String>{
       "{name}'s care access was ended. The account was removed.",
   "Server|Ein Betreuungszugang bleibt, wie er ist. Beende ihn und lade die Person neu ein.":
       "A care access stays as it is. End it and invite the person again.",
+  "Server|Der Name ist zu lang (höchstens {count} Zeichen)":
+      "The name is too long (at most {count} characters)",
+  "Server|Nur Erwachsene können eine Betreuung einrichten":
+      "Only adults can set up a care access",
+  "Server|Der Beginn der Betreuung liegt zu weit zurück":
+      "The care access cannot begin that far back",
 };

@@ -7800,5 +7800,7 @@
   "@arrivalAdultTold": {"placeholders": {"name": {"type": "String"}}},
   "arrivalSchoolDaysKnownUntil": "Famio kennt die Schulferien bis zum {date}. Für spätere Tage sagt der Hinweis dazu, dass Famio nicht weiß, ob Schule ist.",
   "@arrivalSchoolDaysKnownUntil": {"placeholders": {"date": {"type": "String"}}},
-  "arrivalSchoolDaysUnknown": "Famio kennt für euch keine Schulferien (kein Bundesland gewählt, oder ihr wohnt in der Schweiz). Jeder Hinweis sagt deshalb dazu, dass Famio nicht weiß, ob Schule ist."
+  "arrivalSchoolDaysUnknown": "Famio kennt für euch keine Schulferien (kein Bundesland gewählt, oder ihr wohnt in der Schweiz). Jeder Hinweis sagt deshalb dazu, dass Famio nicht weiß, ob Schule ist.",
+  "careBeginsLater": "Die Betreuung beginnt {from}. Erst dann stehen hier die Termine und was sonst geteilt ist.",
+  "@careBeginsLater": {"placeholders": {"from": {"type": "String"}}}
 }

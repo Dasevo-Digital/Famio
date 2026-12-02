@@ -7,11 +7,27 @@ extension _CareRoutes on FamioApi {
       care ??
       (throw ApiException(404, 'not_found', t('Betreuung nicht verfügbar')));
 
+  /// Who sets up or extends a care access: an adult admin, not an admin
+  /// with a child's account – it shares the children's health data.
+  FamilyMember _careAdmin(Request request) {
+    final admin = _admin(request);
+    if (admin.role != MemberRole.adult) {
+      throw ApiException(
+        403,
+        'forbidden',
+        t('Nur Erwachsene können eine Betreuung einrichten'),
+      );
+    }
+    return admin;
+  }
+
   /// A new care access: an invitation whose newcomer joins as a guest
   /// limited to what the body shares (see [CareAccess.parse]).
   Future<Response> _createCare(Request request) async {
-    final admin = _admin(request);
+    _careAdmin(request);
     final body = await _body(request);
+    // Still an adult admin once the body is there.
+    final admin = _careAdmin(request);
     final scope = _care.parse(body, admin: admin, now: DateTime.now());
     final hours = (body['hours'] as num?)?.toInt() ?? 48;
     final (invite, code) = _invites.create(
@@ -44,8 +60,9 @@ extension _CareRoutes on FamioApi {
 
   /// Another end: earlier or later, within the limits.
   Future<Response> _updateCare(Request request, String id) async {
-    final admin = _admin(request);
+    _careAdmin(request);
     final body = await _body(request);
+    final admin = _careAdmin(request);
     final until = switch (body['until']) {
       final String text => DateTime.tryParse(text),
       _ => null,
@@ -69,7 +86,7 @@ extension _CareRoutes on FamioApi {
   /// Ends a care access now: the account goes.
   Response _endCareNow(Request request, String id) {
     final admin = _admin(request);
-    if (!_care.isCarer(id)) {
+    if (!_care.isActive(id)) {
       throw ApiException(
         404,
         'not_found',
@@ -83,7 +100,7 @@ extension _CareRoutes on FamioApi {
   /// What the signed-in carer sees (see [CareAccess.sheet]).
   Response _careSheet(Request request) {
     final member = _auth(request);
-    if (!(care?.isCarer(member.id) ?? false)) {
+    if (!(care?.isActive(member.id) ?? false)) {
       throw ApiException(
         404,
         'not_found',

@@ -63,9 +63,19 @@ class RecordStore {
 
   /// Roles limit guests to some collections and keep children from
   /// managing chores and pocket money (see [Collections.guestReadable]).
-  final MemberRole Function(String userId)? roleOf;
+  /// Null for an id that is no member (any more): see [_known].
+  final MemberRole? Function(String userId)? roleOf;
 
-  MemberRole _role(String userId) => roleOf?.call(userId) ?? MemberRole.adult;
+  /// Whether [userId] is a member. A deleted account – also an ended care
+  /// access (#316) – whose request is still on the way gets nothing and
+  /// changes nothing (#373). Without [roleOf] (stores of single tests)
+  /// everyone is an adult.
+  bool _known(String userId) => roleOf == null || roleOf!(userId) != null;
+
+  /// The role; for an id that is no member a guest, which [canAccess],
+  /// [all] and [sync] turn away anyway ([_known]).
+  MemberRole _role(String userId) =>
+      roleOf == null ? MemberRole.adult : roleOf!(userId) ?? MemberRole.guest;
 
   /// Whether a member administers the family: only they (and the member
   /// themselves) expect an adult's arrival somewhere (#628).
@@ -94,7 +104,7 @@ class RecordStore {
 
   /// Whether [userId] may receive [r]: its audience and the member's role.
   bool canAccess(SyncRecord r, String userId) {
-    if (_carer(userId)) return false;
+    if (_carer(userId) || !_known(userId)) return false;
     if (r.collection == Collections.assignmentResponses && !r.deleted) {
       final parent = _assignmentTarget(r);
       if (parent == null || parent.deleted || !canAccess(parent, userId)) {
@@ -836,6 +846,24 @@ class RecordStore {
   /// devices of the same member apart (#493).
   SyncResponse sync(SyncRequest request, String userId, {String? session}) {
     final now = DateTime.now().millisecondsSinceEpoch;
+    if (!_known(userId)) {
+      // An account deleted while its request was on the way, e.g. a care
+      // access that ended meanwhile (#316, #373): nothing for it, nothing
+      // from it. The API answers such a request with 401 before.
+      return SyncResponse(
+        rev: currentRev,
+        serverTime: now,
+        refused: [
+          for (final c in request.changes)
+            SyncWriteIssue(
+              collection: c.collection,
+              id: c.id,
+              updatedAt: c.updatedAt,
+              code: 'not_allowed',
+            ),
+        ],
+      );
+    }
     final role = _role(userId);
     final carer = _carer(userId);
     final access = role == MemberRole.service
@@ -2592,12 +2620,16 @@ class RecordStore {
   /// Live (non-deleted) records of [collection], optionally only those
   /// [visibleToMember].
   List<SyncRecord> all(String collection, {String? visibleToMember}) {
-    if (visibleToMember != null &&
-        ((_role(visibleToMember) == MemberRole.guest &&
-                !Collections.guestReadable.contains(collection)) ||
-            (_role(visibleToMember) != MemberRole.adult &&
-                Collections.adultReadable.contains(collection)))) {
-      return const [];
+    if (visibleToMember != null) {
+      final role = _role(visibleToMember);
+      if (!_known(visibleToMember) ||
+          _carer(visibleToMember) ||
+          (role == MemberRole.guest &&
+              !Collections.guestReadable.contains(collection)) ||
+          (role != MemberRole.adult &&
+              Collections.adultReadable.contains(collection))) {
+        return const [];
+      }
     }
     final rows = _db.select(
       'SELECT * FROM records WHERE collection = ? AND deleted = 0',

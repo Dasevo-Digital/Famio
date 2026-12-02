@@ -20,6 +20,7 @@ class CareScope {
     this.emergency = false,
     this.medicationIds = const [],
     this.numbers = true,
+    this.audiences = const {},
   });
 
   factory CareScope.fromJson(Map<String, Object?> json) => CareScope(
@@ -33,6 +34,11 @@ class CareScope {
     emergency: json['emergency'] as bool? ?? false,
     medicationIds: _ids(json['medicationIds']),
     numbers: json['numbers'] as bool? ?? true,
+    audiences: {
+      if (json['audiences'] case final Map map)
+        for (final MapEntry(:key, :value) in map.entries)
+          '$key': value is List ? [for (final id in value) '$id'] : null,
+    },
   );
 
   /// The longest care access, from [from] (or from now, if that is later)
@@ -78,6 +84,23 @@ class CareScope {
   /// The emergency numbers of the family's country.
   final bool numbers;
 
+  /// Who could see each shared record when the access was set up (key
+  /// [audienceKey]; null: everyone). An item whose audience became
+  /// narrower since – someone keeps it to themselves now – is no longer
+  /// shared. Only on the server: not in what the carer gets.
+  final Map<String, List<String>?> audiences;
+
+  static String audienceKey(String collection, String id) => '$collection/$id';
+
+  /// Whether [now], an audience of the record [key], is still as wide as
+  /// when the access was set up: null (everyone) or everyone it had then.
+  bool stillShared(String key, List<String>? now) {
+    if (!audiences.containsKey(key)) return true;
+    if (now == null) return true;
+    final then = audiences[key];
+    return then != null && then.every(now.contains);
+  }
+
   /// Whether the access is over at [now].
   bool endedAt(DateTime now) => !until.isAfter(now);
 
@@ -92,6 +115,7 @@ class CareScope {
     emergency: emergency,
     medicationIds: medicationIds,
     numbers: numbers,
+    audiences: audiences,
   );
 
   Map<String, Object?> toJson() => {
@@ -105,6 +129,7 @@ class CareScope {
     'emergency': emergency,
     'medicationIds': medicationIds,
     'numbers': numbers,
+    if (audiences.isNotEmpty) 'audiences': audiences,
   };
 }
 
@@ -172,7 +197,8 @@ class CareSheet {
   final String? by;
 
   Map<String, Object?> toJson() => {
-    'scope': scope.toJson(),
+    // Who else sees what is the family's business, not the carer's.
+    'scope': scope.toJson()..remove('audiences'),
     'children': [for (final c in children) c.toJson()],
     'appointments': [for (final a in appointments) a.toJson()],
     'contacts': [for (final c in contacts) careContactJson(c)],

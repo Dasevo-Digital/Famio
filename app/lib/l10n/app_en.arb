@@ -3204,5 +3204,6 @@
   "careEndsByItself": "Then the access ends by itself, and Famio deletes everything of it from this device.",
   "arrivalAdultTold": "{name} gets a notification once that you set this up.",
   "arrivalSchoolDaysKnownUntil": "Famio knows the school holidays up to {date}. For later days the notification adds that Famio does not know whether there is school.",
-  "arrivalSchoolDaysUnknown": "Famio knows no school holidays for your family (no state chosen, or you live in Switzerland). So every notification adds that Famio does not know whether there is school."
+  "arrivalSchoolDaysUnknown": "Famio knows no school holidays for your family (no state chosen, or you live in Switzerland). So every notification adds that Famio does not know whether there is school.",
+  "careBeginsLater": "The care begins {from}. Only then will the appointments and whatever else is shared appear here."
 }

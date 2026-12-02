@@ -162,6 +162,8 @@ class _AdminScreenState extends State<AdminScreen> {
 
   /// Invite (the newcomer chooses the password) or create directly.
   Future<void> _chooseAdd() async {
+    // A care access shares the children's health data: adults only (#316).
+    final adult = AppScope.read(context).me?.role == MemberRole.adult;
     final choice = await showModalBottomSheet<String>(
       context: context,
       useRootNavigator: true,
@@ -183,12 +185,13 @@ class _AdminScreenState extends State<AdminScreen> {
               onTap: () => Navigator.pop(context, 'create'),
             ),
             // For a period, limited to what is chosen (#316).
-            ListTile(
-              leading: const Icon(AppIcons.hourglassMedium),
-              title: Text(tr.careSetupTitle),
-              subtitle: Text(tr.careSetupSubtitle),
-              onTap: () => Navigator.pop(context, 'care'),
-            ),
+            if (adult)
+              ListTile(
+                leading: const Icon(AppIcons.hourglassMedium),
+                title: Text(tr.careSetupTitle),
+                subtitle: Text(tr.careSetupSubtitle),
+                onTap: () => Navigator.pop(context, 'care'),
+              ),
           ],
         ),
       ),

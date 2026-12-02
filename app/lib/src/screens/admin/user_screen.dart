@@ -355,10 +355,13 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
         ),
       ),
       subtitle: Text(tr.careAdminEndsHint),
-      trailing: TextButton(
-        onPressed: () => _moveCareEnd(m, until.toLocal()),
-        child: Text(tr.careChangeEnd),
-      ),
+      // Moving the end is for adults, as setting it up (#316).
+      trailing: AppScope.of(context).me?.role == MemberRole.adult
+          ? TextButton(
+              onPressed: () => _moveCareEnd(m, until.toLocal()),
+              child: Text(tr.careChangeEnd),
+            )
+          : null,
     ),
     ListTile(
       leading: Icon(AppIcons.calendarX, color: FamioColors.of(context).danger),

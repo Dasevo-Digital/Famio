@@ -515,6 +515,15 @@ const _migrations = [
   -- adults were told about.
   ALTER TABLE arrival_notices ADD COLUMN quiet_for INTEGER;
   ''',
+  // Care accesses that ended (#316): their ids stay carers – a request
+  // still on the way when the access ended gets nothing. No reference to
+  // users: the account is gone by then.
+  '''
+  CREATE TABLE care_ended (
+    member_id TEXT PRIMARY KEY,
+    ended_at INTEGER NOT NULL
+  );
+  ''',
 ];
 
 /// Opens (and migrates) the SQLite database at [path]; `:memory:` for tests.

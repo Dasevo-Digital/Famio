@@ -100,13 +100,18 @@ familia (véase más abajo). Quien abre Famio por primera vez desde la barra
 lateral de Home Assistant es invitado hasta que un administrador fija su rol.
 
 Un acceso de cuidado, por ejemplo para una niñera, los abuelos o los vecinos,
-es una cuenta de invitado para un periodo de 31 días como máximo. No recibe
-datos de la familia mediante la sincronización, solo un resumen que el
-servidor compone de nuevo en cada consulta: los nombres de los niños elegidos,
-sus citas en el periodo, los contactos elegidos y los números de emergencia.
-Los datos de emergencia de los niños (datos de salud como alergias,
-enfermedades previas y pediatra) y los planes de medicación solo aparecen si
-un administrador los marca expresamente al configurarlo. Las citas
+es una cuenta de invitado para un cuidado de 31 días como máximo, que puede
+empezar con hasta 60 días de antelación; la cuenta existe desde que la persona se une
+hasta el final del cuidado. No recibe datos de la familia mediante la
+sincronización, solo un resumen que el servidor compone de nuevo en cada
+consulta. Hasta que empieza el cuidado, solo contiene el periodo y los nombres
+de los niños elegidos. Desde el inicio se añaden sus citas en el periodo, los
+contactos elegidos y los números de emergencia. Los datos de emergencia de los
+niños (datos de salud como alergias, enfermedades previas y pediatra) y los
+planes de medicación solo aparecen si un administrador adulto los marca
+expresamente al configurarlo. Solo se comparte lo que el administrador que lo
+configuró (o, si ya no lo es, todos los administradores adultos) puede ver; lo que
+alguien muestre después a menos personas desaparece al instante. Las citas
 confidenciales solo aparecen si la persona que cuida participa en ellas. Para
 el uso sin conexión, el último resumen queda en la base de datos local cifrada.
 
@@ -169,9 +174,11 @@ el uso sin conexión, el último resumen queda en la base de datos local cifrada
   PhotoVault y el buzón de correo, para que sus entradas no vuelvan.
 - Un acceso de cuidado termina solo en el momento elegido; un administrador
   puede terminarlo antes o prolongarlo. Entonces el servidor elimina la cuenta
-  como al eliminar una cuenta y avisa a los administradores. La app borra todo
-  lo relacionado en cuanto vuelve a conectar con el servidor; hasta entonces,
-  el último resumen queda cifrado en el dispositivo.
+  como al eliminar una cuenta y avisa a los administradores. Solo conserva el
+  identificador aleatorio de la cuenta con el momento del final, para que las
+  solicitudes que aún estén en camino no reciban nada. La app borra el resumen
+  en cuanto llega el final, también sin conexión, y todo lo demás en cuanto
+  vuelve a conectar con el servidor.
 - Los adultos y los invitados pueden eliminar su cuenta ellos mismos en la
   app; las cuentas de niños las elimina un adulto en la administración del
   servidor.

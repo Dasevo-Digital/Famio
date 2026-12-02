@@ -646,7 +646,8 @@ extension _AdminRoutes on FamioApi {
   }
 
   /// A carer gets themselves, the children they look after and the
-  /// adults (to know whom to call), without birthdays (#316).
+  /// adults (to know whom to call): names, relation and role only – no user
+  /// names, admin rights or birthdays (#316).
   Response _members(Request request) {
     final member = _auth(request);
     final scope = care?.scopeOf(member.id);
@@ -655,12 +656,11 @@ extension _AdminRoutes on FamioApi {
         for (final m in accounts.members())
           if (scope == null || m.id == member.id)
             m.toJson()
-          else if (m.isAdult || scope.memberIds.contains(m.id))
+          else if (m.isAdult || (m.isChild && scope.memberIds.contains(m.id)))
             FamilyMember(
               id: m.id,
-              username: m.username,
+              username: '',
               displayName: m.displayName,
-              isAdmin: m.isAdmin,
               color: m.color,
               role: m.role,
               relation: m.relation,

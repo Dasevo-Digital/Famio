@@ -391,7 +391,7 @@ class CareHomeScreen extends StatefulWidget {
   const CareHomeScreen({super.key});
 
   /// Where the last sheet is kept (the database's own key-value table).
-  static const metaKey = 'careSheet';
+  static const metaKey = SyncEngine.careSheetKey;
 
   @override
   State<CareHomeScreen> createState() => _CareHomeScreenState();
@@ -406,6 +406,10 @@ class _CareHomeScreenState extends State<CareHomeScreen>
   var _offline = false;
   var _loading = false;
   DateTime? _asked;
+
+  /// Wakes the page when the care begins (the rest of the page comes then)
+  /// or ends (the page goes, also without connection).
+  Timer? _next;
 
   @override
   void initState() {
@@ -422,6 +426,7 @@ class _CareHomeScreenState extends State<CareHomeScreen>
     } on Object {
       // A copy that no longer reads is fetched again.
     }
+    _check();
     WidgetsBinding.instance.addObserver(this);
     // A change in the family: what is shared may have changed too.
     _status = _engine.statusChanges.listen((s) {
@@ -432,6 +437,7 @@ class _CareHomeScreenState extends State<CareHomeScreen>
 
   @override
   void dispose() {
+    _next?.cancel();
     _status?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -439,7 +445,44 @@ class _CareHomeScreenState extends State<CareHomeScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_load());
+    if (state == AppLifecycleState.resumed) {
+      if (mounted) setState(_check);
+      unawaited(_load());
+    }
+  }
+
+  /// When the end passed, the kept page goes – also when the server cannot
+  /// say so, being out of reach; it would end the access anyway. Else the
+  /// page wakes at the next turn: the beginning or the end.
+  void _check() {
+    _next?.cancel();
+    final now = DateTime.now();
+    final scope = _sheet?.scope;
+    final until = scope?.until ?? AppScope.read(context).me?.careUntil;
+    if (until != null && !until.isAfter(now)) {
+      _sheet = null;
+      _engine.store.setMeta(CareHomeScreen.metaKey, null);
+      return;
+    }
+    final turn = switch (scope) {
+      final s? when s.from.isAfter(now) => s.from,
+      _ => until,
+    };
+    if (turn == null) return;
+    // A timer far ahead is no use; the page is looked at again before.
+    final wait = turn.difference(now);
+    if (wait > const Duration(days: 40)) return;
+    _next = Timer(wait + const Duration(seconds: 1), () {
+      if (!mounted) return;
+      setState(_check);
+      unawaited(_load());
+    });
+  }
+
+  /// Whether the access ended by the device's clock.
+  bool get _over {
+    final until = _sheet?.scope.until ?? AppScope.read(context).me?.careUntil;
+    return until != null && !until.isAfter(DateTime.now());
   }
 
   /// Fetches the sheet; with [soon] not again within half a minute.
@@ -466,6 +509,7 @@ class _CareHomeScreenState extends State<CareHomeScreen>
         _sheet = sheet;
         _at = now;
         _offline = false;
+        _check();
       });
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -483,7 +527,8 @@ class _CareHomeScreenState extends State<CareHomeScreen>
   @override
   Widget build(BuildContext context) {
     final me = AppScope.of(context).me;
-    final sheet = _sheet;
+    // Past its end by this device's clock: the page goes (see [_check]).
+    final sheet = _over ? null : _sheet;
     final until = sheet?.scope.until ?? me?.careUntil;
     return SectionPage(
       section: FamioSection.kids,
@@ -505,7 +550,16 @@ class _CareHomeScreenState extends State<CareHomeScreen>
       ],
       body: sheet == null
           ? Center(
-              child: _offline
+              child: _over
+                  // Ended: nothing of it stays to see.
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        tr.careEndedNotice,
+                        textAlign: TextAlign.center,
+                      ),
+                    )
+                  : _offline
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -557,6 +611,17 @@ class _CareSheetView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: 4, bottom: listBottomPadding(context)),
       children: [
+        // Before the care begins only the period and the children's names
+        // come from the server.
+        if (DateTime.now().isBefore(scope.from))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: SoftCard(
+              child: Text(
+                tr.careBeginsLater(_when.format(scope.from.toLocal())),
+              ),
+            ),
+          ),
         if (offlineSince case final at?)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),

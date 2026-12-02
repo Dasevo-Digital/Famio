@@ -535,6 +535,10 @@ class SyncEngine {
   /// the device knew of the family (its members, where syncing stood) go;
   /// opened again, the store first downloads everything anew. For a
   /// stopped engine, before its store is closed.
+  /// Where a carer's app keeps its last page (#316): not family data the
+  /// sync brings, but no less private (see [keepOnlyUnsent]).
+  static const careSheetKey = 'careSheet';
+
   void keepOnlyUnsent() {
     store.transaction(() {
       for (final (collection, id) in [...store.keys]) {
@@ -548,6 +552,7 @@ class SyncEngine {
         'syncReset',
         'members',
         'blockedChanges',
+        careSheetKey,
       ]) {
         store.setMeta(key, null);
       }

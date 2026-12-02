@@ -514,8 +514,10 @@ class FamioApi {
   static const wipeConfirmation = 'LÖSCHEN';
 
   Future<Response> _sync(Request request) async {
-    final member = _auth(request);
+    final signedIn = _auth(request);
     final syncRequest = SyncRequest.fromJson(await _body(request));
+    // The body may take its time; who sent it may be gone by now (#373).
+    final member = _stillSignedIn(request, signedIn);
     final before = records.currentRev;
     final token = _bearer(request);
     final response = records.sync(
@@ -573,6 +575,18 @@ class FamioApi {
 
   void _audit(FamilyMember actor, String action) =>
       auditLog?.call(oneLine('[audit] ${_who(actor)} $action'));
+
+  /// [member] again after a request awaited something – its body, a
+  /// password check: an account deleted meanwhile (a care access that
+  /// ended, for one, #316) or a session that ended gets nothing and
+  /// changes nothing (#373). With the role it has now.
+  FamilyMember _stillSignedIn(Request request, FamilyMember member) {
+    final again = _auth(request);
+    if (again.id != member.id) {
+      throw ApiException(401, 'unauthorized', t('Nicht angemeldet'));
+    }
+    return again;
+  }
 
   /// The devices of an ended care access keep nothing of it (#316), as of
   /// a removed account.

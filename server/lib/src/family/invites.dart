@@ -94,6 +94,7 @@ class Invites {
     String? relation,
   }) {
     if (care != null) role = MemberRole.guest;
+    displayName = Accounts.checkDisplayName(displayName);
     if (role == MemberRole.service) {
       throw ApiException.badRequest(
         'invalid_role',
@@ -111,7 +112,7 @@ class Invites {
     final invite = Invite(
       id: newId(),
       role: role,
-      displayName: displayName.trim(),
+      displayName: displayName,
       expiresAt: expires,
       createdBy: createdBy,
       care: care,

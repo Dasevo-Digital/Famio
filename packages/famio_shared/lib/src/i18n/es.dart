@@ -1699,4 +1699,10 @@ const sharedEs = <String, String>{
       "Se ha terminado el acceso de cuidado de {name}. Se ha eliminado la cuenta.",
   "Server|Ein Betreuungszugang bleibt, wie er ist. Beende ihn und lade die Person neu ein.":
       "Un acceso de cuidado se queda como está. Termínalo e invita de nuevo a la persona.",
+  "Server|Der Name ist zu lang (höchstens {count} Zeichen)":
+      "El nombre es demasiado largo (como máximo {count} caracteres)",
+  "Server|Nur Erwachsene können eine Betreuung einrichten":
+      "Solo los adultos pueden configurar un acceso de cuidado",
+  "Server|Der Beginn der Betreuung liegt zu weit zurück":
+      "El acceso de cuidado no puede empezar tan atrás en el tiempo",
 };

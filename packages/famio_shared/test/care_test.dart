@@ -154,4 +154,37 @@ void main() {
     expect(other.isCarer, isFalse);
     expect(other.toJson().keys, isNot(contains('careUntil')));
   });
+
+  test('an item is shared as long as it is shown to no fewer people', () {
+    final key = CareScope.audienceKey(Collections.contacts, 'kita');
+    final scope = CareScope(
+      from: from,
+      until: until,
+      childIds: const ['mia'],
+      audiences: {
+        key: null,
+        CareScope.audienceKey(Collections.medications, 'med'): const [
+          'sarah',
+          'tom',
+        ],
+      },
+    );
+    expect(scope.stillShared(key, null), isTrue);
+    expect(scope.stillShared(key, ['sarah']), isFalse, reason: 'was open');
+    final med = CareScope.audienceKey(Collections.medications, 'med');
+    expect(scope.stillShared(med, ['tom', 'sarah', 'oma']), isTrue);
+    expect(scope.stillShared(med, ['sarah']), isFalse);
+    expect(scope.stillShared(med, null), isTrue);
+    expect(scope.stillShared('contacts/other', ['sarah']), isTrue);
+    // Kept with a new end, and over the wire to the server's own store.
+    final back = CareScope.fromJson(
+      (jsonDecode(jsonEncode(scope.withUntil(until).toJson())) as Map).cast(),
+    );
+    expect(back.audiences[key], isNull);
+    expect(back.audiences.containsKey(key), isTrue);
+    expect(back.audiences[med], ['sarah', 'tom']);
+    // Who else sees what is not the carer's business.
+    final sheet = CareSheet(scope: scope).toJson();
+    expect((sheet['scope'] as Map).keys, isNot(contains('audiences')));
+  });
 }

@@ -8,7 +8,9 @@ void main() {
       ..setMeta('members', '[]')
       ..setMeta('lastRev', '42')
       ..setMeta('syncScope', 'adult')
-      ..setMeta('familyTimeZone', 'Europe/Berlin');
+      ..setMeta('familyTimeZone', 'Europe/Berlin')
+      // A carer's last page (#316).
+      ..setMeta(SyncEngine.careSheetKey, '{"sheet":{"children":[]}}');
     SyncRecord record(String collection, String id, {bool deleted = false}) =>
         SyncRecord(
           collection: collection,
@@ -37,6 +39,7 @@ void main() {
     expect(store.getMeta('members'), isNull);
     expect(store.getMeta('lastRev'), isNull);
     expect(store.getMeta('syncScope'), isNull);
+    expect(store.getMeta(SyncEngine.careSheetKey), isNull);
     // What is no one's data stays.
     expect(store.getMeta('familyTimeZone'), 'Europe/Berlin');
     expect(engine.lastRev, 0);

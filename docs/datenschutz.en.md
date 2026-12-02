@@ -91,14 +91,19 @@ below). Whoever opens Famio for the first time through the Home Assistant
 sidebar is a guest until an administrator sets their role.
 
 A care access, for a babysitter, grandparents or neighbours, say, is a guest
-account for a period of at most 31 days. It gets no family data through the
-sync, only an overview the server puts together anew at each request: the
-names of the chosen children, their appointments in the period, chosen
-contacts and the emergency numbers. The children's emergency details (health
-data such as allergies, conditions and paediatrician) and medication plans are
-only in it if an administrator explicitly ticks them when setting it up.
-Confidential appointments are only in it if the carer takes part in them. For
-offline use the last overview stays in the encrypted local database.
+account for a care period of at most 31 days, which may begin up to 60 days
+ahead; the account exists from joining until the care ends. It gets no family
+data through the sync, only an overview the server puts together anew at each
+request. Until the care begins, it only holds the period and the names of the
+chosen children. From the beginning, their appointments in the period, chosen
+contacts and the emergency numbers are added. The children's emergency
+details (health data such as allergies, conditions and paediatrician) and
+medication plans are only in it if an adult administrator explicitly ticks
+them when setting it up. Only what the administrator who set it up (or, if
+they no longer are one, every adult administrator) may see themselves is shared;
+whatever someone later shows to fewer people drops out at once. Confidential
+appointments are only in it if the carer takes part in them. For offline use
+the last overview stays in the encrypted local database.
 
 ## Retention and deletion
 
@@ -154,9 +159,11 @@ offline use the last overview stays in the encrypted local database.
   that their entries do not come back.
 - A care access ends by itself at the chosen time; an administrator can end
   it earlier or extend it. Then the server removes the account as when an
-  account is deleted and notifies the administrators. The app deletes
-  everything of it as soon as it next reaches the server; until then the last
-  overview stays encrypted on the device.
+  account is deleted and notifies the administrators. It keeps only the
+  account's random identifier with the time it ended, so that requests still
+  on their way get nothing. The app deletes the overview once the end is
+  reached, also without a connection, and everything else as soon as it next
+  reaches the server.
 - Adults and guests can delete their account themselves in the app; an
   adult removes children's accounts in the server administration.
 - When an account is deleted, the server removes its emergency details and

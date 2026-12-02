@@ -31,7 +31,14 @@ class CareAccess {
   /// every record the server hands out ([isCarer]).
   var _scopes = <String, ({CareScope scope, String? createdBy})>{};
 
+  /// Ids of ended accesses: still carers, see [isCarer].
+  var _ended = <String>{};
+
   void _load() {
+    _ended = {
+      for (final row in _db.select('SELECT member_id FROM care_ended'))
+        row['member_id'] as String,
+    };
     _scopes = {
       for (final row in _db.select('SELECT * FROM care_access'))
         row['member_id'] as String: (
@@ -43,7 +50,14 @@ class CareAccess {
     };
   }
 
-  bool isCarer(String memberId) => _scopes.containsKey(memberId);
+  /// Also after the access ended and its account went: a request of it
+  /// still on the way gets nothing (see `RecordStore.isCarer`).
+  bool isCarer(String memberId) =>
+      _scopes.containsKey(memberId) || _ended.contains(memberId);
+
+  /// Whether [memberId] has an access that still runs (an [isCarer] may have
+  /// ended).
+  bool isActive(String memberId) => _scopes.containsKey(memberId);
 
   CareScope? scopeOf(String memberId) => _scopes[memberId]?.scope;
 
@@ -104,9 +118,15 @@ class CareAccess {
     return scope;
   }
 
-  /// Forgets the access (its account goes with it, see `FamioApi.endCare`).
-  void remove(String memberId) {
+  /// Ends the access (its account goes with it, see `FamioApi.endCare`);
+  /// the id stays a carer's.
+  void remove(String memberId, {DateTime? now}) {
+    if (!_scopes.containsKey(memberId)) return;
     _db.execute('DELETE FROM care_access WHERE member_id = ?', [memberId]);
+    _db.execute(
+      'INSERT OR REPLACE INTO care_ended (member_id, ended_at) VALUES (?, ?)',
+      [memberId, (now ?? DateTime.now()).millisecondsSinceEpoch],
+    );
     _load();
   }
 
@@ -172,6 +192,13 @@ class CareAccess {
       );
     }
     final from = instant('from') ?? now.toUtc();
+    // A care access begins now or later; one a day back is still today.
+    if (from.isBefore(now.subtract(const Duration(days: 1)))) {
+      throw ApiException.badRequest(
+        'invalid_period',
+        t('Der Beginn der Betreuung liegt zu weit zurück'),
+      );
+    }
     checkPeriod(from, until, now: now);
 
     List<String> ids(String key) {
@@ -227,6 +254,32 @@ class CareAccess {
         t('Ungültige Auswahl für die Betreuung'),
       ),
     };
+    // Health data: only when asked for in so many words.
+    final emergency = flag('emergency', false);
+    // Who sees each of them now: one kept closer later is no longer shared.
+    final audiences = <String, List<String>?>{};
+    void note(String collection, String? id) {
+      final r = id == null ? null : records.get(collection, id);
+      if (r == null || r.deleted || !records.canAccess(r, admin.id)) return;
+      audiences[CareScope.audienceKey(collection, r.id)] = r.visibleTo;
+    }
+
+    for (final id in childIds) {
+      note(Collections.children, id);
+      if (!emergency) continue;
+      try {
+        final child = Child.fromRecord(records.get(Collections.children, id)!);
+        note(Collections.contacts, child.emergency.doctorContactId);
+      } on Object {
+        // A record that does not read shares nothing more.
+      }
+    }
+    for (final id in contactIds) {
+      note(Collections.contacts, id);
+    }
+    for (final id in medicationIds) {
+      note(Collections.medications, id);
+    }
     return CareScope(
       from: from,
       until: until,
@@ -235,15 +288,29 @@ class CareAccess {
       events: flag('events', true),
       familyEvents: flag('familyEvents', false),
       contactIds: contactIds,
-      // Health data: only when asked for in so many words.
-      emergency: flag('emergency', false),
+      emergency: emergency,
       medicationIds: medicationIds,
       numbers: flag('numbers', true),
+      audiences: audiences,
     );
   }
 
-  /// What the carer [memberId] sees now, in the family's [location].
-  CareSheet sheet(String memberId, {required tz.Location location}) {
+  /// What the carer [memberId] sees at [now] (the clock by default), in the
+  /// family's [location].
+  ///
+  /// Put together anew each time, so what changed since the access was set
+  /// up counts: every shared item must still be visible to whoever stands
+  /// for the access ([_grantors]) and to no fewer people than when it was
+  /// shared ([CareScope.audiences]), a covered child account must still be a
+  /// child's, and a record that does not read is left out. Before the
+  /// access begins ([CareScope.from]) there is only the period and the
+  /// children's names: no health data, contacts or appointments for an
+  /// account that may exist weeks ahead.
+  CareSheet sheet(
+    String memberId, {
+    required tz.Location location,
+    DateTime? now,
+  }) {
     final access = _scopes[memberId];
     if (access == null) {
       throw ApiException(
@@ -253,45 +320,66 @@ class CareAccess {
       );
     }
     final scope = access.scope;
+    final at = now ?? DateTime.now();
     final members = {for (final m in accounts.members()) m.id: m};
-    SyncRecord? live(String collection, String id) {
+    final grantors = _grantors(access.createdBy, members.values);
+    final begun = !at.isBefore(scope.from);
+    final health = begun && scope.emergency;
+
+    SyncRecord? shared(String collection, String? id) {
+      if (id == null) return null;
       final r = records.get(collection, id);
-      return r == null || r.deleted ? null : r;
+      if (r == null || r.deleted || grantors.isEmpty) return null;
+      if (!scope.stillShared(
+        CareScope.audienceKey(collection, id),
+        r.visibleTo,
+      )) {
+        return null;
+      }
+      return grantors.every((g) => records.canAccess(r, g)) ? r : null;
     }
 
-    FamilyContact? contact(String? id) => switch (id) {
-      final String id => switch (live(Collections.contacts, id)) {
-        final r? => FamilyContact.fromRecord(r),
-        null => null,
-      },
-      null => null,
-    };
+    // A record that no longer reads is left out, not the whole page.
+    T? read<T>(SyncRecord? r, T Function(SyncRecord r) parse) {
+      if (r == null) return null;
+      try {
+        return parse(r);
+      } on Object {
+        return null;
+      }
+    }
 
+    final covered = {
+      for (final id in scope.memberIds)
+        if (members[id]?.isChild ?? false) id,
+    };
     final children = <CareChild>[];
     for (final id in scope.childIds) {
-      final r = live(Collections.children, id);
-      if (r == null) continue;
-      final child = Child.fromRecord(r);
+      final child = read(shared(Collections.children, id), Child.fromRecord);
+      if (child == null) continue;
       children.add(
         CareChild(
           id: child.id,
           name: child.name,
           color: child.color,
           // The rest of a child's record is health data.
-          birthDate: scope.emergency ? child.birthDate : null,
-          emergency: scope.emergency ? child.emergency : null,
-          doctor: scope.emergency
-              ? contact(child.emergency.doctorContactId)
+          birthDate: health ? child.birthDate : null,
+          emergency: health ? child.emergency : null,
+          doctor: health
+              ? read(
+                  shared(Collections.contacts, child.emergency.doctorContactId),
+                  FamilyContact.fromRecord,
+                )
               : null,
         ),
       );
     }
     String fold(String name) => name.trim().toLowerCase();
     final named = {for (final c in children) fold(c.name)};
-    for (final id in scope.memberIds) {
-      final m = members[id];
+    for (final id in covered) {
+      final m = members[id]!;
       // A child of the kids' section with the same name is the same child.
-      if (m == null || named.contains(fold(m.displayName))) continue;
+      if (named.contains(fold(m.displayName))) continue;
       children.add(CareChild(id: m.id, name: m.name, color: m.color));
     }
 
@@ -300,28 +388,45 @@ class CareAccess {
     String? name(String? id) {
       final m = id == null ? null : members[id];
       if (m == null) return null;
-      return m.isAdult || id == memberId || scope.memberIds.contains(id)
+      return m.isAdult || id == memberId || covered.contains(id)
           ? m.name
           : null;
     }
 
     final appointments = <CareAppointment>[];
-    if (scope.events) {
+    if (begun && scope.events) {
+      // What is over by today is no use to the carer: today's and later
+      // ones come first, up to [_maxAppointments].
+      final today = tz.TZDateTime.from(at, location);
+      final dayStart = tz.TZDateTime(
+        location,
+        today.year,
+        today.month,
+        today.day,
+      );
+      final after = scope.from.isAfter(dayStart) ? scope.from : dayStart;
       for (final r in records.all(Collections.events)) {
         // What adults kept from the carer stays so.
         if (!RecordStore.canSee(r, memberId)) continue;
-        final event = CalendarEvent.fromRecord(r).inTimeZone(location.name);
+        final event = read(
+          r,
+          (r) => CalendarEvent.fromRecord(r).inTimeZone(location.name),
+        );
+        if (event == null) continue;
         final mine =
             event.memberIds.contains(memberId) ||
             event.bringerId == memberId ||
             event.pickerId == memberId;
-        final covered =
+        final isCovered =
             mine ||
-            event.memberIds.any(scope.memberIds.contains) ||
+            event.memberIds.any(covered.contains) ||
             (scope.familyEvents && event.memberIds.isEmpty);
         // A confidential one only when the carer takes part in it.
-        if (!covered || (event.confidential && !mine)) continue;
-        for (final o in event.occurrencesBetween(scope.from, scope.until)) {
+        if (!isCovered || (event.confidential && !mine)) continue;
+        final occurrences =
+            read(r, (_) => event.occurrencesBetween(after, scope.until)) ??
+            const [];
+        for (final o in occurrences) {
           appointments.add(
             CareAppointment(
               eventId: event.id,
@@ -346,17 +451,36 @@ class CareAccess {
       scope: scope,
       children: children,
       appointments: appointments.take(_maxAppointments).toList(),
-      contacts: [for (final id in scope.contactIds) ?contact(id)],
+      contacts: [
+        if (begun)
+          for (final id in scope.contactIds)
+            ?read(shared(Collections.contacts, id), FamilyContact.fromRecord),
+      ],
       medications: [
-        for (final id in scope.medicationIds)
-          if (live(Collections.medications, id) case final r?)
-            Medication.fromRecord(r),
+        if (begun)
+          for (final id in scope.medicationIds)
+            ?read(shared(Collections.medications, id), Medication.fromRecord),
       ],
       by: switch (access.createdBy) {
         final String id => members[id]?.name,
         null => null,
       },
     );
+  }
+
+  /// Whose view a care access shares: the adult admin who set it up, as
+  /// long as they are one; else what every adult admin sees. What one of
+  /// them may not see (a contact only for someone else, say) the carer
+  /// does not get either.
+  static List<String> _grantors(
+    String? createdBy,
+    Iterable<FamilyMember> members,
+  ) {
+    final admins = [
+      for (final m in members)
+        if (m.isAdmin && m.role == MemberRole.adult) m.id,
+    ];
+    return admins.contains(createdBy) ? [createdBy!] : admins;
   }
 
   /// More than enough for a month of a family's appointments.

@@ -8,8 +8,9 @@ extension _ExportRoutes on FamioApi {
 
   /// The member's password from the request ([body] if it was read already).
   /// Accounts without one (single sign-on, service accounts) have nothing to
-  /// confirm.
-  Future<void> _confirmPassword(
+  /// confirm. Returns the member as it is after the check, which takes its
+  /// time: one deleted meanwhile gets a 401 (#373).
+  Future<FamilyMember> _confirmPassword(
     Request request,
     FamilyMember member, {
     Map<String, Object?>? body,
@@ -26,6 +27,7 @@ extension _ExportRoutes on FamioApi {
       throw ApiException(403, 'invalid_credentials', t('Passwort falsch'));
     }
     throttle.succeeded(address, '#pw:${member.id}');
+    return _stillSignedIn(request, member);
   }
 
   Response _zip(File file, String name) => Response.ok(
@@ -42,9 +44,15 @@ extension _ExportRoutes on FamioApi {
   static String _today() => DateTime.now().toIso8601String().substring(0, 10);
 
   Future<Response> _exportMine(Request request) async {
-    final member = _auth(request);
-    await _confirmPassword(request, member);
+    final member = await _confirmPassword(request, _auth(request));
     final file = await _exports.member(member);
+    // Written bit by bit: who asked may be gone by now (#373).
+    try {
+      _stillSignedIn(request, member);
+    } on ApiException {
+      if (file.existsSync()) file.deleteSync();
+      rethrow;
+    }
     _audit(member, 'hat die eigenen Daten exportiert');
     return _zip(file, 'famio-meine-daten-${_today()}.zip');
   }
@@ -57,7 +65,10 @@ extension _ExportRoutes on FamioApi {
     if (admin.role != MemberRole.adult) {
       throw ApiException(403, 'forbidden', t('Nur für Erwachsene'));
     }
-    await _confirmPassword(request, admin);
+    final checked = await _confirmPassword(request, admin);
+    if (!checked.isAdmin || checked.role != MemberRole.adult) {
+      throw ApiException(403, 'forbidden', t('Nur für Erwachsene'));
+    }
     final file = await _exports.family();
     _audit(admin, 'hat alle Daten der Familie exportiert');
     final others = {

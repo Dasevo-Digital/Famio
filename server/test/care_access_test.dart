@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:famio_server/famio_server.dart';
+import 'package:famio_server/src/family/care.dart';
 import 'package:famio_shared/famio_shared.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
@@ -761,7 +763,9 @@ void main() {
       expect(app.api.endExpiredCare(), 0, reason: 'not yet');
       expect(app.api.endExpiredCare(now: now.add(const Duration(days: 4))), 1);
       expect(app.accounts.byId(ute.id), isNull);
-      expect(app.care.isCarer(ute.id), isFalse);
+      expect(app.care.isActive(ute.id), isFalse);
+      // Its id stays a carer's: what is still on the way gets nothing.
+      expect(app.care.isCarer(ute.id), isTrue);
       expect(app.db.select('SELECT * FROM care_access'), isEmpty);
       final (status, json) = await call(token, 'GET', 'api/me/care');
       expect((status, json['error']), (401, 'care_ended'));
@@ -801,7 +805,9 @@ void main() {
         final (status, json) = await call(token, 'GET', 'api/me/care');
         expect((status, json['error']), (401, 'care_ended'));
         expect(app.accounts.byId(ute.id), isNull);
-        expect(app.care.isCarer(ute.id), isFalse);
+        expect(app.care.isActive(ute.id), isFalse);
+        // Its id stays a carer's: what is still on the way gets nothing.
+        expect(app.care.isCarer(ute.id), isTrue);
       },
     );
 
@@ -874,7 +880,9 @@ void main() {
       });
       expect(status, 200);
       expect(app.accounts.byId(ute.id), isNull);
-      expect(app.care.isCarer(ute.id), isFalse);
+      expect(app.care.isActive(ute.id), isFalse);
+      // Its id stays a carer's: what is still on the way gets nothing.
+      expect(app.care.isCarer(ute.id), isTrue);
       expect(app.notices.after(sarah.id, before), hasLength(1));
     });
 
@@ -899,5 +907,463 @@ void main() {
         );
       },
     );
+  });
+
+  group('while it ends', () {
+    /// A request of [token] whose body is still on the way.
+    (FutureOr<Response>, StreamController<List<int>>) pending(
+      String token,
+      String path,
+    ) {
+      final body = StreamController<List<int>>();
+      final response = app.handler(
+        Request(
+          'POST',
+          Uri.parse('http://famio.test/$path'),
+          headers: {
+            'authorization': 'Bearer $token',
+            'content-type': 'application/json',
+          },
+          body: body.stream,
+        ),
+      );
+      return (response, body);
+    }
+
+    Future<void> familyData() => sync(
+      tokens[sarah.id]!,
+      changes: [
+        event(
+          'sarah-therapy',
+          'Psychotherapie Sarah',
+          now.add(const Duration(hours: 3)),
+          members: [sarah.id],
+          confidential: true,
+        ),
+      ],
+    );
+
+    test('a sync on the way when the access ends gets nothing and changes '
+        'nothing (#373)', () async {
+      await seed();
+      await familyData();
+      final (token, ute) = await join({
+        'memberIds': [lena.id],
+      });
+      final (response, body) = pending(token, 'api/sync');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(app.api.endExpiredCare(now: now.add(const Duration(days: 4))), 1);
+      body.add(
+        utf8.encode(
+          jsonEncode(
+            SyncRequest(
+              since: 0,
+              changes: [
+                record(Collections.notes, 'note', {'title': 'Von Ute'}),
+              ],
+            ).toJson(),
+          ),
+        ),
+      );
+      await body.close();
+      final answer = await response;
+      final text = await answer.readAsString();
+      expect(answer.statusCode, 401);
+      expect(jsonDecode(text)['error'], 'care_ended');
+      for (final secret in [
+        'Familienregeln',
+        'Hallo',
+        'Psychotherapie',
+        'Salbutamol',
+        'Nachbarin',
+      ]) {
+        expect(text, isNot(contains(secret)), reason: secret);
+      }
+      final note = app.records.get(Collections.notes, 'note')!;
+      expect(note.data['title'], 'Familienregeln');
+      expect(note.updatedBy, isNot(ute.id));
+    });
+
+    test('a second request after the end does not let the first one '
+        'through', () async {
+      await seed();
+      final (token, ute) = await join({
+        'memberIds': [lena.id],
+      });
+      final (response, body) = pending(token, 'api/sync');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      app.db.execute('UPDATE care_access SET ends_at = ? WHERE member_id = ?', [
+        DateTime.now()
+            .subtract(const Duration(seconds: 1))
+            .millisecondsSinceEpoch,
+        ute.id,
+      ]);
+      final (second, json) = await call(token, 'GET', 'api/me');
+      expect((second, json['error']), (401, 'care_ended'));
+      body.add(utf8.encode(jsonEncode(const SyncRequest(since: 0).toJson())));
+      await body.close();
+      final answer = await response;
+      expect(answer.statusCode, 401);
+      expect(await answer.readAsString(), isNot(contains('Familienregeln')));
+    });
+
+    test('the own export across the end: nothing', () async {
+      await seed();
+      final (token, _) = await join({
+        'memberIds': [lena.id],
+      });
+      final (response, body) = pending(token, 'api/me/export');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      app.api.endExpiredCare(now: now.add(const Duration(days: 4)));
+      body.add(utf8.encode(jsonEncode({'password': 'ruhige-wiese-42'})));
+      await body.close();
+      final answer = await response;
+      expect(answer.statusCode, 401);
+      expect(jsonDecode(await answer.readAsString())['error'], 'care_ended');
+    });
+
+    test('an id that is no member (any more) gets nothing anywhere', () async {
+      await seed();
+      final note = app.records.get(Collections.notes, 'note')!;
+      expect(app.records.canAccess(note, tom.id), isTrue);
+      app.accounts.delete(tom.id);
+      expect(app.records.canAccess(note, tom.id), isFalse);
+      expect(
+        app.records.all(Collections.notes, visibleToMember: tom.id),
+        isEmpty,
+      );
+      expect(
+        app.records.all(Collections.events, visibleToMember: 'gibt-es-nicht'),
+        isEmpty,
+      );
+      final answer = app.records.sync(
+        SyncRequest(
+          since: 0,
+          changes: [
+            record(Collections.notes, 'note', {'title': 'Von niemandem'}),
+          ],
+        ),
+        tom.id,
+      );
+      expect(answer.changes, isEmpty);
+      expect(answer.refused.map((r) => r.id), ['note']);
+      expect(
+        app.records.get(Collections.notes, 'note')!.data['title'],
+        'Familienregeln',
+      );
+    });
+
+    test('an ended carer stays one, also after a restart', () async {
+      final (_, ute) = await join({
+        'memberIds': [lena.id],
+      });
+      app.api.endExpiredCare(now: now.add(const Duration(days: 4)));
+      final again = CareAccess(
+        app.db,
+        accounts: app.accounts,
+        records: app.records,
+      );
+      expect(again.isCarer(ute.id), isTrue);
+      expect(again.isActive(ute.id), isFalse);
+    });
+
+    test('a notification token ends at the end as well', () async {
+      final (token, ute) = await join({
+        'memberIds': [lena.id],
+      });
+      final (created, json) = await call(
+        token,
+        'POST',
+        'api/notifications/device-token',
+        {'device': 'Handy'},
+      );
+      expect(created, 201, reason: '$json');
+      final notify = json['token'] as String;
+      app.db.execute('UPDATE care_access SET ends_at = ? WHERE member_id = ?', [
+        now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch,
+        ute.id,
+      ]);
+      final (status, answer) = await call(
+        notify,
+        'GET',
+        'api/notifications?after=0',
+      );
+      expect((status, answer['error']), (401, 'care_ended'));
+      expect(app.accounts.byId(ute.id), isNull);
+    });
+  });
+
+  group('what is shared, each time anew', () {
+    test(
+      'before it begins only the period and the children\'s names',
+      () async {
+        await seed();
+        final (token, _) = await join({
+          'from': instant(now.add(const Duration(days: 55))),
+          'until': instant(now.add(const Duration(days: 80))),
+          'childIds': ['mia'],
+          'memberIds': [lena.id],
+          'contactIds': ['nachbarin'],
+          'emergency': true,
+          'medicationIds': ['med-mia'],
+        });
+        final early = await sheet(token);
+        expect(early.children.map((c) => c.name), ['Mia', 'Lena']);
+        expect(early.children.first.emergency, isNull);
+        expect(early.children.first.birthDate, isNull);
+        expect(early.children.first.doctor, isNull);
+        expect(early.medications, isEmpty);
+        expect(early.contacts, isEmpty);
+        expect(early.appointments, isEmpty);
+        final text = jsonEncode(early.toJson());
+        for (final hidden in ['Erdnüsse', 'Asthma', 'Salbutamol', '040']) {
+          expect(text, isNot(contains(hidden)), reason: hidden);
+        }
+        // From the beginning on, what was ticked.
+        final ute = app.accounts.byId(app.care.all().single.memberId)!;
+        final begun = app.care.sheet(
+          ute.id,
+          location: app.location,
+          now: now.add(const Duration(days: 56)),
+        );
+        expect(begun.children.first.emergency?.allergies, 'Erdnüsse');
+        expect(begun.medications.single.name, 'Salbutamol');
+        expect(begun.contacts.single.name, 'Nachbarin');
+      },
+    );
+
+    test('only what the admin who set it up may still see', () async {
+      await seed();
+      // Tom's own contact, which Sarah does not see, as Mia's doctor.
+      await sync(
+        tokens[tom.id]!,
+        changes: [
+          record(
+            Collections.contacts,
+            'toms-doc',
+            {'name': 'Toms Psychiater', 'phone': '040 999'},
+            audience: [tom.id],
+          ),
+          record(
+            Collections.children,
+            'mia',
+            {
+              'name': 'Mia',
+              'birthDate': '2022-04-05',
+              'guardianIds': [sarah.id, tom.id],
+              'emergency': {
+                'allergies': 'Erdnüsse',
+                'doctorContactId': 'toms-doc',
+              },
+            },
+            audience: [sarah.id, tom.id],
+          ),
+        ],
+      );
+      await sync(
+        tokens[sarah.id]!,
+        changes: [
+          record(
+            Collections.medications,
+            'med-mia',
+            {
+              'name': 'Salbutamol',
+              'start': '2026-01-01',
+              'careIds': [sarah.id, tom.id],
+            },
+            audience: [sarah.id, tom.id],
+          ),
+        ],
+      );
+      final (token, _) = await join({
+        'childIds': ['mia'],
+        'contactIds': ['nachbarin'],
+        'emergency': true,
+        'medicationIds': ['med-mia'],
+      });
+      var s = await sheet(token);
+      expect(s.children.single.emergency?.allergies, 'Erdnüsse');
+      expect(s.children.single.doctor, isNull, reason: 'Tom\'s only');
+      expect(jsonEncode(s.toJson()), isNot(contains('Psychiater')));
+      expect(s.contacts.single.name, 'Nachbarin');
+      expect(s.medications.single.name, 'Salbutamol');
+
+      // Sarah later keeps the neighbour and the plan to herself.
+      await sync(
+        tokens[sarah.id]!,
+        changes: [
+          record(
+            Collections.contacts,
+            'nachbarin',
+            {'name': 'Nachbarin', 'phone': '040 456'},
+            audience: [sarah.id],
+          ),
+        ],
+      );
+      // The plan Tom saw too is now Sarah's alone.
+      await sync(
+        tokens[sarah.id]!,
+        changes: [
+          record(
+            Collections.medications,
+            'med-mia',
+            {
+              'name': 'Salbutamol',
+              'start': '2026-01-01',
+              'careIds': [sarah.id],
+            },
+            audience: [sarah.id],
+          ),
+        ],
+      );
+      s = await sheet(token);
+      expect(s.contacts, isEmpty);
+      expect(s.medications, isEmpty);
+    });
+
+    test(
+      'a child who became an adult, an admin who no longer is one',
+      () async {
+        await seed();
+        // Sarah's own, which Tom does not see.
+        await sync(
+          tokens[sarah.id]!,
+          changes: [
+            record(
+              Collections.contacts,
+              'sarahs',
+              {'name': 'Sarahs Freundin', 'phone': '040 111'},
+              audience: [sarah.id],
+            ),
+          ],
+        );
+        final (token, _) = await join({
+          'memberIds': [lena.id],
+          'contactIds': ['nachbarin', 'sarahs'],
+        });
+        var s = await sheet(token);
+        expect(s.appointments.map((a) => a.eventId), contains('lena-sport'));
+        expect(s.contacts.map((c) => c.name), ['Nachbarin', 'Sarahs Freundin']);
+        app.accounts.update(lena.id, role: MemberRole.adult);
+        s = await sheet(token);
+        expect(s.children, isEmpty);
+        expect(s.appointments, isEmpty);
+        // Sarah hands the administration to Tom: what he may see stays.
+        app.accounts.update(tom.id, isAdmin: true);
+        app.accounts.update(sarah.id, isAdmin: false);
+        s = await sheet(token);
+        expect(s.contacts.map((c) => c.name), ['Nachbarin']);
+      },
+    );
+
+    test(
+      'nothing of yesterday; a record that does not read is left out',
+      () async {
+        await seed();
+        final (status, json) = await call(
+          tokens[sarah.id],
+          'POST',
+          'api/admin/care',
+          {
+            'from': instant(now.subtract(const Duration(days: 3650))),
+            'until': instant(now.add(const Duration(days: 3))),
+            'memberIds': [lena.id],
+          },
+        );
+        expect((status, json['error']), (400, 'invalid_period'));
+        final (token, _) = await join({
+          'from': instant(now.subtract(const Duration(hours: 20))),
+          'memberIds': [lena.id],
+        });
+        app.db.execute(
+          'INSERT INTO records (collection, id, data, deleted, updated_at, '
+          'updated_by, rev) VALUES (?, ?, ?, 0, 1, ?, ?)',
+          [
+            Collections.events,
+            'broken',
+            jsonEncode({'title': 42, 'start': 'x', 'memberIds': 'y'}),
+            sarah.id,
+            999999,
+          ],
+        );
+        final s = await sheet(token);
+        final today = DateTime(now.year, now.month, now.day);
+        expect(s.appointments, isNotEmpty);
+        for (final a in s.appointments) {
+          expect(a.end.isAfter(today), isTrue, reason: a.title);
+        }
+        expect(s.appointments.map((a) => a.eventId), contains('lena-sport'));
+      },
+    );
+
+    test('only adult admins set it up or move its end', () async {
+      await seed();
+      final (_, ute) = await join({
+        'memberIds': [lena.id],
+      });
+      app.accounts.update(ben.id, isAdmin: true);
+      final (created, json) = await call(
+        tokens[ben.id],
+        'POST',
+        'api/admin/care',
+        {
+          'until': instant(now.add(const Duration(days: 3))),
+          'memberIds': [lena.id],
+          'familyEvents': true,
+        },
+      );
+      expect((created, json['error']), (403, 'forbidden'));
+      final (moved, _) = await call(
+        tokens[ben.id],
+        'PATCH',
+        'api/admin/care/${ute.id}',
+        {'until': instant(now.add(const Duration(days: 5)))},
+      );
+      expect(moved, 403);
+    });
+
+    test('a carer learns names, not user names or admin rights', () async {
+      final (token, _) = await join({
+        'memberIds': [lena.id],
+      });
+      final (_, json) = await call(token, 'GET', 'api/members');
+      final others = [
+        for (final m in (json['members'] as List).cast<Map<String, Object?>>())
+          if (m['id'] != app.care.all().single.memberId) m,
+      ];
+      expect(others, isNotEmpty);
+      for (final m in others) {
+        expect(m['username'], '');
+        expect(m['isAdmin'], isFalse);
+      }
+      expect(jsonEncode(json), isNot(contains('"sarah"')));
+    });
+
+    test('names are at most 80 characters, also in invitations', () async {
+      final long = 'x' * 81;
+      for (final path in ['api/admin/care', 'api/admin/invites']) {
+        final (status, json) = await call(tokens[sarah.id], 'POST', path, {
+          'displayName': long,
+          'role': 'adult',
+          'until': instant(now.add(const Duration(days: 3))),
+          'memberIds': [lena.id],
+        });
+        expect((status, json['error']), (400, 'invalid_name'), reason: path);
+      }
+      final (renamed, json) = await call(
+        tokens[sarah.id],
+        'PATCH',
+        'api/admin/users/${tom.id}',
+        {'displayName': long},
+      );
+      expect((renamed, json['error']), (400, 'invalid_name'));
+      final (ok, _) = await call(
+        tokens[sarah.id],
+        'PATCH',
+        'api/admin/users/${tom.id}',
+        {'displayName': 'x' * 80},
+      );
+      expect(ok, 200);
+    });
   });
 }

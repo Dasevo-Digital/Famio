@@ -79,7 +79,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Ämter mit Punkten und Rotation, Belohnungen, Taschengeld-Konto; Urlaubsmodus für alle sowie persönliche Abwesenheiten mit optionaler Vertretung für Aufgaben und Ämter | ✅ |
 | Routinen für Kinder (Morgen/Abend-Checklisten mit Bildern) | ✅ |
 | Rollen: Erwachsen, Kind, Gast (Großeltern/Babysitter mit eingeschränkter Sicht) | ✅ |
-| Betreuungszugang für Babysitter, Großeltern oder Nachbarn: höchstens 31 Tage, per Einladung oder QR-Code; zeigt nur die ausgewählten Kinder, ihre Termine im Zeitraum, ausgewählte Kontakte und Notrufnummern, Notfallinfos und Medikamente nur, wenn ausdrücklich angehakt; endet von selbst, früher beendbar oder verlängerbar, danach ist das Konto weg | ✅ |
+| Betreuungszugang für Babysitter, Großeltern oder Nachbarn (eingerichtet von erwachsenen Administratoren): höchstens 31 Tage, per Einladung oder QR-Code; zeigt nur die ausgewählten Kinder, ab Beginn der Betreuung ihre Termine im Zeitraum, ausgewählte Kontakte und Notrufnummern, Notfallinfos und Medikamente nur, wenn ausdrücklich angehakt; endet von selbst, früher beendbar oder verlängerbar, danach ist das Konto weg | ✅ |
 | Ein bestehendes Konto über einen einmaligen, fünf Minuten gültigen QR-Code mit einem neuen Gerät koppeln | ✅ |
 | Eigene Push-Benachrichtigungen ohne ntfy/Google (Android auch bei geschlossener App), Web Push für die Web-App, alternativ über ntfy; Mitteilungen je Art abschaltbar (Notfälle und Sicherheit immer an) | ✅ |
 | Wandanzeige fürs Küchen-Tablet | ✅ |
