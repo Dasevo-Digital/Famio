@@ -474,11 +474,19 @@ class SyncEngine {
     _poll?.cancel();
     _reconnect?.cancel();
     _debounce?.cancel();
-    await _socket?.sink.close();
+    final socket = _socket;
     _socket = null;
     _socketUp = false;
+    // Closing waits for the server's answer, which never comes when the
+    // connection broke on the way: signing out (also from another device)
+    // waited for good, and the session, its keychain entry and the
+    // device's data stayed.
+    await socket?.sink.close().timeout(socketCloseWait, onTimeout: () {});
     await _running;
   }
+
+  /// How long [stop] waits for the server to confirm closing the socket.
+  static const socketCloseWait = Duration(seconds: 2);
 
   Future<void> dispose() async {
     await stop();
