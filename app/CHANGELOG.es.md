@@ -4,6 +4,16 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.68 – Conexión y cierre de sesión en iPhone y iPad
+
+- Direcciones como `famio.fritz.box` o nombres que terminan en `.internal`,
+  `.home` y `.localdomain` cuentan ahora como red doméstica.
+- Si un iPhone o iPad no alcanza una dirección de la red doméstica, Famio
+  indica el ajuste «Red local», que debe estar activado.
+- Cerrar sesión sin conexión muestra que está en curso y ya no tarda.
+- Un perfil de Apple para el calendario sin una dirección válida se
+  rechaza con un mensaje.
+
 ## 2.0.67 – Más protección para suscripciones de calendario y recordatorios
 
 - Las suscripciones privadas de calendario solo funcionan con conexiones

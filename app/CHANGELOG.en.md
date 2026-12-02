@@ -4,6 +4,17 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.68 – Connecting and signing out on iPhone and iPad
+
+- Addresses like `famio.fritz.box` or names ending in `.internal`, `.home`
+  and `.localdomain` now count as the home network.
+- If an iPhone or iPad cannot reach an address in the home network, Famio
+  names the “Local Network” setting that has to be on for it.
+- Signing out without a connection shows that it is working and no longer
+  takes long.
+- An Apple calendar profile without a valid address is refused with a
+  message.
+
 ## 2.0.67 – More protection for calendar subscriptions and reminders
 
 - Private calendar subscriptions only work over encrypted connections.

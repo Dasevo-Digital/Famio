@@ -4,6 +4,17 @@ Je Version das Wichtigste in wenigen Zeilen. Die App zeigt den Abschnitt
 ihrer Version nach einem Update einmal an; die ausführlichen Release-Texte
 stehen bei den Releases.
 
+## 2.0.68 – Verbinden und Abmelden auf iPhone und iPad
+
+- Adressen wie `famio.fritz.box` oder Namen mit `.internal`, `.home` und
+  `.localdomain` gelten jetzt als Heimnetz.
+- Erreicht das iPhone oder iPad eine Adresse im Heimnetz nicht, nennt Famio
+  die Einstellung „Lokales Netzwerk“, die dafür eingeschaltet sein muss.
+- Abmelden ohne Verbindung zeigt, dass es läuft, und dauert nicht mehr
+  lange.
+- Ein Apple-Profil für den Kalender ohne gültige Adresse wird mit einer
+  Meldung abgelehnt.
+
 ## 2.0.67 – Mehr Schutz für Kalender-Abos und Erinnerungen
 
 - Private Kalender-Abos laufen nur noch über verschlüsselte Verbindungen.
