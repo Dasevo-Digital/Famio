@@ -136,10 +136,12 @@ extension FamilyExtras on SyncEngine {
 
   // --- chores ---------------------------------------------------------------
 
-  List<Chore> get chores =>
-      records(Collections.chores).map(Chore.fromRecord).toList()..sort(
-        (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-      );
+  List<Chore> get chores => parsed(
+    Collections.chores,
+    'chores by title',
+    Chore.fromRecord,
+    sort: (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+  ).toList();
 
   void saveChore(Chore c) => put(Collections.chores, c.id, c.toData());
 
@@ -149,9 +151,12 @@ extension FamilyExtras on SyncEngine {
 
   // --- holidays -------------------------------------------------------------
 
-  List<Vacation> get vacations =>
-      records(Collections.vacations).map(Vacation.fromRecord).toList()
-        ..sort((a, b) => a.from.compareTo(b.from));
+  List<Vacation> get vacations => parsed(
+    Collections.vacations,
+    'vacations by start',
+    Vacation.fromRecord,
+    sort: (a, b) => a.from.compareTo(b.from),
+  ).toList();
 
   /// The family holiday [day] falls into: chores and routines are not due,
   /// no one is reminded of the bins.
@@ -163,9 +168,12 @@ extension FamilyExtras on SyncEngine {
 
   // --- personal absences ----------------------------------------------------
 
-  List<MemberAbsence> get absences =>
-      records(Collections.absences).map(MemberAbsence.fromRecord).toList()
-        ..sort((a, b) => a.from.compareTo(b.from));
+  List<MemberAbsence> get absences => parsed(
+    Collections.absences,
+    'absences by start',
+    MemberAbsence.fromRecord,
+    sort: (a, b) => a.from.compareTo(b.from),
+  ).toList();
 
   MemberAbsence? absenceOf(String memberId, DateTime day) =>
       absenceFor(absences, memberId, day);
@@ -244,9 +252,12 @@ extension FamilyExtras on SyncEngine {
 
   // --- points & rewards -----------------------------------------------------
 
-  List<PointEntry> get pointEntries =>
-      records(Collections.pointEntries).map(PointEntry.fromRecord).toList()
-        ..sort((a, b) => b.at.compareTo(a.at));
+  List<PointEntry> get pointEntries => parsed(
+    Collections.pointEntries,
+    'point entries newest first',
+    PointEntry.fromRecord,
+    sort: (a, b) => b.at.compareTo(a.at),
+  ).toList();
 
   List<PointEntry> pointsOf(String memberId) =>
       pointEntries.where((e) => e.memberId == memberId).toList();
@@ -277,9 +288,12 @@ extension FamilyExtras on SyncEngine {
     e.decide(approve ? PointStatus.approved : PointStatus.rejected, memberId),
   );
 
-  List<Reward> get rewards =>
-      records(Collections.rewards).map(Reward.fromRecord).toList()
-        ..sort((a, b) => a.cost.compareTo(b.cost));
+  List<Reward> get rewards => parsed(
+    Collections.rewards,
+    'rewards by cost',
+    Reward.fromRecord,
+    sort: (a, b) => a.cost.compareTo(b.cost),
+  ).toList();
 
   void saveReward(Reward r) => put(Collections.rewards, r.id, r.toData());
 
@@ -313,12 +327,12 @@ extension FamilyExtras on SyncEngine {
   void saveAllowance(Allowance a) =>
       put(Collections.allowances, a.memberId, a.toData());
 
-  List<MoneyEntry> moneyOf(String memberId) =>
-      records(Collections.moneyEntries)
-          .map(MoneyEntry.fromRecord)
-          .where((e) => e.memberId == memberId)
-          .toList()
-        ..sort((a, b) => b.at.compareTo(a.at));
+  List<MoneyEntry> moneyOf(String memberId) => parsed(
+    Collections.moneyEntries,
+    'money entries newest first',
+    MoneyEntry.fromRecord,
+    sort: (a, b) => b.at.compareTo(a.at),
+  ).where((e) => e.memberId == memberId).toList();
 
   int moneyBalance(String memberId) =>
       moneyOf(memberId).fold(0, (sum, e) => sum + e.cents);
@@ -330,12 +344,12 @@ extension FamilyExtras on SyncEngine {
 
   // --- savings goals --------------------------------------------------------
 
-  List<SavingsGoal> savingsGoals(String memberId) =>
-      records(Collections.savingsGoals)
-          .map(SavingsGoal.fromRecord)
-          .where((g) => g.memberId == memberId)
-          .toList()
-        ..sort((a, b) => a.targetCents.compareTo(b.targetCents));
+  List<SavingsGoal> savingsGoals(String memberId) => parsed(
+    Collections.savingsGoals,
+    'savings goals by target',
+    SavingsGoal.fromRecord,
+    sort: (a, b) => a.targetCents.compareTo(b.targetCents),
+  ).where((g) => g.memberId == memberId).toList();
 
   void saveSavingsGoal(SavingsGoal g) =>
       put(Collections.savingsGoals, g.id, g.toData());
@@ -387,9 +401,12 @@ extension FamilyExtras on SyncEngine {
 
   // --- routines ---------------------------------------------------------------
 
-  List<Routine> get routines =>
-      records(Collections.routines).map(Routine.fromRecord).toList()
-        ..sort((a, b) => (a.time ?? '99').compareTo(b.time ?? '99'));
+  List<Routine> get routines => parsed(
+    Collections.routines,
+    'routines by time',
+    Routine.fromRecord,
+    sort: (a, b) => (a.time ?? '99').compareTo(b.time ?? '99'),
+  ).toList();
 
   void saveRoutine(Routine r) => put(Collections.routines, r.id, r.toData());
 
@@ -471,12 +488,12 @@ extension FamilyExtras on SyncEngine {
 
   // --- event comments ---------------------------------------------------------
 
-  List<EventComment> eventComments(String eventId) =>
-      records(Collections.eventComments)
-          .map(EventComment.fromRecord)
-          .where((c) => c.eventId == eventId)
-          .toList()
-        ..sort((a, b) => a.at.compareTo(b.at));
+  List<EventComment> eventComments(String eventId) => parsed(
+    Collections.eventComments,
+    'event comments oldest first',
+    EventComment.fromRecord,
+    sort: (a, b) => a.at.compareTo(b.at),
+  ).where((c) => c.eventId == eventId).toList();
 
   void addEventComment(String eventId, String text) {
     final c = EventComment(
@@ -544,9 +561,12 @@ extension FamilyExtras on SyncEngine {
 
   // --- list templates -------------------------------------------------------------
 
-  List<ListTemplate> get listTemplates =>
-      records(Collections.listTemplates).map(ListTemplate.fromRecord).toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  List<ListTemplate> get listTemplates => parsed(
+    Collections.listTemplates,
+    'list templates by name',
+    ListTemplate.fromRecord,
+    sort: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+  ).toList();
 
   void saveListTemplate(ListTemplate t) =>
       put(Collections.listTemplates, t.id, t.toData());
@@ -640,9 +660,12 @@ extension FamilyExtras on SyncEngine {
 
   // --- pantry -----------------------------------------------------------------------
 
-  List<PantryItem> get pantryItems =>
-      records(Collections.pantryItems).map(PantryItem.fromRecord).toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  List<PantryItem> get pantryItems => parsed(
+    Collections.pantryItems,
+    'pantry items by name',
+    PantryItem.fromRecord,
+    sort: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+  ).toList();
 
   PantryItem? pantryByBarcode(String code) =>
       pantryItems.where((i) => i.barcode == code).firstOrNull;
@@ -654,12 +677,15 @@ extension FamilyExtras on SyncEngine {
 
   // --- medications --------------------------------------------------------------------
 
-  List<Medication> get medications =>
-      records(Collections.medications).map(Medication.fromRecord).toList()
-        ..sort((a, b) {
-          final byPerson = a.personName.compareTo(b.personName);
-          return byPerson != 0 ? byPerson : a.name.compareTo(b.name);
-        });
+  List<Medication> get medications => parsed(
+    Collections.medications,
+    'medications by person',
+    Medication.fromRecord,
+    sort: (a, b) {
+      final byPerson = a.personName.compareTo(b.personName);
+      return byPerson != 0 ? byPerson : a.name.compareTo(b.name);
+    },
+  ).toList();
 
   Medication? medication(String id) {
     final r = record(Collections.medications, id);
@@ -699,12 +725,12 @@ extension FamilyExtras on SyncEngine {
     delete(Collections.medications, id);
   }
 
-  List<MedicationIntake> intakes(String medicationId) =>
-      records(Collections.medicationIntakes)
-          .map(MedicationIntake.fromRecord)
-          .where((i) => i.medicationId == medicationId)
-          .toList()
-        ..sort((a, b) => b.at.compareTo(a.at));
+  List<MedicationIntake> intakes(String medicationId) => parsed(
+    Collections.medicationIntakes,
+    'intakes newest first',
+    MedicationIntake.fromRecord,
+    sort: (a, b) => b.at.compareTo(a.at),
+  ).where((i) => i.medicationId == medicationId).toList();
 
   MedicationIntake? intakeAt(Medication m, DateTime scheduled) {
     final r = record(Collections.medicationIntakes, m.intakeId(scheduled));

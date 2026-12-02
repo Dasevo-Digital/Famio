@@ -40,7 +40,10 @@ class SyncRequest {
   /// Server instance and access scope of the previous completed page.
   final String? scope;
 
-  /// Understands per-record attachment failures without aborting the pull.
+  /// Understands per-record write issues ([SyncResponse.blocked]) without
+  /// aborting the pull: an attachment it may not use, and an entry too
+  /// large or invalid for the server (#426; older servers refuse such an
+  /// entry with the whole request).
   final bool deferInvalidFiles;
 
   /// `key` of the family zone rules the client holds; the server sends
@@ -138,6 +141,7 @@ class SyncResponse {
   final int? maxUploadBytes;
 
   /// Pending edits that need repair; their contents were not stored.
+  /// Codes: `invalid_file_reference`, `too_large`, `invalid_record`.
   final List<SyncWriteIssue> blocked;
 
   /// Pushed edits this member may not make (code `not_allowed`); the stored

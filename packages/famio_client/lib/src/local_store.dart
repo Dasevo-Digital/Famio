@@ -26,6 +26,7 @@ class LocalStore {
         record,
         dirty: dirty,
       );
+      if (dirty) _dirty.add((record.collection, record.id));
     }
   }
 
@@ -71,6 +72,25 @@ class LocalStore {
   final _cache = <String, Map<String, LocalRecord>>{};
   Map<(String, String), LocalRecord?>? _undo;
 
+  /// Keys of the records still to be pushed, in the order they became so:
+  /// a sync asks for them on every page, and there are few of them among
+  /// years of records.
+  final _dirty = <(String, String)>{};
+
+  /// Per collection, the [_clock] of its last change (see [version]).
+  final _versions = <String, int>{};
+  var _clock = 0;
+
+  /// Changes whenever a record of [collection] is written, removed or
+  /// restored by a failed [transaction] – synchronously, before the call
+  /// returns. Never the same number again for different contents, so a
+  /// result computed from the collection at one version is valid as long
+  /// as the version stays (see `SyncEngine.memo`). Marking a record clean
+  /// keeps it: the record itself is the same.
+  int version(String collection) => _versions[collection] ?? 0;
+
+  void _changed(String collection) => _versions[collection] = ++_clock;
+
   void _remember(String collection, String id) =>
       _undo?.putIfAbsent((collection, id), () => get(collection, id));
 
@@ -79,8 +99,9 @@ class LocalStore {
   Iterable<LocalRecord> all(String collection) =>
       _cache[collection]?.values ?? const [];
 
-  Iterable<LocalRecord> get dirty =>
-      _cache.values.expand((c) => c.values).where((r) => r.dirty);
+  List<LocalRecord> get dirty => [
+    for (final (collection, id) in _dirty) _cache[collection]![id]!,
+  ];
 
   void put(SyncRecord record, {required bool dirty}) {
     _remember(record.collection, record.id);
@@ -89,6 +110,16 @@ class LocalStore {
       record,
       dirty: dirty,
     );
+    _markDirty(record.collection, record.id, dirty);
+    _changed(record.collection);
+  }
+
+  void _markDirty(String collection, String id, bool dirty) {
+    if (dirty) {
+      _dirty.add((collection, id));
+    } else {
+      _dirty.remove((collection, id));
+    }
   }
 
   void markClean(String collection, String id) {
@@ -102,12 +133,15 @@ class LocalStore {
     }
     _backend.markClean(collection, id);
     _cache[collection]![id] = LocalRecord(local.record, dirty: false);
+    _dirty.remove((collection, id));
   }
 
   void remove(String collection, String id) {
     _remember(collection, id);
     _backend.remove(collection, id);
     _cache[collection]?.remove(id);
+    _dirty.remove((collection, id));
+    _changed(collection);
   }
 
   /// Keys of all records, for finding the ones a full download lacks.
@@ -139,6 +173,9 @@ class LocalStore {
           } else {
             _cache.putIfAbsent(collection, () => {})[id] = previous;
           }
+          _markDirty(collection, id, previous?.dirty ?? false);
+          // What was read during the transaction is no longer there.
+          _changed(collection);
         }
       }
       rethrow;

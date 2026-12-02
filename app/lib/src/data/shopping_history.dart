@@ -6,8 +6,11 @@ import 'search.dart';
 /// What the family buys: suggestions while typing and as quick picks, and
 /// staples that go back on the list by themselves.
 extension ShoppingHistory on SyncEngine {
-  List<BoughtItem> get boughtItems =>
-      records(Collections.shoppingHistory).map(BoughtItem.fromRecord).toList();
+  List<BoughtItem> get boughtItems => parsed(
+    Collections.shoppingHistory,
+    'bought items',
+    BoughtItem.fromRecord,
+  ).toList();
 
   BoughtItem? boughtItem(String key) {
     final r = record(Collections.shoppingHistory, key);

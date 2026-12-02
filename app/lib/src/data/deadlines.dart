@@ -7,12 +7,15 @@ import '../l10n.dart';
 /// Recurring deadlines (car, house, pets).
 extension DeadlineData on SyncEngine {
   /// Open ones first by due date, then the done one-offs.
-  List<Deadline> get deadlines =>
-      records(Collections.deadlines).map(Deadline.fromRecord).toList()
-        ..sort((a, b) {
-          if (a.done != b.done) return a.done ? 1 : -1;
-          return a.actionDay.compareTo(b.actionDay);
-        });
+  List<Deadline> get deadlines => parsed(
+    Collections.deadlines,
+    'deadlines open first',
+    Deadline.fromRecord,
+    sort: (a, b) {
+      if (a.done != b.done) return a.done ? 1 : -1;
+      return a.actionDay.compareTo(b.actionDay);
+    },
+  ).toList();
 
   void saveDeadline(Deadline d) => put(Collections.deadlines, d.id, d.toData());
 

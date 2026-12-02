@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// The unit of synchronisation: one document in a collection.
 ///
 /// Conflicts are resolved per record with last-writer-wins on [updatedAt].
@@ -27,6 +29,14 @@ class SyncRecord {
   final String collection;
   final String id;
   final Map<String, Object?> data;
+
+  /// Most bytes [data] may take as JSON (UTF-8). The server refuses a
+  /// larger record; the apps hold it back (see [dataBytes]).
+  static const maxDataBytes = 256 * 1024;
+
+  /// The size of [data] as the server measures it against [maxDataBytes].
+  static int dataBytes(Map<String, Object?> data) =>
+      utf8.encode(jsonEncode(data)).length;
 
   /// Data key restricting who receives the record: a list of member ids.
   /// Absent or null means the whole family. Enforced by the server.

@@ -147,6 +147,34 @@ int debugSearchTextsFolded = 0;
 @visibleForTesting
 int debugSearchSnippets = 0;
 
+/// How many times [searchFamily] ran, for tests.
+@visibleForTesting
+int debugSearchRuns = 0;
+
+/// What [searchFamily] reads (`members` for their birthdays): a search on
+/// screen runs again only when one of these changed, not for each
+/// location report of a family phone (#602).
+const searchedCollections = {
+  Collections.events,
+  Collections.externalEvents,
+  Collections.calendarSubscriptions,
+  Collections.children,
+  Collections.contacts,
+  Collections.externalBirthdays,
+  Collections.tasks,
+  Collections.shoppingLists,
+  Collections.shoppingItems,
+  Collections.pantryItems,
+  Collections.recipes,
+  Collections.documents,
+  Collections.externalDocuments,
+  Collections.medications,
+  Collections.chatMessages,
+  Collections.notes,
+  Collections.inbox,
+  'members',
+};
+
 /// Everything on this device that matches all words of [query], best and
 /// newest first. Only what the member sees in the app ([sections]); nothing
 /// leaves the device.
@@ -160,6 +188,7 @@ List<SearchHit> searchFamily(
     query,
   ).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
   if (words.isEmpty) return const [];
+  debugSearchRuns++;
 
   final hits = <SearchHit>[];
 

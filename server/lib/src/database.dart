@@ -440,6 +440,19 @@ const _migrations = [
   -- How the family calls a member („Oma“), shown with the name (#623).
   ALTER TABLE users ADD COLUMN relation TEXT;
   ''',
+  '''
+  -- Reads that went through all rows each time (#603): a sync page of a
+  -- member reads their revocations in the order of revisions, every write
+  -- of a record drops its revocations, and the daily clean-up removes old
+  -- revocations and positions.
+  CREATE INDEX IF NOT EXISTS revocations_member_rev
+    ON revocations(member_id, rev);
+  CREATE INDEX IF NOT EXISTS revocations_record ON revocations(collection, id);
+  CREATE INDEX IF NOT EXISTS revocations_rev ON revocations(rev);
+  CREATE INDEX IF NOT EXISTS location_points_at ON location_points(at);
+  -- The same as the index of the UNIQUE constraint on rev.
+  DROP INDEX IF EXISTS records_rev;
+  ''',
 ];
 
 /// Opens (and migrates) the SQLite database at [path]; `:memory:` for tests.

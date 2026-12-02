@@ -7,6 +7,7 @@ import '../data/family_extras.dart';
 import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
+import '../widgets/too_long.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/undo_delete.dart';
@@ -183,6 +184,11 @@ class _NoteEditorState extends State<_NoteEditor> {
   void _save() {
     final title = _title.text.trim();
     if (title.isEmpty) return;
+    if (!textsFitSync([title, _text.text])) {
+      // Kept open to be shortened (#426).
+      showTextTooLong(context);
+      return;
+    }
     final engine = AppScope.engineOf(context);
     engine.saveNote(
       FamilyNote(

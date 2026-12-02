@@ -86,8 +86,10 @@ class _SearchScreenState extends State<SearchScreen> {
     if (identical(engine, _listenedEngine)) return;
     unawaited(_changes?.cancel());
     _listenedEngine = engine;
-    _changes = engine?.changes.listen((_) {
-      if (mounted && _query.text.trim().isNotEmpty) {
+    _changes = engine?.changes.listen((changed) {
+      if (mounted &&
+          _query.text.trim().isNotEmpty &&
+          changed.any(searchedCollections.contains)) {
         _searchChanged(_query.text, immediately: true);
       }
     });

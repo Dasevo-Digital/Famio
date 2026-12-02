@@ -225,11 +225,48 @@ class RecordStore {
       : r;
 
   /// Leaves out [Collections.adultReadable] for everyone but adults (names
-  /// are constants, no input).
+  /// are constants, no input). `+collection`: see [pullQuery].
   static String _adultsOnlySql(MemberRole role) => role == MemberRole.adult
       ? ''
-      : 'AND collection NOT IN '
+      : 'AND +collection NOT IN '
             '(${Collections.adultReadable.map((c) => "'$c'").join(', ')})';
+
+  /// One page of a sync for a member with [role]: `?1` the revision the
+  /// device has, `?2` the member, `?3` how many rows at most.
+  ///
+  /// A revocation has the rev of the record it is about. It goes first:
+  /// a page ending between the two would continue after that rev and lose
+  /// it, while the record itself, revoked for this member, is not sent.
+  ///
+  /// Both parts come in the order of their revisions from an index, so a
+  /// page reads only its own rows (#603). With `collection IN (…)` usable
+  /// for an index, SQLite chose the one on (collection, rev) for guests and
+  /// sorted everything after the revision on every page: a guest's first
+  /// sync took longer the more there was, page after page. `+collection`
+  /// keeps the term out of index selection.
+  static String pullQuery(MemberRole role) {
+    // Guests only get their collections (names are constants, no input).
+    final only = role == MemberRole.guest
+        ? 'AND +collection IN (${Collections.guestReadable.map((c) => "'$c'").join(', ')})'
+        : '';
+    final tasks = role == MemberRole.guest ? _guestTasksSql : '';
+    final adults = _adultsOnlySql(role);
+    return '''
+      SELECT collection, id, data, deleted, updated_at, updated_by, rev,
+             1 AS kind
+        FROM records
+       WHERE rev > ?1 $only $tasks $adults
+         AND (visible_to IS NULL
+              OR EXISTS (SELECT 1 FROM json_each(visible_to) WHERE value = ?2))
+      UNION ALL
+      SELECT collection, id, '{}', 1, $revokedAt, '$serverMemberId', rev,
+             0 AS kind
+        FROM revocations
+       WHERE member_id = ?2 AND rev > ?1 $only $adults
+      ORDER BY rev, kind
+      LIMIT ?3
+      ''';
+  }
 
   /// Guests see a task of the whole family only if it is assigned to them;
   /// others they see when its audience names them.
@@ -574,7 +611,7 @@ class RecordStore {
   final List<String> Function() memberIds;
 
   static const pageSize = 500;
-  static const _maxDataBytes = 256 * 1024;
+  static const _maxDataBytes = SyncRecord.maxDataBytes;
 
   /// Clients may be a little ahead of the server clock, but not much; a
   /// far-future timestamp would otherwise win every conflict forever.
@@ -828,7 +865,7 @@ class RecordStore {
     // Newer clients may know collections this server does not; skip those
     // instead of failing the whole sync.
     final accepted = <SyncRecord>[];
-    for (final change in request.changes) {
+    for (var change in request.changes) {
       if (Collections.serverOwned.contains(change.collection)) {
         // Read-only for clients: answer with the server's version, if any.
         final existing = _get(change.collection, change.id);
@@ -836,7 +873,8 @@ class RecordStore {
           rejected.add(existing);
         }
       } else if (Collections.all.contains(change.collection)) {
-        _validate(change);
+        change = _withoutLargeSnapshot(change);
+        if (_deferred(request, change, blocked)) continue;
         accepted.add(change);
       } else {
         unsupported.add(change.collection);
@@ -1083,7 +1121,9 @@ class RecordStore {
         }
         final canonical = _canonicalFiles(incoming);
         if (!identical(canonical, incoming)) {
-          _validate(canonical);
+          if (_deferred(request, canonical, blocked, issueFor: change)) {
+            continue;
+          }
           incoming = canonical;
         }
         if (existing != null &&
@@ -1210,7 +1250,6 @@ class RecordStore {
                 .cast<String, Object?>(),
           );
           snapshot = _keepEventFiles(snapshot, existing);
-          _validate(snapshot);
           // What comes back from the bin follows the same rules as a write:
           // a child cannot hide a family record in its own bin.
           if (change.collection == Collections.shoppingLists ||
@@ -1228,7 +1267,10 @@ class RecordStore {
           if (change.collection == Collections.events) {
             snapshot = _withConfidentialBy(snapshot, existing, userId);
           }
-          if (recordDataIsValid(snapshot) &&
+          // A copy the server cannot keep (too large, invalid): the
+          // deletion counts anyway, the bin keeps the stored version if
+          // there is one (#426).
+          if (_storable(snapshot) &&
               canAccess(snapshot, userId) &&
               mayWrite(role, userId, snapshot, existing, access: access) &&
               recordFileIds(
@@ -1315,33 +1357,7 @@ class RecordStore {
     List<SyncWriteIssue> refused = const [],
     String? zoneKey,
   }) {
-    // Guests only get their collections (names are constants, no input).
-    final only = role == MemberRole.guest
-        ? 'AND collection IN (${Collections.guestReadable.map((c) => "'$c'").join(', ')})'
-        : '';
-    final tasks = role == MemberRole.guest ? _guestTasksSql : '';
-    final adults = _adultsOnlySql(role);
-    // A revocation has the rev of the record it is about. It goes first:
-    // a page ending between the two would continue after that rev and lose
-    // it, while the record itself, revoked for this member, is not sent.
-    final rows = _db.select(
-      '''
-      SELECT collection, id, data, deleted, updated_at, updated_by, rev,
-             1 AS kind
-        FROM records
-       WHERE rev > ?1 $only $tasks $adults
-         AND (visible_to IS NULL
-              OR EXISTS (SELECT 1 FROM json_each(visible_to) WHERE value = ?2))
-      UNION ALL
-      SELECT collection, id, '{}', 1, $revokedAt, '$serverMemberId', rev,
-             0 AS kind
-        FROM revocations
-       WHERE member_id = ?2 AND rev > ?1 $only $adults
-      ORDER BY rev, kind
-      LIMIT ?3
-      ''',
-      [since, userId, pageSize + 1],
-    );
+    final rows = _db.select(pullQuery(role), [since, userId, pageSize + 1]);
     var size = pageSize;
     // Never between a revocation and the record of the same rev, which a
     // member sees again after a role change: the next page would start
@@ -2363,6 +2379,63 @@ class RecordStore {
   static bool _canSee(SyncRecord r, String userId) =>
       r.visibleTo?.contains(userId) ?? true;
 
+  /// A deletion's copy for the bin that alone makes it too large: the
+  /// deletion goes without it, instead of the whole sync failing (#426).
+  /// Apps up to 2.0.67 send any copy along.
+  SyncRecord _withoutLargeSnapshot(SyncRecord change) {
+    if (!change.deleted ||
+        !change.data.containsKey('deletionSnapshot') ||
+        _storable(change)) {
+      return change;
+    }
+    return change.copyWith(
+      data: {
+        for (final e in change.data.entries)
+          if (e.key != 'deletionSnapshot') e.key: e.value,
+      },
+    );
+  }
+
+  /// Whether [r] passes [_validate].
+  bool _storable(SyncRecord r) {
+    try {
+      _validate(r);
+      return true;
+    } on ApiException {
+      return false;
+    }
+  }
+
+  /// Validates [r]. One that is too large or invalid is put among
+  /// [blocked] (for [issueFor], default [r]) and true returned, if the app
+  /// understands that ([SyncRequest.deferInvalidFiles]): the rest of its
+  /// changes is stored and the pull goes on. Before, one such entry
+  /// refused the whole sync, again and again, and nothing arrived any more
+  /// (#426). Older apps still get the error.
+  bool _deferred(
+    SyncRequest request,
+    SyncRecord r,
+    List<SyncWriteIssue> blocked, {
+    SyncRecord? issueFor,
+  }) {
+    try {
+      _validate(r);
+      return false;
+    } on ApiException catch (e) {
+      if (!request.deferInvalidFiles || e.code == 'invalid_id') rethrow;
+      final change = issueFor ?? r;
+      blocked.add(
+        SyncWriteIssue(
+          collection: change.collection,
+          id: change.id,
+          updatedAt: change.updatedAt,
+          code: e.code,
+        ),
+      );
+      return true;
+    }
+  }
+
   void _validate(SyncRecord r) {
     if (r.id.isEmpty || r.id.length > 64) {
       throw ApiException.badRequest(
@@ -2372,7 +2445,7 @@ class RecordStore {
     }
     final snapshotEnvelope =
         r.deleted && r.data.length == 1 && r.data['deletionSnapshot'] is Map;
-    if (utf8.encode(jsonEncode(r.data)).length >
+    if (SyncRecord.dataBytes(r.data) >
         _maxDataBytes + (snapshotEnvelope ? 32 : 0)) {
       throw ApiException(413, 'too_large', t('Eintrag ist zu groß'));
     }

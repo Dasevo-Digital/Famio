@@ -11,6 +11,7 @@ import '../data/family_extras.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import '../format.dart';
+import '../widgets/too_long.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/files.dart';
 import '../widgets/member_avatar.dart';
@@ -176,8 +177,7 @@ class _ChatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = FamioColors.of(context);
-    final messages = engine.chatMessages(chatId);
-    final last = messages.lastOrNull;
+    final last = engine.lastChatMessage(chatId);
     final unread = engine.unreadCount(chatId);
     final author = last == null ? null : engine.member(last.authorId);
     final preview = last == null
@@ -341,6 +341,11 @@ class _ChatScreenState extends State<ChatScreen> {
   void _send() {
     final text = _input.text.trim();
     if (text.isEmpty) return;
+    if (!textsFitSync([text])) {
+      // Kept in the field to be shortened (#426).
+      showTextTooLong(context);
+      return;
+    }
     AppScope.engineOf(context).sendChatMessage(widget.chatId, text: text);
     _input.clear();
     _focus.requestFocus();

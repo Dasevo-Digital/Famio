@@ -13,14 +13,20 @@ extension PublicEvent on CalendarEvent {
 }
 
 /// Typed access to the generic records, one section per module.
+///
+/// What is read is parsed once per change of its collections (see
+/// [SyncEngine.memo]): the lists handed out are copies of what is kept,
+/// the objects in them are shared and must not be changed (#602).
 extension FamilyData on SyncEngine {
   // --- family inbox ---------------------------------------------------------
 
-  List<InboxItem> get inboxItems =>
-      records(Collections.inbox).map(InboxItem.fromRecord).toList()..sort(
-        (a, b) =>
-            (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
-      );
+  List<InboxItem> get inboxItems => parsed(
+    Collections.inbox,
+    'inbox newest first',
+    InboxItem.fromRecord,
+    sort: (a, b) =>
+        (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
+  ).toList();
 
   void saveInboxItem(InboxItem item) =>
       put(Collections.inbox, item.id, item.toData());
@@ -30,7 +36,7 @@ extension FamilyData on SyncEngine {
   // --- tasks ----------------------------------------------------------------
 
   List<Task> get tasks =>
-      records(Collections.tasks).map(Task.fromRecord).toList();
+      parsed(Collections.tasks, 'tasks', Task.fromRecord).toList();
 
   /// [opened]: the task as the editor opened it; what changed on another
   /// device meanwhile stays (see [mergeEdit]).
@@ -50,48 +56,66 @@ extension FamilyData on SyncEngine {
 
   // --- shopping -------------------------------------------------------------
 
-  List<ShoppingList> get shoppingLists =>
-      records(Collections.shoppingLists).map(ShoppingList.fromRecord).toList()
-        ..sort((a, b) {
-          final bySort = a.sort.compareTo(b.sort);
-          return bySort != 0
-              ? bySort
-              : a.name.toLowerCase().compareTo(b.name.toLowerCase());
-        });
+  List<ShoppingList> get shoppingLists => parsed(
+    Collections.shoppingLists,
+    'shopping lists',
+    ShoppingList.fromRecord,
+    sort: (a, b) {
+      final bySort = a.sort.compareTo(b.sort);
+      return bySort != 0
+          ? bySort
+          : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    },
+  ).toList();
 
   ShoppingList? shoppingList(String id) {
     final r = record(Collections.shoppingLists, id);
     return r == null ? null : ShoppingList.fromRecord(r);
   }
 
-  List<ShoppingItem> shoppingItems(String listId) =>
-      records(
-          Collections.shoppingItems,
-        ).map(ShoppingItem.fromRecord).where((i) => i.listId == listId).toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  List<ShoppingItem> shoppingItems(String listId) => [
+    ...?memo('shopping items by list', const [Collections.shoppingItems], () {
+      final byList = <String, List<ShoppingItem>>{};
+      for (final r in records(Collections.shoppingItems)) {
+        final item = ShoppingItem.fromRecord(r);
+        (byList[item.listId] ??= []).add(item);
+      }
+      for (final items in byList.values) {
+        items.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+      }
+      return byList;
+    })[listId],
+  ];
 
   /// Which aisle the family put each article in, newest choice first
-  /// ([shoppingKey] → category key).
-  Map<String, String> get learnedShoppingCategories {
-    final rows = records(Collections.shoppingItems).toList()
-      ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
-    final corrected =
-        record(
-          Collections.shoppingAisles,
-          Collections.shoppingAislesId,
-        )?.data ??
-        const {};
-    return {
-      for (final r in rows)
-        if (ShoppingItem.fromRecord(r) case final i
-            when i.category.isNotEmpty && shoppingCategory(i.category) != null)
-          shoppingKey(i.name): i.category,
-      // Chosen by hand: wins, also after the items are gone.
-      for (final e in corrected.entries)
-        if (e.value is String && shoppingCategory(e.value as String) != null)
-          e.key: e.value as String,
-    };
-  }
+  /// ([shoppingKey] → category key). Shared, not to be changed.
+  Map<String, String> get learnedShoppingCategories => memo(
+    'learned shopping categories',
+    const [Collections.shoppingItems, Collections.shoppingAisles],
+    () {
+      final rows = records(Collections.shoppingItems).toList()
+        ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+      final corrected =
+          record(
+            Collections.shoppingAisles,
+            Collections.shoppingAislesId,
+          )?.data ??
+          const {};
+      return Map<String, String>.unmodifiable({
+        for (final r in rows)
+          if (ShoppingItem.fromRecord(r) case final i
+              when i.category.isNotEmpty &&
+                  shoppingCategory(i.category) != null)
+            shoppingKey(i.name): i.category,
+        // Chosen by hand: wins, also after the items are gone.
+        for (final e in corrected.entries)
+          if (e.value is String && shoppingCategory(e.value as String) != null)
+            e.key: e.value as String,
+      });
+    },
+  );
 
   /// Remembers that [name] belongs in [category] for the whole family.
   void rememberShoppingCategory(String name, String category) {
@@ -112,25 +136,34 @@ extension FamilyData on SyncEngine {
 
   /// [item]'s aisle: as stored, else guessed (e.g. from Bring! or older
   /// versions).
-  String shoppingCategoryOf(
-    ShoppingItem item, [
-    Map<String, String>? learned,
-  ]) => shoppingCategory(item.category) != null
-      ? item.category
-      : guessShoppingCategory(
-          item.name,
-          learned: learned ?? learnedShoppingCategories,
-        );
+  String shoppingCategoryOf(ShoppingItem item, [Map<String, String>? learned]) {
+    if (shoppingCategory(item.category) != null) return item.category;
+    final family = learnedShoppingCategories;
+    if (learned != null && !identical(learned, family)) {
+      return guessShoppingCategory(item.name, learned: learned);
+    }
+    // Guessed once per name while what the family taught stays the same:
+    // a list groups all its open items by aisle on every change.
+    final guesses = memo('shopping category guesses', const [
+      Collections.shoppingItems,
+      Collections.shoppingAisles,
+    ], () => <String, String>{});
+    return guesses[item.name] ??= guessShoppingCategory(
+      item.name,
+      learned: family,
+    );
+  }
 
   /// The pinboard: pinned first, then the newest.
-  List<FamilyNote> get notes =>
-      records(Collections.notes).map(FamilyNote.fromRecord).toList()
-        ..sort((a, b) {
-          if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
-          return (b.updatedAt ?? DateTime(0)).compareTo(
-            a.updatedAt ?? DateTime(0),
-          );
-        });
+  List<FamilyNote> get notes => parsed(
+    Collections.notes,
+    'notes pinned first',
+    FamilyNote.fromRecord,
+    sort: (a, b) {
+      if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+      return (b.updatedAt ?? DateTime(0)).compareTo(a.updatedAt ?? DateTime(0));
+    },
+  ).toList();
 
   void saveNote(FamilyNote note, {FamilyNote? opened}) => putEdited(
     Collections.notes,
@@ -165,9 +198,15 @@ extension FamilyData on SyncEngine {
 
   // --- calendar -------------------------------------------------------------
 
-  List<CalendarEvent> get events => records(
+  List<CalendarEvent> get events => _events.toList();
+
+  /// Shared: converted into the family's zone once per change, not for
+  /// each day the calendar draws.
+  List<CalendarEvent> get _events => parsed(
     Collections.events,
-  ).map((r) => CalendarEvent.fromRecord(r).inTimeZone(familyTimeZone)).toList();
+    'events in $calendarKey',
+    (r) => CalendarEvent.fromRecord(r).inTimeZone(familyTimeZone),
+  );
 
   /// What a wall display may say about [e]: a confidential appointment or
   /// one only some members see (a private calendar, a restricted entry)
@@ -207,21 +246,28 @@ extension FamilyData on SyncEngine {
   /// Read-only events imported from subscribed calendars. Leftovers of a
   /// subscription deleted on this device are hidden until the server cleans
   /// them up.
-  List<CalendarEvent> get externalEvents {
-    final subscriptions = {for (final s in calendarSubscriptions) s.id};
-    return [
-      for (final r in records(Collections.externalEvents))
-        if (subscriptions.contains(r.data['sourceId']) ||
-            isCalDavSource(r.data['sourceId'] as String?))
-          CalendarEvent.fromRecord(r).inTimeZone(familyTimeZone),
-    ];
-  }
+  List<CalendarEvent> get externalEvents => _externalEvents.toList();
 
-  List<CalendarSubscription> get calendarSubscriptions =>
-      records(
-          Collections.calendarSubscriptions,
-        ).map(CalendarSubscription.fromRecord).toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  List<CalendarEvent> get _externalEvents => memo(
+    'external events in $calendarKey',
+    const [Collections.externalEvents, Collections.calendarSubscriptions],
+    () {
+      final subscriptions = {for (final s in calendarSubscriptions) s.id};
+      return List<CalendarEvent>.unmodifiable([
+        for (final r in records(Collections.externalEvents))
+          if (subscriptions.contains(r.data['sourceId']) ||
+              isCalDavSource(r.data['sourceId'] as String?))
+            CalendarEvent.fromRecord(r).inTimeZone(familyTimeZone),
+      ]);
+    },
+  );
+
+  List<CalendarSubscription> get calendarSubscriptions => parsed(
+    Collections.calendarSubscriptions,
+    'calendar subscriptions',
+    CalendarSubscription.fromRecord,
+    sort: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+  ).toList();
 
   /// Read-only events of a two-way synced calendar (iCloud …) that Famio
   /// cannot edit without losing details.
@@ -260,8 +306,8 @@ extension FamilyData on SyncEngine {
   List<Occurrence> occurrences(DateTime from, DateTime to) =>
       [
         // Own and imported events are already in the family's zone.
-        for (final e in [...events, ...externalEvents])
-          ...e.occurrencesBetween(from, to),
+        for (final e in _events) ...e.occurrencesBetween(from, to),
+        for (final e in _externalEvents) ...e.occurrencesBetween(from, to),
         for (final e in [
           ...birthdayEvents(this),
           ...holidayEvents(calendar.local(from), calendar.local(to)),
@@ -288,7 +334,7 @@ extension FamilyData on SyncEngine {
   List<({Occurrence occurrence, int days})> countdowns(DateTime now) {
     final today = calendar.today(now);
     final result = <({Occurrence occurrence, int days})>[];
-    for (final e in events) {
+    for (final e in _events) {
       if (!e.countdown) continue;
       final next = e
           .occurrencesBetween(now, calendar.addDays(today, 366))
@@ -314,28 +360,40 @@ extension FamilyData on SyncEngine {
 
   // --- chat ---------------------------------------------------------------
 
-  List<ChatMessage> chatMessages(String chatId) =>
-      _chatRecords({chatId}).map(ChatMessage.fromRecord).toList()
-        ..sort((a, b) => a.sentAt.compareTo(b.sentAt));
+  /// The messages of [chatId], oldest first.
+  List<ChatMessage> chatMessages(String chatId) => [...?_chats[chatId]];
 
-  /// The messages of [chats], picked before parsing: over the years a family
-  /// has thousands of them, and the menu and the start page count them on
-  /// every change.
-  Iterable<SyncRecord> _chatRecords(Set<String> chats) => records(
-    Collections.chatMessages,
-  ).where((r) => chats.contains(r.data['chatId'] ?? ChatIds.family));
+  /// The newest message of [chatId].
+  ChatMessage? lastChatMessage(String chatId) => _chats[chatId]?.lastOrNull;
+
+  /// Every chat's messages, oldest first, read once per change: over the
+  /// years a family has thousands of them, and the chat list, the menu and
+  /// the start page read them on every change of anything they show.
+  Map<String, List<ChatMessage>> get _chats =>
+      memo('chats', const [Collections.chatMessages], () {
+        final byChat = <String, List<ChatMessage>>{};
+        for (final r in records(Collections.chatMessages)) {
+          final message = ChatMessage.fromRecord(r);
+          (byChat[message.chatId] ??= []).add(message);
+        }
+        for (final messages in byChat.values) {
+          messages.sort((a, b) => a.sentAt.compareTo(b.sentAt));
+        }
+        return byChat;
+      });
 
   /// The newest message of all chats.
-  ChatMessage? get latestChatMessage {
-    ChatMessage? latest;
-    for (final r in records(Collections.chatMessages)) {
-      final message = ChatMessage.fromRecord(r);
-      if (latest == null || message.sentAt.isAfter(latest.sentAt)) {
-        latest = message;
-      }
-    }
-    return latest;
-  }
+  ChatMessage? get latestChatMessage =>
+      memo('latest chat message', const [Collections.chatMessages], () {
+        ChatMessage? latest;
+        for (final messages in _chats.values) {
+          final last = messages.last;
+          if (latest == null || last.sentAt.isAfter(latest.sentAt)) {
+            latest = last;
+          }
+        }
+        return latest;
+      });
 
   /// Audience of a chat: null (everyone) for the family chat.
   List<String>? chatAudience(String chatId) {
@@ -392,23 +450,32 @@ extension FamilyData on SyncEngine {
   });
 
   int _unread(Set<String> chats) {
-    final since = {for (final chat in chats) chat: lastRead(chat)};
-    return _chatRecords(chats)
-        .map(ChatMessage.fromRecord)
-        .where(
-          (m) => m.authorId != memberId && m.sentAt.isAfter(since[m.chatId]!),
-        )
-        .length;
+    var unread = 0;
+    for (final chat in chats) {
+      final since = lastRead(chat);
+      // Oldest first: counted from the newest back to what was read.
+      for (final m in (_chats[chat] ?? const <ChatMessage>[]).reversed) {
+        if (!m.sentAt.isAfter(since)) break;
+        if (m.authorId != memberId) unread++;
+      }
+    }
+    return unread;
   }
 
   // --- documents ------------------------------------------------------------
 
   /// The family's documents, with those of a connected Paperless-ngx
   /// (read-only, see [FamilyDocument.fromArchive]).
-  List<FamilyDocument> get documents => [
-    for (final c in [Collections.documents, Collections.externalDocuments])
-      ...records(c).map(FamilyDocument.fromRecord),
-  ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+  List<FamilyDocument> get documents => memo(
+    'documents by title',
+    const [Collections.documents, Collections.externalDocuments],
+    () => List<FamilyDocument>.unmodifiable(
+      [
+        for (final c in [Collections.documents, Collections.externalDocuments])
+          ...records(c).map(FamilyDocument.fromRecord),
+      ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase())),
+    ),
+  ).toList();
 
   void saveDocument(FamilyDocument d, {FamilyDocument? opened}) => putEdited(
     Collections.documents,
@@ -421,9 +488,12 @@ extension FamilyData on SyncEngine {
 
   // --- kids -----------------------------------------------------------------
 
-  List<Child> get children =>
-      records(Collections.children).map(Child.fromRecord).toList()
-        ..sort((a, b) => a.birthDate.compareTo(b.birthDate));
+  List<Child> get children => parsed(
+    Collections.children,
+    'children oldest first',
+    Child.fromRecord,
+    sort: (a, b) => a.birthDate.compareTo(b.birthDate),
+  ).toList();
 
   Child? child(String id) {
     final r = record(Collections.children, id);
@@ -496,11 +566,19 @@ extension FamilyData on SyncEngine {
     delete(Collections.children, id);
   }
 
-  List<ChildEntry> childEntries(String childId) =>
-      records(
-          Collections.childEntries,
-        ).map(ChildEntry.fromRecord).where((e) => e.childId == childId).toList()
-        ..sort((a, b) => a.date.compareTo(b.date));
+  List<ChildEntry> childEntries(String childId) => [
+    ...?memo('child entries by child', const [Collections.childEntries], () {
+      final byChild = <String, List<ChildEntry>>{};
+      for (final r in records(Collections.childEntries)) {
+        final e = ChildEntry.fromRecord(r);
+        (byChild[e.childId] ??= []).add(e);
+      }
+      for (final entries in byChild.values) {
+        entries.sort((a, b) => a.date.compareTo(b.date));
+      }
+      return byChild;
+    })[childId],
+  ];
 
   void saveChildEntry(ChildEntry e) =>
       _putChildEntry(e, _childAudience(child(e.childId)));
@@ -514,11 +592,19 @@ extension FamilyData on SyncEngine {
   void deleteChildEntry(String id) => delete(Collections.childEntries, id);
 
   /// The child's daily log, newest first.
-  List<ChildLog> childLogs(String childId) =>
-      records(
-          Collections.childLogs,
-        ).map(ChildLog.fromRecord).where((l) => l.childId == childId).toList()
-        ..sort((a, b) => b.start.compareTo(a.start));
+  List<ChildLog> childLogs(String childId) => [
+    ...?memo('child logs by child', const [Collections.childLogs], () {
+      final byChild = <String, List<ChildLog>>{};
+      for (final r in records(Collections.childLogs)) {
+        final l = ChildLog.fromRecord(r);
+        (byChild[l.childId] ??= []).add(l);
+      }
+      for (final logs in byChild.values) {
+        logs.sort((a, b) => b.start.compareTo(a.start));
+      }
+      return byChild;
+    })[childId],
+  ];
 
   void saveChildLog(ChildLog l) =>
       _putChildLog(l, _childAudience(child(l.childId)));
@@ -533,9 +619,12 @@ extension FamilyData on SyncEngine {
 
   // --- pregnancies ----------------------------------------------------------
 
-  List<Pregnancy> get pregnancies =>
-      records(Collections.pregnancies).map(Pregnancy.fromRecord).toList()
-        ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+  List<Pregnancy> get pregnancies => parsed(
+    Collections.pregnancies,
+    'pregnancies by due date',
+    Pregnancy.fromRecord,
+    sort: (a, b) => a.dueDate.compareTo(b.dueDate),
+  ).toList();
 
   /// Pregnancies not yet ended by a birth.
   List<Pregnancy> get activePregnancies =>
@@ -558,12 +647,14 @@ extension FamilyData on SyncEngine {
 
   // --- meals ----------------------------------------------------------------
 
-  List<Recipe> get recipes =>
-      records(Collections.recipes).map(Recipe.fromRecord).toList()..sort(
-        (a, b) => a.favorite != b.favorite
-            ? (a.favorite ? -1 : 1)
-            : a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-      );
+  List<Recipe> get recipes => parsed(
+    Collections.recipes,
+    'recipes favourites first',
+    Recipe.fromRecord,
+    sort: (a, b) => a.favorite != b.favorite
+        ? (a.favorite ? -1 : 1)
+        : a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+  ).toList();
 
   Recipe? recipe(String? id) {
     final r = id == null ? null : record(Collections.recipes, id);
@@ -576,10 +667,11 @@ extension FamilyData on SyncEngine {
 
   /// Planned meals between [from] and [to] (exclusive), by day and slot.
   List<PlannedMeal> plannedMeals(DateTime from, DateTime to) =>
-      records(Collections.mealPlan)
-          .map(PlannedMeal.fromRecord)
-          .where((m) => !m.date.isBefore(from) && m.date.isBefore(to))
-          .toList()
+      parsed(
+          Collections.mealPlan,
+          'meal plan',
+          PlannedMeal.fromRecord,
+        ).where((m) => !m.date.isBefore(from) && m.date.isBefore(to)).toList()
         ..sort((a, b) {
           final byDay = a.date.compareTo(b.date);
           return byDay != 0 ? byDay : a.slot.index.compareTo(b.slot.index);
@@ -663,8 +755,11 @@ extension FamilyData on SyncEngine {
     });
   }
 
-  List<Subscription> get subscriptions =>
-      records(Collections.subscriptions).map(Subscription.fromRecord).toList();
+  List<Subscription> get subscriptions => parsed(
+    Collections.subscriptions,
+    'subscriptions',
+    Subscription.fromRecord,
+  ).toList();
 
   void saveSubscription(Subscription a) => put(
     Collections.subscriptions,
@@ -674,9 +769,12 @@ extension FamilyData on SyncEngine {
 
   void deleteSubscription(String id) => delete(Collections.subscriptions, id);
 
-  List<BudgetEntry> get budgetEntries =>
-      records(Collections.budgetEntries).map(BudgetEntry.fromRecord).toList()
-        ..sort((a, b) => b.date.compareTo(a.date));
+  List<BudgetEntry> get budgetEntries => parsed(
+    Collections.budgetEntries,
+    'budget entries newest first',
+    BudgetEntry.fromRecord,
+    sort: (a, b) => b.date.compareTo(a.date),
+  ).toList();
 
   void saveBudgetEntry(BudgetEntry e) => put(Collections.budgetEntries, e.id, {
     ...e.toData(),
@@ -715,14 +813,17 @@ extension FamilyData on SyncEngine {
 
   // --- contacts -------------------------------------------------------------
 
-  List<FamilyContact> get contacts =>
-      records(Collections.contacts).map(FamilyContact.fromRecord).toList()
-        ..sort((a, b) {
-          final byRole = a.role.index.compareTo(b.role.index);
-          return byRole != 0
-              ? byRole
-              : a.name.toLowerCase().compareTo(b.name.toLowerCase());
-        });
+  List<FamilyContact> get contacts => parsed(
+    Collections.contacts,
+    'contacts by role',
+    FamilyContact.fromRecord,
+    sort: (a, b) {
+      final byRole = a.role.index.compareTo(b.role.index);
+      return byRole != 0
+          ? byRole
+          : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    },
+  ).toList();
 
   FamilyContact? contact(String? id) {
     final r = id == null ? null : record(Collections.contacts, id);
@@ -741,9 +842,12 @@ extension FamilyData on SyncEngine {
 
   // --- location -----------------------------------------------------------
 
-  List<Place> get places =>
-      records(Collections.places).map(Place.fromRecord).toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  List<Place> get places => parsed(
+    Collections.places,
+    'places by name',
+    Place.fromRecord,
+    sort: (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+  ).toList();
 
   Place? place(String? id) {
     final r = id == null ? null : record(Collections.places, id);
@@ -784,9 +888,12 @@ extension FamilyData on SyncEngine {
     locationSettings.withHidden(memberId, hidden).toData(),
   );
 
-  List<LocationAlert> get locationAlerts =>
-      records(Collections.locationAlerts).map(LocationAlert.fromRecord).toList()
-        ..sort((a, b) => b.at.compareTo(a.at));
+  List<LocationAlert> get locationAlerts => parsed(
+    Collections.locationAlerts,
+    'location alerts newest first',
+    LocationAlert.fromRecord,
+    sort: (a, b) => b.at.compareTo(a.at),
+  ).toList();
 }
 
 /// "heute", "morgen", "noch 12 Tage"; "läuft" once a several-day event

@@ -11,6 +11,8 @@ Future<void> showSyncIssues(BuildContext context, SyncEngine engine) async {
     await engine.sync();
     return;
   }
+  final reasons = {for (final r in records) engine.blockedReason(r)};
+  final tooLarge = reasons.contains(SyncEngine.tooLarge);
   final retry = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -22,7 +24,11 @@ Future<void> showSyncIssues(BuildContext context, SyncEngine engine) async {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(tr.syncBlockedFileBody),
+              // Too large (#426): shortened, they go; otherwise it is an
+              // attachment (or an issue only newer apps can tell).
+              if (tooLarge) Text(tr.syncBlockedTooLargeBody),
+              if (tooLarge && reasons.length > 1) const SizedBox(height: 8),
+              if (!tooLarge || reasons.length > 1) Text(tr.syncBlockedFileBody),
               const SizedBox(height: 12),
               for (final r in records)
                 ListTile(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math';
 
@@ -74,6 +75,15 @@ class SyncEngine {
   final Duration connectedPollInterval;
 
   static const _pushBatch = 500;
+
+  /// Bytes of records per push request: the server takes up to 16 MiB,
+  /// and many large entries (long notes, recognised document texts) in one
+  /// batch of [_pushBatch] went over it – then nothing arrived any more
+  /// (#426).
+  static const _pushBytes = 4 * 1024 * 1024;
+
+  /// What a record adds to a request besides its data.
+  static const _recordOverhead = 256;
 
   final _changes = StreamController<Set<String>>.broadcast();
   final _status = StreamController<SyncStatus>.broadcast();
@@ -177,11 +187,72 @@ class SyncEngine {
 
   // --- data access ----------------------------------------------------------
 
-  /// Live (non-deleted) records of [collection].
-  Iterable<SyncRecord> records(String collection) => store
-      .all(collection)
-      .map((r) => r.record)
-      .where((r) => !r.deleted && _valid(r));
+  /// Live (non-deleted) records of [collection]: a list read again only
+  /// after the collection changed (see [memo]), not to be changed.
+  Iterable<SyncRecord> records(String collection) => memo(
+    'records',
+    [collection],
+    () => UnmodifiableListView([
+      for (final local in store.all(collection))
+        if (!local.record.deleted && _valid(local.record)) local.record,
+    ]),
+  );
+
+  final _memos = <String, ({List<int> versions, Object? value})>{};
+
+  /// The value [compute] made from [collections], kept until one of them
+  /// changes in the store. Unlike a memo told by [changes], which arrive
+  /// a moment later, it is never stale: right after a write, a failed
+  /// transaction or a full download the versions differ and it is
+  /// computed again. [key] names the computation together with everything
+  /// else it depends on (a parser, the family's zone, the language).
+  ///
+  /// Screens read the same data many times per change (the start page,
+  /// each chat of the chat list), and the family's records are many: with
+  /// years of chat, logs and bookings, parsing them all on every location
+  /// report of a phone cost far more than drawing.
+  ///
+  /// The value is shared between all callers: lists from it are copied
+  /// before they are changed.
+  T memo<T>(String key, List<String> collections, T Function() compute) {
+    final fullKey = '$key ${collections.join(',')}';
+    final versions = [for (final c in collections) store.version(c)];
+    final entry = _memos[fullKey];
+    if (entry != null && _sameVersions(entry.versions, versions)) {
+      return entry.value as T;
+    }
+    final value = compute();
+    _memos[fullKey] = (versions: versions, value: value);
+    return value;
+  }
+
+  static bool _sameVersions(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// [records] of [collection] parsed with [parse] (and in the order of
+  /// [sort]), once per change of the collection. [key] tells the parsers
+  /// of a collection apart, and anything else they depend on. The list
+  /// and the objects in it are shared: copy the list to change it, never
+  /// change the objects.
+  List<T> parsed<T>(
+    String collection,
+    String key,
+    T Function(SyncRecord) parse, {
+    int Function(T a, T b)? sort,
+  }) => memo('parsed $key', [collection], () {
+    final list = records(collection).map(parse).toList();
+    if (sort != null) list.sort(sort);
+    return List<T>.unmodifiable(list);
+  });
+
+  /// What a calendar computed in the family's zone depends on, for [memo]
+  /// keys: its name and the rules this device has for it.
+  String get calendarKey => '${familyTimeZone ?? ''} ${_zoneKey ?? ''}';
 
   bool _valid(SyncRecord r) => _readable[r] ??= recordDataIsValid(r);
 
@@ -193,6 +264,71 @@ class SyncEngine {
 
   bool _isBlocked(SyncRecord r) =>
       _blocked[(r.collection, r.id)]?.updatedAt == r.updatedAt;
+
+  /// Why [r] is among [blockedChanges]: `too_large` (more than
+  /// [SyncRecord.maxDataBytes]), `invalid_file_reference` (an attachment
+  /// no longer shared) or what else the server said; null if it is not.
+  String? blockedReason(SyncRecord r) =>
+      _isBlocked(r) ? _blocked[(r.collection, r.id)]!.code : null;
+
+  /// Code of a change held back for its size, here or by the server.
+  static const tooLarge = 'too_large';
+
+  final _bytes = Expando<int>();
+
+  int _dataBytes(SyncRecord r) => _bytes[r] ??= SyncRecord.dataBytes(r.data);
+
+  bool _fits(SyncRecord r) => _dataBytes(r) <= SyncRecord.maxDataBytes;
+
+  /// Changes too large for the server wait here as [blockedChanges] (until
+  /// edited), and the rest is sent: one of them refused the whole push
+  /// before (#426). Not deletions, which only lose their copy for the
+  /// bin ([_sendable]).
+  void _holdBackTooLarge() {
+    var held = false;
+    for (final local in store.dirty) {
+      final r = local.record;
+      if (r.deleted || _isBlocked(r) || !_valid(r) || _fits(r)) continue;
+      _blocked[(r.collection, r.id)] = SyncWriteIssue(
+        collection: r.collection,
+        id: r.id,
+        updatedAt: r.updatedAt,
+        code: tooLarge,
+      );
+      held = true;
+    }
+    if (held) _saveBlocked();
+  }
+
+  /// Whether [existing] can go along with its deletion, for the bin: only
+  /// a valid record the server takes. Without the copy, the deletion
+  /// still counts.
+  bool _snapshotFits(SyncRecord existing) =>
+      _valid(existing) && _fits(existing);
+
+  /// [r] as it is sent. A deletion kept by an older version may carry a
+  /// copy the server cannot take (too large, invalid): it goes without.
+  SyncRecord _sendable(SyncRecord r) {
+    if (!r.deleted || !r.data.containsKey('deletionSnapshot')) return r;
+    final snapshot = r.data['deletionSnapshot'];
+    if (snapshot is Map &&
+        _snapshotFits(
+          SyncRecord(
+            collection: r.collection,
+            id: r.id,
+            data: snapshot.cast<String, Object?>(),
+            updatedAt: r.updatedAt,
+          ),
+        )) {
+      return r;
+    }
+    return r.copyWith(
+      data: {
+        for (final e in r.data.entries)
+          if (e.key != 'deletionSnapshot') e.key: e.value,
+      },
+    );
+  }
 
   void _saveBlocked() {
     _blocked.removeWhere((key, issue) {
@@ -277,7 +413,8 @@ class SyncEngine {
                       Collections.notes,
                       Collections.events,
                       Collections.documents,
-                    }.contains(collection))
+                    }.contains(collection) &&
+                    _snapshotFits(existing))
                   'deletionSnapshot': existing.data,
               }
             : SyncRecord.keepExternal(data, existing),
@@ -448,7 +585,8 @@ class SyncEngine {
       // After a reset: what the server still has, to drop the rest.
       Set<(String, String)>? received = resumeReset ? {} : null;
       do {
-        final pushed = _pushable.take(_pushBatch).toList();
+        _holdBackTooLarge();
+        final pushed = _nextBatch();
         final sentAt = DateTime.now().millisecondsSinceEpoch;
         final response = await api.sync(
           SyncRequest(
@@ -505,13 +643,33 @@ class SyncEngine {
   /// Why the last sync failed, e.g. `two_factor_required`.
   ApiError? lastError;
 
+  /// Only the changes waiting to be sent are looked at, not every record:
+  /// a sync asks for them twice per page.
   Iterable<SyncRecord> get _pushable {
-    // Within a level, the order stays as before.
+    // Within a level, in the order they were changed.
     final levels = [<SyncRecord>[], <SyncRecord>[], <SyncRecord>[]];
-    for (final r in store.dirty.map((l) => l.record)) {
-      if (_mayPush(r)) levels[_level(r)].add(r);
+    for (final local in store.dirty) {
+      final r = local.record;
+      if (_mayPush(r)) levels[_level(r)].add(_sendable(r));
     }
     return levels.expand((l) => l);
+  }
+
+  /// The next request's changes: at most [_pushBatch] records and
+  /// [_pushBytes] bytes, at least one.
+  List<SyncRecord> _nextBatch() {
+    final batch = <SyncRecord>[];
+    var bytes = 0;
+    for (final r in _pushable) {
+      final size = _dataBytes(r) + _recordOverhead;
+      if (batch.isNotEmpty &&
+          (batch.length >= _pushBatch || bytes + size > _pushBytes)) {
+        break;
+      }
+      batch.add(r);
+      bytes += size;
+    }
+    return batch;
   }
 
   /// What [sync] sends, in this order.
