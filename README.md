@@ -60,7 +60,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Abgleich von Aufgaben und Einkaufslisten mit Bring! und Microsoft To Do (optional) | ✅ |
 | Kalender mit Wiederholungen, bis zu fünf Erinnerungen je Termin (z. B. einen Tag und eine Stunde vorher), Google/Apple-Abos, Import von Kalenderdateien (.ics, Serien bleiben Serien; „Öffnen mit Famio“ aus Mail und Dateien auf allen Geräten); „Wann haben alle Zeit?“ findet gemeinsame freie Zeiten | ✅ |
 | CalDAV: Kalender-Apps bearbeiten Famio-Termine, Erinnerungs-Apps Aufgaben und Einkaufslisten; Abgleich mit Google, iCloud & Co. | ✅ |
-| Standort: Familienkarte, Orte mit Benachrichtigung, Geschäfte (wer ankommt, bekommt die offene Einkaufsliste), „Bin unterwegs“ mit geschätzter Ankunft (ohne fremden Routing-Dienst), einstellbarer Verlauf | ✅ (Teilen: Android, iOS) |
+| Standort: Familienkarte, Orte mit Benachrichtigung, Geschäfte (wer ankommt, bekommt die offene Einkaufsliste), „Bin unterwegs“ mit geschätzter Ankunft (ohne fremden Routing-Dienst), „Ankunft erwarten“ (Hinweis, wenn jemand bis zur Uhrzeit nicht angekommen ist), einstellbarer Verlauf | ✅ (Teilen: Android, iOS) |
 | Familienchat + Einzelchats mit Fotos und Dateien | ✅ |
 | Dokumente mit Sichtbarkeit pro Dokument und Ablauf-Erinnerung, optional aus Paperless-ngx; Briefe und Formulare mit der Kamera als PDF scannen (Ränder werden erkannt) | ✅ (Scannen: Android, iOS) |
 | Kinder: Meilensteine von der Geburt bis ins Erwachsenenalter (Sinne, Bewegung, Sprache, Denken, Miteinander, Selbstständigkeit, Körper mit Fontanellen und Zähnen, Pubertät nach Geschlecht), Entwicklungsphasen mit Erklärung, U1–J2 und STIKO-Impfungen abhaken, Erinnerungen, WHO-Wachstumskurven, Fußlänge | ✅ |
@@ -525,6 +525,26 @@ Kachelserver (Server-Verwaltung → Einstellungen → Kartenserver). Eine fertig
 self-hosted Martin-Konfiguration für PMTiles/MBTiles liegt unter
 [`deploy/maps/`](https://github.com/Dasevo-Digital/Famio/blob/main/deploy/maps/README.md).
 
+**Ankunft erwarten** (`arrival_watches`, nur Erwachsene schreiben und
+sehen es): Am Ort legt ein Erwachsener fest, wer an welchen Wochentagen
+spätestens wann dort sein soll, ab wann ein Aufenthalt zählt (Standard 90
+Minuten vorher), einen Puffer (Standard 15 Minuten) und ob nur an
+Schultagen. Ist die Person im Zeitfenster nicht dort gewesen und auch jetzt
+nicht dort, bekommen die übrigen Erwachsenen nach Uhrzeit plus Puffer einmal
+am Tag einen Hinweis („Lena ist noch nicht bei „Schule“ angekommen
+(erwartet bis 08:00).“), Art „Orte und Standort“. Famio rät dabei nicht:
+Fehlt eine genaue Position der letzten 30 Minuten, ist das Teilen pausiert
+oder aus, steht genau das im Hinweis. Kommt die Person danach an, erfahren
+es die Erwachsenen, die nicht ohnehin Ankunfts-Hinweise für den Ort
+bekommen. Nie an Feiertagen des Bundeslands bzw. Kantons (ohne Auswahl: an
+denen aller), im Familienurlaub, bei einer Abwesenheit der Person, außerhalb
+ihres Standort-Zeitplans oder bei ausgeblendetem Standort; mit „Nur an
+Schultagen“ auch nicht in den Schulferien (Deutschland: KMK-Termine des
+Bundeslands und abonnierte Schulferien-Kalender; Österreich: nach
+Schulzeitgesetz; für die Schweiz kennt Famio keine). Ausgewertet werden nur
+die ohnehin geteilten Positionen; zusätzlich merkt sich der Server nur, dass
+er Bescheid gesagt hat (`arrival_notices`, zwei Tage).
+
 In der Server-Verwaltung ist der Anbieter familienweit auswählbar:
 **OpenStreetMap**, **eigener Martin-Server** oder **eigene XYZ-Adresse**.
 Martin und eigene Adressen müssen HTTPS und die Platzhalter `{z}`, `{x}` und
@@ -602,7 +622,7 @@ gewohnt. Eine eigene Liste der Mitteilungen in der App gibt es nicht.
 | Aufgaben (`tasks`) | neu zugewiesene Aufgaben, Zusagen und offene Zusagen zu Aufgaben |
 | Termine (`events`) | neue Termine für einen, Kommentare, Zusagen und offene Zusagen zu Fahrten |
 | Ämter und Punkte (`chores`) | Anfragen, Bestätigungen und Ablehnungen |
-| Orte und Standort (`places`) | Ankunft und Abfahrt, Check-ins, „Bin unterwegs“, Akku, ein Handy meldet sich nicht |
+| Orte und Standort (`places`) | Ankunft und Abfahrt, nicht angekommen, Check-ins, „Bin unterwegs“, Akku, ein Handy meldet sich nicht |
 | Einkauf (`shopping`) | offene Einkäufe beim Ankommen im Laden |
 | Familie und Famio (`family`) | neue Mitglieder über Home Assistant, neue Version, ablaufende Installation |
 

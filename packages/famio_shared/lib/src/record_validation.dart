@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'collections.dart';
 import 'sync_record.dart';
 import 'models/absence.dart';
+import 'models/arrival_watch.dart';
 import 'models/assignment.dart';
 import 'models/budget.dart';
 import 'models/subscription.dart';
@@ -99,6 +100,7 @@ void validateRecordData(SyncRecord record) {
         record,
       ).toData(),
       Collections.trips => Trip.fromRecord(record).toData(),
+      Collections.arrivalWatches => ArrivalWatch.fromRecord(record).toData(),
       Collections.chores => Chore.fromRecord(record).toData(),
       Collections.vacations => Vacation.fromRecord(record).toData(),
       Collections.absences => MemberAbsence.fromRecord(record).toData(),

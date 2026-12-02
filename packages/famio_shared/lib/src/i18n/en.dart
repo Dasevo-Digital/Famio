@@ -1179,6 +1179,23 @@ const sharedEn = <String, String>{
   "Server|Seit {days} Tagen kommt kein Standort, obwohl das Teilen an ist. Bitte Famio auf dem Handy einmal öffnen: Nach einem Neustart oder einer neuen Installation startet das Handy die App sonst oft nicht von selbst.":
       "No location for {days} days although sharing is on. Please open Famio on the phone once: after a restart or a new installation the phone often does not start the app by itself.",
   "Server|Ein Handy meldet sich nicht": "A phone is not reporting",
+  "Server|Noch nicht angekommen": "Not arrived yet",
+  "Server|Ankunft unklar": "Arrival unclear",
+  "Server|{name} ist noch nicht bei „{place}“ angekommen (erwartet bis {time}).":
+      "{name} has not arrived at “{place}” yet (expected by {time}).",
+  "Server|Ob {name} bei „{place}“ angekommen ist (erwartet bis {time}), ist unklar: {reason}":
+      "Whether {name} has arrived at “{place}” (expected by {time}) is unclear: {reason}",
+  "Server|Eine erwartete Ankunft fehlt": "An expected arrival is missing",
+  "Server|Angekommen": "Arrived",
+  "Server|{name} ist bei „{place}“ angekommen ({time}).":
+      "{name} has arrived at “{place}” ({time}).",
+  "Server|Die Standortfreigabe ist pausiert.": "Location sharing is paused.",
+  "Server|Das Handy teilt gerade keinen Standort.":
+      "The phone is not sharing a location right now.",
+  "Server|Der letzte genaue Standort ist von {time}.":
+      "The last precise location is from {time}.",
+  "Server|Heute kam noch kein genauer Standort.":
+      "No precise location has come in today.",
   "Server|Dienstkonten legt ein Admin direkt an":
       "An admin creates service accounts directly",
   "Server|Diese Einladung wurde gerade schon benutzt.":

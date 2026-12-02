@@ -35,6 +35,7 @@ import 'i18n.dart';
 import 'push/notice_box.dart';
 import 'push/push_service.dart';
 import 'push/web_push.dart';
+import 'location/arrival_watch.dart';
 import 'location/location_service.dart';
 import 'files/file_store.dart';
 import 'record_store.dart';
@@ -224,6 +225,16 @@ class FamioServerApp {
     notices = NoticeBox(db);
     sos = SosService(records: records, accounts: accounts, push: push, db: db);
     locations.onBattery = sos.batteryReported;
+    arrivals = ArrivalWatcher(
+      db: db,
+      records: records,
+      accounts: accounts,
+      locations: locations,
+      location: () => settings.location,
+      settings: () => settings.effective,
+      push: push,
+      onChanged: () => hub.notifyRev(records.currentRev),
+    );
     invites = Invites(db, accounts);
     backups = backupDir == 'off'
         ? null
@@ -493,6 +504,9 @@ class FamioServerApp {
   /// Exports for members and admins.
   late final DataExport exports;
   late final LocationService locations;
+
+  /// "Nicht angekommen": expected arrivals at places (#628).
+  late final ArrivalWatcher arrivals;
   late final FileStore files;
   late final PushService push;
   late final NoticeBox notices;
@@ -561,10 +575,14 @@ class FamioServerApp {
     backups?.start();
     push.remindAssignments();
     locations.followClock();
+    arrivals.collectGarbage();
+    arrivals.check();
     _assignmentTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       push.remindAssignments();
       // Time windows close and pauses run out without a report (#576).
       locations.followClock();
+      // Somebody expected at a place has not arrived (#628).
+      arrivals.check();
     });
     // Hourly, the first time an hour after the start: after the server was
     // down, devices report again before anybody counts as silent.
@@ -591,6 +609,7 @@ class FamioServerApp {
       unawaited(files.collectGarbageAsync());
       accounts.deleteExpiredSessions();
       locations.collectGarbage();
+      arrivals.collectGarbage();
     });
   }
 

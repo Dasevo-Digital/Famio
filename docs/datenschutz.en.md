@@ -88,6 +88,14 @@ sidebar is a guest until an administrator sets their role.
   the device name and the time of the last report of every sharing device
   as long as the location history; if several devices of a member share,
   the one switched on last counts.
+- Only adults set up “Expect an arrival” at a place, and only they see it.
+  For this the server evaluates the positions the person's phone shares
+  anyway; if they have not been there by the time, the other adults who have
+  not switched off place notifications learn about it once a day (with the
+  reason if there is no position, sharing is paused or switched off). Not on
+  public holidays, during holidays, an absence or outside the location
+  schedule. Beyond that the server only stores a mark that the adults were
+  told and deletes it after two days.
 - The server backs up its database every night, encrypted, and keeps seven
   daily and four weekly backups. Deleted entries and older positions remain
   in them for up to about five weeks.

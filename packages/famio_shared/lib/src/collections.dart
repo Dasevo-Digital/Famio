@@ -87,6 +87,10 @@ abstract final class Collections {
   /// Who "Wo ist wer?" leaves out (one record, adults only).
   static const locationSettings = 'location_settings';
 
+  /// "Nicht angekommen" (#628): who is expected at which place by when
+  /// (`ArrivalWatch`); written and received by adults only.
+  static const arrivalWatches = 'arrival_watches';
+
   /// "Bin unterwegs": who is heading for which place (one per member,
   /// removed by the server on arrival). Not for guests, like locations.
   static const trips = 'trips';
@@ -261,6 +265,7 @@ abstract final class Collections {
     places,
     memberLocations,
     locationAlerts,
+    arrivalWatches,
   };
 
   /// What guests (grandparents, babysitters …) receive at all.
@@ -331,11 +336,14 @@ abstract final class Collections {
     // Who the household book is for and its limits: a child setting them
     // would decide who sees the parents' entries (#476).
     budgetSettings,
+    arrivalWatches,
   };
 
-  /// Health data of adults: children, guests and service accounts (the
-  /// wall display, Home Assistant) never receive it.
-  static const adultReadable = {memberEmergency, subscriptions};
+  /// What only adults receive: health data of adults and subscriptions –
+  /// children, guests and service accounts (the wall display, Home
+  /// Assistant) never get it – and whose arrival the adults expect where
+  /// ([arrivalWatches], #628).
+  static const adultReadable = {memberEmergency, subscriptions, arrivalWatches};
 
   /// Health data, whoever it is about. A child's record holds allergies,
   /// illnesses and the pediatrician ([EmergencyInfo]).

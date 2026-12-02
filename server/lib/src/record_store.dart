@@ -370,6 +370,11 @@ class RecordStore {
           r == null || r.deleted || r.data['memberId'] == userId;
       if (!own(existing) || !(incoming.deleted || own(incoming))) return false;
     }
+    // Who is expected where by when is for adults to decide, not for a
+    // service account (Home Assistant, a wall display) either (#628).
+    if (collection == Collections.arrivalWatches && role != MemberRole.adult) {
+      return false;
+    }
     // "Bin unterwegs" and emergency facts: everyone writes only their own.
     if ((collection == Collections.trips ||
             collection == Collections.memberEmergency) &&

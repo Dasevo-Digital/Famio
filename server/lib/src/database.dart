@@ -481,6 +481,19 @@ const _migrations = [
   );
   CREATE INDEX mail_seen_message ON mail_seen(mailbox, message_id);
   ''',
+  '''
+  -- "Nicht angekommen" (#628): the expected arrivals the adults were told
+  -- were missing, per watch and family day (yyyy-MM-dd), so a restart does
+  -- not tell them again; arrived_at once the arrival after it was told
+  -- too. Nothing else is kept; rows go after two days.
+  CREATE TABLE arrival_notices (
+    watch_id TEXT NOT NULL,
+    day TEXT NOT NULL,
+    sent_at INTEGER NOT NULL,
+    arrived_at INTEGER,
+    PRIMARY KEY (watch_id, day)
+  );
+  ''',
 ];
 
 /// Opens (and migrates) the SQLite database at [path]; `:memory:` for tests.

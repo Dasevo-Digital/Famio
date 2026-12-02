@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../data/family_data.dart';
+import '../data/family_extras.dart';
 import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
@@ -29,6 +30,7 @@ import 'sos_screens.dart' show RecentCheckIns, showCheckIn;
 import '../l10n.dart';
 import '../format.dart';
 
+part 'location/arrivals.dart';
 part 'location/family_map.dart';
 part 'location/history.dart';
 part 'location/member_list.dart';

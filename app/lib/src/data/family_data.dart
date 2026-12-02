@@ -857,7 +857,33 @@ extension FamilyData on SyncEngine {
   void savePlace(Place place) =>
       put(Collections.places, place.id, place.toData());
 
-  void deletePlace(String id) => delete(Collections.places, id);
+  /// Deletes the place and, for an adult, who was expected there (#628;
+  /// the server removes those of others later, see ArrivalWatcher).
+  void deletePlace(String id) {
+    if (mayWrite(Collections.arrivalWatches)) {
+      for (final w in arrivalWatchesAt(id)) {
+        delete(Collections.arrivalWatches, w.id);
+      }
+    }
+    delete(Collections.places, id);
+  }
+
+  /// "Nicht angekommen" (#628): who is expected at the place [placeId] by
+  /// when, by the member's name. Only adults receive these.
+  List<ArrivalWatch> arrivalWatchesAt(String placeId) => [
+    for (final w in parsed(
+      Collections.arrivalWatches,
+      'arrival watches',
+      ArrivalWatch.fromRecord,
+      sort: (a, b) => a.byMinute.compareTo(b.byMinute),
+    ))
+      if (w.placeId == placeId) w,
+  ];
+
+  void saveArrivalWatch(ArrivalWatch w) =>
+      put(Collections.arrivalWatches, w.id, w.toData());
+
+  void deleteArrivalWatch(String id) => delete(Collections.arrivalWatches, id);
 
   /// "Bin unterwegs" of [memberId], while it lasts.
   Trip? tripOf(String memberId) {

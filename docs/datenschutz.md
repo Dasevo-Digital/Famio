@@ -87,6 +87,15 @@ ein Administrator die Rolle festlegt.
   sehen. Gerätename und Zeitpunkt der letzten Meldung jedes teilenden Geräts
   behält der Server so lange wie den Standortverlauf; teilen mehrere Geräte
   eines Mitglieds, zählt das zuletzt eingeschaltete.
+- „Ankunft erwarten“ an einem Ort richten nur Erwachsene ein, und nur sie
+  sehen es. Der Server wertet dafür die Positionen aus, die das Handy der
+  Person ohnehin teilt; ist sie bis zur Uhrzeit nicht dort gewesen, erfahren
+  es die übrigen Erwachsenen, die Orts-Mitteilungen nicht abgeschaltet haben,
+  einmal am Tag (bei fehlender Position, Pause oder ausgeschaltetem Teilen
+  mit diesem Grund). Nicht an Feiertagen, im Urlaub, bei einer Abwesenheit
+  oder außerhalb des Standort-Zeitplans. Zusätzlich speichert der Server nur
+  eine Markierung, dass Bescheid gesagt wurde, und löscht sie nach zwei
+  Tagen.
 - Der Server sichert seine Datenbank jede Nacht verschlüsselt und behält sieben
   tägliche und vier wöchentliche Sicherungen. Gelöschte Einträge und ältere
   Positionen sind darin noch bis zu etwa fünf Wochen enthalten.

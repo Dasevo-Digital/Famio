@@ -273,6 +273,18 @@ class _PlaceEditorState extends State<PlaceEditor> {
             value: _shop,
             onChanged: (v) => setState(() => _shop = v),
           ),
+          // Who is expected here by when (#628): adults only.
+          if (engine.iAmAdult)
+            if (widget.place case final place?)
+              ArrivalWatchesSection(place: place)
+            else
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  tr.arrivalSaveFirst,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
           if (widget.place != null) ...[
             const SizedBox(height: 16),
             Align(

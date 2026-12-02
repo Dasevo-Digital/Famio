@@ -22,6 +22,7 @@ export 'src/list_sync.dart';
 export 'src/member.dart';
 export 'src/models/birthday.dart';
 export 'src/models/absence.dart';
+export 'src/models/arrival_watch.dart';
 export 'src/models/assignment.dart';
 export 'src/models/trash.dart';
 export 'src/models/budget.dart';

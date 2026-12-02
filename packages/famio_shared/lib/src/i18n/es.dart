@@ -1212,6 +1212,24 @@ const sharedEs = <String, String>{
   "Server|Seit {days} Tagen kommt kein Standort, obwohl das Teilen an ist. Bitte Famio auf dem Handy einmal öffnen: Nach einem Neustart oder einer neuen Installation startet das Handy die App sonst oft nicht von selbst.":
       "Hace {days} días que no llega ninguna ubicación aunque compartir está activado. Abre Famio una vez en el móvil: tras un reinicio o una nueva instalación, el móvil a menudo no inicia la app por sí solo.",
   "Server|Ein Handy meldet sich nicht": "Un móvil no informa",
+  "Server|Noch nicht angekommen": "Aún no ha llegado",
+  "Server|Ankunft unklar": "Llegada incierta",
+  "Server|{name} ist noch nicht bei „{place}“ angekommen (erwartet bis {time}).":
+      "{name} aún no ha llegado a «{place}» (se esperaba antes de las {time}).",
+  "Server|Ob {name} bei „{place}“ angekommen ist (erwartet bis {time}), ist unklar: {reason}":
+      "No está claro si {name} ha llegado a «{place}» (se esperaba antes de las {time}): {reason}",
+  "Server|Eine erwartete Ankunft fehlt": "Falta una llegada esperada",
+  "Server|Angekommen": "Ha llegado",
+  "Server|{name} ist bei „{place}“ angekommen ({time}).":
+      "{name} ha llegado a «{place}» ({time}).",
+  "Server|Die Standortfreigabe ist pausiert.":
+      "La ubicación compartida está en pausa.",
+  "Server|Das Handy teilt gerade keinen Standort.":
+      "El móvil no comparte su ubicación en este momento.",
+  "Server|Der letzte genaue Standort ist von {time}.":
+      "La última ubicación precisa es de las {time}.",
+  "Server|Heute kam noch kein genauer Standort.":
+      "Hoy aún no ha llegado ninguna ubicación precisa.",
   "Server|Dienstkonten legt ein Admin direkt an":
       "Las cuentas de servicio las crea directamente un administrador",
   "Server|Diese Einladung wurde gerade schon benutzt.":

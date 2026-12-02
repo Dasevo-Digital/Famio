@@ -1438,6 +1438,58 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('arrival phone', (tester) async {
+    // The map caches its tiles in the app's cache directory.
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      paths,
+      (_) async => Directory.systemTemp.path,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        paths,
+        null,
+      ),
+    );
+    final key = await start(tester, phone);
+    // Only here: a place on the map would change other screens.
+    AppScope.read(tester.element(find.byType(Scaffold).first)).engine!
+      ..savePlace(
+        const Place(
+          id: 'school',
+          name: 'Grundschule',
+          latitude: 53.5750,
+          longitude: 9.9950,
+        ),
+      )
+      ..saveArrivalWatch(
+        const ArrivalWatch(
+          id: 'arrival',
+          placeId: 'school',
+          memberId: 'lena',
+          weekdays: [1, 2, 3, 4, 5],
+          byMinute: 8 * 60,
+          schoolDaysOnly: true,
+        ),
+      );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(AppIcons.dotsThreeCircle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Standort').last);
+    await tester.pumpAndSettle();
+    await go(tester, 'Orte');
+    await go(tester, 'Grundschule');
+    // Only the dialog: the place editor's map has no label of its own
+    // (an older finding, not of this dialog).
+    final tile = find.widgetWithText(ListTile, 'Lena');
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_26_ankunft_bearbeiten');
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('kids desktop', (tester) async {
     final key = await start(tester, desktop);
     await go(tester, 'Kinder');
