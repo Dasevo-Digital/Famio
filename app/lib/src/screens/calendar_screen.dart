@@ -795,7 +795,7 @@ class _OccurrenceTile extends StatelessWidget {
                             color: theme.colorScheme.outline,
                           ),
                         ),
-                      if (e.reminderMinutes != null)
+                      if (e.reminders.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(left: 4),
                           child: Icon(

@@ -13,6 +13,7 @@ import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/design/components.dart';
 import 'package:famio/src/l10n.dart';
+import 'package:famio/src/widgets/event_reminders.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -505,4 +506,52 @@ Future<AppState> startApp(
 Future<void> finish(WidgetTester tester, AppState state) async {
   if (state.me != null) await state.signOut();
   await tester.pump(const Duration(seconds: 1));
+}
+
+/// The reminders the appointment editor shows (#345), earliest first.
+List<String> remindersShown(WidgetTester tester) => [
+  for (final e
+      in find
+          .descendant(
+            of: find.byType(EventRemindersField),
+            matching: find.byType(ListTile),
+          )
+          .evaluate())
+    ((e.widget as ListTile).title! as Text).data ?? '',
+];
+
+/// Opens "Erinnerung hinzufügen" of the appointment editor; the texts of
+/// its choices.
+Future<List<String>> reminderChoices(WidgetTester tester) async {
+  await tap(tester, find.text(de.eventReminderAdd));
+  await tester.pump(const Duration(milliseconds: 600));
+  return [
+    for (final e
+        in find
+            .descendant(
+              of: find.byType(SimpleDialogOption),
+              matching: find.byType(Text),
+            )
+            .evaluate())
+      (e.widget as Text).data ?? '',
+  ];
+}
+
+/// Takes the reminder [from] out of the appointment editor and adds [to].
+Future<void> replaceReminder(
+  WidgetTester tester,
+  String from,
+  String to,
+) async {
+  await scrollTo(tester, find.text(de.eventReminders));
+  await tap(
+    tester,
+    find.descendant(
+      of: find.widgetWithText(ListTile, from),
+      matching: find.byTooltip(de.eventReminderRemove),
+    ),
+  );
+  await reminderChoices(tester);
+  await tap(tester, find.text(to).last);
+  await tester.pump(const Duration(milliseconds: 500));
 }

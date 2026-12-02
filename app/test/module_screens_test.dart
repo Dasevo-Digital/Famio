@@ -472,6 +472,9 @@ void main() {
       testWidgets('in the form, where it can be taken off', (tester) async {
         await read(tester, 'Basar am ${day(soon)}');
         await tapAndWait(tester, find.byTooltip('Termin bearbeiten'));
+        // Further down since an appointment has several reminders (#345).
+        await tester.ensureVisible(find.byTooltip('Anhang entfernen'));
+        await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Anhang entfernen'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Speichern'));

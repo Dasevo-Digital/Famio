@@ -2985,14 +2985,6 @@
       }
     }
   },
-  "eventMinutesMinutesBefore": "{minutes} Minuten vorher",
-  "@eventMinutesMinutesBefore": {
-    "placeholders": {
-      "minutes": {
-        "type": "Object?"
-      }
-    }
-  },
   "commonPrivate": "Vertraulich",
   "eventNotCalendarSubscriptionsGoogle": "Nicht in Kalender-Abos und ohne Titel in Mitteilungen; Gäste und Kinder sehen ihn nur, wenn sie dabei sind – z. B. für Arzttermine",
   "eventStartPageWallDisplay": "Auf der Startseite und der Wandanzeige: „Noch 12 Tage“",
@@ -7489,5 +7481,32 @@
   "reportBeforePeriod": "vor dem Zeitraum",
   "reportFromPlan": "aus dem Medikamentenplan",
   "reportFileWord": "Bericht",
-  "reportCardHint": "Einträge eines Zeitraums als PDF für die Praxis"
+  "reportCardHint": "Einträge eines Zeitraums als PDF für die Praxis",
+  "eventReminders": "Erinnerungen",
+  "eventReminderAdd": "Erinnerung hinzufügen",
+  "eventReminderRemove": "Erinnerung entfernen",
+  "eventNoReminder": "Keine Erinnerung",
+  "eventReminderCustom": "Eigene Zeit …",
+  "eventReminderCustomTitle": "Eigene Erinnerung",
+  "eventReminderHowLong": "Wie lange vorher?",
+  "eventReminderHowManyDays": "Wie viele Tage vorher?",
+  "eventReminderUnitMinutes": "Minuten",
+  "eventReminderUnitHours": "Stunden",
+  "eventReminderUnitDays": "Tage",
+  "eventReminderAt": "Um {time}",
+  "@eventReminderAt": {"placeholders": {"time": {"type": "String"}}},
+  "eventReminderNumber": "Bitte eine ganze Zahl von 0 bis {max} eingeben.",
+  "@eventReminderNumber": {"placeholders": {"max": {"type": "int"}}},
+  "eventReminderMax": "Höchstens {count} Erinnerungen",
+  "@eventReminderMax": {"placeholders": {"count": {"type": "int"}}},
+  "eventReminderMinutesBefore": "{count, plural, =1{1 Minute vorher} other{{count} Minuten vorher}}",
+  "@eventReminderMinutesBefore": {"placeholders": {"count": {"type": "int"}}},
+  "eventReminderHoursBefore": "{count, plural, =1{1 Stunde vorher} other{{count} Stunden vorher}}",
+  "@eventReminderHoursBefore": {"placeholders": {"count": {"type": "int"}}},
+  "eventReminderDaysBefore": "{count, plural, =1{1 Tag vorher} other{{count} Tage vorher}}",
+  "@eventReminderDaysBefore": {"placeholders": {"count": {"type": "int"}}},
+  "eventReminderAfterStart": "{count, plural, =1{1 Minute nach Beginn} other{{count} Minuten nach Beginn}}",
+  "@eventReminderAfterStart": {"placeholders": {"count": {"type": "int"}}},
+  "eventReminderDaysBeforeAt": "{days, plural, =0{Am Tag um {time}} =1{Am Vortag um {time}} other{{days} Tage vorher um {time}}}",
+  "@eventReminderDaysBeforeAt": {"placeholders": {"days": {"type": "int"}, "time": {"type": "String"}}}
 }

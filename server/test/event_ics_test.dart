@@ -72,6 +72,60 @@ void main() {
     expect(ics, contains('TRIGGER:-PT15H'));
   });
 
+  test('several reminders: one alarm each, read back as they were '
+      '(#345)', () {
+    final e = CalendarEvent(
+      id: 'x',
+      title: 'Zahnarzt',
+      start: DateTime.utc(2026, 12, 10, 9).toLocal(),
+      end: DateTime.utc(2026, 12, 10, 10).toLocal(),
+      reminders: const [60, 1440, 0],
+    );
+    final ics = eventToIcs(e, location: berlin, updatedAt: 0);
+    expect('BEGIN:VALARM'.allMatches(ics), hasLength(3));
+    expect(ics, contains('TRIGGER:-P1D'));
+    expect(ics, contains('TRIGGER:-PT1H'));
+    expect(ics, contains('TRIGGER:PT0M'));
+    final back = parseEventIcs(ics, id: 'x', location: berlin).event!;
+    expect(back.reminders, [1440, 60, 0]);
+    expect(back.reminderMinutes, 1440);
+
+    // None: no alarm at all.
+    final none = eventToIcs(
+      e.copyWith(reminders: const []),
+      location: berlin,
+      updatedAt: 0,
+    );
+    expect(none, isNot(contains('VALARM')));
+  });
+
+  test('alarms of another app: all before or after the start count, '
+      'those at a fixed time or the end do not', () {
+    String alarm(String trigger) =>
+        'BEGIN:VALARM\r\nACTION:DISPLAY\r\n$trigger\r\nEND:VALARM';
+    final e = parse(
+      'DTSTART:20261210T090000Z\r\nDTEND:20261210T100000Z\r\n'
+      '${alarm('TRIGGER:-PT15M')}\r\n'
+      '${alarm('TRIGGER:-P2D')}\r\n'
+      '${alarm('TRIGGER;VALUE=DATE-TIME:19760401T005545Z')}\r\n'
+      '${alarm('TRIGGER;RELATED=END:PT0M')}\r\n'
+      '${alarm('TRIGGER:-PT15M')}\r\n'
+      '${alarm('TRIGGER:PT10M')}',
+    ).event!;
+    expect(e.reminders, [2880, 15, -10]);
+  });
+
+  test('more than five alarms: the five earliest', () {
+    final alarms = [
+      for (final m in [5, 10, 15, 30, 60, 120, 1440])
+        'BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT${m}M\r\nEND:VALARM',
+    ].join('\r\n');
+    final e = parse(
+      'DTSTART:20261210T090000Z\r\nDTEND:20261210T100000Z\r\n$alarms',
+    ).event!;
+    expect(e.reminders, [1440, 120, 60, 30, 15]);
+  });
+
   test('private events are only marked confidential when allowed', () {
     const body =
         'DTSTART:20261013T170000Z\r\nDTEND:20261013T180000Z\r\nCLASS:PRIVATE';

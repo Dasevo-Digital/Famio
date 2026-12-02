@@ -121,7 +121,8 @@ class CalendarEvent {
     this.memberIds = const [],
     this.recurrence,
     this.exceptions = const {},
-    this.reminderMinutes,
+    int? reminderMinutes,
+    List<int>? reminders,
     this.sourceId,
     this.confidential = false,
     this.icalUid,
@@ -130,7 +131,7 @@ class CalendarEvent {
     this.countdown = false,
     this.assignmentConfirmation = const AssignmentSettings(),
     this.files = const [],
-  });
+  }) : reminders = normalizeReminders(reminders ?? [?reminderMinutes]);
 
   factory CalendarEvent.fromRecord(SyncRecord r) {
     final allDay = r.data['allDay'] as bool? ?? false;
@@ -154,7 +155,7 @@ class CalendarEvent {
         for (final d in r.data['exceptions'] as List? ?? const [])
           ?_parseDate(d),
       },
-      reminderMinutes: r.data['reminderMinutes'] as int?,
+      reminders: remindersIn(r.data),
       sourceId: r.data['sourceId'] as String?,
       confidential: r.data['confidential'] as bool? ?? false,
       icalUid: r.data['icalUid'] as String?,
@@ -238,10 +239,44 @@ class CalendarEvent {
   /// Dates (midnight) of skipped occurrences of a series.
   final Set<DateTime> exceptions;
 
-  /// Remind this many minutes before the start; null for no reminder.
-  /// Negative values remind after the start, e.g. -480 is 8:00 on the day of
-  /// an all-day event.
-  final int? reminderMinutes;
+  /// Remind this many minutes before the start, for each value (#345):
+  /// earliest first, without repeats, at most [maxReminders]; empty for no
+  /// reminder. Negative values remind after the start, e.g. -480 is 8:00 on
+  /// the day of an all-day event.
+  final List<int> reminders;
+
+  /// The earliest of [reminders]: the single reminder of older apps, which
+  /// know only this field (`reminderMinutes`).
+  int? get reminderMinutes => reminders.firstOrNull;
+
+  /// Reminders one appointment has at most.
+  static const maxReminders = 5;
+
+  /// [values] as [reminders] keeps them: earliest first (the most minutes
+  /// before the start), each once, at most [maxReminders].
+  static List<int> normalizeReminders(Iterable<int> values) =>
+      List.unmodifiable(
+        ({
+          ...values,
+        }.toList()..sort((a, b) => b.compareTo(a))).take(maxReminders),
+      );
+
+  /// The reminders an appointment's [data] asks for. The list
+  /// (`reminders`) counts while its earliest is the single field
+  /// (`reminderMinutes`) beside it: an older app knows only that field and
+  /// keeps the list it does not know when it changes or removes the
+  /// reminder. Then (and without a list) the single field counts.
+  static List<int> remindersIn(Map<String, Object?> data) {
+    final single = (data['reminderMinutes'] as num?)?.toInt();
+    if (data['reminders'] case final List<Object?> list) {
+      final values = normalizeReminders([
+        for (final v in list)
+          if (v is num) v.toInt(),
+      ]);
+      if (values.firstOrNull == single) return values;
+    }
+    return [?single];
+  }
 
   /// Id of the calendar subscription this event was imported from; null for
   /// Famio's own events. Imported events are read-only.
@@ -453,6 +488,7 @@ class CalendarEvent {
     Object? recurrence = _keep,
     Set<DateTime>? exceptions,
     Object? reminderMinutes = _keep,
+    List<int>? reminders,
     bool? confidential,
     Object? bringerId = _keep,
     Object? pickerId = _keep,
@@ -472,9 +508,11 @@ class CalendarEvent {
         ? this.recurrence
         : recurrence as Recurrence?,
     exceptions: exceptions ?? this.exceptions,
-    reminderMinutes: reminderMinutes == _keep
-        ? this.reminderMinutes
-        : reminderMinutes as int?,
+    reminders:
+        reminders ??
+        (reminderMinutes == _keep
+            ? this.reminders
+            : [?reminderMinutes as int?]),
     sourceId: sourceId,
     confidential: confidential ?? this.confidential,
     icalUid: icalUid,
@@ -499,7 +537,7 @@ class CalendarEvent {
     memberIds: memberIds,
     recurrence: recurrence,
     exceptions: exceptions,
-    reminderMinutes: reminderMinutes,
+    reminders: reminders,
     sourceId: sourceId,
     confidential: confidential,
     countdown: countdown,
@@ -520,7 +558,9 @@ class CalendarEvent {
     // omitted this field even when the stored event had attachments.
     'files': [for (final f in files) f.toJson()],
     'exceptions': [for (final d in exceptions) _formatDate(d)]..sort(),
+    // Older apps read only the earliest (see [remindersIn]).
     'reminderMinutes': reminderMinutes,
+    'reminders': reminders,
     'sourceId': ?sourceId,
     if (confidential) 'confidential': true,
     'icalUid': ?icalUid,

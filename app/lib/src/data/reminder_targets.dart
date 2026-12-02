@@ -17,7 +17,9 @@ NoticeTarget? reminderTarget(DueReminder r, SyncEngine engine) {
       final at = rest.lastIndexOf('@');
       final id = at < 0 ? rest : rest.substring(0, at);
       return id.isEmpty ? null : NoticeTarget.task(id);
-    case 'event' || 'departure':
+    case 'event':
+      return _event(eventOfReminderKey(rest));
+    case 'departure':
       return _event(rest);
     case 'lift':
       // lift:<verb>:<occurrence>

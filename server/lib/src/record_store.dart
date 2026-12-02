@@ -915,6 +915,7 @@ class RecordStore {
             },
           );
         }
+        incoming = _keepEventReminders(incoming, existing);
         if (existing != null && !canAccess(existing, userId)) {
           // Echo only the supplied key, never the inaccessible contents.
           // Role changes can revoke access without a per-record revocation.
@@ -2071,6 +2072,27 @@ class RecordStore {
       if (by != null) data[CalendarEvent.confidentialByKey] = by;
     }
     return incoming.copyWith(data: data);
+  }
+
+  /// An older app knows only an appointment's single reminder
+  /// (`reminderMinutes`, the earliest) and leaves out the list it does not
+  /// know (#345). While that single reminder is unchanged the stored list
+  /// stays; a changed or removed one counts alone (see
+  /// CalendarEvent.remindersIn).
+  static SyncRecord _keepEventReminders(SyncRecord next, SyncRecord? previous) {
+    if (next.collection != Collections.events ||
+        next.deleted ||
+        previous == null ||
+        previous.deleted ||
+        next.data.containsKey('reminders')) {
+      return next;
+    }
+    final stored = previous.data['reminders'];
+    return stored is List &&
+            stored.length > 1 &&
+            next.data['reminderMinutes'] == previous.data['reminderMinutes']
+        ? next.copyWith(data: {...next.data, 'reminders': stored})
+        : next;
   }
 
   /// A client that omits the attachment field cannot tell us it removed

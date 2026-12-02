@@ -38,6 +38,16 @@ class DueReminder {
   }
 }
 
+/// The stable key of the reminder [minutes] before the occurrence [o]:
+/// `event:<occurrence key>~<minutes>` (see [eventOfReminderKey]).
+String eventReminderKey(Occurrence o, int minutes) => 'event:${o.key}~$minutes';
+
+/// The occurrence key (`<event id>@<start>`) in the rest of an event
+/// reminder's key after `event:`; also of keys without the minutes, as
+/// Famio wrote them before an appointment had several reminders.
+String eventOfReminderKey(String rest) =>
+    rest.replaceFirst(RegExp(r'~-?\d+$'), '');
+
 /// Reminders for [memberId] that fire within `[from, to)`, earliest first.
 ///
 /// Events remind their participants (everyone if nobody is picked); tasks
@@ -52,24 +62,27 @@ List<DueReminder> upcomingReminders({
 }) {
   final result = <DueReminder>[];
   for (final event in events) {
-    final minutes = event.reminderMinutes;
-    if (minutes == null || !event.involves(memberId)) continue;
-    final offset = Duration(minutes: minutes);
-    for (final o in event.occurrencesBetween(
-      from.add(offset),
-      to.add(offset),
-    )) {
-      final at = o.start.subtract(offset);
-      // occurrencesBetween also returns events already running at `from`.
-      if (at.isBefore(from) || !at.isBefore(to)) continue;
-      result.add(
-        DueReminder(
-          key: 'event:${o.key}',
-          at: at,
-          title: event.title,
-          occurrence: o,
-        ),
-      );
+    if (!event.involves(memberId)) continue;
+    // One notification per reminder (#345); the minutes are part of the
+    // key, so taking one reminder away cancels only its notifications.
+    for (final minutes in event.reminders) {
+      final offset = Duration(minutes: minutes);
+      for (final o in event.occurrencesBetween(
+        from.add(offset),
+        to.add(offset),
+      )) {
+        final at = o.start.subtract(offset);
+        // occurrencesBetween also returns events already running at `from`.
+        if (at.isBefore(from) || !at.isBefore(to)) continue;
+        result.add(
+          DueReminder(
+            key: eventReminderKey(o, minutes),
+            at: at,
+            title: event.title,
+            occurrence: o,
+          ),
+        );
+      }
     }
   }
   // Lifts: the one who brings and the one who picks up, whatever the

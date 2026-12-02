@@ -82,6 +82,7 @@ Map<String, String> get _fieldLabels => {
   'assigneeIds': tr.commonResponsible,
   'recurrence': tr.commonRepeat,
   'reminderMinutes': tr.commonReminder,
+  'reminders': tr.eventReminders,
 };
 
 /// What a record is called: its title, name or the start of its text.
@@ -110,10 +111,13 @@ List<(String, String, String)> conflictDiff(
     final Map<Object?, Object?> _ => '…',
     _ => '$v'.length > 80 ? '${'$v'.substring(0, 77)}…' : '$v',
   };
+  // The single reminder of older apps is the earliest of the list (#345).
+  final reminders = a.containsKey('reminders') || b.containsKey('reminders');
   final keys = {...a.keys, ...b.keys}.where(
     (k) =>
         k != SyncRecord.visibilityKey &&
-        !k.startsWith(SyncRecord.externalPrefix),
+        !k.startsWith(SyncRecord.externalPrefix) &&
+        !(reminders && k == 'reminderMinutes'),
   );
   return [
     for (final k in keys)

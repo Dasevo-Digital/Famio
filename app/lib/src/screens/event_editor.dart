@@ -10,6 +10,7 @@ import '../design/components.dart';
 import '../design/palette.dart';
 import '../format.dart';
 import '../widgets/event_comments.dart';
+import '../widgets/event_reminders.dart';
 import '../widgets/files.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/sheet_messenger.dart';
@@ -208,24 +209,6 @@ class _Repeat {
   int get hashCode => Object.hash(frequency, interval);
 }
 
-Map<int, String> get _timedReminders => {
-  0: tr.eventStart,
-  5: tr.event5MinutesBefore,
-  15: tr.event15MinutesBefore,
-  30: tr.event30MinutesBefore,
-  60: tr.event1HourBefore,
-  120: tr.event2HoursBefore,
-  1440: tr.event1DayBefore,
-};
-
-/// Relative to midnight of the day; negative = after midnight.
-Map<int, String> get _allDayReminders => {
-  -480: tr.eventDay8M,
-  360: tr.eventDayBefore6P,
-  1800: tr.event2DaysBefore6,
-  9600: tr.event1WeekBefore8,
-};
-
 enum _Scope { this_, all }
 
 class _EventEditor extends StatefulWidget {
@@ -283,7 +266,9 @@ class _EventEditorState extends State<_EventEditor> {
   /// Weekly series: the days of the week (1 = Monday).
   var _weekdays = <int>{};
   late Set<String> _memberIds;
-  int? _reminder;
+
+  /// Minutes before the start, earliest first (#345).
+  var _reminders = <int>[];
   var _confidential = false;
   String? _bringerId;
   String? _pickerId;
@@ -312,7 +297,7 @@ class _EventEditorState extends State<_EventEditor> {
       _until = o.event.recurrence?.until;
       _weekdays = {...?o.event.recurrence?.weekdays};
       _memberIds = {...o.event.memberIds};
-      _reminder = o.event.reminderMinutes;
+      _reminders = o.event.reminders;
       _confidential = o.event.confidential;
       _bringerId = o.event.bringerId;
       _pickerId = o.event.pickerId;
@@ -334,7 +319,7 @@ class _EventEditorState extends State<_EventEditor> {
       _end = widget.end ?? _start.add(const Duration(hours: 1));
       _repeat = _Repeat.none;
       _memberIds = {...?widget.memberIds};
-      _reminder = 15;
+      _reminders = const [15];
     }
   }
 
@@ -364,7 +349,8 @@ class _EventEditorState extends State<_EventEditor> {
     if (allDay) {
       _start = startDay;
       _end = calendarDate(_end, endDay.year, endDay.month, endDay.day + 1);
-      _reminder = _reminder == null ? null : 360;
+      // The times of day of the other kind mean something else.
+      _reminders = _reminders.isEmpty ? const [] : const [360];
     } else {
       _start = calendarDate(
         _start,
@@ -374,7 +360,7 @@ class _EventEditorState extends State<_EventEditor> {
         9,
       );
       _end = _start.add(const Duration(hours: 1));
-      _reminder = _reminder == null ? null : 15;
+      _reminders = _reminders.isEmpty ? const [] : const [15];
     }
   });
 
@@ -475,7 +461,7 @@ class _EventEditorState extends State<_EventEditor> {
                 ? _weekdayList()
                 : const [],
           ),
-    reminderMinutes: _reminder,
+    reminders: _reminders,
     confidential: _confidential,
     files: _files,
     bringerId: _allDay ? null : _bringerId,
@@ -561,7 +547,7 @@ class _EventEditorState extends State<_EventEditor> {
       }
     }
     if (!mounted) return;
-    if (_reminder != null) askForNotifications(context);
+    if (_reminders.isNotEmpty) askForNotifications(context);
     Navigator.pop(context, true);
   }
 
@@ -625,7 +611,6 @@ class _EventEditorState extends State<_EventEditor> {
     final engine = AppScope.engineOf(context);
     final theme = Theme.of(context);
     final dateFormat = DateFormat.yMMMEd(appLanguage);
-    final reminders = _allDay ? _allDayReminders : _timedReminders;
 
     Widget dateRow(
       String label,
@@ -755,26 +740,11 @@ class _EventEditorState extends State<_EventEditor> {
                 ),
               ],
               const SizedBox(height: 16),
-              DropdownButtonFormField<int?>(
-                isExpanded: true,
-                // Keep a stored value visible even if it is not a preset.
-                initialValue: _reminder,
-                key: ValueKey(_allDay),
-                decoration: InputDecoration(
-                  labelText: tr.commonReminder,
-                  prefixIcon: Icon(AppIcons.bell),
-                ),
-                items: [
-                  DropdownMenuItem(value: null, child: Text(tr.commonNone)),
-                  for (final e in reminders.entries)
-                    DropdownMenuItem(value: e.key, child: Text(e.value)),
-                  if (_reminder != null && !reminders.containsKey(_reminder))
-                    DropdownMenuItem(
-                      value: _reminder,
-                      child: Text(tr.eventMinutesMinutesBefore(_reminder!)),
-                    ),
-                ],
-                onChanged: (v) => setState(() => _reminder = v),
+              // Values that are no preset (from a calendar app) stay.
+              EventRemindersField(
+                values: _reminders,
+                allDay: _allDay,
+                onChanged: (v) => setState(() => _reminders = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

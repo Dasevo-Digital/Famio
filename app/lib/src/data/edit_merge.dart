@@ -14,7 +14,8 @@ import 'package:famio_client/famio_client.dart';
 /// as an empty one (a first step on both devices). Lists of plain values
 /// (people, skipped dates of a series) merge as sets; a list that is not
 /// there at all (no audience: everyone) is no empty set and is replaced as
-/// a whole.
+/// a whole. An appointment's reminders merge as a set too, the single
+/// field of older apps and the list as one (#345).
 Map<String, Object?> mergeEdit({
   required Map<String, Object?> opened,
   required Map<String, Object?> edited,
@@ -41,8 +42,31 @@ Map<String, Object?> mergeEdit({
       }
     }
   }
+  // An appointment's reminders: the single `reminderMinutes` of older apps
+  // and the list, as one (see CalendarEvent.remindersIn).
+  final alarms = [
+    opened,
+    edited,
+    current,
+  ].any((d) => d.containsKey('reminders'));
+  if (alarms) {
+    final before = CalendarEvent.remindersIn(opened);
+    final after = CalendarEvent.remindersIn(edited);
+    if (!_same(before, after)) {
+      final merged = CalendarEvent.normalizeReminders(
+        _mergeSet(
+          before,
+          after,
+          CalendarEvent.remindersIn(current),
+        ).cast<int>(),
+      );
+      result['reminders'] = merged;
+      result['reminderMinutes'] = merged.firstOrNull;
+    }
+  }
   for (final key in {...opened.keys, ...edited.keys}) {
     if (people && (key == 'assigneeId' || key == 'assigneeIds')) continue;
+    if (alarms && (key == 'reminders' || key == 'reminderMinutes')) continue;
     final before = opened[key];
     final after = edited[key];
     if (_same(before, after)) continue;

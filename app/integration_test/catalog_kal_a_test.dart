@@ -1082,15 +1082,8 @@ void main() {
       expect(shown(tester, de.commonStart), (buttonDate(start), clock(start)));
       final end = start.add(const Duration(hours: 1));
       expect(shown(tester, de.commonEnd), (buttonDate(end), clock(end)));
-      await scrollTo(tester, dropdownOf(de.commonReminder));
-      expect(valueOf(tester, de.commonReminder), 15);
-      expect(
-        find.descendant(
-          of: dropdownOf(de.commonReminder),
-          matching: find.text(de.event15MinutesBefore),
-        ),
-        findsWidgets,
-      );
+      await scrollTo(tester, find.text(de.eventReminders));
+      expect(remindersShown(tester), [de.event15MinutesBefore]);
       await scrollTo(tester, find.text(de.eventWhoTakingPart));
       expect(wholeFamily(tester).selected, isTrue);
       await scrollTo(tester, titleField, up: true);
@@ -1238,28 +1231,31 @@ void main() {
 
       // KAL-014: all day on and off.
       await newEvent(tester, 'E2E Ganztägig');
-      await scrollTo(tester, dropdownOf(de.commonReminder));
-      expect(valueOf(tester, de.commonReminder), 15);
+      await scrollTo(tester, find.text(de.eventReminders));
+      expect(remindersShown(tester), [de.event15MinutesBefore]);
       await flip(tester, de.commonAllDay);
       await scrollTo(tester, find.text(de.commonStart), up: true);
       expect(shown(tester, de.commonStart).$2, isNull);
       expect(shown(tester, de.commonEnd).$2, isNull);
       await scrollTo(tester, find.text(de.eventWhoTakingPart));
       expect(find.text(de.eventWhoDrives), findsNothing);
-      await scrollTo(tester, dropdownOf(de.commonReminder), up: true);
-      expect(valueOf(tester, de.commonReminder), 360);
-      final items = await openMenu(tester, de.commonReminder);
+      await scrollTo(tester, find.text(de.eventReminders), up: true);
+      expect(remindersShown(tester), [de.eventDayBefore6P]);
+      // A second one (#345); the chosen one is not offered again.
+      final items = await reminderChoices(tester);
       expect(
         items,
         containsAll([
           de.eventDay8M,
-          de.eventDayBefore6P,
           de.event2DaysBefore6,
           de.event1WeekBefore8,
+          de.eventReminderCustom,
         ]),
       );
+      expect(items, isNot(contains(de.eventDayBefore6P)));
       expect(items, isNot(contains(de.event15MinutesBefore)));
-      await tap(tester, find.text(de.eventDayBefore6P).last);
+      await tap(tester, find.text(de.eventDay8M).last);
+      expect(remindersShown(tester), [de.eventDayBefore6P, de.eventDay8M]);
       await flip(tester, de.commonAllDay);
       await scrollTo(tester, find.text(de.commonStart), up: true);
       expect(shown(tester, de.commonStart), (
@@ -1270,8 +1266,8 @@ void main() {
         buttonDate(day),
         clock(at(day, 10)),
       ));
-      await scrollTo(tester, dropdownOf(de.commonReminder));
-      expect(valueOf(tester, de.commonReminder), 15);
+      await scrollTo(tester, find.text(de.eventReminders));
+      expect(remindersShown(tester), [de.event15MinutesBefore]);
       await closeEditor(tester);
 
       // KAL-015: Friday to Sunday, all day.
@@ -1802,19 +1798,14 @@ void main() {
     await selectDay(tester, state, day);
     await waitFor(tester, find.text('E2E Zehn Minuten'));
     await openEvent(tester, 'E2E Zehn Minuten');
-    await scrollTo(tester, dropdownOf(de.commonReminder));
-    expect(valueOf(tester, de.commonReminder), 10);
-    expect(
-      find.descendant(
-        of: dropdownOf(de.commonReminder),
-        matching: find.text(de.eventMinutesMinutesBefore(10)),
-      ),
-      findsWidgets,
-    );
+    await scrollTo(tester, find.text(de.eventReminders));
+    expect(remindersShown(tester), [de.eventReminderMinutesBefore(10)]);
     await save(tester);
     await state.engine!.sync();
     await tester.pump(const Duration(seconds: 2));
-    expect((await eventOf(f.admin, id))!.data['reminderMinutes'], 10);
+    final saved = (await eventOf(f.admin, id))!.data;
+    expect(saved['reminderMinutes'], 10);
+    expect(saved['reminders'], [10]);
     await finish(tester, state);
   });
 

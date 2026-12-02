@@ -284,6 +284,92 @@ void main() {
     expect(empty.body, isNot(contains('kita.ics')));
   });
 
+  test('several reminders go to calendar apps and come back (#345)', () async {
+    final start = DateTime.utc(2026, 12, 10, 9);
+    await sync([
+      SyncRecord(
+        collection: Collections.events,
+        id: 'zahn',
+        data: CalendarEvent(
+          id: 'zahn',
+          title: 'Zahnarzt',
+          start: start,
+          end: start.add(const Duration(hours: 1)),
+          reminders: const [60, 1440],
+        ).toData(),
+        updatedAt: 1,
+      ),
+    ]);
+    final get = await dav('GET', 'dav/calendars/mama/famio/zahn.ics');
+    expect('BEGIN:VALARM'.allMatches(get.body), hasLength(2));
+    expect(get.body, contains('TRIGGER:-P1D'));
+    expect(get.body, contains('TRIGGER:-PT1H'));
+
+    // The app takes the day before away and adds 15 minutes.
+    final edited = get.body
+        .replaceFirst('TRIGGER:-P1D', 'TRIGGER:-PT15M')
+        .replaceAll('\r\n', '\n');
+    final put = await dav(
+      'PUT',
+      'dav/calendars/mama/famio/zahn.ics',
+      body: edited,
+      headers: {'if-match': get.headers['etag']!},
+    );
+    expect(put.statusCode, anyOf(200, 204), reason: put.body);
+    final stored = app.records.get(Collections.events, 'zahn')!;
+    expect(CalendarEvent.fromRecord(stored).reminders, [60, 15]);
+    expect(stored.data['reminderMinutes'], 60);
+  });
+
+  test('an older app keeps the reminders it does not know', () async {
+    final start = DateTime.utc(2026, 12, 10, 9);
+    final event = CalendarEvent(
+      id: 'zahn',
+      title: 'Zahnarzt',
+      start: start,
+      end: start.add(const Duration(hours: 1)),
+      reminders: const [60, 1440],
+    );
+    await sync([
+      SyncRecord(
+        collection: Collections.events,
+        id: 'zahn',
+        data: event.toData(),
+        updatedAt: 1,
+      ),
+    ]);
+    // What an app before #345 writes: the earliest only, no list.
+    Map<String, Object?> older(Map<String, Object?> data) =>
+        {...data}..remove('reminders');
+    await sync([
+      SyncRecord(
+        collection: Collections.events,
+        id: 'zahn',
+        data: older(event.copyWith(title: 'Zahnarzt Mia').toData()),
+        updatedAt: 2,
+      ),
+    ]);
+    var stored = CalendarEvent.fromRecord(
+      app.records.get(Collections.events, 'zahn')!,
+    );
+    expect(stored.title, 'Zahnarzt Mia');
+    expect(stored.reminders, [1440, 60]);
+
+    // It changes its single reminder: that one counts.
+    await sync([
+      SyncRecord(
+        collection: Collections.events,
+        id: 'zahn',
+        data: older(event.copyWith(reminders: const [30]).toData()),
+        updatedAt: 3,
+      ),
+    ]);
+    stored = CalendarEvent.fromRecord(
+      app.records.get(Collections.events, 'zahn')!,
+    );
+    expect(stored.reminders, [30]);
+  });
+
   test('an app creates, edits and deletes an event', () async {
     const path = 'dav/calendars/mama/famio/6E1C5E2A-APPLE-UID.ics';
     final created = await dav(

@@ -57,7 +57,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Aufgaben (fällig, eine oder mehrere zuständige Personen, wer sie sieht, Erinnerung, Wiederholung, Checkliste, Fotos und Dateien wie PDFs) | ✅ |
 | Einkaufslisten (Gänge, Vorlagen, Fehlbestände aus PreppSuite übernehmen; je Liste einstellbar, wer sie sieht – ihre Einträge sieht dann auch niemand sonst, auch nicht über CalDAV, Bring! oder Home Assistant) | ✅ |
 | Abgleich von Aufgaben und Einkaufslisten mit Bring! und Microsoft To Do (optional) | ✅ |
-| Kalender mit Wiederholungen, Erinnerungen, Google/Apple-Abos, Import von Kalenderdateien (.ics, Serien bleiben Serien; „Öffnen mit Famio“ aus Mail und Dateien auf allen Geräten); „Wann haben alle Zeit?“ findet gemeinsame freie Zeiten | ✅ |
+| Kalender mit Wiederholungen, bis zu fünf Erinnerungen je Termin (z. B. einen Tag und eine Stunde vorher), Google/Apple-Abos, Import von Kalenderdateien (.ics, Serien bleiben Serien; „Öffnen mit Famio“ aus Mail und Dateien auf allen Geräten); „Wann haben alle Zeit?“ findet gemeinsame freie Zeiten | ✅ |
 | CalDAV: Kalender-Apps bearbeiten Famio-Termine, Erinnerungs-Apps Aufgaben und Einkaufslisten; Abgleich mit Google, iCloud & Co. | ✅ |
 | Standort: Familienkarte, Orte mit Benachrichtigung, Geschäfte (wer ankommt, bekommt die offene Einkaufsliste), „Bin unterwegs“ mit geschätzter Ankunft (ohne fremden Routing-Dienst), einstellbarer Verlauf | ✅ (Teilen: Android, iOS) |
 | Familienchat + Einzelchats mit Fotos und Dateien | ✅ |
@@ -184,7 +184,13 @@ Zeitumstellung um 19:00. „Nur diesen Termin ändern“ trägt eine Ausnahme in
 Serie ein und legt einen Einzeltermin an.
 
 Erinnerungen plant jedes Gerät selbst für die nächsten 14 Tage (Termine, an
-denen man teilnimmt, und eigene bzw. nicht zugewiesene Aufgaben):
+denen man teilnimmt, und eigene bzw. nicht zugewiesene Aufgaben). Ein Termin
+hat bis zu fünf Erinnerungen (`reminders`, Minuten vor dem Beginn, die
+früheste zuerst); jede wird eine eigene Mitteilung. Ältere Apps kennen nur
+eine Erinnerung (`reminderMinutes`): Famio schreibt dort die früheste mit. Ändert
+oder löscht eine ältere App diese eine, gilt nur noch sie; sonst bleiben die
+übrigen erhalten. Kalender-Apps bekommen über CalDAV eine VALARM je
+Erinnerung, und ihre Alarme vor oder nach dem Beginn kommen zurück.
 
 | Plattform | Verhalten |
 |---|---|

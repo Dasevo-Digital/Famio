@@ -1907,14 +1907,11 @@ void main() {
     );
     await scrollTo(tester, find.widgetWithText(FilterChip, f.bea.displayName));
     await tap(tester, find.widgetWithText(FilterChip, f.bea.displayName));
-    await scrollTo(
+    await replaceReminder(
       tester,
-      find.ancestor(
-        of: find.text(de.commonReminder),
-        matching: find.byWidgetPredicate((w) => w is DropdownButtonFormField),
-      ),
+      de.event15MinutesBefore,
+      de.event30MinutesBefore,
     );
-    await choose(tester, de.commonReminder, de.event30MinutesBefore);
     await save(tester);
     await waitFor(tester, find.text(de.import1EventAdded));
     expect(suggestionTitles(tester), [titles[1]]);

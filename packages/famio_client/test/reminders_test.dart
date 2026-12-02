@@ -55,6 +55,44 @@ void main() {
     expect([for (final r in forMum) r.title], ['Oma Geburtstag']);
   });
 
+  test('several reminders of one appointment: one notification each, '
+      'with stable ids (#345)', () {
+    CalendarEvent dentist(List<int> reminders) => CalendarEvent(
+      id: 'dentist',
+      title: 'Zahnarzt',
+      start: DateTime(2026, 10, 5, 10),
+      end: DateTime(2026, 10, 5, 11),
+      reminders: reminders,
+    );
+    List<DueReminder> due(CalendarEvent e) => upcomingReminders(
+      events: [e],
+      tasks: const [],
+      memberId: 'mum',
+      from: from,
+      to: to,
+    );
+
+    final both = due(dentist(const [60, 1440]));
+    expect(
+      [for (final r in both) r.at],
+      [DateTime(2026, 10, 4, 10), DateTime(2026, 10, 5, 9)],
+    );
+    expect({for (final r in both) r.notificationId}, hasLength(2));
+    expect(both.every((r) => r.occurrence?.event.id == 'dentist'), isTrue);
+
+    // Taking one away keeps the other one's id: only one is cancelled.
+    final one = due(dentist(const [60]));
+    expect(one.single.notificationId, both.last.notificationId);
+    expect(one.single.key, both.last.key);
+    // The occurrence is still found in the key.
+    expect(
+      eventOfReminderKey(one.single.key.substring('event:'.length)),
+      both.last.occurrence!.key,
+    );
+    // Keys of older versions (without the minutes) read the same.
+    expect(eventOfReminderKey('dentist@x'), 'dentist@x');
+  });
+
   test('reminder just before a running event is not in the past', () {
     final events = [
       CalendarEvent(

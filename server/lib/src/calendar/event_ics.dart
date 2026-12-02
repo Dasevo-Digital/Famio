@@ -40,8 +40,8 @@ String eventToIcs(
     ..text('LOCATION', e.location)
     ..text('DESCRIPTION', e.notes);
   if (e.confidential) w.line('CLASS', 'CONFIDENTIAL');
-  final reminder = e.reminderMinutes;
-  if (reminder != null) {
+  // One alarm per reminder (#345).
+  for (final reminder in e.reminders) {
     w
       ..begin('VALARM')
       ..line('ACTION', 'DISPLAY')
@@ -346,7 +346,9 @@ ParsedEvent parseEventComponents(
     }
   }
 
-  int? reminder;
+  // Every alarm before or after the start (#345); alarms at a fixed time
+  // or relative to the end have no equivalent in Famio.
+  final reminders = <int>[];
   for (final alarm in v.components('VALARM')) {
     final trigger = alarm.property('TRIGGER');
     if (trigger == null ||
@@ -355,9 +357,7 @@ ParsedEvent parseEventComponents(
       continue;
     }
     final d = parseIcsDuration(trigger.value);
-    if (d == null) continue;
-    reminder = -d.inMinutes;
-    break;
+    if (d != null) reminders.add(-d.inMinutes);
   }
 
   final classValue = v.property('CLASS')?.value.toUpperCase();
@@ -385,7 +385,7 @@ ParsedEvent parseEventComponents(
           existing?.assignmentConfirmation ?? const AssignmentSettings(),
       recurrence: recurrence,
       exceptions: exceptions,
-      reminderMinutes: reminder,
+      reminders: reminders,
       // Other apps cannot see or clear Famio's flag, so it only ever gets set.
       confidential: (existing?.confidential ?? false) || markedConfidential,
     ),
