@@ -4,6 +4,24 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.69 – Acceso de cuidado, informe para el médico y más recordatorios
+
+- Acceso de cuidado para canguros, abuelos o vecinos: como máximo 31 días,
+  solo para los niños elegidos, termina solo.
+- Informe para el médico: el registro de los niños de un periodo en PDF.
+- Hasta cinco recordatorios por cita.
+- Las notificaciones se pueden desactivar por tipo. Las emergencias siguen
+  siempre activadas.
+- «Esperar una llegada» en un lugar: un aviso si alguien no ha llegado a la
+  hora.
+- Correo a la bandeja: los correos de remitentes aprobados llegan desde un
+  buzón propio a la bandeja de entrada (se configura en la administración
+  del servidor).
+- Los temporizadores en marcha, la propia emergencia y «De camino» aparecen
+  en la pantalla de bloqueo (iPhone desde iOS 16.2, Android).
+- Paquetes de la app más pequeños, una pantalla de inicio más rápida y
+  mejor presentación con letra grande.
+
 ## 2.0.68 – Conexión y cierre de sesión en iPhone y iPad
 
 - Direcciones como `famio.fritz.box` o nombres que terminan en `.internal`,

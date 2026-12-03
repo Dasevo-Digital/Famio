@@ -2,6 +2,22 @@
 
 Was sich je Version ändert. Die ausführlichen Release-Texte stehen bei den Releases.
 
+## 2.0.69 – Betreuungszugang, Arztbericht und mehr Erinnerungen
+
+- Betreuungszugang für Babysitter, Großeltern oder Nachbarn: höchstens 31
+  Tage, nur für die ausgewählten Kinder, endet von selbst.
+- Bericht für den Arzt: das Kinder-Protokoll eines Zeitraums als PDF.
+- Bis zu fünf Erinnerungen je Termin.
+- Mitteilungen lassen sich je Art abschalten. Notfälle bleiben immer an.
+- „Ankunft erwarten“ an einem Ort: Hinweis, wenn jemand bis zur Uhrzeit
+  nicht angekommen ist.
+- E-Mail-Eingang: Mails freigegebener Absender kommen aus einem eigenen
+  Postfach in den Eingang (in der Server-Verwaltung einzurichten).
+- Laufende Timer, der eigene Notruf und „Bin unterwegs“ erscheinen auf dem
+  Sperrbildschirm (iPhone ab iOS 16.2, Android).
+- Kleinere App-Pakete, eine schnellere Startseite und bessere Darstellung
+  bei großer Schrift.
+
 ## 2.0.68 – Verbinden und Abmelden auf iPhone und iPad
 
 - Adressen wie `famio.fritz.box` oder Namen mit `.internal`, `.home` und

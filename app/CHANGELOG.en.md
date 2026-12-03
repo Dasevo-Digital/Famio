@@ -4,6 +4,22 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.69 – Care access, doctor's report and more reminders
+
+- Care access for babysitters, grandparents or neighbours: at most 31 days,
+  only for the chosen children, ends by itself.
+- Report for the doctor: the children's log of a period as a PDF.
+- Up to five reminders per appointment.
+- Notifications can be switched off by kind. Emergencies always stay on.
+- “Expect an arrival” at a place: a notice if someone has not arrived by
+  the time.
+- Email inbox: mails from approved senders come from a mailbox of your own
+  into the inbox (set up in the server administration).
+- Running timers, your own emergency call and “On the way” show on the
+  lock screen (iPhone from iOS 16.2, Android).
+- Smaller app packages, a faster home screen and a better layout with
+  large text.
+
 ## 2.0.68 – Connecting and signing out on iPhone and iPad
 
 - Addresses like `famio.fritz.box` or names ending in `.internal`, `.home`
