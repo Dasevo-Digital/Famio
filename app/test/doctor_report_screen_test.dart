@@ -22,6 +22,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 const mama = FamilyMember(id: 'm1', username: 'mama', displayName: 'Mama');
@@ -217,7 +218,7 @@ void main() {
     state.files = FileCache.open(
       ':memory:',
       engine.api,
-      tempDir: '${temp.path}/famio_open',
+      tempDir: p.join(temp.path, 'famio_open'),
     );
     final shared = <Map<Object?, Object?>>[];
     final sharedFiles = <String, String>{};
@@ -261,7 +262,10 @@ void main() {
     final day =
         '${today.year}-${today.month.toString().padLeft(2, '0')}-'
         '${today.day.toString().padLeft(2, '0')}';
-    expect(path, '${temp.path}/famio_open/Famio-Bericht-Emil-$day.pdf');
+    expect(
+      path,
+      p.join(temp.path, 'famio_open', 'Famio-Bericht-Emil-$day.pdf'),
+    );
     expect(shared.single['mimeTypes'], ['application/pdf']);
     expect(sharedFiles[path], '%PDF-');
     expect(File(path).existsSync(), isFalse);

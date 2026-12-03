@@ -40,10 +40,10 @@ void main() {
           if (f.matching == null) f.path,
       };
       expect(whole, {
-        '/data/cache/file_picker',
-        '/data/cache/shared',
-        '/data/cache/share_plus',
-        '/data/cache/mlkit_docscan_ui_client',
+        p.join('/data/cache', 'file_picker'),
+        p.join('/data/cache', 'shared'),
+        p.join('/data/cache', 'share_plus'),
+        p.join('/data/cache', 'mlkit_docscan_ui_client'),
       });
       final camera = folders.firstWhere(
         (f) => f.path == '/data/cache' && f.matching != null,
@@ -71,8 +71,14 @@ void main() {
         systemTemp: '/app/tmp',
         documents: '/app/Documents',
       );
-      expect(folders.map((f) => f.path), contains('/app/Documents/Inbox'));
-      expect(folders.map((f) => f.path), contains('/app/tmp/shared'));
+      expect(
+        folders.map((f) => f.path),
+        contains(p.join('/app/Documents', 'Inbox')),
+      );
+      expect(
+        folders.map((f) => f.path),
+        contains(p.join('/app/tmp', 'shared')),
+      );
       final tmp = folders.firstWhere((f) => f.path == '/app/tmp');
       for (final name in [
         'image_picker_6E7F0A1B-2C3D-4E5F-8091-A2B3C4D5E6F7.jpg',
@@ -102,12 +108,14 @@ void main() {
       expect(
         folders.map((f) => f.path),
         containsAll([
-          '/home/u/.local/share/famio/famio-drop',
-          '/tmp/famio-drop',
+          p.join('/home/u/.local/share/famio', 'famio-drop'),
+          p.join('/tmp', 'famio-drop'),
         ]),
       );
       expect(
-        folders.firstWhere((f) => f.path == '/tmp/famio-drop').leftover,
+        folders
+            .firstWhere((f) => f.path == p.join('/tmp', 'famio-drop'))
+            .leftover,
         isTrue,
       );
     });
