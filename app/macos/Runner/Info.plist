@@ -10,6 +10,13 @@
 		<string>en</string>
 		<string>es</string>
 	</array>
+	<!-- The App Store's category for Famio, the same as on iPhone and iPad. -->
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<!-- Only standard encryption (TLS, SQLite3MultipleCiphers); declared
+	     once in App Store Connect, as for iPhone and iPad. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleExecutable</key>

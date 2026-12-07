@@ -374,7 +374,7 @@ class _CalDavAppsSectionState extends State<CalDavAppsSection> {
               tr.caldavDeleteProfileFileAfterwards,
               tr.caldavGoOnlyWorksInternet,
             ]),
-            if (!AppEnv.onIos)
+            if (!AppEnv.appleReview)
               HelpSteps(tr.caldavHowWorksAndroidDavx, [
                 tr.caldavInstallDavxPlayStore,
                 tr.caldavLoginUrlUserName,

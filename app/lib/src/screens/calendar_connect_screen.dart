@@ -39,7 +39,7 @@ class CalendarConnectScreen extends StatelessWidget {
             children: [
               SectionHeader(
                 tr.calendarConnectCalendarAppsDirectly,
-                AppEnv.onIos
+                AppEnv.appleReview
                     ? tr.calendarAppleCalendarApple
                     : tr.calendarAppleCalendarMacIphone,
               ),

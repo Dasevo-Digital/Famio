@@ -1,6 +1,7 @@
-// What an iPhone shows names no other platform or store: App Review 2.3.10
-// (#496). Each text that does is either replaced or hidden there right
-// where it is used, or listed below with the reason it never shows on iOS.
+// What Famio shows on an iPhone, an iPad and in the Mac App Store build names
+// no other platform or store: App Review 2.3.10 (#496, #633). Each text that
+// does is either replaced or hidden there right where it is used, or listed
+// below with the reason it never shows on these devices.
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,8 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _elsewhere = {
   'settingsEncryptedButWithoutSystem':
-      'only without a system keychain; iPhones always have one',
-  'adminAppUpdatesIntro': 'in the dialog of the tile that iOS hides',
+      'only without a system keychain; iPhones and Macs always have one',
+  'adminAppUpdatesIntro': 'in the dialog of the tile Apple builds hide',
   'appUpdateAndroidHint': 'the install step of the Android update',
   'ocrModelLoading': 'an error of the Android recognition only',
   'ocrNeedsPlayServices': 'an error of the Android recognition only',
@@ -19,21 +20,20 @@ const _elsewhere = {
   'pantryScannerFirstUse': 'with the Play models, Android only',
   'pushBatteryOptimizationAndroidMay': 'in the OwnPush.native block',
   'supportSubtitle': 'the tip link is not in store builds',
-  'locationYouShareOwnLocation': 'only where the device cannot share',
 };
 
 const _guards = [
-  'AppEnv.onIos',
+  'AppEnv.appleReview',
+  'AppEnv.fromAppStore',
   'OwnPush.native',
   'isAndroid',
   'TargetPlatform.android',
-  'LocationSharing.supported',
   'AppEnv.storeBuild',
   '_playModels',
 ];
 
 void main() {
-  test('texts about other platforms stay off iPhones', () {
+  test('texts about other platforms stay off Apple builds', () {
     final de =
         (jsonDecode(File('lib/l10n/app_de.arb').readAsStringSync()) as Map)
             .cast<String, Object?>();

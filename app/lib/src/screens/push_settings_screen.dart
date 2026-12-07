@@ -127,7 +127,7 @@ class _PushSettingsScreenState extends State<PushSettingsScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      AppEnv.onIos
+                      AppEnv.appleReview
                           ? tr.push1InstallFreeAppStore
                           : tr.push1InstallFreeApp,
                     ),

@@ -705,9 +705,9 @@ class _SettingsFormState extends State<_SettingsForm> {
                   : null,
               open: showPhotoVaultDialog,
             ),
-            // The packages are for the other platforms; an iPhone updates
-            // through the App Store (App Review 2.3.10).
-            if (!AppEnv.onIos)
+            // The packages are for the other platforms; Famio from the App
+            // Store updates through it (App Review 2.3.10).
+            if (!AppEnv.appleReview)
               _IntegrationTile(
                 icon: AppIcons.cloudArrowDown,
                 title: tr.adminAppUpdates,

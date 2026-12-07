@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 
 import 'package:famio/src/widgets/section_tips.dart';
 import 'package:famio/src/app.dart';
+import 'package:famio/src/environment.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/family_data.dart';
 import 'package:famio/src/data/family_extras.dart';
@@ -1784,7 +1785,8 @@ void main() {
 
   // App Store screenshots in the sizes Apple asks for, only with
   // FAMIO_STORE=1: iPhone with Dynamic Island 402 × 874 pt at 3x
-  // (1206 × 2622 px), iPad 13" 1032 × 1376 pt at 2x (2064 × 2752 px).
+  // (1206 × 2622 px), iPad 13" 1032 × 1376 pt at 2x (2064 × 2752 px),
+  // Mac 1440 × 900 pt at 2x (2880 × 1800 px).
   final noStore = !Platform.environment.containsKey('FAMIO_STORE');
   Future<GlobalKey> device(
     WidgetTester tester,
@@ -1872,6 +1874,39 @@ void main() {
     openKiosk(tester.element(find.byType(Scaffold).first));
     await tester.pumpAndSettle();
     await _shot(tester, key, 'ipad_07_wandanzeige');
+    debugDefaultTargetPlatformOverride = null;
+    await tester.pump(const Duration(seconds: 2));
+  }, skip: noStore);
+
+  // Mac App Store: 1440 × 900 pt at 2x (2880 × 1800 px), the store build
+  // on macOS (no hints at other platforms, #633).
+  testWidgets('store mac', (tester) async {
+    Future<GlobalKey> fresh() {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      // ignore: invalid_use_of_visible_for_testing_member
+      AppEnv.debugStoreBuild = true;
+      return start(tester, const Size(1440, 900), ratio: 2);
+    }
+
+    // ignore: invalid_use_of_visible_for_testing_member
+    addTearDown(() => AppEnv.debugStoreBuild = null);
+    var key = await fresh();
+    await _shot(tester, key, 'mac_01_start');
+    await go(tester, 'Kalender');
+    await _shot(tester, key, 'mac_02_kalender');
+    await go(tester, 'Aufgaben');
+    await _shot(tester, key, 'mac_03_aufgaben');
+    await go(tester, 'Chat');
+    await _shot(tester, key, 'mac_04_chat');
+    await go(tester, 'Kinder');
+    await go(tester, 'Emil');
+    await _shot(tester, key, 'mac_05_kinder');
+    await go(tester, 'Essen');
+    await _shot(tester, key, 'mac_06_essen');
+    key = await fresh();
+    openKiosk(tester.element(find.byType(Scaffold).first));
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'mac_07_wandanzeige');
     debugDefaultTargetPlatformOverride = null;
     await tester.pump(const Duration(seconds: 2));
   }, skip: noStore);

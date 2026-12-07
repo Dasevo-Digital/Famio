@@ -79,7 +79,7 @@ Future<void> showUpdateCheck(
           // From the App Store, Famio is not updated from the release page
           // (App Review 2.3.10): only the server is compared there. Until
           // #496 this held for every iPhone, also for own installations.
-          final appVersion = AppEnv.appStoreOnIos
+          final appVersion = AppEnv.fromAppStore
               ? null
               : snapshot.data![1] as String?;
           final serverOld = compareVersions(serverVersion, latest.version) < 0;
@@ -117,7 +117,7 @@ Future<void> showUpdateCheck(
               if (serverOld || appOld) ...[
                 const SizedBox(height: 8),
                 Text(
-                  AppEnv.appStoreOnIos
+                  AppEnv.fromAppStore
                       ? tr.updateServerHow
                       : tr.updateWhatSNewHow,
                   style: theme.textTheme.bodySmall,
@@ -130,7 +130,7 @@ Future<void> showUpdateCheck(
           title: Text(tr.updateFamioVersion),
           content: body,
           actions: [
-            if (latest != null && !AppEnv.appStoreOnIos)
+            if (latest != null && !AppEnv.fromAppStore)
               TextButton(
                 onPressed: () => launchUrl(
                   latest!.url,

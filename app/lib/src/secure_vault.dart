@@ -37,7 +37,7 @@ class SecureVault {
 
   /// All builds share the login keychain on macOS: separate entries keep
   /// development and tests away from the family's secrets.
-  static const _entry = AppEnv.vaultEntry;
+  static String get _entry => AppEnv.vaultEntry;
   static const insecureFallbackPreference = 'vault.allowInsecureFallback';
 
   static Future<SecureVault> open(SharedPreferences prefs) async {

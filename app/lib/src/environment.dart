@@ -21,11 +21,14 @@ abstract final class AppEnv {
   static const isDev = name == 'dev' || isE2e || appFlavor == 'dev';
 
   /// The app's entry in the system keychain. On macOS all builds share the
-  /// login keychain, so each variant needs its own.
-  static const vaultEntry = isE2e
+  /// login keychain, so each variant needs its own, the one from the Mac App
+  /// Store too: it may sit next to the Famio from the release page.
+  static String get vaultEntry => isE2e
       ? 'famio-e2e$_e2eSlot'
       : isDev
       ? 'famio-dev'
+      : _store && onMacOS
+      ? 'famio-appstore'
       : 'famio';
   static const appName = isDev ? 'Famio Dev' : 'Famio';
 
@@ -49,7 +52,14 @@ abstract final class AppEnv {
   /// A build for an app store (`--dart-define=FAMIO_STORE=true`): Apple and
   /// Google only allow tips through their own payment, so the Ko-fi link
   /// stays out.
+  /// A constant, so that store builds leave the tip link out entirely.
   static const storeBuild = bool.fromEnvironment('FAMIO_STORE');
+
+  /// Tests act as a store build for [vaultEntry], [appleReview] and
+  /// [fromAppStore].
+  @visibleForTesting
+  static bool? debugStoreBuild;
+  static bool get _store => debugStoreBuild ?? storeBuild;
 
   /// Where the family can support Famio's development.
   static const supportUrl = 'https://ko-fi.com/superkuh86';
@@ -65,13 +75,23 @@ abstract final class AppEnv {
     _ => privacyUrl,
   };
 
-  /// iPhone and iPad: Apple's rules keep other platforms and their stores
-  /// out of what the app shows (App Review 2.3.10).
+  /// iPhone and iPad.
   static bool get onIos =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
-  /// The App Store build on iPhone and iPad: Famio comes from there, not
-  /// from the release page (App Review 2.3.10). An own installation
-  /// (Xcode, ad hoc) still compares its version with the releases (#496).
-  static bool get appStoreOnIos => onIos && storeBuild;
+  /// A Mac.
+  static bool get onMacOS =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+
+  /// Apple's rules keep other platforms and their stores out of what the
+  /// app shows (App Review 2.3.10): always on iPhone and iPad, on a Mac in
+  /// the build for the Mac App Store. The Famio from the release page on a
+  /// Mac keeps the hints for the family's other devices.
+  static bool get appleReview => onIos || (onMacOS && _store);
+
+  /// The App Store build on iPhone, iPad or Mac: Famio comes from there,
+  /// not from the release page (App Review 2.3.10, 2.4.5). An own
+  /// installation (Xcode, ad hoc, the release page) still compares its
+  /// version with the releases (#496).
+  static bool get fromAppStore => _store && (onIos || onMacOS);
 }

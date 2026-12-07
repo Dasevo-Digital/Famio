@@ -113,7 +113,7 @@ class _MySharingCardState extends State<MySharingCard>
       builder: (context) => AlertDialog(
         title: Text(tr.locationShareLocationBackgroundToo),
         content: Text(
-          AppEnv.onIos
+          AppEnv.appleReview
               ? tr.locationSoThatFamioCanApple
               : tr.locationSoThatFamioCan,
         ),
@@ -149,7 +149,9 @@ class _MySharingCardState extends State<MySharingCard>
         color: c.tint(FamioSection.location),
         padding: const EdgeInsets.all(16),
         child: Text(
-          tr.locationYouShareOwnLocation,
+          AppEnv.appleReview
+              ? tr.locationYouShareOwnLocationApple
+              : tr.locationYouShareOwnLocation,
           style: theme.textTheme.bodySmall,
         ),
       );

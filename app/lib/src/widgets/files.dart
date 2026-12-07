@@ -241,7 +241,7 @@ Future<PickedFile?> _scanPicked(BuildContext context) async {
         context: context,
         builder: (context) => AlertDialog(
           content: Text(
-            AppEnv.onIos
+            AppEnv.appleReview
                 ? tr.filesScanUnavailableHere
                 : tr.filesScanUnavailable,
           ),

@@ -93,7 +93,7 @@ class _AppUpdateBannerState extends State<AppUpdateBanner> {
                       ),
                       Text(
                         offer == null
-                            ? (AppEnv.appStoreOnIos
+                            ? (AppEnv.fromAppStore
                                   ? tr.appOutdatedTextStore(
                                       notice.app,
                                       notice.server,
@@ -366,7 +366,7 @@ class _UpdateCheckDialogState extends State<_UpdateCheckDialog> {
       if (app != null && compareVersions(app, server) < 0) {
         return _answer(
           tr.appOutdatedTitle,
-          AppEnv.appStoreOnIos
+          AppEnv.fromAppStore
               ? tr.appOutdatedTextStore(app, server)
               : tr.appOutdatedText(app, server),
         );

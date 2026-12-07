@@ -7809,5 +7809,7 @@
   "pushKindSafety": "Sicherheit",
   "pushKindSafetySubtitle": "Check-ins, eine erwartete Ankunft fehlt, ein Handy meldet sich nicht, Akku fast leer",
   "reportTimerNotEnded": "nicht beendet (Beginn {times})",
-  "@reportTimerNotEnded": {"placeholders": {"times": {"type": "String"}}}
+  "@reportTimerNotEnded": {"placeholders": {"times": {"type": "String"}}},
+  "appLockSubtitleMac": "Nach der gewählten Zeit fragt Famio nach Touch ID oder dem Passwort dieses Macs, wenn es ausgeblendet oder im Dock abgelegt war.",
+  "locationYouShareOwnLocationApple": "Den eigenen Standort teilt man mit der Famio-App auf dem Handy. Hier siehst du, wo die anderen sind."
 }

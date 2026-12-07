@@ -1291,9 +1291,12 @@ class _AppLockTile extends StatelessWidget {
                     secondary: const Icon(AppIcons.lockKey),
                     title: Text(context.l10n.appLockTitle),
                     subtitle: Text(
-                      AppEnv.onIos
-                          ? context.l10n.appLockSubtitleApple
-                          : context.l10n.appLockSubtitle,
+                      // The lock exists on Android, iPhone, iPad and Mac.
+                      defaultTargetPlatform == TargetPlatform.android
+                          ? context.l10n.appLockSubtitle
+                          : AppEnv.onMacOS
+                          ? context.l10n.appLockSubtitleMac
+                          : context.l10n.appLockSubtitleApple,
                     ),
                     value: lock.enabled,
                     onChanged: (v) async {

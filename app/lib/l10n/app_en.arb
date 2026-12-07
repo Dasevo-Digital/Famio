@@ -3211,5 +3211,7 @@
   "liveSettingUnsupported": "Not available on this device (iOS 16.2 or later).",
   "pushKindSafety": "Safety",
   "pushKindSafetySubtitle": "Check-ins, an expected arrival is missing, a phone stops reporting, battery almost empty",
-  "reportTimerNotEnded": "not ended (started {times})"
+  "reportTimerNotEnded": "not ended (started {times})",
+  "appLockSubtitleMac": "After the chosen time, Famio asks for Touch ID or this Mac’s password once it was hidden or minimized to the Dock.",
+  "locationYouShareOwnLocationApple": "You share your own location with the Famio app on your phone. Here you see where the others are."
 }
