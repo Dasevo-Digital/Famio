@@ -149,10 +149,15 @@ trap 'rm -rf "$check"' EXIT
 pkgutil --expand-full "$pkg" "$check/pkg"
 signed=$(find "$check/pkg" -name Famio.app -type d | head -1)
 [ -n "$signed" ] || fail "Im Paket fehlt Famio.app."
-entitlements=$(codesign -d --entitlements - --xml "$signed" 2> /dev/null || true)
-echo "$entitlements" | plutil -extract com.apple.security.app-sandbox raw -o - - 2> /dev/null |
-  grep -q true || fail "Famio läuft nicht in der App-Sandbox."
-if echo "$entitlements" | plutil -extract get-task-allow raw -o - - 2> /dev/null | grep -q true; then
+# PlistBuddy, not plutil -extract: plutil reads the dots in
+# com.apple.security.… as a key path.
+codesign -d --entitlements - --xml "$signed" > "$check/entitlements.plist" 2> /dev/null || true
+entitlement() {
+  /usr/libexec/PlistBuddy -c "Print :$1" "$check/entitlements.plist" 2> /dev/null || true
+}
+[ "$(entitlement com.apple.security.app-sandbox)" = true ] ||
+  fail "Famio läuft nicht in der App-Sandbox."
+if [ "$(entitlement get-task-allow)" = true ]; then
   fail "Famio ist für die Entwicklung signiert (get-task-allow)."
 fi
 [ -f "$signed/Contents/embedded.provisionprofile" ] ||
