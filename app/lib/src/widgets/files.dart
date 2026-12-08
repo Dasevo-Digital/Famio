@@ -438,6 +438,9 @@ class _CachedImageState extends State<CachedImage> {
                 return Image.memory(
                   snapshot.data!,
                   gaplessPlayback: true,
+                  // Without a server there are no previews (#635): the
+                  // original, decoded only as large as a preview would be.
+                  cacheWidth: (_files?.local ?? false) ? widget.thumb : null,
                   fit: widget.fit,
                   errorBuilder: (_, _, _) => placeholder(AppIcons.imageBroken),
                 );

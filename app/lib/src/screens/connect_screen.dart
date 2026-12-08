@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:famio_client/famio_client.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -17,6 +18,7 @@ import '../widgets/trust_certificate.dart';
 import '../environment.dart';
 import '../widgets/password_reveal.dart';
 import 'location/pause_dialog.dart';
+import 'local_mode_screens.dart';
 import 'security_screens.dart';
 import '../l10n.dart';
 
@@ -451,6 +453,24 @@ class _ConnectScreenState extends State<ConnectScreen> {
                                     ),
                                   ),
                           ),
+                          // Famio only on this device, in the apps (#635).
+                          // Not while this phone still shares its location
+                          // with a server (#611): that ends first, below.
+                          if (!kIsWeb &&
+                              state.webServer == null &&
+                              !state.sharingWithoutSession)
+                            TextButton.icon(
+                              icon: const Icon(AppIcons.smartphone, size: 18),
+                              label: Text(tr.localStartButton),
+                              onPressed: _busy
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) =>
+                                            const LocalStartScreen(),
+                                      ),
+                                    ),
+                            ),
                         ],
                         if (_error != null) ...[
                           const SizedBox(height: 16),

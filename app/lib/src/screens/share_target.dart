@@ -138,12 +138,15 @@ Future<void> showShareTarget(
                   tr.shareAsDocument,
                   tr.shareFiles(files.length),
                 ),
-              option(
-                _Target.chat,
-                AppIcons.chatsCircle,
-                FamioSection.chat,
-                tr.shareToChat,
-              ),
+              // Not where the chat is switched off (or there is no
+              // server, #635).
+              if (!state.hiddenModules.contains(FamioSection.chat.name))
+                option(
+                  _Target.chat,
+                  AppIcons.chatsCircle,
+                  FamioSection.chat,
+                  tr.shareToChat,
+                ),
             ],
           ),
         ),

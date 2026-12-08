@@ -28,3 +28,14 @@ Future<bool> saveExport({
     mimeType: 'application/zip',
   );
 }
+
+/// Famio without a server runs in the apps only (#635).
+Future<bool> saveBackupFile({
+  required Future<void> Function(String path) write,
+  required String tempDir,
+  required String fileName,
+  required String dialogTitle,
+  Rect? sharePositionOrigin,
+}) async => false;
+
+Future<String?> pickBackupFile({required String dialogTitle}) async => null;

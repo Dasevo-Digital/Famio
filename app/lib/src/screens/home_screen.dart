@@ -48,6 +48,7 @@ import 'deferred_sections.dart';
 import 'sos_screens.dart';
 import '../l10n.dart';
 import '../widgets/notification_ask.dart';
+import 'local_mode_screens.dart';
 
 /// Family dashboard: what matters today, one colorful tile per area.
 class HomeScreen extends StatelessWidget {
@@ -245,6 +246,8 @@ class HomeScreen extends StatelessWidget {
                   if (!me.isService)
                     TourBanner(onStart: () => startTourFromShell(context)),
                   if (me.isAdmin) const SetupBanner(),
+                  // Without a server the only copy is here (#635).
+                  if (AppScope.of(context).localMode) const LocalBackupBanner(),
                   if (engine.conflicts case final open
                       when open.isNotEmpty) ...[
                     _ConflictBanner(count: open.length),

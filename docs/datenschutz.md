@@ -1,6 +1,6 @@
 # Datenschutzinformationen für Famio
 
-Stand: 2. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
+Stand: 8. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
 
 ## Verantwortlichkeit
 
@@ -351,6 +351,29 @@ Server zu seinem Konto. Mitteilungen dieser Arten verschickt er auf keinem Weg,
 auch nicht an ntfy oder Browser, und legt sie nicht für die Geräte ab. Die
 Geräte halten die Wahl für die Mitteilungen vor, die sie selbst zeigen, je
 Konto und Server, und löschen sie beim Abmelden.
+
+## Famio ohne Server
+
+In den Apps lässt sich Famio auch ohne Server nutzen. Dann bleiben alle
+Einträge und Dateien ausschließlich auf diesem Gerät, in derselben
+verschlüsselten Datenbank und demselben verschlüsselten Dateispeicher wie sonst
+für den Offlinebetrieb. Es gibt kein Konto und keine Anmeldung; weitere
+Familienmitglieder sind nur Profile auf diesem Gerät. Chat, Standort,
+Mitteilungen von einem Server, Kalender-Abos und Verbindungen zu anderen
+Diensten gibt es in diesem Modus nicht. Verbindungen nach außen entstehen nur
+durch Funktionen, die das Gerät selbst nutzt (etwa Karten, Wetter, Vorrat oder
+Rezept-Import, siehe oben). Verantwortlich für diese Daten ist, wer die App so
+nutzt.
+
+Weil die Daten nicht in der Gerätesicherung landen, lässt sich unter
+Einstellungen → „Famio ohne Server“ eine Sicherung erstellen. Sie enthält alle
+Einträge und Dateien und ist mit einem selbst gewählten Passwort verschlüsselt
+(SQLite3MultipleCiphers mit ChaCha20-Poly1305, Schlüssel aus dem Passwort per
+PBKDF2-SHA256). Gespeichert wird sie dort, wo man sie ablegt, etwa in der
+Dateien-App oder einem Cloud-Speicher; dort gelten dessen Bedingungen für die
+verschlüsselte Datei. Ohne das Passwort lässt sie sich nicht öffnen. „Alle
+Daten auf diesem Gerät löschen“ entfernt Datenbank und Dateien von diesem
+Gerät; gespeicherte Sicherungen bleiben, wo sie abgelegt wurden.
 
 ## Keine projektseitige Telemetrie
 

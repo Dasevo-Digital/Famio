@@ -1,6 +1,6 @@
 # Información sobre privacidad de Famio
 
-Versión: 2 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
+Versión: 8 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
 
 Esta es una traducción de la versión alemana. Si ambas difieren, prevalece
 la versión alemana.
@@ -376,6 +376,29 @@ ninguna vía, tampoco a ntfy ni a navegadores, y no las guarda para los
 dispositivos. Los dispositivos guardan la elección para las notificaciones
 que muestran ellos mismos, por cuenta y servidor, y la borran al cerrar
 sesión.
+
+## Famio sin servidor
+
+En las aplicaciones, Famio también se puede usar sin servidor. Entonces todas
+las entradas y archivos se quedan únicamente en este dispositivo, en la misma
+base de datos cifrada y el mismo almacenamiento de archivos cifrado que se usan
+para trabajar sin conexión. No hay cuenta ni inicio de sesión; los demás
+miembros de la familia son solo perfiles en este dispositivo. En este modo no
+hay chat, ubicación, notificaciones de un servidor, suscripciones de calendario
+ni conexiones con otros servicios. Las conexiones al exterior solo surgen de
+funciones que usa el propio dispositivo (como mapas, el tiempo, despensa o
+importar recetas, véase arriba). Quien usa la aplicación así es responsable de
+estos datos.
+
+Como los datos no entran en la copia de seguridad del dispositivo, en Ajustes →
+«Famio sin servidor» se puede crear una copia de seguridad. Contiene todas las
+entradas y archivos y se cifra con una contraseña elegida por ti
+(SQLite3MultipleCiphers con ChaCha20-Poly1305, clave derivada de la contraseña
+con PBKDF2-SHA256). Se guarda donde tú la dejes, por ejemplo en la app Archivos
+o en un almacenamiento en la nube; allí se aplican sus condiciones al archivo
+cifrado. Sin la contraseña no se puede abrir. «Borrar todos los datos de este
+dispositivo» elimina la base de datos y los archivos de este dispositivo; las
+copias guardadas se quedan donde se dejaron.
 
 ## Sin telemetría del proyecto
 

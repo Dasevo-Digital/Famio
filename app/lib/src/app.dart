@@ -74,7 +74,11 @@ class FamioApp extends StatelessWidget {
               builder: (_, _) => AppLockGate(
                 lock: state.lock,
                 active: state.me != null,
-                onSignOut: (proceed) => state.signOut(proceed: proceed),
+                // Without a server signing out would delete everything
+                // (#635): that is "Alle Daten löschen" in the settings.
+                onSignOut: state.localMode
+                    ? null
+                    : (proceed) => state.signOut(proceed: proceed),
                 // Also here only with the parents' code (#337), when one
                 // is needed (#595).
                 sharingNeedsCode: () => endingSharingNeedsCode(state),

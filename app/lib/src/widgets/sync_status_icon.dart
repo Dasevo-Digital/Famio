@@ -16,6 +16,8 @@ class SyncStatusIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final engine = AppScope.engineOf(context);
+    // Without a server there is nothing to sync with (#635).
+    if (engine.local) return const SizedBox.shrink();
     final c = FamioColors.of(context);
     return StreamBuilder<SyncStatus>(
       stream: engine.statusChanges,

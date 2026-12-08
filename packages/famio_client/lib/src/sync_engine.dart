@@ -406,7 +406,9 @@ class SyncEngine {
         id: id,
         data: deleted
             ? {
-                if (existing != null &&
+                // The server's trash keeps it; without one there is none.
+                if (!local &&
+                    existing != null &&
                     !existing.deleted &&
                     {
                       Collections.tasks,
@@ -427,6 +429,7 @@ class SyncEngine {
     );
     if (_blocked.remove((collection, id)) != null) _saveBlocked();
     _changes.add({collection});
+    if (local) return;
     // Batch quick successive edits (typing, ticking off items) into one push.
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () => sync());
@@ -434,10 +437,29 @@ class SyncEngine {
 
   // --- lifecycle ------------------------------------------------------------
 
+  /// Famio without a server (#635): everything stays in [store] on this
+  /// device. Nothing is sent or fetched; what is written stays "not sent"
+  /// there, so a server connected later could take it over.
+  bool get local => api.isLocal;
+
+  /// The family of Famio without a server: the profiles kept on this
+  /// device (a server's member list otherwise, see [refreshMembers]).
+  void setLocalMembers(List<FamilyMember> members) {
+    if (!local) throw StateError('Only without a server');
+    _members = [...members];
+    store.setMeta(
+      'members',
+      jsonEncode([for (final m in _members) m.toJson()]),
+    );
+    _changes.add({'members'});
+  }
+
   /// Starts background sync: WebSocket hints plus a periodic fallback.
   void start() {
     if (_started) return;
     _started = true;
+    // Nothing to talk to.
+    if (local) return;
     _poll = Timer.periodic(pollInterval, (_) {
       // The WebSocket's hints replace polling only while syncing works;
       // a failed attempt is retried on every tick (#534).
@@ -460,7 +482,7 @@ class SyncEngine {
   /// The app is in the foreground again: the phone may have cut the
   /// WebSocket meanwhile, so catch up now instead of on the next timer.
   void resumed() {
-    if (!_started) return;
+    if (!_started || local) return;
     if (!_socketUp) {
       _reconnect?.cancel();
       _reconnectDelay = const Duration(seconds: 2);
@@ -496,6 +518,7 @@ class SyncEngine {
   }
 
   Future<void> refreshMembers() async {
+    if (local) return;
     try {
       final before = _own;
       final members = await api.members();
@@ -565,6 +588,7 @@ class SyncEngine {
   /// Pushes local changes and pulls remote ones. Concurrent calls are merged:
   /// a call during a running sync schedules exactly one follow-up run.
   Future<void> sync() {
+    if (local) return Future.value();
     if (_running != null) {
       _again = true;
       return _running!;

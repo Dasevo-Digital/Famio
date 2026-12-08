@@ -10,6 +10,17 @@ import 'client_texts.dart';
 
 part 'api_transfers.dart';
 
+/// The HTTP client of [FamioApiClient.local]: there is no server.
+class _LocalOnlyClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      Future.error(ApiError(0, localOnlyCode, ClientTexts.localOnly));
+}
+
+/// [ApiError.code] of everything that needs a server while Famio runs
+/// without one (#635).
+const localOnlyCode = 'local_only';
+
 /// Error returned by the server, or a connection problem ([status] 0).
 class ApiError implements Exception {
   const ApiError(this.status, this.code, this.message);
@@ -20,6 +31,9 @@ class ApiError implements Exception {
 
   bool get isUnauthorized => status == 401;
   bool get isNetwork => status == 0;
+
+  /// Needs a server, and Famio runs without one (#635).
+  bool get isLocalOnly => code == localOnlyCode;
 
   @override
   String toString() => message;
@@ -156,7 +170,20 @@ class FamioApiClient {
     this.pinnedCertificate,
     http.Client? httpClient,
   }) : baseUrl = normalizeUrl(baseUrl),
-       _http = httpClient ?? platformHttpClient(pinnedCertificate);
+       _http = httpClient ?? platformHttpClient(pinnedCertificate),
+       isLocal = false;
+
+  /// For Famio without a server (#635): every request fails at once with
+  /// [ClientTexts.localOnly], nothing leaves the device.
+  FamioApiClient.local()
+    : baseUrl = Uri.parse('http://famio.invalid/'),
+      token = null,
+      pinnedCertificate = null,
+      _http = _LocalOnlyClient(),
+      isLocal = true;
+
+  /// See [FamioApiClient.local].
+  final bool isLocal;
 
   final Uri baseUrl;
   String? token;
@@ -927,6 +954,8 @@ class FamioApiClient {
     final http.StreamedResponse response;
     try {
       response = await _http.send(request).timeout(_timeout);
+    } on ApiError {
+      rethrow;
     } catch (e) {
       throw ApiError(0, 'network', ClientTexts.unreachable(e));
     }

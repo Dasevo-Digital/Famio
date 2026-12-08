@@ -110,3 +110,60 @@ Future<bool> saveExport({
 /// The chosen folder as a path: desktop pickers answer with a file URI.
 String? _folderPath(Uri? folder) =>
     folder != null && folder.isScheme('file') ? folder.toFilePath() : null;
+
+/// Famio without a server (#635): a backup file, written by [write] to the
+/// path it is given. Phones hand it to the share sheet (Files, iCloud
+/// Drive, a USB stick), computers write it into a chosen folder. Returns
+/// whether it was saved.
+Future<bool> saveBackupFile({
+  required Future<void> Function(String path) write,
+  required String tempDir,
+  required String fileName,
+  required String dialogTitle,
+  Rect? sharePositionOrigin,
+}) async {
+  final mobile = Platform.isAndroid || Platform.isIOS;
+  final directory = mobile
+      ? tempDir
+      : _folderPath(
+          await AppLock.picking(
+            () => FilePicker.pickDirectory(dialogTitle: dialogTitle),
+          ),
+        );
+  if (directory == null) return false;
+  await Directory(directory).create(recursive: true);
+  var path = p.join(directory, fileName);
+  if (!mobile && File(path).existsSync()) {
+    // Never over an older backup.
+    path = p.join(
+      directory,
+      '${p.basenameWithoutExtension(fileName)}-${newId().substring(0, 6)}'
+      '${p.extension(fileName)}',
+    );
+  }
+  await write(path);
+  if (!mobile) return true;
+  try {
+    final result = await AppLock.picking(
+      () => SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(path, mimeType: 'application/octet-stream')],
+          sharePositionOrigin: sharePositionOrigin,
+        ),
+      ),
+    );
+    return result.status != ShareResultStatus.dismissed;
+  } finally {
+    // The share sheet has made its own copy by now.
+    final file = File(path);
+    if (file.existsSync()) file.deleteSync();
+  }
+}
+
+/// A backup file chosen by the member: its path, null when cancelled.
+Future<String?> pickBackupFile({required String dialogTitle}) async {
+  final result = await AppLock.picking(
+    () => FilePicker.pickFiles(dialogTitle: dialogTitle),
+  );
+  return result.singleOrNull?.path;
+}

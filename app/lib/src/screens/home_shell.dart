@@ -181,7 +181,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         state.localDataSetAside = false;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(tr.appLocalDataSetAside),
+            content: Text(
+              state.localMode ? tr.localDataSetAside : tr.appLocalDataSetAside,
+            ),
             duration: const Duration(seconds: 12),
           ),
         );

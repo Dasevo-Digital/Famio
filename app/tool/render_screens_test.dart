@@ -2061,6 +2061,15 @@ void main() {
     final key = await start(tester, phone, signedIn: false);
     await _shot(tester, key, 'phone_0_login');
   });
+
+  // Famio without a server (#635): what it is, before it starts.
+  testWidgets('local start phone', (tester) async {
+    final key = await start(tester, phone, signedIn: false);
+    await tester.ensureVisible(find.text('Ohne Server starten'));
+    await tester.tap(find.text('Ohne Server starten'));
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_0b_ohne_server');
+  });
 }
 
 /// The tour: its first step and the emergency button, then closed.

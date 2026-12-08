@@ -48,6 +48,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Modul | Stand |
 |---|---|
 | Start-Übersicht (Familien-Dashboard) | ✅ |
+| Ohne Server: Famio nur auf diesem Gerät, verschlüsselt, mit Profilen für die Familie und einer Sicherung mit Passwort (zum Ausprobieren oder allein; ohne Chat, Standort, Abgleich mit anderen Geräten und Verbindungen zu anderen Diensten) | ✅ (Apps, nicht im Browser) |
 | Suche über alle Bereiche, offline auf dem Gerät | ✅ |
 | Server-Verwaltung → Bereiche: ganze Bereiche und einzelne Kacheln der Startseite für die Familie ein- und ausblenden | ✅ |
 | Schnell eintragen auf der Startseite: aus „Donnerstag 16 Uhr Kinderarzt“, „morgen Müll rausbringen“ oder „in 3 Tagen Paket abholen“ wird ein Termin- oder Aufgaben-Entwurf, der im Editor geprüft wird; kann der Text zwei Tage meinen („nächsten Donnerstag“), fragt Famio nach (Deutsch, Englisch, Spanisch, auf dem Gerät) | ✅ |

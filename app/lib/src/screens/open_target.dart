@@ -187,7 +187,9 @@ Future<void> _waitForFirstSync(
 ) async {
   bool done() {
     final status = engine.status;
+    // Without a server (#635) nothing more is coming.
     return !identical(state.engine, engine) ||
+        engine.local ||
         status.lastSync != null ||
         status.state == SyncState.offline ||
         status.state == SyncState.unauthorized ||

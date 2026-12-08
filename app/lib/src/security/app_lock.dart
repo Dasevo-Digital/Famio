@@ -455,7 +455,7 @@ class AppLockGate extends StatelessWidget {
     super.key,
     required this.lock,
     required this.active,
-    required this.onSignOut,
+    this.onSignOut,
     this.sharingNeedsCode,
     this.endSharing,
     required this.child,
@@ -465,8 +465,10 @@ class AppLockGate extends StatelessWidget {
   final bool active;
 
   /// Signs out; asks through `proceed` (with the number of changes it
-  /// would lose) whether to go on, as `AppState.signOut` does.
-  final Future<void> Function(Future<bool> Function(int unsent) proceed)
+  /// would lose) whether to go on, as `AppState.signOut` does. Null:
+  /// no signing out here (Famio without a server, #635, would lose
+  /// everything).
+  final Future<void> Function(Future<bool> Function(int unsent) proceed)?
   onSignOut;
 
   /// Whether signing out would end location sharing on this phone, which
@@ -513,13 +515,13 @@ class AppLockGate extends StatelessWidget {
 class _LockScreen extends StatefulWidget {
   const _LockScreen({
     required this.lock,
-    required this.onSignOut,
+    this.onSignOut,
     this.sharingNeedsCode,
     this.endSharing,
   });
 
   final AppLock lock;
-  final Future<void> Function(Future<bool> Function(int unsent) proceed)
+  final Future<void> Function(Future<bool> Function(int unsent) proceed)?
   onSignOut;
   final Future<bool> Function()? sharingNeedsCode;
   final Future<String?> Function(String code)? endSharing;
@@ -547,11 +549,12 @@ class _LockScreenState extends State<_LockScreen> {
   var _checking = false;
 
   Future<void> _signOut() async {
-    if (_signingOut) return;
+    final onSignOut = widget.onSignOut;
+    if (_signingOut || onSignOut == null) return;
     // Offline the last sync waits for its time-out: "Abmelden …" (#498).
     setState(() => _signingOut = true);
     try {
-      await widget.onSignOut((unsent) async {
+      await onSignOut((unsent) async {
         if (!mounted) return false;
         if (unsent > 0) {
           final answer = _answer = Completer<bool>();
@@ -769,7 +772,7 @@ class _LockScreenState extends State<_LockScreen> {
                 ),
               ],
             ),
-          ] else if (lock.failed) ...[
+          ] else if (lock.failed && widget.onSignOut != null) ...[
             const SizedBox(height: 8),
             TextButton(
               onPressed: _signingOut ? null : _signOut,

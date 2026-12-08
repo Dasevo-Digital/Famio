@@ -47,6 +47,7 @@ import '../widgets/famio_tour.dart';
 import '../platform/live_activities.dart';
 import '../security/app_lock.dart';
 import 'health_sources_screen.dart';
+import 'local_mode_screens.dart';
 import '../widgets/notification_ask.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -59,6 +60,8 @@ class SettingsScreen extends StatelessWidget {
     final engine = state.engine!;
     final c = FamioColors.of(context);
     final accent = c.strong(FamioSection.settings);
+    // Famio without a server (#635): no account, server or sync to show.
+    final local = state.localMode;
 
     return SectionPage(
       maxBodyWidth: 960,
@@ -82,7 +85,9 @@ class SettingsScreen extends StatelessWidget {
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       Text(
-                        '@${me.username}${me.isAdmin ? tr.settingsAdministrator2 : ''}',
+                        local
+                            ? tr.localSettingsSubtitle
+                            : '@${me.username}${me.isAdmin ? tr.settingsAdministrator2 : ''}',
                         style: TextStyle(color: c.inkSoft),
                       ),
                     ],
@@ -132,8 +137,47 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ],
+          if (local)
+            SoftCard(
+              color: c.tint(FamioSection.settings),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const LocalDataScreen(),
+                ),
+              ),
+              child: Row(
+                children: [
+                  IconBlob(
+                    AppIcons.smartphone,
+                    color: accent,
+                    background: c.surface.withValues(alpha: 0.7),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr.localTitle,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(switch (state.lastLocalBackup) {
+                          final last? => tr.localBackupLast(
+                            DateFormat.yMMMd(appLanguage).format(last),
+                          ),
+                          null => tr.localBackupNever,
+                        }, style: TextStyle(color: c.inkSoft)),
+                      ],
+                    ),
+                  ),
+                  Icon(AppIcons.caretRight, color: c.inkSoft),
+                ],
+              ),
+            ),
           ListHeading(context.l10n.settingsAccount, color: accent),
-          if (state.panelMode == 'server')
+          if (local)
+            const SizedBox.shrink()
+          else if (state.panelMode == 'server')
             // Home Assistant signs in here; the page of the add-on sets a
             // password for the phone and computer apps.
             ListTile(
@@ -151,28 +195,32 @@ class SettingsScreen extends StatelessWidget {
               title: Text(context.l10n.settingsChangePassword),
               onTap: () => showChangePasswordDialog(context),
             ),
-          ListTile(
-            leading: const Icon(AppIcons.cloudArrowDown),
-            title: Text(context.l10n.settingsExport),
-            subtitle: Text(context.l10n.settingsExportSubtitle),
-            onTap: () => exportData(context),
-          ),
-          ListTile(
-            leading: const Icon(AppIcons.shieldCheck),
-            title: Text(context.l10n.settingsSecurity),
-            subtitle: Text(context.l10n.settingsSecuritySubtitle),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const SecurityScreen()),
+          if (!local) ...[
+            ListTile(
+              leading: const Icon(AppIcons.cloudArrowDown),
+              title: Text(context.l10n.settingsExport),
+              subtitle: Text(context.l10n.settingsExportSubtitle),
+              onTap: () => exportData(context),
             ),
-          ),
-          ListTile(
-            leading: const Icon(AppIcons.devices),
-            title: Text(context.l10n.settingsMyDevices),
-            subtitle: Text(context.l10n.settingsMyDevicesSubtitle),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const MyDevicesScreen()),
+            ListTile(
+              leading: const Icon(AppIcons.shieldCheck),
+              title: Text(context.l10n.settingsSecurity),
+              subtitle: Text(context.l10n.settingsSecuritySubtitle),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SecurityScreen()),
+              ),
             ),
-          ),
+            ListTile(
+              leading: const Icon(AppIcons.devices),
+              title: Text(context.l10n.settingsMyDevices),
+              subtitle: Text(context.l10n.settingsMyDevicesSubtitle),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const MyDevicesScreen(),
+                ),
+              ),
+            ),
+          ],
           if (HomeWidgetSync.supported)
             ListTile(
               leading: const Icon(AppIcons.smartphone),
@@ -201,15 +249,16 @@ class SettingsScreen extends StatelessWidget {
               MaterialPageRoute<void>(builder: (_) => const WishesScreen()),
             ),
           ),
-          // Guests (grandparents, babysitters) see neither.
-          ListTile(
-            leading: const Icon(AppIcons.trash),
-            title: Text(tr.trashTitle),
-            subtitle: Text(tr.trashHint),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const TrashScreen()),
+          // The server keeps the trash: none without one.
+          if (!local)
+            ListTile(
+              leading: const Icon(AppIcons.trash),
+              title: Text(tr.trashTitle),
+              subtitle: Text(tr.trashHint),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const TrashScreen()),
+              ),
             ),
-          ),
           if (!me.isGuest) ...[
             ListTile(
               leading: const Icon(AppIcons.wrench),
@@ -337,72 +386,79 @@ class SettingsScreen extends StatelessWidget {
               value: state.keepWebData,
               onChanged: state.setKeepWebData,
             ),
-          if (!kIsWeb && state.files != null) const _DeviceStorageTile(),
+          // Without a server the files are only here: nothing to free.
+          if (!kIsWeb && state.files != null && !local)
+            const _DeviceStorageTile(),
           if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
             const _BuiltInModelsTile(),
-          ListHeading(context.l10n.settingsSync, color: accent),
-          ListTile(
-            leading: const Icon(AppIcons.hardDrives),
-            title: Text(context.l10n.settingsServer),
-            subtitle: Text(
-              state.panelMode == 'server'
-                  ? tr.settingsInHomeAssistant
-                  : state.panelMode == 'client'
-                  ? tr.settingsViaHomeAssistant
-                  : state.serverUrl ?? '',
+          if (!local) ...[
+            ListHeading(context.l10n.settingsSync, color: accent),
+            ListTile(
+              leading: const Icon(AppIcons.hardDrives),
+              title: Text(context.l10n.settingsServer),
+              subtitle: Text(
+                state.panelMode == 'server'
+                    ? tr.settingsInHomeAssistant
+                    : state.panelMode == 'client'
+                    ? tr.settingsViaHomeAssistant
+                    : state.serverUrl ?? '',
+              ),
             ),
-          ),
-          if (!kIsWeb) _ConnectionSecurityTile(url: state.serverUrl),
-          StreamBuilder<SyncStatus>(
-            stream: engine.statusChanges,
-            initialData: engine.status,
-            builder: (context, snapshot) {
-              final status = snapshot.data!;
-              final last = status.lastSync;
-              return ListTile(
-                leading: const Icon(AppIcons.arrowsClockwise),
-                title: Text(
-                  status.state == SyncState.attention
-                      ? tr.syncReviewChanges
-                      : context.l10n.settingsSyncNow,
-                ),
-                subtitle: Text(switch (status.state) {
-                  SyncState.syncing => tr.settingsSyncRunning,
-                  SyncState.offline => tr.settingsOfflineMessage(
-                    status.message ?? tr.commonServerUnreachable,
+            if (!kIsWeb) _ConnectionSecurityTile(url: state.serverUrl),
+            StreamBuilder<SyncStatus>(
+              stream: engine.statusChanges,
+              initialData: engine.status,
+              builder: (context, snapshot) {
+                final status = snapshot.data!;
+                final last = status.lastSync;
+                return ListTile(
+                  leading: const Icon(AppIcons.arrowsClockwise),
+                  title: Text(
+                    status.state == SyncState.attention
+                        ? tr.syncReviewChanges
+                        : context.l10n.settingsSyncNow,
                   ),
-                  SyncState.attention => tr.syncBlockedTitle(
-                    engine.blockedChanges.length,
-                  ),
-                  _ when last != null => tr.settingsLastTime(
-                    DateFormat.MMMd(appLanguage).add_jm().format(last),
-                  ),
-                  _ => tr.settingsNotSynced,
-                }),
-                onTap: () => showSyncIssues(context, engine),
-              );
-            },
-          ),
-          ListHeading(context.l10n.settingsFamily, color: accent),
-          DataBuilder(
-            collections: const {'members'},
-            builder: (context, engine) => Column(
-              children: [
-                for (final m in engine.members)
-                  ListTile(
-                    leading: MemberAvatar(m),
-                    title: Text(m.name),
-                    subtitle: Text(
-                      [
-                        '@${m.username}',
-                        if (m.role != MemberRole.adult) m.role.label,
-                        if (m.isAdmin) tr.settingsAdministrator,
-                      ].join(' · '),
+                  subtitle: Text(switch (status.state) {
+                    SyncState.syncing => tr.settingsSyncRunning,
+                    SyncState.offline => tr.settingsOfflineMessage(
+                      status.message ?? tr.commonServerUnreachable,
                     ),
-                  ),
-              ],
+                    SyncState.attention => tr.syncBlockedTitle(
+                      engine.blockedChanges.length,
+                    ),
+                    _ when last != null => tr.settingsLastTime(
+                      DateFormat.MMMd(appLanguage).add_jm().format(last),
+                    ),
+                    _ => tr.settingsNotSynced,
+                  }),
+                  onTap: () => showSyncIssues(context, engine),
+                );
+              },
             ),
-          ),
+          ],
+          ListHeading(context.l10n.settingsFamily, color: accent),
+          if (local)
+            const LocalPeopleList()
+          else
+            DataBuilder(
+              collections: const {'members'},
+              builder: (context, engine) => Column(
+                children: [
+                  for (final m in engine.members)
+                    ListTile(
+                      leading: MemberAvatar(m),
+                      title: Text(m.name),
+                      subtitle: Text(
+                        [
+                          '@${m.username}',
+                          if (m.role != MemberRole.adult) m.role.label,
+                          if (m.isAdmin) tr.settingsAdministrator,
+                        ].join(' · '),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           const SizedBox(height: 8),
           if (state.canSignOut)
             ListTile(
@@ -424,8 +480,11 @@ class SettingsScreen extends StatelessWidget {
                 more: () => confirmSharingEnds(context),
               ),
             ),
+          // Without a server: "Alle Daten löschen" on its page.
+          if (local)
+            const SizedBox.shrink()
           // A child's account is removed by an adult (GRU-134).
-          if (state.me?.isChild ?? false)
+          else if (state.me?.isChild ?? false)
             ListTile(
               enabled: false,
               leading: const Icon(AppIcons.userMinus),
@@ -444,8 +503,9 @@ class SettingsScreen extends StatelessWidget {
             ),
           ListHeading(context.l10n.settingsAbout, color: accent),
           VersionTile(api: engine.api),
-          // The web app comes with the server and is never older.
-          if (!kIsWeb)
+          // The web app comes with the server and is never older; without
+          // a server there are no packages to compare with.
+          if (!kIsWeb && !local)
             ListTile(
               leading: const Icon(AppIcons.cloudArrowDown),
               title: Text(tr.settingsCheckUpdates),
@@ -679,6 +739,10 @@ Future<void> showChangePasswordDialog(BuildContext context) async {
 /// Lets members change their own name and avatar color.
 Future<void> showProfileEditor(BuildContext context) async {
   final state = AppScope.read(context);
+  // Without a server the profile is kept here (#635).
+  if (state.localMode) {
+    return editLocalPerson(context, state.me!, own: true);
+  }
   final me = state.me!;
   final engine = state.engine!;
   final name = TextEditingController(text: me.displayName);
@@ -1069,7 +1133,9 @@ class VersionTileState extends State<VersionTile> {
                     '${app.buildNumber.isEmpty ? '' : ' (${app.buildNumber})'}',
         ),
         subtitle: Text(
-          snapshot.connectionState != ConnectionState.done
+          widget.api.isLocal
+              ? tr.localSettingsSubtitle
+              : snapshot.connectionState != ConnectionState.done
               ? tr.settingsServerVersionLoading
               : tr.settingsServerVersion(server ?? tr.settingsNotReachable),
         ),

@@ -196,15 +196,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
           tooltip: tr.weekPlanPrint,
           onPressed: _printing ? null : _printWeekPlan,
         ),
-        BubbleButton(
-          icon: AppIcons.arrowsLeftRight,
-          tooltip: tr.calendarConnectGoogleAppleCalendar,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const CalendarConnectScreen(),
+        // Calendars of other apps go through the server (#635).
+        if (!AppScope.of(context).localMode)
+          BubbleButton(
+            icon: AppIcons.arrowsLeftRight,
+            tooltip: tr.calendarConnectGoogleAppleCalendar,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const CalendarConnectScreen(),
+              ),
             ),
           ),
-        ),
         BubbleButton(
           icon: AppIcons.calendarDot,
           tooltip: tr.commonToday,

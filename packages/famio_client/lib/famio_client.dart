@@ -10,6 +10,8 @@ export 'src/client_texts.dart';
 export 'src/file_cache.dart';
 export 'src/google_login.dart'
     if (dart.library.js_interop) 'src/google_login_web.dart';
+export 'src/local_backup.dart'
+    if (dart.library.js_interop) 'src/local_backup_web.dart';
 export 'src/local_store.dart';
 export 'src/reminders.dart';
 export 'src/sync_engine.dart';

@@ -25,8 +25,9 @@ class FileCache {
     this.api,
     this.tempDir,
     this.maxBytes,
-    this.copyTimeout,
-  );
+    this.copyTimeout, {
+    this.local = false,
+  });
 
   /// Opens the cache database at [path] (`:memory:` for tests; in the
   /// browser the cache stays in memory).
@@ -38,13 +39,24 @@ class FileCache {
     int maxBytes = defaultMaxBytes,
     Duration copyTimeout = const Duration(minutes: 2),
     UnreadableDatabase unreadable = UnreadableDatabase.fail,
+    bool local = false,
   }) => FileCache._(
     openBlobBackend(path, hexKey: hexKey, unreadable: unreadable),
     api,
     tempDir,
-    maxBytes,
+    // Without a server this is where the files are: none may go.
+    local ? unlimited : maxBytes,
     copyTimeout,
+    local: local,
   );
+
+  /// [maxBytes] of a [local] store.
+  static const unlimited = 1 << 52;
+
+  /// Famio without a server (#635): the files are kept here and nowhere
+  /// else. Nothing is downloaded, uploading only stores them, and nothing
+  /// is dropped to make room ([clear] keeps them, see [removeUnused]).
+  final bool local;
 
   /// Enough for thousands of previews and plenty of documents, little next
   /// to a phone's storage.
@@ -98,6 +110,11 @@ class FileCache {
       );
     }
     if (cached != null) return Future.value(_remember(key, cached, thumb));
+    if (local) {
+      // No previews without a server: the picture itself.
+      if (thumb != null) return bytes(ref);
+      return Future.error(_missing());
+    }
     return _pending[key] ??= () async {
       try {
         final downloaded = await api.downloadFile(ref.id, thumb: thumb);
@@ -142,6 +159,7 @@ class FileCache {
     final generation = _generation;
     _check(generation);
     var stream = _blobs.readStream(ref.id);
+    if (stream == null && local) throw _missing();
     if (stream == null) {
       final path = await (_streaming[ref.id] ??= _download(ref).whenComplete(
         () {
@@ -278,11 +296,26 @@ class FileCache {
     _write(ref.id, data);
   }
 
+  /// A file that is not here although Famio runs without a server.
+  static ApiError _missing() =>
+      ApiError(404, 'file_storage', ClientTexts.fileStorageFailed);
+
   Future<FileRef> uploadBytes({
     required List<int> bytes,
     required String name,
     required String mime,
   }) async {
+    if (local) {
+      _check(_generation);
+      final ref = FileRef(
+        id: newId(),
+        name: name,
+        mime: mime,
+        size: bytes.length,
+      );
+      _blobs.write(ref.id, bytes);
+      return ref;
+    }
     final generation = _generation;
     final ref = await api.uploadFile(bytes: bytes, name: name, mime: mime);
     if (_current(generation)) {
@@ -304,6 +337,15 @@ class FileCache {
     required int maxBytes,
     int? length,
   }) async {
+    if (local) {
+      return _storeLocally(
+        openRead: openRead,
+        name: name,
+        mime: mime,
+        maxBytes: maxBytes,
+        length: length,
+      );
+    }
     final generation = _generation;
     final keep =
         _current(generation) && (length == null || length <= this.maxBytes);
@@ -335,6 +377,62 @@ class FileCache {
       // The server already has the file; an optional offline copy may fail.
     }
     return ref;
+  }
+
+  Future<FileRef> _storeLocally({
+    required Stream<List<int>> Function() openRead,
+    required String name,
+    required String mime,
+    required int maxBytes,
+    int? length,
+  }) async {
+    _check(_generation);
+    if (length != null && length > maxBytes) {
+      throw ApiError(413, 'too_large', ClientTexts.transferTooLarge);
+    }
+    final id = newId();
+    try {
+      if (length == null) {
+        final data = await readTransferBytes(openRead(), maxBytes: maxBytes);
+        _blobs.write(id, data);
+        return FileRef(id: id, name: name, mime: mime, size: data.length);
+      }
+      await _blobs.writeStream(id, openRead(), expectedBytes: length);
+      return FileRef(id: id, name: name, mime: mime, size: length);
+    } on ApiError {
+      rethrow;
+    } on TransferTooLarge {
+      throw ApiError(413, 'too_large', ClientTexts.transferTooLarge);
+    } catch (_) {
+      throw ApiError(422, 'file_unreadable', ClientTexts.fileUnreadable);
+    }
+  }
+
+  /// The files kept here (ids; previews as `<id>_t<width>`).
+  Iterable<String> get keys => _blobs.keys;
+
+  /// File [id] as stored here, null if it is not.
+  ({int size, Stream<List<int>> stream})? stored(String id) =>
+      _blobs.readStream(id);
+
+  /// Keeps [data] (exactly [size] bytes) as file [id], e.g. from a backup.
+  Future<void> store(String id, Stream<List<int>> data, int size) {
+    _check(_generation);
+    return _blobs.writeStream(id, data, expectedBytes: size);
+  }
+
+  /// Without a server (#635): drops the files no entry refers to any more
+  /// (deleted documents and photos), with their previews.
+  int removeUnused(Set<String> used) {
+    if (!local) return 0;
+    var removed = 0;
+    for (final key in _blobs.keys.toList()) {
+      final id = key.replaceFirst(RegExp(r'_t\d+$'), '');
+      if (used.contains(id)) continue;
+      _blobs.remove(key);
+      removed++;
+    }
+    return removed;
   }
 
   Future<void> putStream(FileRef ref, Stream<List<int>> data) async {
@@ -419,9 +517,10 @@ class FileCache {
   /// Bytes the cache takes on this device.
   int get size => _blobs.size;
 
-  /// Forgets all files; they are downloaded again when shown.
+  /// Forgets all files; they are downloaded again when shown. Without a
+  /// server there is nothing to download them from: then nothing goes.
   void clear() {
-    if (_closed) return;
+    if (_closed || local) return;
     _generation++;
     for (final cancellation in _cancellations.toList()) {
       cancellation.cancel();

@@ -1,6 +1,6 @@
 # Privacy information for Famio
 
-As of: 2 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
+As of: 8 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
 
 This is a translation of the German version. If the two differ, the German
 version applies.
@@ -344,6 +344,27 @@ with their account. It sends notifications of those kinds on no channel, not to
 ntfy or browsers either, and does not keep them for the devices. The devices
 keep the choice for the notifications they show themselves, per account and
 server, and delete it when signing out.
+
+## Famio without a server
+
+In the apps, Famio can also be used without a server. All entries and files
+then stay on this device only, in the same encrypted database and the same
+encrypted file storage that are otherwise used offline. There is no account
+and no sign-in; other family members are only profiles on this device. Chat,
+location, notifications from a server, calendar subscriptions and connections
+to other services are not available in this mode. Connections to the outside
+come only from features the device uses itself (such as maps, weather, pantry
+or recipe import, see above). Whoever uses the app this way is responsible
+for this data.
+
+As the data does not go into the device backup, a backup can be created under
+Settings → "Famio without a server". It contains all entries and files and is
+encrypted with a password of your choice (SQLite3MultipleCiphers with
+ChaCha20-Poly1305, key derived from the password with PBKDF2-SHA256). It is
+stored wherever you put it, for example in the Files app or a cloud storage;
+that service's terms then apply to the encrypted file. Without the password it
+cannot be opened. "Delete all data on this device" removes the database and
+the files from this device; saved backups stay where they were put.
 
 ## No telemetry by the project
 

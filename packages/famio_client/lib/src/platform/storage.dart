@@ -59,5 +59,11 @@ abstract class BlobBackend {
   /// Drops everything.
   void clear();
 
+  /// The files kept (without files being written right now).
+  Iterable<String> get keys;
+
+  /// Drops the file [key], if kept.
+  void remove(String key);
+
   void close();
 }

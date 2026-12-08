@@ -147,6 +147,15 @@ class _MemoryBlobs implements BlobBackend {
   }
 
   @override
+  Iterable<String> get keys => [..._blobs.keys];
+
+  @override
+  void remove(String key) {
+    _check(_generation);
+    _bytes -= _blobs.remove(key)?.length ?? 0;
+  }
+
+  @override
   void close() {
     if (_closed) return;
     clear();

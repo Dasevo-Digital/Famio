@@ -1524,6 +1524,8 @@ const sharedEn = <String, String>{
   'Client|Die Datei überschreitet die Größenbegrenzung für diese Übertragung.':
       'The file exceeds the size limit for this transfer.',
   'Client|Übertragung abgebrochen': 'Transfer cancelled',
+  'Client|Das geht nur mit einem Famio-Server. Famio läuft auf diesem Gerät ohne Server.':
+      'This needs a Famio server. Famio runs on this device without a server.',
   'Client|Die Datei lässt sich nicht lesen. Ist sie noch vorhanden? Bitte noch einmal auswählen.':
       'The file cannot be read. Is it still there? Please choose it again.',
   "Client|Die Datei konnte nicht gespeichert oder geöffnet werden. Bitte Speicherplatz und Zugriffsrechte prüfen.":

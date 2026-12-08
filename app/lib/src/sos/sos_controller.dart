@@ -99,7 +99,10 @@ class SosController extends ChangeNotifier {
         _startLive();
       }
     } on ApiError catch (e) {
-      step = e.code == 'network' ? SosStep.offline : SosStep.failed;
+      // Without a server (#635) as without internet: text and call.
+      step = e.code == 'network' || e.isLocalOnly
+          ? SosStep.offline
+          : SosStep.failed;
       _notify();
       if (s.sms && SosDevice.canSms) {
         final numbers = s.smsNumbers(_me, adults);

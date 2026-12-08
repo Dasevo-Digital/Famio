@@ -49,6 +49,13 @@ abstract final class ClientTexts {
     'Die Datei konnte nicht gespeichert oder geöffnet werden. Bitte Speicherplatz und Zugriffsrechte prüfen.',
   );
 
+  /// Famio runs on this device without a server (#635): what needs one
+  /// is not available.
+  static String get localOnly => _t(
+    'Das geht nur mit einem Famio-Server. Famio läuft auf diesem Gerät '
+    'ohne Server.',
+  );
+
   static String uploadFailed(Object? error) =>
       _t('Upload fehlgeschlagen ({error})', {'error': error});
 
@@ -109,6 +116,7 @@ abstract final class ClientTexts {
     transferCancelled,
     fileUnreadable,
     fileStorageFailed,
+    localOnly,
     uploadFailed(''),
     unreachable(''),
     unreachable('Failed host lookup'),

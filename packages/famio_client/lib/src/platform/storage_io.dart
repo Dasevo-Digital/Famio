@@ -447,6 +447,26 @@ class _SqliteBlobs implements BlobBackend {
   }
 
   @override
+  Iterable<String> get keys => [
+    for (final r in _db.select('SELECT key FROM entries ORDER BY key'))
+      r.columnAt(0) as String,
+  ];
+
+  @override
+  void remove(String key) {
+    _check(_generation);
+    _db.execute('BEGIN');
+    try {
+      _db.execute('DELETE FROM blobs WHERE key = ?', [key]);
+      _db.execute('DELETE FROM entries WHERE key = ?', [key]);
+      _db.execute('COMMIT');
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  @override
   void clear() {
     _generation++;
     _db.execute('DELETE FROM blobs');

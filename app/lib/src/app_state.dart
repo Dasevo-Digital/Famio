@@ -47,6 +47,29 @@ class ResolvedServer {
   final String? pin;
 }
 
+/// A backup read into databases beside the ones in use, by
+/// [AppState.prepareLocalRestore]; [AppState.finishLocalRestore] puts it in
+/// place.
+class PreparedRestore {
+  PreparedRestore._(this._support, this.member, this.settings);
+
+  final String _support;
+
+  /// The profile of whoever made the backup: it is theirs again.
+  final FamilyMember member;
+  final Map<String, String> settings;
+
+  String get database => WaitingChanges.databaseName(member.id);
+  String get files => 'files_${member.id}.db';
+  String _staging(String name) => p.join(_support, '$name.restoring');
+
+  /// Drops what was read (cancelled, or failed half-way).
+  void discard() {
+    deleteDeviceDatabase(_support, '$database.restoring');
+    deleteDeviceDatabase(_support, '$files.restoring');
+  }
+}
+
 /// Asks the user whether to trust a self-signed server certificate.
 typedef TrustCertificate = Future<bool> Function(String fingerprint);
 
@@ -240,7 +263,8 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setQuietHours(QuietHours value) async {
-    final saved = await engine!.api.setQuietHours(value);
+    // Without a server only this device makes notifications (#635).
+    final saved = localMode ? value : await engine!.api.setQuietHours(value);
     await _prefs.setString('quietHours', jsonEncode(saved.toJson()));
     notifyListeners();
   }
@@ -282,7 +306,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> setNoticeChoices(NoticeChoices value) async {
     final engine = this.engine!;
-    final saved = await engine.api.setNoticeChoices(value);
+    final saved = engine.local
+        ? value
+        : await engine.api.setNoticeChoices(value);
     await _keepNoticeChoices(engine, saved);
     notifyListeners();
   }
@@ -400,6 +426,419 @@ class AppState extends ChangeNotifier {
 
   bool get signedIn => engine != null;
 
+  // --- Famio without a server (#635) ----------------------------------------
+
+  /// Famio runs on this device without a server: everything stays here,
+  /// in the same encrypted database a server's family has offline.
+  bool get localMode => engine?.local ?? false;
+
+  /// In the preferences: Famio started without a server here.
+  static const localModeKey = 'localMode';
+
+  /// When the last backup was written (ms since epoch).
+  static const localBackupKey = 'local.lastBackup';
+
+  /// Areas that need a server or several devices: hidden without one.
+  static const localHidden = {
+    'chat',
+    ServerSettings.locationModule,
+    ServerSettings.listSyncModule,
+    'tile.chat',
+    'tile.location',
+  };
+
+  /// When the last backup of [localMode] was written; null: never.
+  DateTime? get lastLocalBackup => switch (_prefs.getInt(localBackupKey)) {
+    final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
+    null => null,
+  };
+
+  /// A gentle push towards a backup: without a server the phone holds the
+  /// only copy. None yet, or the last one is more than [backupReminder] old.
+  bool get localBackupDue {
+    if (!localMode) return false;
+    final last = lastLocalBackup;
+    return last == null || DateTime.now().difference(last) > backupReminder;
+  }
+
+  static const backupReminder = Duration(days: 30);
+
+  /// Starts Famio without a server, as [displayName].
+  Future<void> startLocal({required String displayName}) async {
+    if (_localBusy) throw StateError('Busy');
+    _localBusy = true;
+    try {
+      final name = displayName.trim();
+      // Data of an earlier start that did not open: the same profile opens
+      // it again instead of leaving it behind.
+      final earlier = _storedLocalMember;
+      final member =
+          earlier ??
+          FamilyMember(
+            id: 'local-${newId()}',
+            username: _username(name),
+            displayName: name,
+            color: famioPalette.first,
+          );
+      await _startLocalSession(member, fresh: true);
+    } finally {
+      _localBusy = false;
+    }
+  }
+
+  /// A start, restore or reset of Famio without a server runs.
+  var _localBusy = false;
+
+  /// Famio without a server was used here, and its data may still be
+  /// on this device (also when it did not open this time).
+  bool get hasLocalData => _storedLocalMember != null;
+
+  /// The profile of Famio without a server kept here, if any.
+  FamilyMember? get _storedLocalMember {
+    if (!(_prefs.getBool(localModeKey) ?? false)) return null;
+    final json = _prefs.getString('me');
+    if (json == null) return null;
+    try {
+      final member = FamilyMember.fromJson((jsonDecode(json) as Map).cast());
+      return member.id.startsWith('local-') ? member : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// A name for the profile, as a server would make one (`@marco`).
+  static String _username(String name) {
+    final plain = name
+        .toLowerCase()
+        .replaceAll('ä', 'ae')
+        .replaceAll('ö', 'oe')
+        .replaceAll('ü', 'ue')
+        .replaceAll('ß', 'ss')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '');
+    return plain.isEmpty ? 'ich' : plain;
+  }
+
+  /// Opens this device's data without a server; [member] is the profile
+  /// of whoever uses it.
+  Future<void> _startLocalSession(
+    FamilyMember member, {
+    bool fresh = false,
+  }) async {
+    await _prefs.setBool(localModeKey, true);
+    await _prefs.setString('me', jsonEncode(member.toJson()));
+    final key = await vault.deviceKey();
+    final support = await _supportDir();
+    final path = p.join(support, WaitingChanges.databaseName(member.id));
+    // Here is the only copy: what does not open is set aside, never
+    // deleted (#490).
+    final store = LocalStore.open(
+      path,
+      hexKey: key,
+      unreadable: UnreadableDatabase.setAside,
+    );
+    final api = FamioApiClient.local();
+    final engine = SyncEngine(store: store, api: api, memberId: member.id);
+    if (engine.members.isEmpty) engine.setLocalMembers([member]);
+    final cachePath = p.join(support, 'files_${member.id}.db');
+    try {
+      files = FileCache.open(
+        cachePath,
+        api,
+        hexKey: key,
+        tempDir: await _openedFilesDir(),
+        unreadable: UnreadableDatabase.setAside,
+        local: true,
+      )..clearTemp();
+    } catch (_) {
+      store.close();
+      rethrow;
+    }
+    final setAside = takeSetAsideDatabases().isNotEmpty;
+    if (setAside) localDataSetAside = true;
+    for (final file in [path, cachePath]) {
+      for (final suffix in const ['', '-wal', '-shm']) {
+        unawaited(excludeFromBackup('$file$suffix'));
+      }
+    }
+    // Files of what was deleted since the last start (after its "Undo").
+    // Kept is whatever any entry still mentions, in any field: here is
+    // the only copy, a file wrongly kept costs only room.
+    // Not when the entries did not open (set aside, or none at all): every
+    // file would look unused.
+    if (!setAside && store.keys.isNotEmpty) {
+      files!.removeUnused(_mentioned(store));
+    }
+    serverUrl = null;
+    certificatePin = null;
+    changedCertificate = null;
+    mapTileUrl = null;
+    mailInboxAddress = null;
+    hiddenModules = localHidden;
+    if (fresh) lock.signedIn();
+    me = engine.members.where((m) => m.id == member.id).firstOrNull ?? member;
+    notice = null;
+    this.engine = engine..start();
+    notifyListeners();
+    await _setUpReminders(engine, ownPushActive: () => false);
+    if (this.engine == engine) _reminders?.attach(engine);
+    HomeWidgetSync.attach(engine);
+    live.attach(engine);
+  }
+
+  /// Every text in the entries of [store] that are not deleted.
+  static Set<String> _mentioned(LocalStore store) {
+    final found = <String>{};
+    void walk(Object? value) {
+      switch (value) {
+        case final String text:
+          found.add(text);
+        case final Map<Object?, Object?> map:
+          map.values.forEach(walk);
+        case final List<Object?> list:
+          list.forEach(walk);
+      }
+    }
+
+    for (final (collection, id) in store.keys) {
+      final record = store.get(collection, id)?.record;
+      if (record != null && !record.deleted) walk(record.data);
+    }
+    return found;
+  }
+
+  /// The profiles of the family without a server: [member] is added or
+  /// changed (also the own one).
+  void saveLocalMember(FamilyMember member) {
+    final engine = this.engine;
+    if (engine == null || !engine.local) return;
+    final members = [...engine.allMembers];
+    final index = members.indexWhere((m) => m.id == member.id);
+    if (index < 0) {
+      members.add(member);
+    } else {
+      members[index] = member;
+    }
+    engine.setLocalMembers(members);
+    if (member.id == me?.id) {
+      me = member;
+      _prefs.setString('me', jsonEncode(member.toJson()));
+    }
+    notifyListeners();
+  }
+
+  /// Removes the profile [id] (not the own one); entries keep its id.
+  void removeLocalMember(String id) {
+    final engine = this.engine;
+    if (engine == null || !engine.local || id == me?.id) return;
+    engine.setLocalMembers([
+      for (final m in engine.allMembers)
+        if (m.id != id) m,
+    ]);
+    notifyListeners();
+  }
+
+  /// The family's country without a server (a server's setting otherwise).
+  Future<void> setLocalCountry(FamilyCountry country) async {
+    familyCountry = country;
+    await _prefs.setString('familyCountry', country.code);
+    if (familyHolidayRegion?.country != country) {
+      await setLocalHolidayRegion(null);
+    }
+    _reminders?.refresh();
+    notifyListeners();
+  }
+
+  /// The family's state or canton without a server.
+  Future<void> setLocalHolidayRegion(HolidayRegion? region) async {
+    familyHolidayRegion = region;
+    if (region == null) {
+      await _prefs.remove('holidayRegion');
+    } else {
+      await _prefs.setString('holidayRegion', region.code);
+    }
+    _reminders?.refresh();
+    notifyListeners();
+  }
+
+  /// What a backup keeps besides the data: the own profile and the
+  /// family's country and region.
+  Map<String, String> get _localSettings => {
+    'me': jsonEncode(me!.toJson()),
+    'country': familyCountry.code,
+    if (familyHolidayRegion case final region?) 'holidayRegion': region.code,
+  };
+
+  /// Writes a backup of everything to [path], encrypted with [password]
+  /// (see [LocalBackup]).
+  Future<void> writeLocalBackup(String path, String password) async {
+    final engine = this.engine;
+    final files = this.files;
+    if (engine == null || !engine.local || files == null) {
+      throw StateError('Only without a server');
+    }
+    await LocalBackup.write(
+      path: path,
+      password: password,
+      store: engine.store,
+      files: files,
+      settings: _localSettings,
+    );
+  }
+
+  /// The backup written by [writeLocalBackup] is saved where the member
+  /// wanted it (the share sheet was not just closed).
+  Future<void> markLocalBackupSaved() async {
+    await _prefs.setInt(localBackupKey, DateTime.now().millisecondsSinceEpoch);
+    notifyListeners();
+  }
+
+  /// Starts Famio without a server from the backup at [path]: on a new
+  /// device, or instead of what this one holds. See [prepareLocalRestore]
+  /// and [finishLocalRestore], which this does one after the other.
+  Future<void> restoreLocalBackup(String path, String password) async =>
+      finishLocalRestore(await prepareLocalRestore(path, password));
+
+  /// [finishLocalRestore] runs.
+  bool get restoringLocal => _localBusy;
+
+  /// Reads the whole backup at [path] into new databases beside the ones
+  /// in use, which stay as they are: a wrong password, a damaged or cut
+  /// file, a full disk fail here (as [LocalBackupError] or the error),
+  /// with nothing of this device changed. [finishLocalRestore] then puts
+  /// them in place, or [PreparedRestore.discard] drops them.
+  Future<PreparedRestore> prepareLocalRestore(
+    String path,
+    String password,
+  ) async {
+    if (engine != null && !localMode) throw StateError('Only without a server');
+    final settings = LocalBackup.check(path, password);
+    final meJson = settings['me'];
+    if (meJson == null) throw const LocalBackupError.notABackup();
+    final FamilyMember member;
+    try {
+      member = FamilyMember.fromJson((jsonDecode(meJson) as Map).cast());
+    } on Object {
+      throw const LocalBackupError.notABackup();
+    }
+    final key = await vault.deviceKey();
+    final support = await _supportDir();
+    final prepared = PreparedRestore._(support, member, settings);
+    prepared.discard();
+    final store = LocalStore.open(
+      prepared._staging(prepared.database),
+      hexKey: key,
+    );
+    final cache = FileCache.open(
+      prepared._staging(prepared.files),
+      FamioApiClient.local(),
+      hexKey: key,
+      tempDir: await _openedFilesDir(),
+      local: true,
+    );
+    try {
+      await LocalBackup.restore(
+        path: path,
+        password: password,
+        store: store,
+        files: cache,
+      );
+    } catch (_) {
+      store.close();
+      cache.close();
+      prepared.discard();
+      rethrow;
+    }
+    store.close();
+    cache.close();
+    return prepared;
+  }
+
+  /// Ends what runs now (Famio without a server) and starts with the
+  /// backup [prepared] by [prepareLocalRestore], instead of what this
+  /// device held.
+  Future<void> finishLocalRestore(PreparedRestore prepared) async {
+    if ((engine != null && !localMode) || _localBusy) {
+      prepared.discard();
+      throw StateError('Only without a server');
+    }
+    _localBusy = true;
+    try {
+      await _finishLocalRestore(prepared);
+    } finally {
+      _localBusy = false;
+    }
+  }
+
+  Future<void> _finishLocalRestore(PreparedRestore prepared) async {
+    final previous = me;
+    if (engine != null) await _closeLocalSession();
+    final support = prepared._support;
+    // What this device held goes (also under another profile's name).
+    for (final id in {?previous?.id, prepared.member.id}) {
+      deleteDeviceDatabase(support, WaitingChanges.databaseName(id));
+      deleteDeviceDatabase(support, 'files_$id.db');
+    }
+    for (final name in [prepared.database, prepared.files]) {
+      for (final suffix in const ['', '-wal', '-shm', '-journal']) {
+        final staged = File('${prepared._staging(name)}$suffix');
+        if (staged.existsSync()) {
+          staged.renameSync(p.join(support, '$name$suffix'));
+        }
+      }
+    }
+    final settings = prepared.settings;
+    final country = FamilyCountry.parse(settings['country']);
+    if (country != null) {
+      familyCountry = country;
+      await _prefs.setString('familyCountry', country.code);
+    }
+    familyHolidayRegion = parseHolidayRegion(settings['holidayRegion']);
+    if (familyHolidayRegion case final region?) {
+      await _prefs.setString('holidayRegion', region.code);
+    } else {
+      await _prefs.remove('holidayRegion');
+    }
+    // Just restored: that is the backup there is.
+    await _prefs.setInt(localBackupKey, DateTime.now().millisecondsSinceEpoch);
+    await _startLocalSession(prepared.member, fresh: true);
+  }
+
+  /// Deletes everything of Famio without a server on this device; the app
+  /// starts as on the first day.
+  Future<void> resetLocal() async {
+    if (!localMode) return;
+    final member = me;
+    final choices = _noticeChoicesKey(engine);
+    await _closeLocalSession();
+    unawaited(TemporaryCopies.clean(all: true));
+    if (member != null) {
+      final support = await _supportDir();
+      final name = WaitingChanges.databaseName(member.id);
+      deleteDeviceDatabase(support, name);
+      deleteDeviceDatabase(support, 'files_${member.id}.db');
+      deleteSetAside(support, name);
+      deleteSetAside(support, 'files_${member.id}.db');
+    }
+    await _prefs.remove(localModeKey);
+    await _prefs.remove(localBackupKey);
+    await _prefs.remove('me');
+    if (choices != null) await _prefs.remove(choices);
+    me = null;
+    openRequest.value = null;
+    lock.signedOut();
+    // The family's own areas again, as the server says them (or none).
+    hiddenModules = {...?_prefs.getStringList('hiddenModules')};
+    notifyListeners();
+  }
+
+  /// Ends the session of Famio without a server; its data stays.
+  Future<void> _closeLocalSession() async {
+    await _reminders?.clear();
+    await HomeWidgetSync.clear();
+    await live.detach().catchError((Object _) {});
+    await _stopSession();
+  }
+
   /// The server's HTTPS port for the home network (FAMIO_TLS_PORT).
   static const defaultTlsPort = AppEnv.tlsPort;
 
@@ -424,7 +863,7 @@ class AppState extends ChangeNotifier {
   String? panelMode;
 
   /// Signing out makes no sense where Home Assistant signs in.
-  bool get canSignOut => panelMode != 'server';
+  bool get canSignOut => panelMode != 'server' && !localMode;
 
   Future<void> init() async {
     _lifecycle;
@@ -513,8 +952,22 @@ class AppState extends ChangeNotifier {
     familyCountry =
         FamilyCountry.parse(_prefs.getString('familyCountry')) ??
         FamilyCountry.de;
-    final token = await vault.read('token');
     final meJson = _prefs.getString('me');
+    if (_prefs.getBool(localModeKey) ?? false) {
+      if (_storedLocalMember case final member?) {
+        try {
+          await _startLocalSession(member);
+        } catch (e, stack) {
+          // "Ohne Server starten" tries again with the same profile.
+          debugPrint('Famio: local data not opened: $e\n$stack');
+          notice = tr.localNotOpened;
+        }
+        return;
+      }
+      // Left from something else (a server account signed in since).
+      await _prefs.remove(localModeKey);
+    }
+    final token = await vault.read('token');
     if (serverUrl != null && token != null && meJson != null) {
       final member = FamilyMember.fromJson((jsonDecode(meJson) as Map).cast());
       try {
@@ -959,6 +1412,9 @@ class AppState extends ChangeNotifier {
     String? notice,
     Future<bool> Function(int unsent)? proceed,
   }) {
+    // Without a server signing out would delete everything (#635): only
+    // [resetLocal], asked for in the settings.
+    if (localMode) return Future.value(false);
     if (notice != null) return _signOut(notice: notice);
     // Tapped again while the first one still syncs or asks: the same one.
     return _signingOut ??= _signOut(
@@ -1228,6 +1684,8 @@ class AppState extends ChangeNotifier {
     if (!kIsWeb) {
       await _prefs.setString('serverUrl', normalized);
       await _prefs.setString('me', jsonEncode(member.toJson()));
+      // A server's account is never opened as Famio without a server.
+      await _prefs.remove(localModeKey);
     }
     await vault.write('token', token);
     await vault.write('certPin', pin);
@@ -1387,13 +1845,38 @@ class AppState extends ChangeNotifier {
     push
         .attach(api, serverUrl: normalized, pin: pin, device: deviceName)
         .catchError((Object _) {});
+    await _setUpReminders(engine, ownPushActive: () => push.active);
+    _loadQuietHours(api);
+    unawaited(reloadNoticeChoices());
+    if (this.engine == engine) _reminders?.attach(engine);
+    _loadConfig(api);
+    refreshTwoFactor();
+    HomeWidgetSync.attach(engine);
+    live.attach(engine);
+    // A sharing phone follows the server address (e.g. after "encrypt")
+    // and this session (#610); of another account it ends (#611).
+    LocationSharing.refresh(
+      serverUrl: normalized,
+      certificatePin: pin,
+      device: deviceName,
+      memberId: member.id,
+      api: api,
+      places: engine.places,
+    ).catchError((Object _) {});
+  }
+
+  /// The notifications this device makes itself, for [engine]'s session.
+  Future<void> _setUpReminders(
+    SyncEngine engine, {
+    required bool Function() ownPushActive,
+  }) async {
     _reminders ??= await ReminderService.create(_prefs);
     _taps ??= ReminderService.taps.listen((t) => openRequest.value = t);
     // Started by tapping one of them.
     if (await _reminders?.launchTarget() case final target?) {
       openRequest.value = target;
     }
-    _reminders?.ownPushActive = () => push.active;
+    _reminders?.ownPushActive = ownPushActive;
     _reminders?.quietHours = () => quietHours;
     _reminders?.noticeChoices = () => noticeChoices;
     _reminders?.weekPreview = () => weekPreview;
@@ -1413,23 +1896,6 @@ class AppState extends ChangeNotifier {
       final place = weatherPlace(engine.places);
       return weather.enabled && place != null ? weather.cached(place) : null;
     };
-    _loadQuietHours(api);
-    unawaited(reloadNoticeChoices());
-    if (this.engine == engine) _reminders?.attach(engine);
-    _loadConfig(api);
-    refreshTwoFactor();
-    HomeWidgetSync.attach(engine);
-    live.attach(engine);
-    // A sharing phone follows the server address (e.g. after "encrypt")
-    // and this session (#610); of another account it ends (#611).
-    LocationSharing.refresh(
-      serverUrl: normalized,
-      certificatePin: pin,
-      device: deviceName,
-      memberId: member.id,
-      api: api,
-      places: engine.places,
-    ).catchError((Object _) {});
   }
 
   /// Server settings for the apps; kept for offline use.

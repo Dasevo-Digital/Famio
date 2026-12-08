@@ -99,11 +99,13 @@ class AssignmentPanel extends StatelessWidget {
             Builder(
               builder: (context) {
                 final decision = engine.assignmentDecision(request);
+                // Without a server (#635) nothing is ever sent.
                 final dirty =
-                    engine.store
-                        .get(Collections.assignmentResponses, request.id)
-                        ?.dirty ??
-                    false;
+                    !engine.local &&
+                    (engine.store
+                            .get(Collections.assignmentResponses, request.id)
+                            ?.dirty ??
+                        false);
                 final who =
                     engine.member(request.memberId)?.name ?? tr.commonMember;
                 final kind = switch (request.kind) {

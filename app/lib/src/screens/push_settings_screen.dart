@@ -29,8 +29,12 @@ class PushSettingsScreen extends StatefulWidget {
 class _PushSettingsScreenState extends State<PushSettingsScreen> {
   late Future<List<PushTarget>> _targets = _load();
 
-  Future<List<PushTarget>> _load() =>
-      AppScope.read(context).engine!.api.pushTargets();
+  /// Without a server (#635) only this device's own notifications.
+  bool get _local => AppScope.read(context).localMode;
+
+  Future<List<PushTarget>> _load() => _local
+      ? Future.value(const [])
+      : AppScope.read(context).engine!.api.pushTargets();
 
   void _reload() => setState(() {
     _targets = _load();
@@ -93,7 +97,10 @@ class _PushSettingsScreenState extends State<PushSettingsScreen> {
             children: [
               // While this device may not show notifications (#503).
               if (!kIsWeb) const NotificationAccessTile(),
-              if (kIsWeb) const _WebPushCard() else const _OwnPushCard(),
+              if (kIsWeb)
+                const _WebPushCard()
+              else if (!_local)
+                const _OwnPushCard(),
               const SizedBox(height: 12),
               const QuietHoursCard(),
               const SizedBox(height: 12),
@@ -107,91 +114,93 @@ class _PushSettingsScreenState extends State<PushSettingsScreen> {
                 const SizedBox(height: 12),
                 const _DepartureCard(),
               ],
-              ListHeading(
-                tr.pushAlternativelyThroughNtfy,
-                color: accent,
-                trailing: TextButton.icon(
-                  icon: const Icon(AppIcons.plus, size: 18),
-                  label: Text(tr.pushAddDevice),
-                  onPressed: _add,
-                ),
-              ),
-              SoftCard(
-                color: c.tint(FamioSection.settings),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr.pushIphonesIfYouAlready,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      AppEnv.appleReview
-                          ? tr.push1InstallFreeAppStore
-                          : tr.push1InstallFreeApp,
-                    ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        icon: const Icon(AppIcons.arrowSquareOut, size: 18),
-                        label: const Text('ntfy.sh'),
-                        onPressed: () => launchUrl(
-                          Uri.parse('https://ntfy.sh'),
-                          mode: LaunchMode.externalApplication,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (snapshot.hasError)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    snapshot.error is ApiError
-                        ? (snapshot.error! as ApiError).message
-                        : tr.commonLoadingFailed,
+              if (!_local) ...[
+                ListHeading(
+                  tr.pushAlternativelyThroughNtfy,
+                  color: accent,
+                  trailing: TextButton.icon(
+                    icon: const Icon(AppIcons.plus, size: 18),
+                    label: Text(tr.pushAddDevice),
+                    onPressed: _add,
                   ),
                 ),
-              if (snapshot.connectionState == ConnectionState.waiting)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-
-              for (final t in targets)
-                ListTile(
-                  leading: Icon(
-                    t.lastError == null
-                        ? AppIcons.bellRing
-                        : AppIcons.warningCircle,
-                    color: t.lastError == null ? accent : c.danger,
-                  ),
-                  title: Text(t.name),
-                  subtitle: Text(
-                    [
-                      t.url,
-                      t.details ? tr.pushDetails : tr.pushWithoutDetails,
-                      if (t.lastError case final e?) localizeServerText(e),
-                    ].join('\n'),
-                  ),
-                  isThreeLine: true,
-                  trailing: Wrap(
+                SoftCard(
+                  color: c.tint(FamioSection.settings),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      IconButton(
-                        tooltip: tr.pushSendTest,
-                        icon: const Icon(AppIcons.paperPlaneRight),
-                        onPressed: () => _test(t),
+                      Text(
+                        tr.pushIphonesIfYouAlready,
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      IconButton(
-                        tooltip: tr.commonRemove,
-                        icon: Icon(AppIcons.trash, color: c.danger),
-                        onPressed: () => _delete(t),
+                      const SizedBox(height: 6),
+                      Text(
+                        AppEnv.appleReview
+                            ? tr.push1InstallFreeAppStore
+                            : tr.push1InstallFreeApp,
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          icon: const Icon(AppIcons.arrowSquareOut, size: 18),
+                          label: const Text('ntfy.sh'),
+                          onPressed: () => launchUrl(
+                            Uri.parse('https://ntfy.sh'),
+                            mode: LaunchMode.externalApplication,
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
+                if (snapshot.hasError)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      snapshot.error is ApiError
+                          ? (snapshot.error! as ApiError).message
+                          : tr.commonLoadingFailed,
+                    ),
+                  ),
+                if (snapshot.connectionState == ConnectionState.waiting)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+
+                for (final t in targets)
+                  ListTile(
+                    leading: Icon(
+                      t.lastError == null
+                          ? AppIcons.bellRing
+                          : AppIcons.warningCircle,
+                      color: t.lastError == null ? accent : c.danger,
+                    ),
+                    title: Text(t.name),
+                    subtitle: Text(
+                      [
+                        t.url,
+                        t.details ? tr.pushDetails : tr.pushWithoutDetails,
+                        if (t.lastError case final e?) localizeServerText(e),
+                      ].join('\n'),
+                    ),
+                    isThreeLine: true,
+                    trailing: Wrap(
+                      children: [
+                        IconButton(
+                          tooltip: tr.pushSendTest,
+                          icon: const Icon(AppIcons.paperPlaneRight),
+                          onPressed: () => _test(t),
+                        ),
+                        IconButton(
+                          tooltip: tr.commonRemove,
+                          icon: Icon(AppIcons.trash, color: c.danger),
+                          onPressed: () => _delete(t),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ],
           );
         },
