@@ -1118,7 +1118,15 @@ void main() {
         expect(early.contacts, isEmpty);
         expect(early.appointments, isEmpty);
         final text = jsonEncode(early.toJson());
-        for (final hidden in ['Erdnüsse', 'Asthma', 'Salbutamol', '040']) {
+        // The phone numbers in full: a random id may hold "040".
+        for (final hidden in [
+          'Erdnüsse',
+          'Asthma',
+          'Salbutamol',
+          '040 123',
+          '040 456',
+          '040 789',
+        ]) {
           expect(text, isNot(contains(hidden)), reason: hidden);
         }
         // From the beginning on, what was ticked.
