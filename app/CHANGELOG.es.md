@@ -4,6 +4,18 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.70 – Famio sin servidor
+
+- Ahora Famio también se puede usar sin servidor propio: «Empezar sin
+  servidor» en la página de inicio de sesión. Todo se queda cifrado en
+  este dispositivo, para probar Famio o para ti solo.
+- Incluye calendario, tareas, compras, notas, comidas, niños, salud,
+  finanzas, documentos y recordatorios. El chat, la ubicación y la
+  sincronización con otros dispositivos siguen necesitando un servidor.
+- Añade a tu familia como perfiles sin acceso propio.
+- Copia de seguridad con contraseña en Ajustes → «Famio sin servidor»,
+  también para pasar a un dispositivo nuevo.
+
 ## 2.0.69 – Acceso de cuidado, informe para el médico y más recordatorios
 
 - Acceso de cuidado para canguros, abuelos o vecinos: como máximo 31 días,

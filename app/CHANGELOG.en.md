@@ -4,6 +4,18 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.70 – Famio without a server
+
+- Famio can now be used without a server of your own: “Start without a
+  server” on the sign-in page. Everything stays encrypted on this device,
+  for trying Famio out or for just yourself.
+- Included are calendar, tasks, shopping, notes, meals, kids, health,
+  money, documents and reminders. Chat, location and syncing with other
+  devices still need a server.
+- Add your family as profiles without their own sign-in.
+- Backup with a password under Settings → “Famio without a server”, also
+  for moving to a new device.
+
 ## 2.0.69 – Care access, doctor's report and more reminders
 
 - Care access for babysitters, grandparents or neighbours: at most 31 days,

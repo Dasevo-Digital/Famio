@@ -2,6 +2,18 @@
 
 Was sich je Version ändert. Die ausführlichen Release-Texte stehen bei den Releases.
 
+## 2.0.70 – Famio ohne Server
+
+- Famio lässt sich jetzt auch ohne eigenen Server nutzen: „Ohne Server
+  starten“ auf der Anmeldeseite. Alles bleibt verschlüsselt auf diesem
+  Gerät, zum Ausprobieren oder für dich allein.
+- Dabei sind Kalender, Aufgaben, Einkauf, Notizen, Essen, Kinder, Medizin,
+  Finanzen, Dokumente und Erinnerungen. Chat, Standort und der Abgleich mit
+  anderen Geräten brauchen weiter einen Server.
+- Die Familie legst du als Profile ohne eigene Anmeldung an.
+- Sicherung mit Passwort unter Einstellungen → „Famio ohne Server“, auch
+  zum Umzug auf ein neues Gerät.
+
 ## 2.0.69 – Betreuungszugang, Arztbericht und mehr Erinnerungen
 
 - Betreuungszugang für Babysitter, Großeltern oder Nachbarn: höchstens 31
