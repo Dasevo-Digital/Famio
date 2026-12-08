@@ -21,6 +21,8 @@ void main() {
   setUpAll(() => initializeDateFormatting('de'));
 
   late Directory dir;
+  // Every state of a test, closed at its end: Windows deletes no open file.
+  final states = <AppState>[];
   setUp(() {
     dir = Directory.systemTemp.createTempSync('famio_local_');
     AppState.debugSupportDir = dir.path;
@@ -28,13 +30,18 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     familyCountry = FamilyCountry.de;
   });
-  tearDown(() {
+  tearDown(() async {
+    for (final state in states) {
+      await state.debugClose();
+    }
+    states.clear();
     AppState.debugSupportDir = null;
     dir.deleteSync(recursive: true);
   });
 
   Future<AppState> started() async {
     final state = AppState();
+    states.add(state);
     await state.init();
     return state;
   }
@@ -76,6 +83,7 @@ void main() {
     );
 
     // A restart: the app opens the same data, without asking anything.
+    await state.debugClose();
     final again = await started();
     expect(again.localMode, isTrue);
     expect(again.me!.id, me);
@@ -113,6 +121,7 @@ void main() {
     state.removeLocalMember(kid.id);
     expect(state.engine!.members.map((m) => m.displayName), ['Mama']);
 
+    await state.debugClose();
     final again = await started();
     expect(again.me!.displayName, 'Mama');
     expect(again.engine!.members, hasLength(1));
@@ -236,6 +245,11 @@ void main() {
       '${dir.path}/${WaitingChanges.databaseName(state.me!.id)}',
     );
     // The entries are damaged: set aside, Famio starts empty ...
+    await state.debugClose();
+    for (final suffix in const ['-wal', '-shm']) {
+      final part = File('${database.path}$suffix');
+      if (part.existsSync()) part.deleteSync();
+    }
     database.writeAsBytesSync(List.filled(8192, 7));
     final again = await started();
     expect(again.localMode, isTrue);

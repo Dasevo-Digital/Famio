@@ -831,6 +831,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Tests: closes the databases of this state, as quitting the app
+  /// does (Windows deletes and renames no open file).
+  @visibleForTesting
+  Future<void> debugClose() => _stopSession();
+
   /// Ends the session of Famio without a server; its data stays.
   Future<void> _closeLocalSession() async {
     await _reminders?.clear();
