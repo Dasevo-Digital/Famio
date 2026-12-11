@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,15 +23,28 @@ class InsecureVaultConsentRequired implements Exception {
   const InsecureVaultConsentRequired();
 }
 
+/// The user answered macOS's question whether Famio may read its keychain
+/// entry with "Nicht erlauben" (#637). Asking again every few seconds would
+/// keep the question on screen and the window empty: Famio waits until the
+/// user tries again.
+class KeychainAccessDenied implements Exception {
+  const KeychainAccessDenied();
+}
+
 class SecureVault {
-  SecureVault._(this._prefs, this._storage, {required this.secure})
-    : _memory = null;
+  SecureVault._(
+    this._prefs,
+    this._storage, {
+    required this.secure,
+    this.dataProtection = false,
+  }) : _memory = null;
 
   /// The web app keeps secrets only in memory, for the open page: the
   /// session belongs to Home Assistant (or is signed in again next time).
   SecureVault.memory(this._prefs)
     : _storage = null,
       secure = true,
+      dataProtection = false,
       _memory = {};
 
   final Map<String, String>? _memory;
@@ -40,18 +54,61 @@ class SecureVault {
   static String get _entry => AppEnv.vaultEntry;
   static const insecureFallbackPreference = 'vault.allowInsecureFallback';
 
+  /// The Mac App Store build and its TestFlight builds keep the secrets in
+  /// the data protection keychain (#637). Its entries belong to the app's
+  /// access group (team and bundle id), not to one signature: Apple signs
+  /// TestFlight and App Store builds differently, and the login keychain
+  /// asked for the Mac password after the change. Builds without a
+  /// provisioning profile (release page, development, tests) cannot use it
+  /// and stay in the login keychain.
+  static bool get usesDataProtection => AppEnv.fromAppStore && AppEnv.onMacOS;
+
+  static FlutterSecureStorage _keychain({required bool dataProtection}) =>
+      FlutterSecureStorage(
+        mOptions: dataProtection
+            // Like on iPhone and iPad: readable after the first unlock,
+            // never moved to another Mac.
+            ? const MacOsOptions(
+                accessibility: KeychainAccessibility.first_unlock_this_device,
+              )
+            // Legacy keychain: needs no Keychain Sharing entitlement or
+            // provisioning, so ad-hoc signed builds work.
+            : const MacOsOptions(usesDataProtectionKeychain: false),
+        // iOS starts the app in the background for location events, also
+        // while the phone is locked: readable after the first unlock, and
+        // never moved to another device.
+        iOptions: const IOSOptions(
+          accessibility: KeychainAccessibility.first_unlock_this_device,
+        ),
+      );
+
+  /// errSecUserCanceled and errSecAuthFailed: "Nicht erlauben" in macOS's
+  /// question for the login keychain.
+  static const _deniedStatus = {-128, -25293};
+
+  /// errSecMissingEntitlement: a build without the app's access group.
+  static const _missingEntitlement = -34018;
+
+  static int? _status(PlatformException e) =>
+      e.details is int ? e.details as int : null;
+
+  /// Reads [key], a refusal of the user as [KeychainAccessDenied]. On a Mac
+  /// the probe has just worked, so any error is about this entry: asking
+  /// again every few seconds would only repeat macOS's question.
+  static Future<String?> _read(FlutterSecureStorage storage, String key) async {
+    try {
+      return await storage.read(key: key);
+    } on PlatformException catch (e) {
+      if (_deniedStatus.contains(_status(e)) || AppEnv.onMacOS) {
+        throw const KeychainAccessDenied();
+      }
+      rethrow;
+    }
+  }
+
   static Future<SecureVault> open(SharedPreferences prefs) async {
-    const storage = FlutterSecureStorage(
-      // Legacy keychain on macOS: needs no Keychain Sharing entitlement or
-      // provisioning, so ad-hoc signed builds work.
-      mOptions: MacOsOptions(usesDataProtectionKeychain: false),
-      // iOS starts the app in the background for location events, also
-      // while the phone is locked: readable after the first unlock, and
-      // never moved to another device.
-      iOptions: IOSOptions(
-        accessibility: KeychainAccessibility.first_unlock_this_device,
-      ),
-    );
+    var dataProtection = usesDataProtection;
+    var storage = _keychain(dataProtection: dataProtection);
     // Only Linux may lack a keystore. Elsewhere a failure means "not yet"
     // (locked phone, keychain busy): falling back would lose the session
     // and the key of the local database, so wait instead.
@@ -65,9 +122,24 @@ class SecureVault {
         final ok = await storage.read(key: '_probe').timeout(wait) == '1';
         await storage.delete(key: '_probe').timeout(wait);
         if (ok) {
-          final vault = SecureVault._(prefs, storage, secure: true);
+          final vault = SecureVault._(
+            prefs,
+            storage,
+            secure: true,
+            dataProtection: dataProtection,
+          );
           await vault._migrate();
           return vault;
+        }
+      } on KeychainAccessDenied {
+        rethrow;
+      } on PlatformException catch (e) {
+        // A store build without its access group: the login keychain, as
+        // before.
+        if (dataProtection && _status(e) == _missingEntitlement) {
+          dataProtection = false;
+          storage = _keychain(dataProtection: false);
+          continue;
         }
       } catch (_) {
         // Not available (yet).
@@ -91,6 +163,10 @@ class SecureVault {
 
   /// Whether secrets are in the OS keystore (not plain preferences).
   final bool secure;
+
+  /// Whether they are in the data protection keychain (see
+  /// [usesDataProtection]).
+  final bool dataProtection;
 
   static const _keys = ['token', 'deviceKey', 'certPin'];
 
@@ -157,17 +233,20 @@ class SecureVault {
   }
 
   /// Version 0.5 kept the token in plain preferences under `token`, up to
-  /// 0.11 every secret had its own keystore entry.
+  /// 0.11 every secret had its own keystore entry, up to 2.0.70 the Mac App
+  /// Store build used the login keychain.
   Future<void> _migrate() async {
     final storage = _storage;
     if (storage != null) {
-      final stored = await storage.read(key: _entry);
+      final stored = await _read(storage, _entry);
       if (stored != null) {
         _secrets = (jsonDecode(stored) as Map).cast();
+      } else if (dataProtection) {
+        await _moveFromLoginKeychain(storage);
       } else if (!AppEnv.isDev) {
         final old = <String, String>{};
         for (final key in _keys) {
-          final value = await storage.read(key: key);
+          final value = await _read(storage, key);
           if (value != null) old[key] = value;
         }
         if (old.isNotEmpty) {
@@ -192,6 +271,23 @@ class SecureVault {
         await write(key, plain);
         await _prefs.remove('vault.$key');
       }
+    }
+  }
+
+  /// The entry of 2.0.69 and 2.0.70 in the login keychain (#637). Reading it
+  /// may ask for the Mac password once, when another signature (TestFlight)
+  /// made it; a refusal keeps it for the next try. The new entry is written
+  /// even when there was none: the login keychain is never asked again.
+  Future<void> _moveFromLoginKeychain(FlutterSecureStorage storage) async {
+    final login = _keychain(dataProtection: false);
+    final old = await _read(login, _entry);
+    if (old != null) _secrets = (jsonDecode(old) as Map).cast();
+    await storage.write(key: _entry, value: jsonEncode(_secrets));
+    if (old == null) return;
+    try {
+      await login.delete(key: _entry);
+    } catch (_) {
+      // Stays behind, unused; the user may remove it in Keychain Access.
     }
   }
 }

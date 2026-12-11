@@ -170,6 +170,8 @@ class _Root extends StatelessWidget {
       duration: const Duration(milliseconds: 350),
       child: state.insecureVaultConsentRequired
           ? const _InsecureVaultConsent(key: ValueKey('vault-consent'))
+          : state.keychainAccessDenied
+          ? const _KeychainDenied(key: ValueKey('keychain-denied'))
           : !state.signedIn
           ? const ConnectScreen(key: ValueKey('connect'))
           : state.twoFactorGate != null
@@ -181,6 +183,87 @@ class _Root extends StatelessWidget {
           : const HomeShell(key: ValueKey('home')),
     );
   }
+}
+
+/// macOS asked whether Famio may read its keychain entry and the user
+/// declined (#637).
+class _KeychainDenied extends StatefulWidget {
+  const _KeychainDenied({super.key});
+
+  @override
+  State<_KeychainDenied> createState() => _KeychainDeniedState();
+}
+
+class _KeychainDeniedState extends State<_KeychainDenied> {
+  var _busy = false;
+  var _deniedAgain = false;
+
+  Future<void> _retry() async {
+    setState(() {
+      _busy = true;
+      _deniedAgain = false;
+    });
+    try {
+      final ok = await AppScope.read(context).retryKeychain();
+      if (!ok && mounted) setState(() => _deniedAgain = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.key_rounded, size: 56),
+                  const SizedBox(height: 20),
+                  Text(
+                    tr.appKeychainDeniedTitle,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(tr.appKeychainDeniedBody, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  Text(
+                    tr.appKeychainDeniedStartOver(AppEnv.vaultEntry),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  if (_deniedAgain) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      tr.appKeychainDeniedAgain,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: _busy ? null : _retry,
+                    child: _busy
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(tr.commonRetry),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _InsecureVaultConsent extends StatefulWidget {

@@ -3258,5 +3258,9 @@
   "localPeopleHint": "Sin servidor son perfiles sin acceso propio, para asignar tareas, citas y encargos.",
   "localRemovePersonConfirm": "¿Quitar a {name}? Las entradas asignadas a {name} se conservan.",
   "localNotOpened": "No se pudieron abrir los datos de este dispositivo. Vuelve a intentarlo con «Empezar sin servidor».",
-  "localDataSetAside": "No se pudieron abrir los datos de este dispositivo y se apartaron. Famio empieza vacío; una copia de seguridad los recupera."
+  "localDataSetAside": "No se pudieron abrir los datos de este dispositivo y se apartaron. Famio empieza vacío; una copia de seguridad los recupera.",
+  "appKeychainDeniedTitle": "Famio necesita su entrada del llavero",
+  "appKeychainDeniedBody": "Contiene tu inicio de sesión y la clave de los datos de este Mac. Tras una actualización, macOS a veces pregunta una vez. Haz clic en «Reintentar», elige «Permitir siempre» cuando pregunte e introduce la contraseña de tu Mac.",
+  "appKeychainDeniedStartOver": "¿Prefieres empezar de cero? Borra en Acceso a Llaveros la entrada «flutter_secure_storage_service» con la cuenta «{entry}» y vuelve a iniciar sesión. Los datos que solo estaban en este Mac (sin servidor) ya no se podrán leer.",
+  "appKeychainDeniedAgain": "macOS ha vuelto a denegar el acceso."
 }

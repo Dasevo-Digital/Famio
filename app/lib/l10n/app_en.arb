@@ -3258,5 +3258,9 @@
   "localPeopleHint": "Without a server these are profiles without their own sign-in, for assigning tasks, events and chores.",
   "localRemovePersonConfirm": "Remove {name}? Entries assigned to {name} are kept.",
   "localNotOpened": "The data on this device could not be opened. Try again with “Start without a server”.",
-  "localDataSetAside": "The data on this device could not be opened and was set aside. Famio starts empty; a backup brings it back."
+  "localDataSetAside": "The data on this device could not be opened and was set aside. Famio starts empty; a backup brings it back.",
+  "appKeychainDeniedTitle": "Famio needs its keychain entry",
+  "appKeychainDeniedBody": "It holds your sign-in and the key for the data on this Mac. After an update, macOS sometimes asks once. Click “Try again”, choose “Always Allow” when asked and enter your Mac password.",
+  "appKeychainDeniedStartOver": "Rather start over? Delete the entry “flutter_secure_storage_service” with the account “{entry}” in Keychain Access, then sign in again. Data that was only on this Mac (without a server) can no longer be read afterwards.",
+  "appKeychainDeniedAgain": "macOS declined the access again."
 }

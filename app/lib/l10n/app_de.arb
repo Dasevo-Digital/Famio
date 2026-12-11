@@ -7858,5 +7858,10 @@
   "localRemovePersonConfirm": "{name} entfernen? Einträge, die {name} zugeordnet sind, bleiben erhalten.",
   "@localRemovePersonConfirm": {"placeholders": {"name": {"type": "String"}}},
   "localNotOpened": "Die Daten auf diesem Gerät ließen sich nicht öffnen. Mit „Ohne Server starten“ noch einmal versuchen.",
-  "localDataSetAside": "Die Daten auf diesem Gerät ließen sich nicht öffnen und wurden beiseitegelegt. Famio beginnt leer; eine Sicherung bringt sie zurück."
+  "localDataSetAside": "Die Daten auf diesem Gerät ließen sich nicht öffnen und wurden beiseitegelegt. Famio beginnt leer; eine Sicherung bringt sie zurück.",
+  "appKeychainDeniedTitle": "Famio braucht seinen Schlüsselbund-Eintrag",
+  "appKeychainDeniedBody": "Darin liegen deine Anmeldung und der Schlüssel für die Daten auf diesem Mac. Nach einem Update fragt macOS manchmal einmal nach. Klicke auf „Erneut versuchen“, wähle bei der Frage „Immer erlauben“ und gib dein Mac-Passwort ein.",
+  "appKeychainDeniedStartOver": "Lieber neu beginnen? Lösche in der Schlüsselbundverwaltung den Eintrag „flutter_secure_storage_service“ mit dem Account „{entry}“ und melde dich danach neu an. Daten, die nur auf diesem Mac lagen (ohne Server), sind dann nicht mehr lesbar.",
+  "@appKeychainDeniedStartOver": {"placeholders": {"entry": {"type": "String"}}},
+  "appKeychainDeniedAgain": "macOS hat den Zugriff wieder abgelehnt."
 }

@@ -343,6 +343,10 @@ class AppState extends ChangeNotifier {
 
   late SecureVault vault;
   bool insecureVaultConsentRequired = false;
+
+  /// macOS asked for the keychain and the user declined (#637): Famio waits
+  /// on its own page until they try again.
+  bool keychainAccessDenied = false;
   ReminderService? _reminders;
 
   /// Whether this device may show notifications, asked where needed
@@ -903,9 +907,32 @@ class AppState extends ChangeNotifier {
     } on InsecureVaultConsentRequired {
       insecureVaultConsentRequired = true;
       return;
+    } on KeychainAccessDenied {
+      keychainAccessDenied = true;
+      return;
     }
     await _restoreSession();
     if (engine == null) await checkSharingWithoutSession();
+  }
+
+  /// After [keychainAccessDenied]: macOS asks again. False when the user
+  /// declined again.
+  Future<bool> retryKeychain() async {
+    try {
+      vault = await SecureVault.open(_prefs);
+    } on KeychainAccessDenied {
+      return false;
+    } on InsecureVaultConsentRequired {
+      keychainAccessDenied = false;
+      insecureVaultConsentRequired = true;
+      notifyListeners();
+      return true;
+    }
+    keychainAccessDenied = false;
+    await _restoreSession();
+    if (engine == null) await checkSharingWithoutSession();
+    notifyListeners();
+    return true;
   }
 
   /// Signed out: whether this phone still shares its location (see
