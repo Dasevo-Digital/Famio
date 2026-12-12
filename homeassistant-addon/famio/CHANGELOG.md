@@ -2,6 +2,19 @@
 
 Was sich je Version ändert. Die ausführlichen Release-Texte stehen bei den Releases.
 
+## 2.0.71 – Mehr Schutz für Daten und Eingang
+
+- Mac aus dem App Store: Nach Updates fragt macOS nicht mehr nach dem
+  Mac-Passwort für den Schlüsselbund. „Nicht erlauben“ zeigt eine
+  Erklärung statt immer neuer Fragen.
+- Ohne Server: Eine Sicherung ersetzt die Daten auf dem Gerät erst, wenn
+  alles geklappt hat. Geht dabei etwas schief, bleibt der alte Stand.
+- Daten, die sich einmal nicht öffnen ließen, kommen zurück, sobald der
+  Schlüssel des Geräts wieder passt.
+- E-Mail-Eingang: Mails kommen nur noch in den Eingang, wenn der prüfende
+  Mailserver eingetragen ist. Famio schlägt ihn vor; wartende Mails folgen
+  danach.
+
 ## 2.0.70 – Famio ohne Server
 
 - Famio lässt sich jetzt auch ohne eigenen Server nutzen: „Ohne Server

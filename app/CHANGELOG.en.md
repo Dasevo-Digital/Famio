@@ -4,6 +4,18 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.71 – More protection for data and inbox
+
+- Mac from the App Store: after updates macOS no longer asks for the Mac
+  password for the keychain. “Don't Allow” shows an explanation instead
+  of asking again and again.
+- Without a server: a backup replaces the data on the device only once
+  everything worked. If something goes wrong, the previous state stays.
+- Data that once could not be opened comes back as soon as the device's
+  key fits again.
+- Email inbox: emails only reach the inbox when the checking mail server
+  is entered. Famio suggests it; waiting emails follow afterwards.
+
 ## 2.0.70 – Famio without a server
 
 - Famio can now be used without a server of your own: “Start without a

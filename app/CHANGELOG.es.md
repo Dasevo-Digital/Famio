@@ -4,6 +4,20 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.71 – Más protección para los datos y la bandeja
+
+- Mac desde la App Store: tras las actualizaciones, macOS ya no pide la
+  contraseña del Mac para el llavero. «No permitir» muestra una
+  explicación en lugar de preguntar una y otra vez.
+- Sin servidor: una copia de seguridad sustituye los datos del
+  dispositivo solo cuando todo ha salido bien. Si algo falla, se mantiene
+  el estado anterior.
+- Los datos que una vez no se pudieron abrir vuelven en cuanto la clave
+  del dispositivo vuelve a encajar.
+- Correo: los correos solo llegan a la bandeja si está indicado el
+  servidor de correo que comprueba. Famio lo sugiere; los correos en
+  espera llegan después.
+
 ## 2.0.70 – Famio sin servidor
 
 - Ahora Famio también se puede usar sin servidor propio: «Empezar sin
