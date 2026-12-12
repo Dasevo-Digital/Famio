@@ -111,6 +111,45 @@ void main() {
     );
   });
 
+  test('a date that has passed is next year\'s', () {
+    final dec12 = DateTime(2026, 12, 12);
+    final range = parseQuickEntry(
+      'vom 2. bis 4. Dezember Skifreizeit',
+      today: dec12,
+    );
+    expect(range.days, [DateTime(2027, 12, 2)]);
+    expect(range.lastDay, DateTime(2027, 12, 4));
+    expect(parseQuickEntry('2.12. Zahnarzt', today: dec12).days, [
+      DateTime(2027, 12, 2),
+    ]);
+    expect(
+      parseQuickEntry('Dec 2 dentist', today: dec12, language: 'en').days,
+      [DateTime(2027, 12, 2)],
+    );
+    expect(
+      parseQuickEntry(
+        '2 de diciembre dentista',
+        today: dec12,
+        language: 'es',
+      ).days,
+      [DateTime(2027, 12, 2)],
+    );
+    // Today and later stay this year, as does a range that is still on.
+    expect(parseQuickEntry('12.12. Zahnarzt', today: dec12).days, [
+      DateTime(2026, 12, 12),
+    ]);
+    expect(parseQuickEntry('20.12. Zahnarzt', today: dec12).days, [
+      DateTime(2026, 12, 20),
+    ]);
+    expect(parseQuickEntry('10.–14.12. Projektwoche', today: dec12).days, [
+      DateTime(2026, 12, 10),
+    ]);
+    // A year that is written stays.
+    expect(parseQuickEntry('2.12.2026 Zahnarzt', today: dec12).days, [
+      DateTime(2026, 12, 2),
+    ]);
+  });
+
   test('without a day: only a title and maybe a time', () {
     expect(read('Oma anrufen'), 'Oma anrufen | - | -');
     expect(read('16 Uhr Kinderarzt'), 'Kinderarzt | - | 16:00');

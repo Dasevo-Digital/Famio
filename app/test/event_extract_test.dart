@@ -34,6 +34,14 @@ void main() {
       }
     });
 
+    test('a deadline a few days back stays in this year', () {
+      final extracted = extractLetter(
+        'Bitte das Formular bis 2.12. abgeben.',
+        now: DateTime(2026, 12, 12),
+      );
+      expect(extracted.tasks.single.due, DateTime(2026, 12, 2));
+    });
+
     test('ambiguous weekdays stay editable without picking a deadline', () {
       final extracted = extractLetter(
         'Bitte Einverständnis bis\nnächsten Freitag abgeben.\n'

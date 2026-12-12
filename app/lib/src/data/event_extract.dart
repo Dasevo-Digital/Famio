@@ -626,7 +626,7 @@ extractLetter(String text, {DateTime? now, String? timeZone}) {
         ),
   );
   QuickEntry parse(String text) =>
-      parseQuickEntry(text, today: today, language: language);
+      _parseQuickEntry(text, today: today, language: language, pastDays: 30);
   bool startsWithDay(String text) =>
       _startsWithLetterDay(text, today, language);
   bool dated(String text) => _dates(text, today, language).isNotEmpty;
@@ -890,7 +890,14 @@ typedef _Date = ({
   int endIndex,
 });
 
-Iterable<_Date> _dates(String line, DateTime today, String lang) sync* {
+/// [pastDays]: a date without a year that lies at most this many days back
+/// stays in this year; an older one is next year's.
+Iterable<_Date> _dates(
+  String line,
+  DateTime today,
+  String lang, {
+  int pastDays = 30,
+}) sync* {
   final taken = <(int, int)>[];
   bool overlaps(Match m) => taken.any((t) => m.start < t.$2 && m.end > t.$1);
   _Date? take(Match m, _Date? date) {
@@ -903,7 +910,16 @@ Iterable<_Date> _dates(String line, DateTime today, String lang) sync* {
     if (month == null) continue;
     final date = take(
       m,
-      _build(int.parse(m[2]!), month, m[4], m[1], today, m.start, m.end),
+      _build(
+        int.parse(m[2]!),
+        month,
+        m[4],
+        m[1],
+        today,
+        pastDays,
+        m.start,
+        m.end,
+      ),
     );
     if (date != null) yield date;
   }
@@ -920,6 +936,7 @@ Iterable<_Date> _dates(String line, DateTime today, String lang) sync* {
         m[4],
         m[3] == null ? null : m[2],
         today,
+        pastDays,
         m.start,
         m.end,
       ),
@@ -936,6 +953,7 @@ Iterable<_Date> _dates(String line, DateTime today, String lang) sync* {
         m[4],
         null,
         today,
+        pastDays,
         m.start,
         m.end,
       );
@@ -949,7 +967,7 @@ Iterable<_Date> _dates(String line, DateTime today, String lang) sync* {
       if ((lang == 'en' && day <= 12) || month > 12) {
         (day, month) = (month, day);
       }
-      date = _build(day, month, m[3], null, today, m.start, m.end);
+      date = _build(day, month, m[3], null, today, pastDays, m.start, m.end);
     }
     if (take(m, date) case final d?) yield d;
   }
@@ -964,6 +982,7 @@ Iterable<_Date> _dates(String line, DateTime today, String lang) sync* {
       m[4],
       m[1],
       today,
+      pastDays,
       m.start,
       m.end,
     );
@@ -977,6 +996,7 @@ _Date? _build(
   String? yearText,
   String? fromDay,
   DateTime today,
+  int pastDays,
   int start,
   int end,
 ) {
@@ -986,14 +1006,14 @@ _Date? _build(
     year = int.parse(yearText);
     if (year < 100) year += 2000;
   } else {
-    // Without a year: the next such day, a few weeks back still counts
-    // (a letter about an event that just passed is rare).
+    // Without a year: the next such day. In letters a few weeks back still
+    // count (a letter about an event that just passed is rare).
     year = today.year;
     if (DateTime(
       year,
       month,
       day,
-    ).isBefore(DateTime(today.year, today.month, today.day - 30))) {
+    ).isBefore(DateTime(today.year, today.month, today.day - pastDays))) {
       year++;
     }
   }
@@ -1362,11 +1382,20 @@ const _smallNumbers = {
 };
 
 /// Reads a quick entry. [today] is the family's day (its time is ignored);
-/// days without a year are the next such day, as in [extractEvents].
+/// days without a year are the next such day: a date that has passed is
+/// next year's ("2. Dezember" typed on 12 December).
 QuickEntry parseQuickEntry(
   String text, {
   required DateTime today,
   String? language,
+}) => _parseQuickEntry(text, today: today, language: language, pastDays: 0);
+
+/// [pastDays] as in [_dates]: a letter keeps a few weeks back in this year.
+QuickEntry _parseQuickEntry(
+  String text, {
+  required DateTime today,
+  String? language,
+  required int pastDays,
 }) {
   final line = text.replaceAll(RegExp(r'\s+'), ' ').trim();
   final lang = language ?? guessLanguage(line, fallback: appLanguage);
@@ -1378,7 +1407,7 @@ QuickEntry parseQuickEntry(
   var days = <DateTime>[];
   DateTime? lastDay;
 
-  final dates = _dates(line, base, lang).toList();
+  final dates = _dates(line, base, lang, pastDays: pastDays).toList();
   if (dates.isNotEmpty) {
     days = [dates.first.day];
     lastDay = dates.first.lastDay;
