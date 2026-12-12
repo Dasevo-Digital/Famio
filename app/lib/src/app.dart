@@ -186,7 +186,7 @@ class _Root extends StatelessWidget {
 }
 
 /// macOS asked whether Famio may read its keychain entry and the user
-/// declined (#637).
+/// declined (#637), or the keystore did not answer (#640).
 class _KeychainDenied extends StatefulWidget {
   const _KeychainDenied({super.key});
 
@@ -212,58 +212,72 @@ class _KeychainDeniedState extends State<_KeychainDenied> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.key_rounded, size: 56),
-                  const SizedBox(height: 20),
-                  Text(
-                    tr.appKeychainDeniedTitle,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(tr.appKeychainDeniedBody, textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  Text(
-                    tr.appKeychainDeniedStartOver(AppEnv.vaultEntry),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  if (_deniedAgain) ...[
-                    const SizedBox(height: 12),
+  Widget build(BuildContext context) {
+    final unavailable = AppScope.of(context).keychainUnavailable;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.key_rounded, size: 56),
+                    const SizedBox(height: 20),
                     Text(
-                      tr.appKeychainDeniedAgain,
+                      unavailable
+                          ? tr.appKeychainUnavailableTitle
+                          : tr.appKeychainDeniedTitle,
+                      style: Theme.of(context).textTheme.headlineSmall,
                       textAlign: TextAlign.center,
                     ),
+                    const SizedBox(height: 12),
+                    Text(
+                      unavailable
+                          ? tr.appKeychainUnavailableBody
+                          : tr.appKeychainDeniedBody,
+                      textAlign: TextAlign.center,
+                    ),
+                    if (!unavailable) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        tr.appKeychainDeniedStartOver(AppEnv.vaultEntry),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                    if (_deniedAgain) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        unavailable
+                            ? tr.appKeychainUnavailableAgain
+                            : tr.appKeychainDeniedAgain,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: _busy ? null : _retry,
+                      child: _busy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(tr.commonRetry),
+                    ),
                   ],
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _busy ? null : _retry,
-                    child: _busy
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(tr.commonRetry),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _InsecureVaultConsent extends StatefulWidget {

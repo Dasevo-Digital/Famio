@@ -344,9 +344,14 @@ class AppState extends ChangeNotifier {
   late SecureVault vault;
   bool insecureVaultConsentRequired = false;
 
-  /// macOS asked for the keychain and the user declined (#637): Famio waits
-  /// on its own page until they try again.
+  /// macOS asked for the keychain and the user declined (#637), or the
+  /// keystore did not answer (#640): Famio waits on its own page until they
+  /// try again.
   bool keychainAccessDenied = false;
+
+  /// With [keychainAccessDenied]: nobody declined, the keystore of this Mac
+  /// or PC did not answer for half an hour (#640).
+  bool keychainUnavailable = false;
   ReminderService? _reminders;
 
   /// Whether this device may show notifications, asked where needed
@@ -773,38 +778,193 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Written by [finishLocalRestore] before it moves a database: an app
+  /// that stops half-way (crash, empty battery) puts back what the device
+  /// held at its next start (#641).
+  static const _restoreJournal = 'local-restore.json';
+
+  /// Set while [finishLocalRestore] moves databases (see [_restoreJournal]).
+  static const _restoringKey = 'local.restoring';
+
+  /// What the device held, kept until the restored backup is open.
+  static const _beforeRestore = '.before-restore';
+
+  /// Tests: runs between the steps of [finishLocalRestore] (`aside`,
+  /// `movedAside`, `movedIn`); a future that never ends stands for an app
+  /// that stops there.
+  @visibleForTesting
+  static Future<void> Function(String step)? debugRestoreStep;
+
+  /// Preferences a restore changes, put back with the databases.
+  static const _restorePrefs = [
+    'me',
+    localModeKey,
+    'familyCountry',
+    'holidayRegion',
+    localBackupKey,
+  ];
+
   Future<void> _finishLocalRestore(PreparedRestore prepared) async {
     final previous = me;
-    if (engine != null) await _closeLocalSession();
     final support = prepared._support;
-    // What this device held goes (also under another profile's name).
-    for (final id in {?previous?.id, prepared.member.id}) {
-      deleteDeviceDatabase(support, WaitingChanges.databaseName(id));
-      deleteDeviceDatabase(support, 'files_$id.db');
+    // Only a backup that opens replaces anything: checked before what this
+    // device holds is touched (#641).
+    final key = await vault.deviceKey();
+    LocalStore.open(
+      _existing(prepared._staging(prepared.database)),
+      hexKey: key,
+    ).close();
+    FileCache.open(
+      _existing(prepared._staging(prepared.files)),
+      FamioApiClient.local(),
+      hexKey: key,
+      tempDir: await _openedFilesDir(),
+      local: true,
+    ).close();
+    if (engine != null) await _closeLocalSession();
+    final names = {
+      for (final id in {?previous?.id, prepared.member.id}) ...[
+        WaitingChanges.databaseName(id),
+        'files_$id.db',
+      ],
+    };
+    final restored = [prepared.database, prepared.files];
+    final before = {for (final key in _restorePrefs) key: _prefs.get(key)};
+    void note(String step) {
+      final journal = File(p.join(support, _restoreJournal));
+      File('${journal.path}.part')
+        ..writeAsStringSync(
+          jsonEncode({
+            'step': step,
+            'names': [...names],
+            'restored': restored,
+            'prefs': before,
+          }),
+          flush: true,
+        )
+        ..renameSync(journal.path);
     }
-    for (final name in [prepared.database, prepared.files]) {
-      for (final suffix in const ['', '-wal', '-shm', '-journal']) {
-        final staged = File('${prepared._staging(name)}$suffix');
-        if (staged.existsSync()) {
-          staged.renameSync(p.join(support, '$name$suffix'));
+
+    try {
+      await _prefs.setBool(_restoringKey, true);
+      note('aside');
+      await debugRestoreStep?.call('aside');
+      for (final name in names) {
+        _moveDatabase(support, name, '$name$_beforeRestore');
+      }
+      await debugRestoreStep?.call('movedAside');
+      note('in');
+      for (final name in restored) {
+        _moveDatabase(support, '$name.restoring', name);
+      }
+      final settings = prepared.settings;
+      final country = FamilyCountry.parse(settings['country']);
+      if (country != null) {
+        familyCountry = country;
+        await _prefs.setString('familyCountry', country.code);
+      }
+      familyHolidayRegion = parseHolidayRegion(settings['holidayRegion']);
+      if (familyHolidayRegion case final region?) {
+        await _prefs.setString('holidayRegion', region.code);
+      } else {
+        await _prefs.remove('holidayRegion');
+      }
+      // Just restored: that is the backup there is.
+      await _prefs.setInt(
+        localBackupKey,
+        DateTime.now().millisecondsSinceEpoch,
+      );
+      await debugRestoreStep?.call('movedIn');
+      await _startLocalSession(prepared.member, fresh: true);
+    } catch (_) {
+      if (engine != null) await _closeLocalSession();
+      me = null;
+      await _undoLocalRestore(support);
+      if (previous != null) {
+        try {
+          await _startLocalSession(previous);
+        } catch (e, stack) {
+          debugPrint('Famio: local data not opened: $e\n$stack');
+          notice = tr.localNotOpened;
         }
       }
+      notifyListeners();
+      rethrow;
     }
-    final settings = prepared.settings;
-    final country = FamilyCountry.parse(settings['country']);
-    if (country != null) {
-      familyCountry = country;
-      await _prefs.setString('familyCountry', country.code);
+    File(p.join(support, _restoreJournal)).deleteSync();
+    await _prefs.remove(_restoringKey);
+    for (final name in names) {
+      deleteDeviceDatabase(support, '$name$_beforeRestore');
     }
-    familyHolidayRegion = parseHolidayRegion(settings['holidayRegion']);
-    if (familyHolidayRegion case final region?) {
-      await _prefs.setString('holidayRegion', region.code);
-    } else {
-      await _prefs.remove('holidayRegion');
+  }
+
+  static String _existing(String path) {
+    if (!File(path).existsSync()) {
+      throw StateError('The prepared backup is gone: $path');
     }
-    // Just restored: that is the backup there is.
-    await _prefs.setInt(localBackupKey, DateTime.now().millisecondsSinceEpoch);
-    await _startLocalSession(prepared.member, fresh: true);
+    return path;
+  }
+
+  /// Moves the database [from] in [dir] with its journal files to [to],
+  /// where nothing of another one stays.
+  static void _moveDatabase(String dir, String from, String to) {
+    deleteDeviceDatabase(dir, to);
+    for (final suffix in const ['', '-wal', '-shm', '-journal']) {
+      final part = File(p.join(dir, '$from$suffix'));
+      if (part.existsSync()) part.renameSync(p.join(dir, '$to$suffix'));
+    }
+  }
+
+  /// After a restore that did not finish (see [_restoreJournal]): what the
+  /// device held is back, with its preferences. Without a journal, copies
+  /// a finished restore left behind go.
+  Future<void> _undoLocalRestore(String support) async {
+    final journal = File(p.join(support, _restoreJournal));
+    if (!journal.existsSync()) {
+      final folder = Directory(support);
+      if (folder.existsSync()) {
+        for (final entry in folder.listSync()) {
+          if (entry is File && entry.path.contains(_beforeRestore)) {
+            entry.deleteSync();
+          }
+        }
+      }
+      await _prefs.remove(_restoringKey);
+      return;
+    }
+    final info = (jsonDecode(journal.readAsStringSync()) as Map)
+        .cast<String, Object?>();
+    final moved = info['step'] == 'in';
+    for (final name in (info['names']! as List).cast<String>()) {
+      // Half moved aside: the parts not moved yet are still in place.
+      if (moved) deleteDeviceDatabase(support, name);
+      for (final suffix in const ['', '-wal', '-shm', '-journal']) {
+        final part = File(p.join(support, '$name$_beforeRestore$suffix'));
+        if (part.existsSync()) part.renameSync(p.join(support, '$name$suffix'));
+      }
+    }
+    for (final name in (info['restored']! as List).cast<String>()) {
+      deleteDeviceDatabase(support, '$name.restoring');
+    }
+    final prefs = (info['prefs']! as Map).cast<String, Object?>();
+    for (final MapEntry(:key, :value) in prefs.entries) {
+      switch (value) {
+        case null:
+          await _prefs.remove(key);
+        case final String text:
+          await _prefs.setString(key, text);
+        case final bool flag:
+          await _prefs.setBool(key, flag);
+        case final int number:
+          await _prefs.setInt(key, number);
+      }
+    }
+    familyCountry =
+        FamilyCountry.parse(_prefs.getString('familyCountry')) ??
+        FamilyCountry.de;
+    familyHolidayRegion = parseHolidayRegion(_prefs.getString('holidayRegion'));
+    journal.deleteSync();
+    await _prefs.remove(_restoringKey);
   }
 
   /// Deletes everything of Famio without a server on this device; the app
@@ -907,8 +1067,9 @@ class AppState extends ChangeNotifier {
     } on InsecureVaultConsentRequired {
       insecureVaultConsentRequired = true;
       return;
-    } on KeychainAccessDenied {
+    } on KeychainAccessDenied catch (e) {
       keychainAccessDenied = true;
+      keychainUnavailable = !e.refused;
       return;
     }
     await _restoreSession();
@@ -920,7 +1081,8 @@ class AppState extends ChangeNotifier {
   Future<bool> retryKeychain() async {
     try {
       vault = await SecureVault.open(_prefs);
-    } on KeychainAccessDenied {
+    } on KeychainAccessDenied catch (e) {
+      keychainUnavailable = !e.refused;
       return false;
     } on InsecureVaultConsentRequired {
       keychainAccessDenied = false;
@@ -929,6 +1091,7 @@ class AppState extends ChangeNotifier {
       return true;
     }
     keychainAccessDenied = false;
+    keychainUnavailable = false;
     await _restoreSession();
     if (engine == null) await checkSharingWithoutSession();
     notifyListeners();
@@ -984,6 +1147,11 @@ class AppState extends ChangeNotifier {
     familyCountry =
         FamilyCountry.parse(_prefs.getString('familyCountry')) ??
         FamilyCountry.de;
+    // A restore without a server that did not finish (#641).
+    if ((_prefs.getBool(_restoringKey) ?? false) ||
+        (_prefs.getBool(localModeKey) ?? false)) {
+      await _undoLocalRestore(await _supportDir());
+    }
     final meJson = _prefs.getString('me');
     if (_prefs.getBool(localModeKey) ?? false) {
       if (_storedLocalMember case final member?) {

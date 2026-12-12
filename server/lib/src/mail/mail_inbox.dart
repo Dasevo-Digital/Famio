@@ -130,6 +130,11 @@ enum _Verdict {
   /// fields …): counted on its own, so the admin sees it.
   unreadable,
   unverified,
+
+  /// An approved sender, confirmed by the topmost check, but no checking
+  /// mail server is entered: only its checks are trusted (#639). Filed
+  /// once the admin enters one (the mail is looked at again then).
+  waiting,
   approved,
 }
 
@@ -465,6 +470,7 @@ class MailInbox {
         'imported': _count(c.mailbox, 'imported'),
         'unknown': _count(c.mailbox, 'unknown'),
         'unverified': _count(c.mailbox, 'unverified'),
+        'waiting': _count(c.mailbox, 'waiting'),
         'unreadable': _count(c.mailbox, 'unreadable'),
         'failed': _count(c.mailbox, 'failed') + _count(c.mailbox, 'noted'),
       },
@@ -633,8 +639,16 @@ class MailInbox {
       // new mails). Mails filed with a note stay as they are.
       db.execute(
         'UPDATE $_seenTable SET outcome = ?, attempts = 0 '
-        'WHERE mailbox = ? AND outcome IN (?, ?, ?, ?)',
-        ['recheck', c.mailbox, 'unknown', 'unverified', 'unreadable', 'failed'],
+        'WHERE mailbox = ? AND outcome IN (?, ?, ?, ?, ?)',
+        [
+          'recheck',
+          c.mailbox,
+          'unknown',
+          'unverified',
+          'waiting',
+          'unreadable',
+          'failed',
+        ],
       );
       if (same) {
         // A new password, perhaps: signing in is tried again.
@@ -1100,7 +1114,7 @@ class MailInbox {
     final validity = run.validity;
     final (verdict, sender) = _check(headers, c);
     final fingerprint = _fingerprint(mailbox, headers);
-    if (verdict == _Verdict.approved) {
+    if (verdict == _Verdict.approved || verdict == _Verdict.waiting) {
       // The checking server that confirmed a mail of an approved sender
       // (the one entered, or the topmost): suggested to the admin once it
       // is the same on several. A mail that only claims such a sender and
@@ -1235,11 +1249,16 @@ class MailInbox {
     ).where((s) => s.address == address.address).firstOrNull;
     final member = sender == null ? null : accounts.byId(sender.memberId);
     if (member == null) return (_Verdict.unknown, null);
-    if (!confirmedBy(
-      headers.all('authentication-results'),
-      address.address,
-      authservId: c.authservId,
-    )) {
+    final results = headers.all('authentication-results');
+    if (c.authservId.isEmpty) {
+      // Without the checking mail server the topmost check may come from
+      // the sender (a provider that adds none): nothing is filed (#639).
+      return results.isNotEmpty &&
+              senderConfirmed(results.first, address.address)
+          ? (_Verdict.waiting, null)
+          : (_Verdict.unverified, null);
+    }
+    if (!confirmedBy(results, address.address, authservId: c.authservId)) {
       return (_Verdict.unverified, null);
     }
     return (_Verdict.approved, (address, member));
@@ -1248,19 +1267,16 @@ class MailInbox {
   /// Whether the Authentication-Results headers [results] (topmost first)
   /// confirm [from].
   ///
-  /// With [authservId] the topmost header of that server counts: the
-  /// receiving server puts its own above whatever the sender wrote, also
-  /// under the same name (#626). Without one of its headers the sender is
-  /// not confirmed. Without [authservId] the topmost header counts; no
-  /// header at all leaves it to the From.
+  /// The topmost header of [authservId] counts: the receiving server puts
+  /// its own above whatever the sender wrote, also under the same name
+  /// (#626). Without one of its headers the sender is not confirmed, nor
+  /// without [authservId]: then any header may come from the sender (#639).
   static bool confirmedBy(
     List<String> results,
     String from, {
     String authservId = '',
   }) {
-    if (authservId.isEmpty) {
-      return results.isEmpty || senderConfirmed(results.first, from);
-    }
+    if (authservId.isEmpty) return false;
     final header = results
         .where((h) => authservIdOf(h) == authservId)
         .firstOrNull;
@@ -1281,9 +1297,7 @@ class MailInbox {
   /// The server that wrote [header] (its "authserv-id", in lower case), or
   /// null if it is not named.
   static String? authservIdOf(String header) {
-    final end = header.indexOf(';');
-    var first = end < 0 ? header : header.substring(0, end);
-    first = _withoutComments(first).trim();
+    final first = _parts(_withoutComments(header)).first.trim();
     if (first.isEmpty || first.contains('=')) return null;
     final space = first.indexOf(RegExp(r'\s'));
     final id = asciiLower(space < 0 ? first : first.substring(0, space));
@@ -1322,8 +1336,8 @@ class MailInbox {
     var dmarc = false;
     // The first part names the server that checked; it has no "=" and is
     // passed over below (some servers leave it out).
-    for (final part in text.split(';')) {
-      final words = part.trim().split(RegExp(r'\s+'));
+    for (final part in _parts(text)) {
+      final words = _words(part);
       if (words.isEmpty) continue;
       final result = RegExp(
         r'^([a-z0-9_-]+)\s*=\s*([a-z]+)$',
@@ -1336,7 +1350,7 @@ class MailInbox {
         for (final word in words.skip(1)) {
           final eq = word.indexOf('=');
           if (eq > 0 && asciiLower(word.substring(0, eq)) == name) {
-            return word.substring(eq + 1).replaceAll('"', '');
+            return _unquoted(word.substring(eq + 1));
           }
         }
         return null;
@@ -1367,12 +1381,69 @@ class MailInbox {
     return (false, dmarc || spf || dkim);
   }
 
+  /// [text] without its comments, "(…)" outside quoted strings, nested
+  /// ones too; a quoted string stays as it is (RFC 5322, 3.2.2).
   static String _withoutComments(String text) {
-    for (var i = 0; i < 5 && text.contains('('); i++) {
-      text = text.replaceAll(RegExp(r'\([^()]*\)'), ' ');
+    final out = StringBuffer();
+    var depth = 0;
+    var quoted = false;
+    for (var i = 0; i < text.length; i++) {
+      final c = text[i];
+      if (c == r'\' && (quoted || depth > 0)) {
+        if (depth == 0) out.write(text.substring(i, min(i + 2, text.length)));
+        i++;
+      } else if (depth == 0 && c == '"') {
+        quoted = !quoted;
+        out.write(c);
+      } else if (!quoted && c == '(') {
+        depth++;
+      } else if (!quoted && depth > 0 && c == ')') {
+        depth--;
+        if (depth == 0) out.write(' ');
+      } else if (depth == 0) {
+        out.write(c);
+      }
     }
-    return text;
+    return out.toString();
   }
+
+  /// [text] split at the ";" outside quoted strings: a sender address like
+  /// `"x;dkim=pass header.d=…"@…` is no result of its own (#639).
+  static List<String> _parts(String text) => _split(text, (c) => c == ';');
+
+  /// The words of one result, quoted strings kept whole.
+  static List<String> _words(String part) => [
+    for (final word in _split(part, (c) => c.trim().isEmpty))
+      if (word.isNotEmpty) word,
+  ];
+
+  static List<String> _split(String text, bool Function(String) at) {
+    final parts = <String>[];
+    final current = StringBuffer();
+    var quoted = false;
+    for (var i = 0; i < text.length; i++) {
+      final c = text[i];
+      if (quoted && c == r'\' && i + 1 < text.length) {
+        current.write(text.substring(i, i + 2));
+        i++;
+      } else if (c == '"') {
+        quoted = !quoted;
+        current.write(c);
+      } else if (!quoted && at(c)) {
+        parts.add(current.toString());
+        current.clear();
+      } else {
+        current.write(c);
+      }
+    }
+    parts.add(current.toString());
+    return parts;
+  }
+
+  /// A property value without its quotes and escapes.
+  static String _unquoted(String value) => value
+      .replaceAllMapped(RegExp(r'\\(.)'), (m) => m[1]!)
+      .replaceAll('"', '');
 
   /// Whether [member] may still file mails of [from]: still an adult or a
   /// child, and still the member the sender is approved for.

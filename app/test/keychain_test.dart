@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:famio/src/app.dart';
@@ -28,6 +29,16 @@ class _Mac {
   /// Reads of entries (not the probe) in the login keychain.
   var loginReads = 0;
 
+  /// The login keychain refuses even the probe (locked after a new
+  /// password, "Abbrechen" in macOS's question), with this status (#640).
+  int? refuseProbe;
+
+  /// Writes of the probe, each a question to the person when refused.
+  var probeWrites = 0;
+
+  /// No keystore answers at all (a keyring that is not running).
+  bool unavailable = false;
+
   static PlatformException _error(int status) => PlatformException(
     code: 'Unexpected security result code',
     message: 'status $status',
@@ -38,7 +49,12 @@ class _Mac {
     final args = (call.arguments as Map).cast<String, Object?>();
     final options = (args['options'] as Map).cast<String, String>();
     final dp = options['usesDataProtectionKeychain'] == 'true';
+    if (unavailable) throw PlatformException(code: 'not running');
     if (dp && noAccessGroup) throw _error(-34018);
+    if (call.method == 'write' && args['key'] == '_probe') {
+      probeWrites++;
+      if (!dp && refuseProbe != null) throw _error(refuseProbe!);
+    }
     final items = dp ? dataProtection : login;
     final key = args['key'] as String?;
     switch (call.method) {
@@ -216,6 +232,102 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     AppEnv.debugStoreBuild = true;
     expect(SecureVault.usesDataProtection, isFalse);
+  });
+
+  // A locked login keychain asked at the probe already; "Abbrechen" started
+  // the question again every five seconds (#640).
+  for (final status in const [-128, -25293]) {
+    testWidgets('a refused probe ($status) waits for the user', (tester) async {
+      mac.refuseProbe = status;
+      Object? outcome;
+      unawaited(
+        SecureVault.open(
+          prefs,
+        ).then((v) => outcome = v, onError: (Object e) => outcome = e),
+      );
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(mac.probeWrites, 1);
+      expect(
+        outcome,
+        isA<KeychainAccessDenied>().having((e) => e.refused, 'refused', true),
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  }
+
+  // After half an hour without an answer a Mac offered the page for plain
+  // preferences, meant for Linux without a keyring (#640).
+  testWidgets('a Mac without an answer never stores secrets in plain '
+      'preferences', (tester) async {
+    mac.unavailable = true;
+    Object? outcome;
+    unawaited(
+      SecureVault.open(
+        prefs,
+      ).then((v) => outcome = v, onError: (Object e) => outcome = e),
+    );
+    for (var i = 0; i < 400 && outcome == null; i++) {
+      await tester.pump(const Duration(seconds: 5));
+    }
+    expect(
+      outcome,
+      isA<KeychainAccessDenied>().having((e) => e.refused, 'refused', false),
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  // Once the data protection keychain worked, one start where it answers
+  // -34018 took the login keychain and made a new device key there: the
+  // data of this Mac no longer opened (#640).
+  testWidgets('a store build that used the data protection keychain waits '
+      'for it', (tester) async {
+    AppEnv.debugStoreBuild = true;
+    mac.login['famio-appstore'] = jsonEncode({'deviceKey': 'k1'});
+    late SecureVault first;
+    await tester.runAsync(() async => first = await SecureVault.open(prefs));
+    expect(first.dataProtection, isTrue);
+    expect(prefs.getBool(SecureVault.dataProtectionPreference), isTrue);
+
+    mac.noAccessGroup = true;
+    Object? outcome;
+    unawaited(
+      SecureVault.open(
+        prefs,
+      ).then((v) => outcome = v, onError: (Object e) => outcome = e),
+    );
+    for (var i = 0; i < 400 && outcome == null; i++) {
+      await tester.pump(const Duration(seconds: 5));
+    }
+    expect(
+      outcome,
+      isA<KeychainAccessDenied>().having((e) => e.refused, 'refused', false),
+    );
+    expect(mac.login, isEmpty, reason: 'no second entry with a new key');
+
+    mac.noAccessGroup = false;
+    late SecureVault back;
+    await tester.runAsync(() async => back = await SecureVault.open(prefs));
+    expect(await back.deviceKey(), 'k1');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  // Linux after consenting to plain preferences: one start without the
+  // keyring made a new key there, the next start with the keyring moved it
+  // over the keyring's own (#640).
+  test('plain secrets never replace the device key of the keystore', () async {
+    SharedPreferences.setMockInitialValues({
+      SecureVault.insecureFallbackPreference: true,
+      'vault.deviceKey': 'b' * 64,
+      'vault.token': 't2',
+    });
+    prefs = await SharedPreferences.getInstance();
+    mac.login['famio'] = jsonEncode({'deviceKey': 'a' * 64, 'token': 't1'});
+    final vault = await SecureVault.open(prefs);
+    expect(await vault.deviceKey(), 'a' * 64);
+    expect(vault.deviceKeyCreated, isFalse);
+    // The sign-in of the start without the keyring is the newest one.
+    expect(await vault.read('token'), 't2');
+    expect(prefs.getString('vault.deviceKey'), isNull);
+    expect(prefs.getString('vault.token'), isNull);
   });
 
   testWidgets('the app explains a refusal and asks again on request', (

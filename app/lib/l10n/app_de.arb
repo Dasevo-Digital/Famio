@@ -5855,6 +5855,14 @@
       }
     }
   },
+  "adminMailWaiting": "{count, plural, =1{1 Mail eines freigegebenen Absenders wartet auf den prüfenden Mailserver.} other{{count} Mails freigegebener Absender warten auf den prüfenden Mailserver.}}",
+  "@adminMailWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "adminMailFailed": "{count, plural, =1{1 Mail ließ sich nicht vollständig abrufen oder lesen.} other{{count} Mails ließen sich nicht vollständig abrufen oder lesen.}}",
   "@adminMailFailed": {
     "placeholders": {
@@ -5864,8 +5872,8 @@
     }
   },
   "adminMailAuthserv": "Prüfender Mailserver",
-  "adminMailAuthservHint": "Der Mailserver des Anbieters, der die Absender prüft (in den Mails unter „Authentication-Results“). Eingetragen zählen nur seine Prüfungen.",
-  "adminMailAuthservMissing": "Empfehlung: den prüfenden Mailserver eintragen. Ohne ihn zählt die oberste Prüfung einer Mail, und die kann bei manchen Anbietern vom Absender stammen.",
+  "adminMailAuthservHint": "Der Mailserver des Anbieters, der die Absender prüft (in den Mails unter „Authentication-Results“). Famio legt nur Mails ab, deren Absender er bestätigt hat.",
+  "adminMailAuthservMissing": "Ohne prüfenden Mailserver legt Famio keine Mails ab: Erst seine Prüfung zeigt, dass eine Mail wirklich vom freigegebenen Absender kommt. Mails, die bis dahin eingehen, holt Famio danach nach.",
   "adminMailAuthservSeen": "{server} hat {count} der letzten Mails freigegebener Absender bestätigt.",
   "@adminMailAuthservSeen": {
     "placeholders": {
@@ -7863,5 +7871,8 @@
   "appKeychainDeniedBody": "Darin liegen deine Anmeldung und der Schlüssel für die Daten auf diesem Mac. Nach einem Update fragt macOS manchmal einmal nach. Klicke auf „Erneut versuchen“, wähle bei der Frage „Immer erlauben“ und gib dein Mac-Passwort ein.",
   "appKeychainDeniedStartOver": "Lieber neu beginnen? Lösche in der Schlüsselbundverwaltung den Eintrag „flutter_secure_storage_service“ mit dem Account „{entry}“ und melde dich danach neu an. Daten, die nur auf diesem Mac lagen (ohne Server), sind dann nicht mehr lesbar.",
   "@appKeychainDeniedStartOver": {"placeholders": {"entry": {"type": "String"}}},
-  "appKeychainDeniedAgain": "macOS hat den Zugriff wieder abgelehnt."
+  "appKeychainDeniedAgain": "macOS hat den Zugriff wieder abgelehnt.",
+  "appKeychainUnavailableTitle": "Der sichere Speicher antwortet nicht",
+  "appKeychainUnavailableBody": "Darin liegen deine Anmeldung und der Schlüssel für die Daten auf diesem Gerät. Famio hat eine halbe Stunde vergeblich darauf gewartet. Versuch es noch einmal; hilft das nicht, starte den Computer neu.",
+  "appKeychainUnavailableAgain": "Der sichere Speicher antwortet weiterhin nicht."
 }

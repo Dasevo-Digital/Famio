@@ -95,9 +95,23 @@ void deleteDeviceDatabase(String dir, String name) {
 /// signs in (#561).
 const setAsideKeptFor = Duration(days: 30);
 
-/// Deletes the copy set aside of the database [name] in [dir].
-void deleteSetAside(String dir, String name) =>
-    deleteDeviceDatabase(dir, '$name.unreadable');
+/// A copy set aside: `<database>.unreadable` or, when there was one
+/// already, `<database>.unreadable.2` and so on (#640).
+final _setAsideCopy = RegExp(
+  r'^((.+\.db)\.unreadable(?:\.\d+)?)(?:-wal|-shm|-journal)?$',
+);
+
+/// Deletes the copies set aside of the database [name] in [dir].
+void deleteSetAside(String dir, String name) {
+  final folder = Directory(dir);
+  if (!folder.existsSync()) return;
+  for (final entry in folder.listSync()) {
+    final match = _setAsideCopy.firstMatch(p.basename(entry.path));
+    if (entry is File && match?.group(2) == name) {
+      deleteDeviceDatabase(dir, match!.group(1)!);
+    }
+  }
+}
 
 /// Deletes the copies set aside in [dir] older than [setAsideKeptFor] and,
 /// given [memberId], those of other accounts.
@@ -105,12 +119,19 @@ void pruneSetAside(String dir, {required DateTime now, String? memberId}) {
   final folder = Directory(dir);
   if (!folder.existsSync()) return;
   for (final entry in folder.listSync()) {
-    final name = p.basename(entry.path);
-    if (entry is! File || !name.endsWith('.db.unreadable')) continue;
-    final database = name.substring(0, name.length - '.unreadable'.length);
-    final other = memberId != null && !database.endsWith('_$memberId.db');
+    final match = _setAsideCopy.firstMatch(p.basename(entry.path));
+    if (entry is! File || match == null || !entry.existsSync()) continue;
+    // The copy itself decides, its journal files only without it: they
+    // keep the time of their last write, not of setting aside.
+    final copy = match.group(1)!;
+    if (copy != p.basename(entry.path) &&
+        File(p.join(dir, copy)).existsSync()) {
+      continue;
+    }
+    final other =
+        memberId != null && !match.group(2)!.endsWith('_$memberId.db');
     if (other || now.difference(entry.lastModifiedSync()) >= setAsideKeptFor) {
-      deleteSetAside(dir, database);
+      deleteDeviceDatabase(dir, copy);
     }
   }
 }

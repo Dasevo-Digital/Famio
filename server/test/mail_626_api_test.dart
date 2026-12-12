@@ -118,13 +118,11 @@ void main() {
       ]),
       isFalse,
     );
-    // Without a named server: the topmost header, or the From alone.
-    expect(MailInbox.confirmedBy(const [], 'eltern@schule.example'), isTrue);
+    // Without a named server nothing confirms: the topmost header, or none
+    // at all, may come from the sender (#639).
+    expect(MailInbox.confirmedBy(const [], 'eltern@schule.example'), isFalse);
     expect(
-      MailInbox.confirmedBy([
-        'mx.evil.example; dmarc=fail',
-        'mx.example.org; $pass',
-      ], 'eltern@schule.example'),
+      MailInbox.confirmedBy(['mx.example.org; $pass'], 'eltern@schule.example'),
       isFalse,
     );
     expect(MailInbox.authservIdOf('mx.example.org 1; none'), 'mx.example.org');

@@ -1,0 +1,2 @@
+# Run by Git Bash on Windows runners: must keep LF line endings.
+tool/ci/windows-unzip/unzip text eol=lf

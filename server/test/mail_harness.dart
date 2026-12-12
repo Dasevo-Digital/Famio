@@ -152,6 +152,7 @@ class MailHarness {
     'username': 'familie@example.org',
     'password': ?password,
     'address': 'familie@example.org',
+    'authservId': 'mx.example.org',
     'senders':
         senders ??
         [

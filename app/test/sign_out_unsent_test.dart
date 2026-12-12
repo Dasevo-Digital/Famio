@@ -517,18 +517,31 @@ void main() {
         ..writeAsStringSync('');
       final oldWal = File('${dir.path}/files_m1.db.unreadable-wal')
         ..writeAsStringSync('');
-      old.setLastModifiedSync(
-        DateTime.now().subtract(const Duration(days: 31)),
-      );
+      // Further copies keep their own names (#640).
+      final second = File('${dir.path}/famio_m1.db.unreadable.2')
+        ..writeAsStringSync('');
+      final oldSecond = File('${dir.path}/files_m1.db.unreadable.2')
+        ..writeAsStringSync('');
+      final oldSecondWal = File('${dir.path}/files_m1.db.unreadable.2-wal')
+        ..writeAsStringSync('');
+      for (final file in [old, oldSecond]) {
+        file.setLastModifiedSync(
+          DateTime.now().subtract(const Duration(days: 31)),
+        );
+      }
       final state = AppState();
       await state.init();
       await state.signIn(at(server), 'mama', 'geheim');
       expect(young.existsSync(), isTrue);
+      expect(second.existsSync(), isTrue);
       expect(old.existsSync(), isFalse);
       expect(oldWal.existsSync(), isFalse);
+      expect(oldSecond.existsSync(), isFalse);
+      expect(oldSecondWal.existsSync(), isFalse);
       await state.signOut();
       // Signed out, its account's go as well.
       expect(young.existsSync(), isFalse);
+      expect(second.existsSync(), isFalse);
     });
 
     test('another account signing in: copies set aside for others go '

@@ -1,6 +1,6 @@
 # Privacy information for Famio
 
-As of: 8 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
+As of: 12 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
 
 This is a translation of the German version. If the two differ, the German
 version applies.
@@ -319,9 +319,8 @@ User name and password of the mailbox are stored
 in the encrypted database of the Famio server and go to no app; the stored
 password only applies to the same server and user name. The sender address
 of an email can be forged: Famio relies on the check of the receiving mail
-server (SPF, DKIM, DMARC). If a checking mail server is entered, only its
-topmost check result counts; otherwise the topmost one of an email, and if the mail
-server adds none, the sender address alone decides.
+server (SPF, DKIM, DMARC). Only the topmost check result of the checking mail
+server entered counts; without one, Famio files no email.
 
 **Home Assistant.** A service account for Home Assistant receives positions,
 events (private ones only as time taken), tasks, lists, finances and the

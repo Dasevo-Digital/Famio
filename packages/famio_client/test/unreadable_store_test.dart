@@ -93,6 +93,68 @@ void main() {
     expect(takeSetAsideDatabases(), isEmpty);
   });
 
+  // A keystore that answered with another key for one start (#640): the
+  // copy set aside with the real data came back with the right key, and a
+  // second copy set aside never replaced the first one.
+  test('a copy set aside that the key opens again comes back', () {
+    final path = '${dir.path}/famio_m1.db';
+    LocalStore.open(path, hexKey: mine)
+      ..put(note('real'), dirty: true)
+      ..close();
+    takeSetAsideDatabases();
+
+    // One start with another key: set aside, empty.
+    final wrong = LocalStore.open(
+      path,
+      hexKey: other,
+      unreadable: UnreadableDatabase.setAside,
+    );
+    expect(wrong.get(Collections.notes, 'real'), isNull);
+    wrong
+      ..put(note('meanwhile'), dirty: true)
+      ..close();
+    expect(takeSetAsideDatabases(), ['$path.unreadable']);
+
+    // The right key again: the real data is back, the other copy aside.
+    final back = LocalStore.open(
+      path,
+      hexKey: mine,
+      unreadable: UnreadableDatabase.setAside,
+    );
+    expect(back.get(Collections.notes, 'real'), isNotNull);
+    expect(back.get(Collections.notes, 'meanwhile'), isNull);
+    back.close();
+    expect(takeSetAsideDatabases(), ['$path.unreadable.2']);
+    expect(File('$path.unreadable').existsSync(), isFalse);
+    final aside = LocalStore.open('$path.unreadable.2', hexKey: other);
+    expect(aside.get(Collections.notes, 'meanwhile'), isNotNull);
+    aside.close();
+  });
+
+  test('every copy set aside keeps its own name', () {
+    final path = '${dir.path}/famio_m1.db';
+    void damagedWith(String id) {
+      LocalStore.open(path, hexKey: mine)
+        ..put(note(id), dirty: true)
+        ..close();
+      final raf = File(path).openSync(mode: FileMode.append);
+      raf.setPositionSync(16);
+      raf.writeFromSync(List.filled(48, 0));
+      raf.closeSync();
+      LocalStore.open(
+        path,
+        hexKey: mine,
+        unreadable: UnreadableDatabase.setAside,
+      ).close();
+      File(path).deleteSync();
+    }
+
+    takeSetAsideDatabases();
+    damagedWith('a');
+    damagedWith('b');
+    expect(takeSetAsideDatabases(), ['$path.unreadable', '$path.unreadable.2']);
+  });
+
   test('without a choice it stays an error', () {
     final path = '${dir.path}/famio_m1.db';
     LocalStore.open(path, hexKey: other).close();

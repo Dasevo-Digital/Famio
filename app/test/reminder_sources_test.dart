@@ -93,7 +93,9 @@ void main() {
       'reminders': [150000000000, 60],
       'reminderMinutes': 150000000000,
     });
-    final reminders = await plan(engine);
+    // Not the look at the week: on a weekend it would name the appointment
+    // as well (#643).
+    final reminders = await plan(engine, (r) => r.weekPreview = () => false);
     expect(stored.values, unorderedEquals(['Fiebersaft für Mia', 'Zahnarzt']));
     reminders.detach();
   });

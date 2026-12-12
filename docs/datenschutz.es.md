@@ -1,6 +1,6 @@
 # Información sobre privacidad de Famio
 
-Versión: 8 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
+Versión: 12 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
 
 Esta es una traducción de la versión alemana. Si ambas difieren, prevalece
 la versión alemana.
@@ -350,9 +350,8 @@ y la contraseña del buzón se guardan en la base de datos cifrada del servidor
 de Famio y no llegan a ninguna app; la contraseña guardada solo vale para el
 mismo servidor y nombre de usuario. La dirección del remitente de un correo
 se puede falsificar: Famio se basa en la comprobación del servidor de correo
-receptor (SPF, DKIM, DMARC). Si se indica un servidor de correo que comprueba,
-solo cuenta su resultado superior; si no, el superior de un correo, y si el
-servidor de correo no añade ninguno, decide solo la dirección del remitente.
+receptor (SPF, DKIM, DMARC). Solo cuenta el resultado superior del servidor de
+correo que comprueba indicado; sin él, Famio no guarda ningún correo.
 
 **Home Assistant.** Una cuenta de servicio para Home Assistant recibe
 posiciones, eventos (los privados solo como tiempo ocupado), tareas, listas,

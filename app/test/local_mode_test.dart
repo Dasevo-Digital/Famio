@@ -2,6 +2,7 @@
 // stays on the device, survives a restart, goes into a backup with a
 // password and comes back from it; signing out (which would delete it all)
 // is not offered, "Alle Daten löschen" is.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:famio/src/app.dart';
@@ -227,6 +228,85 @@ void main() {
     await state.restoreLocalBackup(backup, 'sehr geheim');
     expect(state.engine!.record(Collections.notes, 'n2'), isNull);
     expect(dir.listSync().where((f) => f.path.contains('.restoring')), isEmpty);
+  });
+
+  // The prepared copy was gone when it was to be put in place: the data of
+  // this device was deleted all the same and the restore reported success
+  // (#641).
+  test('a prepared backup that is gone keeps what is here (#641)', () async {
+    final state = await started();
+    await state.startLocal(displayName: 'Marie');
+    state.engine!.put(Collections.notes, 'n1', {'title': 'In der Sicherung'});
+    final backup = '${dir.path}/sicherung.${LocalBackup.extension}';
+    await state.writeLocalBackup(backup, 'sehr geheim');
+    state.engine!.put(Collections.notes, 'n2', {'title': 'Danach'});
+    final prepared = await state.prepareLocalRestore(backup, 'sehr geheim');
+    deleteDeviceDatabase(
+      dir.path,
+      '${WaitingChanges.databaseName(state.me!.id)}.restoring',
+    );
+    await expectLater(state.finishLocalRestore(prepared), throwsA(anything));
+    expect(state.localMode, isTrue);
+    expect(state.engine!.record(Collections.notes, 'n2'), isNotNull);
+    expect(state.engine!.record(Collections.notes, 'n1'), isNotNull);
+  });
+
+  group('a restore that stops half-way puts back what was here (#641)', () {
+    late AppState state;
+    late String backup;
+    setUp(() async {
+      state = await started();
+      await state.startLocal(displayName: 'Marie');
+      state.engine!.put(Collections.notes, 'n1', {'title': 'Gesichert'});
+      await state.setLocalCountry(FamilyCountry.at);
+      backup = '${dir.path}/sicherung.${LocalBackup.extension}';
+      await state.writeLocalBackup(backup, 'sehr geheim');
+      await state.setLocalCountry(FamilyCountry.de);
+      state.engine!.put(Collections.notes, 'n2', {'title': 'Danach'});
+    });
+    tearDown(() => AppState.debugRestoreStep = null);
+
+    void expectAsBefore(AppState s) {
+      expect(s.localMode, isTrue);
+      expect(s.engine!.record(Collections.notes, 'n2'), isNotNull);
+      expect(familyCountry, FamilyCountry.de);
+      expect(
+        dir.listSync().where(
+          (f) =>
+              f.path.contains('.before-restore') ||
+              f.path.contains('.restoring') ||
+              f.path.endsWith('local-restore.json'),
+        ),
+        isEmpty,
+      );
+    }
+
+    test('an error after putting the backup in place', () async {
+      AppState.debugRestoreStep = (step) async {
+        if (step == 'movedIn') throw StateError('test');
+      };
+      await expectLater(
+        state.restoreLocalBackup(backup, 'sehr geheim'),
+        throwsA(isA<StateError>()),
+      );
+      expectAsBefore(state);
+    });
+
+    for (final step in const ['aside', 'movedAside', 'movedIn']) {
+      test('the app stops at "$step"', () async {
+        final reached = Completer<void>();
+        AppState.debugRestoreStep = (s) {
+          if (s != step) return Future<void>.value();
+          reached.complete();
+          return Completer<void>().future;
+        };
+        unawaited(state.restoreLocalBackup(backup, 'sehr geheim'));
+        await reached.future.timeout(const Duration(seconds: 10));
+        AppState.debugRestoreStep = null;
+        familyCountry = FamilyCountry.at;
+        expectAsBefore(await started());
+      });
+    }
   });
 
   test('entries that did not open keep their files', () async {

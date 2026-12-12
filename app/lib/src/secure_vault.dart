@@ -24,11 +24,15 @@ class InsecureVaultConsentRequired implements Exception {
 }
 
 /// The user answered macOS's question whether Famio may read its keychain
-/// entry with "Nicht erlauben" (#637). Asking again every few seconds would
-/// keep the question on screen and the window empty: Famio waits until the
-/// user tries again.
+/// entry with "Nicht erlauben" (#637), or the keystore of a Mac or Windows
+/// PC did not answer for half an hour (#640). Asking again every few
+/// seconds would keep the question on screen and the window empty: Famio
+/// waits until the user tries again.
 class KeychainAccessDenied implements Exception {
-  const KeychainAccessDenied();
+  const KeychainAccessDenied({this.refused = true});
+
+  /// The user declined; false: the keystore did not answer.
+  final bool refused;
 }
 
 class SecureVault {
@@ -53,6 +57,12 @@ class SecureVault {
   /// development and tests away from the family's secrets.
   static String get _entry => AppEnv.vaultEntry;
   static const insecureFallbackPreference = 'vault.allowInsecureFallback';
+
+  /// Set once the data protection keychain worked on this Mac: from then on
+  /// a build that cannot reach it waits for it instead of using the login
+  /// keychain, where a new device key would leave the data unreadable
+  /// (#640).
+  static const dataProtectionPreference = 'vault.dataProtection';
 
   /// The Mac App Store build and its TestFlight builds keep the secrets in
   /// the data protection keychain (#637). Its entries belong to the app's
@@ -129,14 +139,24 @@ class SecureVault {
             dataProtection: dataProtection,
           );
           await vault._migrate();
+          if (dataProtection) {
+            await prefs.setBool(dataProtectionPreference, true);
+          }
           return vault;
         }
       } on KeychainAccessDenied {
         rethrow;
       } on PlatformException catch (e) {
+        // "Nicht erlauben" already for the probe (a locked login keychain):
+        // asking every five seconds would never end (#640).
+        if (AppEnv.onMacOS && _deniedStatus.contains(_status(e))) {
+          throw const KeychainAccessDenied();
+        }
         // A store build without its access group: the login keychain, as
-        // before.
-        if (dataProtection && _status(e) == _missingEntitlement) {
+        // before – unless the data protection keychain worked here once.
+        if (dataProtection &&
+            _status(e) == _missingEntitlement &&
+            !(prefs.getBool(dataProtectionPreference) ?? false)) {
           dataProtection = false;
           storage = _keychain(dataProtection: false);
           continue;
@@ -150,6 +170,10 @@ class SecureVault {
       if (mayFallBack || (!phone && attempt >= 360)) break;
       await Future<void>.delayed(const Duration(seconds: 5));
     }
+    // Plain preferences only where a keystore may be missing for good
+    // (Linux without Secret Service or KWallet): a Mac or Windows PC has
+    // one, it is just not answering (#640).
+    if (!mayFallBack) throw const KeychainAccessDenied(refused: false);
     if (!(prefs.getBool(insecureFallbackPreference) ?? false)) {
       throw const InsecureVaultConsentRequired();
     }
@@ -264,13 +288,16 @@ class SecureVault {
       await _prefs.remove('token');
     }
     if (_storage == null) return;
-    // Secrets written while no keystore was available.
+    // Secrets written while no keystore was available. The session and the
+    // pinned certificate are the newest ones (the sign-in happened then).
+    // The device key of the keystore stays: the data made with it would be
+    // lost; what was made with the other one is set aside, and a copy set
+    // aside that the keystore's key opens comes back (#640).
     for (final key in _keys) {
       final plain = _prefs.getString('vault.$key');
-      if (plain != null) {
-        await write(key, plain);
-        await _prefs.remove('vault.$key');
-      }
+      if (plain == null) continue;
+      if (key != 'deviceKey' || _secrets[key] == null) await write(key, plain);
+      await _prefs.remove('vault.$key');
     }
   }
 

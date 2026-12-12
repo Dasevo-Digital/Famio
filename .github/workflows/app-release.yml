@@ -36,6 +36,12 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # GitHub's Windows images no longer have unzip, which flutter-action
+      # needs (#638, subosito/flutter-action#408).
+      - if: runner.os == 'Windows'
+        run: >-
+          command -v unzip ||
+          cygpath -w "$GITHUB_WORKSPACE/tool/ci/windows-unzip" >> "$GITHUB_PATH"
       - if: matrix.target != 'linux-arm64'
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# unzip for subosito/flutter-action on GitHub's Windows images, which no
+# longer have it (#638, subosito/flutter-action#408). Handles the one call
+# of its setup.sh:  unzip -q -o ARCHIVE -d DEST
+set -euo pipefail
+archive=
+dest=.
+while [ $# -gt 0 ]; do
+	case "$1" in
+	-d)
+		dest=$2
+		shift 2
+		;;
+	-*) shift ;;
+	*)
+		archive=$1
+		shift
+		;;
+	esac
+done
+if [ -z "$archive" ]; then
+	echo "unzip: no archive given" >&2
+	exit 2
+fi
+mkdir -p "$dest"
+if command -v 7z >/dev/null 2>&1; then
+	7z x -y -bd -bso0 "-o$(cygpath -w "$dest")" "$(cygpath -w "$archive")"
+else
+	# Windows' own tar (bsdtar) reads zip archives too.
+	"$(cygpath --sysdir)/tar.exe" -xf "$(cygpath -w "$archive")" \
+		-C "$(cygpath -w "$dest")"
+fi

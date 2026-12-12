@@ -348,10 +348,12 @@ Domain speichert Famio in ihrer ASCII-Form (`xn--…`), wie Mailserver sie
 schreiben; Groß- und Kleinschreibung und zerlegte Umlaute zählen dabei gleich.
 Domains mit Ersatzzeichen wie dem Kelvin-Zeichen, Vollbreitenbuchstaben oder
 Akzenten, die Famio nicht mit ihrem Buchstaben verbinden kann, nimmt Famio
-nicht an. Empfohlen ist außerdem der **prüfende Mailserver** des Anbieters,
-so wie er in den Mails unter `Authentication-Results` steht (etwa
-`mx.example.org`); die Einstellung schlägt ihn zum Übernehmen vor, sobald er
-oben in mindestens drei der letzten Mails freigegebener Absender steht.
+nicht an. Nötig ist außerdem der **prüfende Mailserver** des Anbieters, so wie
+er in den Mails unter `Authentication-Results` steht (etwa `mx.example.org`);
+ohne ihn legt Famio keine Mail ab. Die Einstellung schlägt ihn zum Übernehmen
+vor, sobald er oben in mindestens drei der letzten Mails freigegebener
+Absender steht und deren Absender bestätigt; diese Mails warten bis dahin und
+kommen danach in den Eingang.
 
 Der Server prüft das Postfach alle fünf Minuten und gleich nach dem Speichern
 („Jetzt prüfen“ in der Einstellung):
@@ -372,11 +374,11 @@ Der Server prüft das Postfach alle fünf Minuten und gleich nach dem Speichern
   geprüft hat, ohne dass die Prüfung bestanden ist: DMARC fehlgeschlagen, oder
   weder DMARC noch SPF (Absender des Umschlags) noch DKIM (signierende Domain)
   für die Domain des Absenders bestanden. Ein Ergebnis ohne die geprüfte
-  Domain zählt nicht. Ist der prüfende Mailserver eingetragen, zählt nur
-  seine oberste Kopfzeile `Authentication-Results` (darunter kann eine vom
-  Absender stammen, auch unter demselben Namen); fehlt sie, gilt der Absender
-  als nicht bestätigt. Sonst zählt die oberste Kopfzeile, und gibt es keine,
-  entscheidet die Absenderadresse. Ein From-Feld mit mehreren Adressen, einer
+  Domain zählt nicht. Es zählt nur die oberste Kopfzeile
+  `Authentication-Results` des eingetragenen prüfenden Mailservers (darunter
+  kann eine vom Absender stammen, auch unter demselben Namen); fehlt sie, gilt
+  der Absender als nicht bestätigt. Ein Semikolon in einer Absenderadresse in
+  Anführungszeichen beginnt kein eigenes Ergebnis. Ein From-Feld mit mehreren Adressen, einer
   Gruppe oder zwei From-Feldern gilt nie als freigegebener Absender; die
   Einstellung zählt solche Mails als „Absender nicht lesbar“. Ein Komma im
   Namen vor der einen Adresse („Müller, Hans <…>“) geht.
@@ -394,9 +396,8 @@ Der Server prüft das Postfach alle fünf Minuten und gleich nach dem Speichern
   nicht ablegen ließen, noch einmal.
 
 Die Absenderadresse einer Mail lässt sich fälschen. Famio verlässt sich auf die
-Prüfung des empfangenden Mailservers; fügt der Anbieter kein Prüfergebnis
-hinzu und ist kein prüfender Mailserver eingetragen, entscheidet allein die
-Absenderadresse. Das Passwort des Postfachs liegt in der verschlüsselten
+Prüfung des empfangenden Mailservers und legt ohne eingetragenen prüfenden
+Mailserver keine Mail ab. Das Passwort des Postfachs liegt in der verschlüsselten
 Datenbank des Famio-Servers und geht an keine App; wer Server, Port,
 Verschlüsselung oder Benutzernamen ändert, gibt es erneut ein. Schlägt der
 Abruf fehl (Anmeldung, Zertifikat, nicht erreichbar), zeigt die Einstellung

@@ -17,6 +17,20 @@ cp -R build/web/. ../server/web/
 python3 - ../server/web <<'PY'
 import gzip, json, os, re, shutil, sys
 web = sys.argv[1]
+# The browser must load CanvasKit from the Famio server: the server's
+# Content-Security-Policy blocks Google's CDN, and the app would stop at
+# "Famio lädt …". One build of 12.12.2026 came out without this setting
+# despite --no-web-resources-cdn, cause unknown (#642).
+bootstrap = open(os.path.join(web, 'flutter_bootstrap.js')).read()
+found = re.search(r'_flutter\.buildConfig = (\{.*?\});\n', bootstrap)
+config = json.loads(found.group(1)) if found else {}
+if config.get('useLocalCanvasKit') is not True:
+    sys.exit('flutter_bootstrap.js: useLocalCanvasKit is not set, the web '
+             'app would load CanvasKit from Google; build again (#642)')
+for name in ['canvaskit.js', 'canvaskit.wasm',
+             os.path.join('chromium', 'canvaskit.wasm')]:
+    if not os.path.exists(os.path.join(web, 'canvaskit', name)):
+        sys.exit(f'canvaskit/{name} is missing (#642)')
 # Not registered (see web/flutter_bootstrap.js); an old copy must not linger.
 for name in ['flutter_service_worker.js']:
     path = os.path.join(web, name)

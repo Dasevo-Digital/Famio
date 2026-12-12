@@ -182,6 +182,7 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
     final lastRun = DateTime.tryParse('${_info['lastRun'] ?? ''}');
     final unknown = (_info['unknown'] as num?)?.toInt() ?? 0;
     final unverified = (_info['unverified'] as num?)?.toInt() ?? 0;
+    final waiting = (_info['waiting'] as num?)?.toInt() ?? 0;
     final failed = (_info['failed'] as num?)?.toInt() ?? 0;
     final unreadable = (_info['unreadable'] as num?)?.toInt() ?? 0;
     return [
@@ -195,6 +196,7 @@ class _MailInboxDialogState extends State<_MailInboxDialog> {
           DateFormat.yMd(appLanguage).add_jm().format(lastRun.toLocal()),
         ),
       if (unknown > 0) tr.adminMailUnknown(unknown),
+      if (waiting > 0) tr.adminMailWaiting(waiting),
       if (unverified > 0) tr.adminMailUnverified(unverified),
       if (unreadable > 0) tr.adminMailUnreadable(unreadable),
       if (failed > 0) tr.adminMailFailed(failed),

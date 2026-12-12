@@ -2309,10 +2309,11 @@
   "adminMailChecking": "Comprobando…",
   "adminMailUnknown": "{count, plural, =1{1 correo de un remitente no autorizado sigue intacto en el buzón.} other{{count} correos de remitentes no autorizados siguen intactos en el buzón.}}",
   "adminMailUnverified": "{count, plural, =1{1 correo no superó la comprobación del remitente del servidor de correo y sigue intacto en el buzón.} other{{count} correos no superaron la comprobación del remitente del servidor de correo y siguen intactos en el buzón.}}",
+  "adminMailWaiting": "{count, plural, =1{1 correo de un remitente autorizado espera al servidor de correo que comprueba.} other{{count} correos de remitentes autorizados esperan al servidor de correo que comprueba.}}",
   "adminMailFailed": "{count, plural, =1{1 correo no se pudo descargar ni leer por completo.} other{{count} correos no se pudieron descargar ni leer por completo.}}",
   "adminMailAuthserv": "Servidor de correo que comprueba",
-  "adminMailAuthservHint": "El servidor de correo del proveedor que comprueba los remitentes (en los correos, en «Authentication-Results»). Si se indica, solo cuentan sus comprobaciones.",
-  "adminMailAuthservMissing": "Recomendado: indicar el servidor de correo que comprueba. Sin él cuenta la comprobación superior de un correo, y con algunos proveedores puede venir del remitente.",
+  "adminMailAuthservHint": "El servidor de correo del proveedor que comprueba los remitentes (en los correos, en «Authentication-Results»). Famio solo guarda los correos cuyo remitente ha confirmado.",
+  "adminMailAuthservMissing": "Sin el servidor de correo que comprueba, Famio no guarda ningún correo: solo su comprobación muestra que un correo viene de verdad del remitente autorizado. Los correos que lleguen hasta entonces se guardan después.",
   "adminMailAuthservSeen": "{server} confirmó {count} de los últimos correos de remitentes autorizados.",
   "adminMailUnreadable": "{count, plural, =1{1 correo tiene un remitente que Famio no puede leer (por ejemplo, varias direcciones); sigue intacto en el buzón.} other{{count} correos tienen un remitente que Famio no puede leer (por ejemplo, varias direcciones); siguen intactos en el buzón.}}",
   "adminMailAuthservTake": "Usarlo",
@@ -3262,5 +3263,8 @@
   "appKeychainDeniedTitle": "Famio necesita su entrada del llavero",
   "appKeychainDeniedBody": "Contiene tu inicio de sesión y la clave de los datos de este Mac. Tras una actualización, macOS a veces pregunta una vez. Haz clic en «Reintentar», elige «Permitir siempre» cuando pregunte e introduce la contraseña de tu Mac.",
   "appKeychainDeniedStartOver": "¿Prefieres empezar de cero? Borra en Acceso a Llaveros la entrada «flutter_secure_storage_service» con la cuenta «{entry}» y vuelve a iniciar sesión. Los datos que solo estaban en este Mac (sin servidor) ya no se podrán leer.",
-  "appKeychainDeniedAgain": "macOS ha vuelto a denegar el acceso."
+  "appKeychainDeniedAgain": "macOS ha vuelto a denegar el acceso.",
+  "appKeychainUnavailableTitle": "El almacenamiento seguro no responde",
+  "appKeychainUnavailableBody": "Guarda tu inicio de sesión y la clave de los datos de este dispositivo. Famio lo ha esperado media hora sin éxito. Vuelve a intentarlo; si no funciona, reinicia el ordenador.",
+  "appKeychainUnavailableAgain": "El almacenamiento seguro sigue sin responder."
 }

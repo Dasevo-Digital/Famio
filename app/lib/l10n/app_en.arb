@@ -2309,10 +2309,11 @@
   "adminMailChecking": "Checking …",
   "adminMailUnknown": "{count, plural, =1{1 email from a sender who is not approved stays untouched in the mailbox.} other{{count} emails from senders who are not approved stay untouched in the mailbox.}}",
   "adminMailUnverified": "{count, plural, =1{1 email failed the mail server's sender check and stays untouched in the mailbox.} other{{count} emails failed the mail server's sender check and stay untouched in the mailbox.}}",
+  "adminMailWaiting": "{count, plural, =1{1 email of an approved sender is waiting for the checking mail server.} other{{count} emails of approved senders are waiting for the checking mail server.}}",
   "adminMailFailed": "{count, plural, =1{1 email could not be fetched or read completely.} other{{count} emails could not be fetched or read completely.}}",
   "adminMailAuthserv": "Checking mail server",
-  "adminMailAuthservHint": "The provider's mail server that checks the senders (in the emails under “Authentication-Results”). When it is entered, only its checks count.",
-  "adminMailAuthservMissing": "Recommended: enter the checking mail server. Without it, the topmost check of an email counts, and with some providers it can come from the sender.",
+  "adminMailAuthservHint": "The provider's mail server that checks the senders (in the emails under “Authentication-Results”). Famio only files emails whose sender it confirmed.",
+  "adminMailAuthservMissing": "Without the checking mail server Famio files no emails: only its check shows that an email really comes from the approved sender. Emails that arrive until then are filed afterwards.",
   "adminMailAuthservSeen": "{server} confirmed {count} of the last emails from approved senders.",
   "adminMailUnreadable": "{count, plural, =1{1 email has a sender Famio cannot read (such as several addresses); it stays untouched in the mailbox.} other{{count} emails have a sender Famio cannot read (such as several addresses); they stay untouched in the mailbox.}}",
   "adminMailAuthservTake": "Use it",
@@ -3262,5 +3263,8 @@
   "appKeychainDeniedTitle": "Famio needs its keychain entry",
   "appKeychainDeniedBody": "It holds your sign-in and the key for the data on this Mac. After an update, macOS sometimes asks once. Click “Try again”, choose “Always Allow” when asked and enter your Mac password.",
   "appKeychainDeniedStartOver": "Rather start over? Delete the entry “flutter_secure_storage_service” with the account “{entry}” in Keychain Access, then sign in again. Data that was only on this Mac (without a server) can no longer be read afterwards.",
-  "appKeychainDeniedAgain": "macOS declined the access again."
+  "appKeychainDeniedAgain": "macOS declined the access again.",
+  "appKeychainUnavailableTitle": "The secure storage is not answering",
+  "appKeychainUnavailableBody": "It holds your sign-in and the key for the data on this device. Famio waited half an hour for it in vain. Try again; if that does not help, restart the computer.",
+  "appKeychainUnavailableAgain": "The secure storage is still not answering."
 }

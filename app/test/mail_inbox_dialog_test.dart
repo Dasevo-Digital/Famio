@@ -54,6 +54,7 @@ void main() {
     'imported': 3,
     'unknown': 2,
     'unverified': 1,
+    'waiting': 2,
     'failed': 1,
     'authservId': '',
     'seenAuthservId': 'mx.example.org',
@@ -137,6 +138,14 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Absender-Prüfung'), findsWidgets);
+    // Without the checking server nothing is filed (#639).
+    expect(
+      find.text(
+        '2 Mails freigegebener Absender warten auf den prüfenden '
+        'Mailserver.',
+      ),
+      findsOneWidget,
+    );
     expect(find.widgetWithText(TextField, 'mama@example.org'), findsOneWidget);
     expect(find.textContaining('nicht vollständig abrufen'), findsOneWidget);
     expect(find.textContaining('nicht lesen kann'), findsOneWidget);
@@ -151,7 +160,10 @@ void main() {
     );
 
     // The checking server of the newest mail is taken over with a tap.
-    expect(find.textContaining('Empfehlung: den prüfenden'), findsOneWidget);
+    expect(
+      find.textContaining('Ohne prüfenden Mailserver legt Famio keine Mails'),
+      findsOneWidget,
+    );
     final take = find.text('Übernehmen');
     await tester.ensureVisible(take);
     await tester.tap(take);

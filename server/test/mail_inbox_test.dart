@@ -164,6 +164,7 @@ void main() {
     'username': 'familie@example.org',
     'password': ?password,
     'address': 'familie@example.org',
+    'authservId': 'mx.example.org',
     'senders':
         senders ??
         [
@@ -240,7 +241,10 @@ void main() {
     fake.mails.add(
       FakeMail(
         4,
-        _letter(from: 'Werbung <angebot@example.net>', results: null),
+        _letter(
+          from: 'Werbung <angebot@example.net>',
+          results: 'mx.example.org; dmarc=pass header.from=example.net',
+        ),
       ),
     );
     var info = await setUpAndCheck();
@@ -515,6 +519,8 @@ void main() {
     fake.mails.add(
       FakeMail(
         4,
+        'Authentication-Results: mx.example.org; '
+        'dmarc=pass header.from=example.org\n'
         'From: mama@example.org\n'
         'Subject: Fotos\n'
         'Content-Type: multipart/mixed; boundary=b\n\n'
