@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -122,7 +121,7 @@ class SecureVault {
     // Only Linux may lack a keystore. Elsewhere a failure means "not yet"
     // (locked phone, keychain busy): falling back would lose the session
     // and the key of the local database, so wait instead.
-    final mayFallBack = kIsWeb || Platform.isLinux;
+    final mayFallBack = kIsWeb || defaultTargetPlatform == TargetPlatform.linux;
     for (var attempt = 0; ; attempt++) {
       try {
         // A keyring may ask the user to unlock or create it (KWallet); give
@@ -166,7 +165,9 @@ class SecureVault {
       }
       // Phones wait as long as it takes (e.g. until the first unlock after
       // a restart); desktops give up after half an hour.
-      final phone = Platform.isIOS || Platform.isAndroid;
+      final phone =
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android;
       if (mayFallBack || (!phone && attempt >= 360)) break;
       await Future<void>.delayed(const Duration(seconds: 5));
     }
