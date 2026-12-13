@@ -2,6 +2,12 @@
 
 Was sich je Version ändert. Die ausführlichen Release-Texte stehen bei den Releases.
 
+## 2.0.72 – Schnelleingabe mit dem richtigen Jahr
+
+- Schnell eintragen: Ein Datum ohne Jahr, das schon vorbei ist, gilt fürs
+  nächste Jahr. „vom 2. bis 4. Dezember“ Mitte Dezember eingegeben ergibt
+  also den Dezember im nächsten Jahr. Elternbriefe bleiben wie bisher.
+
 ## 2.0.71 – Mehr Schutz für Daten und Eingang
 
 - Mac aus dem App Store: Nach Updates fragt macOS nicht mehr nach dem

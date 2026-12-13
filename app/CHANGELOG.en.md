@@ -4,6 +4,12 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.72 – Quick entry picks the right year
+
+- Quick entry: a date without a year that has already passed means next
+  year. “Dec 2 to 4” typed in mid-December gives December of next year.
+  School letters stay as before.
+
 ## 2.0.71 – More protection for data and inbox
 
 - Mac from the App Store: after updates macOS no longer asks for the Mac

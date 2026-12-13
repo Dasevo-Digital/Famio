@@ -4,6 +4,12 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.72 – Entrada rápida con el año correcto
+
+- Entrada rápida: una fecha sin año que ya ha pasado cuenta para el año
+  siguiente. «del 2 al 4 de diciembre» escrito a mediados de diciembre da
+  diciembre del año que viene. Las cartas del colegio siguen igual.
+
 ## 2.0.71 – Más protección para los datos y la bandeja
 
 - Mac desde la App Store: tras las actualizaciones, macOS ya no pide la
