@@ -4,6 +4,19 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.73 – Los datos sin servidor siguen a mano
+
+- Famio sin servidor: si más tarde inicias sesión en un servidor, tus datos
+  se quedan cifrados en el dispositivo. La página de inicio de sesión lo
+  indica y permite abrirlos, borrarlos o sustituirlos por una copia.
+- Con la sesión iniciada, los borras en Ajustes → «Este dispositivo».
+- Famio también vuelve a encontrar datos que las versiones anteriores ya no
+  mostraban tras iniciar sesión en un servidor.
+- Dispositivo nuevo sin esos datos: Famio lo dice y ofrece restaurar una
+  copia de seguridad en lugar de empezar vacío.
+- Las copias de seguridad y las respuestas de los servidores se comprueban
+  con más rigor.
+
 ## 2.0.72 – Entrada rápida con el año correcto
 
 - Entrada rápida: una fecha sin año que ya ha pasado cuenta para el año

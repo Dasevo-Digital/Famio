@@ -4,6 +4,18 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.73 – Data without a server stays within reach
+
+- Famio without a server: if you sign in to a server later, your existing
+  data stays on the device, encrypted. The sign-in page points it out and can
+  open it, delete it or replace it with a backup.
+- While signed in, you delete it under Settings → “This device”.
+- Famio also finds data again that earlier versions no longer showed after
+  signing in to a server.
+- New device without this data: Famio says so and offers to restore a backup
+  instead of starting empty.
+- Backups and answers from servers are checked more strictly.
+
 ## 2.0.72 – Quick entry picks the right year
 
 - Quick entry: a date without a year that has already passed means next

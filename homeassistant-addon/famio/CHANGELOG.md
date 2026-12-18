@@ -2,6 +2,19 @@
 
 Was sich je Version ändert. Die ausführlichen Release-Texte stehen bei den Releases.
 
+## 2.0.73 – Daten ohne Server bleiben auffindbar
+
+- Famio ohne Server: Meldest du dich später an einem Server an, bleiben deine
+  bisherigen Daten verschlüsselt auf dem Gerät. Die Anmeldeseite weist darauf
+  hin und kann sie öffnen, löschen oder durch eine Sicherung ersetzen.
+- Bei laufender Anmeldung löschst du sie unter Einstellungen → „Dieses
+  Gerät“.
+- Famio findet auch Daten wieder, die frühere Versionen nach einer
+  Server-Anmeldung nicht mehr angezeigt haben.
+- Neues Gerät ohne diese Daten: Famio sagt das und bietet die Sicherung an,
+  statt leer zu beginnen.
+- Sicherungen und Antworten von Servern werden strenger geprüft.
+
 ## 2.0.72 – Schnelleingabe mit dem richtigen Jahr
 
 - Schnell eintragen: Ein Datum ohne Jahr, das schon vorbei ist, gilt fürs
