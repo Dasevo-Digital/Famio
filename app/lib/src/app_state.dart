@@ -22,6 +22,7 @@ import 'platform/app_profile.dart';
 import 'secure_vault.dart';
 import 'data/app_update.dart';
 import 'data/country.dart';
+import 'data/device_databases.dart';
 import 'data/holidays.dart';
 import 'platform/live_activities.dart';
 import 'platform/local_network.dart';
@@ -60,7 +61,7 @@ class PreparedRestore {
   final Map<String, String> settings;
 
   String get database => WaitingChanges.databaseName(member.id);
-  String get files => 'files_${member.id}.db';
+  String get files => DeviceDatabases.files(member.id);
   String _staging(String name) => p.join(_support, '$name.restoring');
 
   /// Drops what was read (cancelled, or failed half-way).
@@ -444,6 +445,11 @@ class AppState extends ChangeNotifier {
   /// In the preferences: Famio started without a server here.
   static const localModeKey = 'localMode';
 
+  /// The profile of Famio without a server, apart from `me`: a server's
+  /// account signed in later takes that one over, and its data here would
+  /// be lost sight of (#641).
+  static const localProfileKey = 'local.me';
+
   /// When the last backup was written (ms since epoch).
   static const localBackupKey = 'local.lastBackup';
 
@@ -478,18 +484,25 @@ class AppState extends ChangeNotifier {
     _localBusy = true;
     try {
       final name = displayName.trim();
-      // Data of an earlier start that did not open: the same profile opens
-      // it again instead of leaving it behind.
-      final earlier = _storedLocalMember;
+      // Data of an earlier start that did not open, or from before signing
+      // in to a server: the same profile opens it again instead of leaving
+      // it behind.
+      final earlier = hasLocalData ? _localProfile : null;
+      // Whatever was saved before is of other data.
+      if (earlier == null) await _prefs.remove(localBackupKey);
       final member =
           earlier ??
           FamilyMember(
-            id: 'local-${newId()}',
+            id: DeviceDatabases.newLocalId(),
             username: _username(name),
             displayName: name,
             color: famioPalette.first,
           );
-      await _startLocalSession(member, fresh: true);
+      await _startLocalSession(
+        member,
+        fresh: earlier == null,
+        reopened: earlier != null,
+      );
     } finally {
       _localBusy = false;
     }
@@ -498,21 +511,108 @@ class AppState extends ChangeNotifier {
   /// A start, restore or reset of Famio without a server runs.
   var _localBusy = false;
 
-  /// Famio without a server was used here, and its data may still be
-  /// on this device (also when it did not open this time).
-  bool get hasLocalData => _storedLocalMember != null;
+  /// Opens the data Famio without a server left on this device again.
+  Future<void> openLocalData() => startLocal(displayName: '');
+
+  /// Famio without a server was used here, and its data is still on this
+  /// device (also when it did not open this time, or a server's account
+  /// was signed in since).
+  bool get hasLocalData => _localProfile != null && !localDataMissing;
+
+  /// Famio ran without a server, but the data is not on this device: an
+  /// iPhone set up from a backup, which leaves it out. The sign-in page
+  /// says so and offers to restore a Famio backup (#641).
+  bool localDataMissing = false;
 
   /// The profile of Famio without a server kept here, if any.
-  FamilyMember? get _storedLocalMember {
-    if (!(_prefs.getBool(localModeKey) ?? false)) return null;
-    final json = _prefs.getString('me');
-    if (json == null) return null;
-    try {
-      final member = FamilyMember.fromJson((jsonDecode(json) as Map).cast());
-      return member.id.startsWith('local-') ? member : null;
-    } on Object {
-      return null;
+  FamilyMember? _localProfile;
+
+  /// The profile as the preferences know it: on its own or, from before
+  /// 2.0.73, as the one who used the app last.
+  FamilyMember? get _savedLocalProfile {
+    for (final json in [
+      _prefs.getString(localProfileKey),
+      if (_prefs.getBool(localModeKey) ?? false) _prefs.getString('me'),
+    ]) {
+      if (json == null) continue;
+      try {
+        final member = FamilyMember.fromJson((jsonDecode(json) as Map).cast());
+        if (DeviceDatabases.isLocalId(member.id)) return member;
+      } on Object {
+        // Not a profile.
+      }
     }
+    return null;
+  }
+
+  /// The profile of Famio without a server kept here, and whether its data
+  /// is on this device (#641).
+  Future<void> _loadLocalProfile() async {
+    final profile = _savedLocalProfile;
+    _localProfile = null;
+    localDataMissing = false;
+    if (profile == null) {
+      unawaited(_findLostLocalData());
+      return;
+    }
+    if (DeviceDatabases.localIds(await _supportDir()).contains(profile.id)) {
+      _localProfile = profile;
+    } else if (_prefs.getBool(localModeKey) ?? false) {
+      _localProfile = profile;
+      localDataMissing = true;
+    } else {
+      await _forgetLocalProfile();
+    }
+  }
+
+  /// Data an earlier version lost sight of when a server's account signed
+  /// in (#641). Nobody waits for it: hardly any device has some.
+  Future<void> _findLostLocalData() async {
+    final List<String> here;
+    try {
+      here = DeviceDatabases.localIds(await _supportDir());
+    } catch (e) {
+      // Only an offer: whatever is wrong with the folder, the start goes on.
+      debugPrint('Famio: no look for local data: $e');
+      return;
+    }
+    // Started without a server meanwhile: that one counts.
+    if (here.isEmpty || _localProfile != null || _localBusy) return;
+    // Its name comes from the data, once open.
+    final profile = FamilyMember(
+      id: here.first,
+      username: 'ich',
+      displayName: tr.shoppingMe,
+      color: famioPalette.first,
+    );
+    _localProfile = profile;
+    await _prefs.setString(localProfileKey, jsonEncode(profile.toJson()));
+    notifyListeners();
+  }
+
+  /// Remembers [member] as the profile of Famio without a server.
+  Future<void> _keepLocalProfile(FamilyMember member) async {
+    _localProfile = member;
+    localDataMissing = false;
+    final json = jsonEncode(member.toJson());
+    await _prefs.setString(localProfileKey, json);
+    await _prefs.setString('me', json);
+  }
+
+  /// "Ausblenden" for [localDataMissing]: Famio starts anew.
+  Future<void> forgetMissingLocalData() async {
+    if (!localDataMissing) return;
+    await _forgetLocalProfile();
+    await _prefs.remove(localModeKey);
+    await _prefs.remove('me');
+    notifyListeners();
+  }
+
+  Future<void> _forgetLocalProfile() async {
+    _localProfile = null;
+    localDataMissing = false;
+    await _prefs.remove(localProfileKey);
+    await _prefs.remove(localBackupKey);
   }
 
   /// A name for the profile, as a server would make one (`@marco`).
@@ -528,13 +628,15 @@ class AppState extends ChangeNotifier {
   }
 
   /// Opens this device's data without a server; [member] is the profile
-  /// of whoever uses it.
+  /// of whoever uses it. [fresh]: just set up or restored with its
+  /// password; [reopened]: from the sign-in page, which asks for nothing.
   Future<void> _startLocalSession(
     FamilyMember member, {
     bool fresh = false,
+    bool reopened = false,
   }) async {
     await _prefs.setBool(localModeKey, true);
-    await _prefs.setString('me', jsonEncode(member.toJson()));
+    await _keepLocalProfile(member);
     final key = await vault.deviceKey();
     final support = await _supportDir();
     final path = p.join(support, WaitingChanges.databaseName(member.id));
@@ -548,7 +650,7 @@ class AppState extends ChangeNotifier {
     final api = FamioApiClient.local();
     final engine = SyncEngine(store: store, api: api, memberId: member.id);
     if (engine.members.isEmpty) engine.setLocalMembers([member]);
-    final cachePath = p.join(support, 'files_${member.id}.db');
+    final cachePath = p.join(support, DeviceDatabases.files(member.id));
     try {
       files = FileCache.open(
         cachePath,
@@ -584,7 +686,9 @@ class AppState extends ChangeNotifier {
     mailInboxAddress = null;
     hiddenModules = localHidden;
     if (fresh) lock.signedIn();
+    if (reopened) lock.reopened();
     me = engine.members.where((m) => m.id == member.id).firstOrNull ?? member;
+    await _keepLocalProfile(me!);
     notice = null;
     this.engine = engine..start();
     notifyListeners();
@@ -630,7 +734,7 @@ class AppState extends ChangeNotifier {
     engine.setLocalMembers(members);
     if (member.id == me?.id) {
       me = member;
-      _prefs.setString('me', jsonEncode(member.toJson()));
+      unawaited(_keepLocalProfile(member));
     }
     notifyListeners();
   }
@@ -729,6 +833,10 @@ class AppState extends ChangeNotifier {
     } on Object {
       throw const LocalBackupError.notABackup();
     }
+    // It names databases: nothing but an id Famio gave a profile (#647).
+    if (!DeviceDatabases.isLocalId(member.id)) {
+      throw const LocalBackupError.notABackup();
+    }
     final key = await vault.deviceKey();
     final support = await _supportDir();
     final prepared = PreparedRestore._(support, member, settings);
@@ -799,6 +907,7 @@ class AppState extends ChangeNotifier {
   static const _restorePrefs = [
     'me',
     localModeKey,
+    localProfileKey,
     'familyCountry',
     'holidayRegion',
     localBackupKey,
@@ -806,6 +915,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _finishLocalRestore(PreparedRestore prepared) async {
     final previous = me;
+    final running = engine != null;
     final support = prepared._support;
     // Only a backup that opens replaces anything: checked before what this
     // device holds is touched (#641).
@@ -822,11 +932,14 @@ class AppState extends ChangeNotifier {
       local: true,
     ).close();
     if (engine != null) await _closeLocalSession();
+    // All of it is replaced, also data that did not open or that no
+    // profile was known for (#641).
     final names = {
-      for (final id in {?previous?.id, prepared.member.id}) ...[
-        WaitingChanges.databaseName(id),
-        'files_$id.db',
-      ],
+      for (final id in {
+        ...DeviceDatabases.localIds(support),
+        ?_localProfile?.id,
+        prepared.member.id,
+      }) ...[DeviceDatabases.records(id), DeviceDatabases.files(id)],
     };
     final restored = [prepared.database, prepared.files];
     final before = {for (final key in _restorePrefs) key: _prefs.get(key)};
@@ -880,7 +993,8 @@ class AppState extends ChangeNotifier {
       if (engine != null) await _closeLocalSession();
       me = null;
       await _undoLocalRestore(support);
-      if (previous != null) {
+      await _loadLocalProfile();
+      if (running && previous != null) {
         try {
           await _startLocalSession(previous);
         } catch (e, stack) {
@@ -967,31 +1081,38 @@ class AppState extends ChangeNotifier {
     await _prefs.remove(_restoringKey);
   }
 
-  /// Deletes everything of Famio without a server on this device; the app
-  /// starts as on the first day.
+  /// Deletes everything of Famio without a server on this device. Running
+  /// so, the app starts as on the first day; data left here from before
+  /// goes without touching the server's account signed in (#641).
   Future<void> resetLocal() async {
-    if (!localMode) return;
-    final member = me;
-    final choices = _noticeChoicesKey(engine);
-    await _closeLocalSession();
-    unawaited(TemporaryCopies.clean(all: true));
-    if (member != null) {
-      final support = await _supportDir();
-      final name = WaitingChanges.databaseName(member.id);
-      deleteDeviceDatabase(support, name);
-      deleteDeviceDatabase(support, 'files_${member.id}.db');
-      deleteSetAside(support, name);
-      deleteSetAside(support, 'files_${member.id}.db');
+    if (_localBusy) return;
+    _localBusy = true;
+    try {
+      final running = localMode;
+      if (running) {
+        await _closeLocalSession();
+        unawaited(TemporaryCopies.clean(all: true));
+      }
+      DeviceDatabases.deleteLocal(await _supportDir());
+      if (_localProfile case final profile?) {
+        await _prefs.remove('$noticeChoicesPrefix|${profile.id}');
+      }
+      await _forgetLocalProfile();
+      // Also when it did not open: `me` is still its profile then.
+      if (_prefs.getBool(localModeKey) ?? false) {
+        await _prefs.remove(localModeKey);
+        await _prefs.remove('me');
+      }
+      if (running) {
+        me = null;
+        openRequest.value = null;
+        lock.signedOut();
+        // The family's own areas again, as the server says them (or none).
+        hiddenModules = {...?_prefs.getStringList('hiddenModules')};
+      }
+    } finally {
+      _localBusy = false;
     }
-    await _prefs.remove(localModeKey);
-    await _prefs.remove(localBackupKey);
-    await _prefs.remove('me');
-    if (choices != null) await _prefs.remove(choices);
-    me = null;
-    openRequest.value = null;
-    lock.signedOut();
-    // The family's own areas again, as the server says them (or none).
-    hiddenModules = {...?_prefs.getStringList('hiddenModules')};
     notifyListeners();
   }
 
@@ -1152,9 +1273,12 @@ class AppState extends ChangeNotifier {
         (_prefs.getBool(localModeKey) ?? false)) {
       await _undoLocalRestore(await _supportDir());
     }
+    if (!kIsWeb) await _loadLocalProfile();
     final meJson = _prefs.getString('me');
     if (_prefs.getBool(localModeKey) ?? false) {
-      if (_storedLocalMember case final member?) {
+      // Not here: the sign-in page says so (not an empty Famio).
+      if (localDataMissing) return;
+      if (_localProfile case final member?) {
         try {
           await _startLocalSession(member);
         } catch (e, stack) {
@@ -1766,10 +1890,10 @@ class AppState extends ChangeNotifier {
       if (waitingChanges?.memberId != member.id) {
         deleteDeviceDatabase(support, WaitingChanges.databaseName(member.id));
       }
-      deleteDeviceDatabase(support, 'files_${member.id}.db');
+      deleteDeviceDatabase(support, DeviceDatabases.files(member.id));
       // Copies set aside that did not open go with the account (#561).
       deleteSetAside(support, WaitingChanges.databaseName(member.id));
-      deleteSetAside(support, 'files_${member.id}.db');
+      deleteSetAside(support, DeviceDatabases.files(member.id));
     }
     await vault.write('token', null);
     await vault.write('certPin', null);
@@ -1878,14 +2002,25 @@ class AppState extends ChangeNotifier {
     String? pin,
     bool fresh = false,
   }) async {
+    // The id becomes part of file names here, and of a folder to delete.
+    // Famio servers hand out UUIDs; anything else is refused (#647).
+    if (!DeviceDatabases.isAccountId(member.id)) {
+      throw ApiError(0, 'invalid_response', ClientTexts.unexpectedAnswer(200));
+    }
     final normalized = kIsWeb
         ? url
         : FamioApiClient.normalizeUrl(url).toString();
     if (!kIsWeb) {
       await _prefs.setString('serverUrl', normalized);
       await _prefs.setString('me', jsonEncode(member.toJson()));
-      // A server's account is never opened as Famio without a server.
+      // A server's account is never opened as Famio without a server. The
+      // data of that stays, with its own profile ([localProfileKey]).
       await _prefs.remove(localModeKey);
+      if (localDataMissing) {
+        await _forgetLocalProfile();
+      } else if (_localProfile case final local?) {
+        await _prefs.setString(localProfileKey, jsonEncode(local.toJson()));
+      }
     }
     await vault.write('token', token);
     await vault.write('certPin', pin);
@@ -1960,7 +2095,7 @@ class AppState extends ChangeNotifier {
       final legacyCache = Directory(p.join(support, 'files_${member.id}'));
       if (legacyCache.existsSync()) legacyCache.deleteSync(recursive: true);
     }
-    final cachePath = p.join(support, 'files_${member.id}.db');
+    final cachePath = p.join(support, DeviceDatabases.files(member.id));
     try {
       files = FileCache.open(
         cachePath,

@@ -1,6 +1,6 @@
 # Datenschutzinformationen für Famio
 
-Stand: 12. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
+Stand: 18. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
 
 ## Verantwortlichkeit
 
@@ -374,6 +374,13 @@ Dateien-App oder einem Cloud-Speicher; dort gelten dessen Bedingungen für die
 verschlüsselte Datei. Ohne das Passwort lässt sie sich nicht öffnen. „Alle
 Daten auf diesem Gerät löschen“ entfernt Datenbank und Dateien von diesem
 Gerät; gespeicherte Sicherungen bleiben, wo sie abgelegt wurden.
+
+Meldet man sich später an einem Server an, bleiben die Daten verschlüsselt auf
+diesem Gerät liegen; an den Server gehen sie nicht. Die Anmeldeseite weist
+darauf hin und kann sie wieder öffnen oder löschen, bei einer laufenden
+Anmeldung löscht man sie unter Einstellungen → „Dieses Gerät“. Eine Kopie, die
+sich nicht öffnen ließ und beiseitegelegt wurde, bleibt bis dahin ebenfalls
+liegen, weil es keine andere gibt.
 
 ## Keine projektseitige Telemetrie
 

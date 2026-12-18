@@ -300,6 +300,15 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Data kept on this device while signed out opens again, without any
+  /// signing in (#641): asked for as at the start of the app.
+  void reopened() {
+    locked = enabled;
+    failed = false;
+    _forget();
+    notifyListeners();
+  }
+
   void _forget() {
     _left = null;
     _leftToPick = false;

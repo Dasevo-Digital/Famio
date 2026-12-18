@@ -231,6 +231,29 @@ class _ConnectScreenState extends State<ConnectScreen> {
     if (discard ?? false) await state.discardWaitingChanges();
   }
 
+  /// "Ohne Server starten": at once with the data still here (#641), else
+  /// the page that asks for a name.
+  Future<void> _startLocal() async {
+    final state = AppScope.read(context);
+    if (!state.hasLocalData) {
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const LocalStartScreen()));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await state.openLocalData();
+    } catch (_) {
+      if (mounted) setState(() => _error = tr.localNotOpened);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// "Beenden" for the sharing that went on without a session (#611).
   Future<void> _endSharing() async {
     setState(() {
@@ -462,14 +485,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                             TextButton.icon(
                               icon: const Icon(AppIcons.smartphone, size: 18),
                               label: Text(tr.localStartButton),
-                              onPressed: _busy
-                                  ? null
-                                  : () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) =>
-                                            const LocalStartScreen(),
-                                      ),
-                                    ),
+                              onPressed: _busy ? null : _startLocal,
                             ),
                         ],
                         if (_error != null) ...[
@@ -494,6 +510,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
                             waiting,
                             onDiscard: _busy ? null : _discardWaiting,
                           ),
+                        // Before signing in to a server: what Famio without
+                        // one left here, or should have (#641).
+                        if (!state.sharingWithoutSession &&
+                            (state.hasLocalData || state.localDataMissing))
+                          LocalDataNote(busy: _busy),
                         if (state.sharingWithoutSession &&
                             state.webServer == null)
                           _StillSharingNote(

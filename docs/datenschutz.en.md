@@ -1,6 +1,6 @@
 # Privacy information for Famio
 
-As of: 12 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
+As of: 18 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
 
 This is a translation of the German version. If the two differ, the German
 version applies.
@@ -364,6 +364,12 @@ stored wherever you put it, for example in the Files app or a cloud storage;
 that service's terms then apply to the encrypted file. Without the password it
 cannot be opened. "Delete all data on this device" removes the database and
 the files from this device; saved backups stay where they were put.
+
+After signing in to a server later, the data stays on this device, encrypted;
+it is not sent to the server. The sign-in page points this out and can open it
+again or delete it; while signed in, it is deleted under Settings → "This
+device". A copy that could not be opened and was set aside also stays until
+then, because there is no other one.
 
 ## No telemetry by the project
 

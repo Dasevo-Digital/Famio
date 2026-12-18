@@ -329,6 +329,14 @@ class SettingsScreen extends StatelessWidget {
           if (!kIsWeb) const NotificationAccessTile(),
           const _AppLockTile(),
           if (LiveActivities.supported) const _LiveActivitiesTile(),
+          // Left here from before signing in to the server (#641).
+          if (!local && state.hasLocalData)
+            ListTile(
+              leading: const Icon(AppIcons.smartphone),
+              title: Text(tr.localLeftTitle),
+              subtitle: Text(tr.localLeftSubtitle),
+              onTap: () => deleteLeftLocalData(context),
+            ),
           ListTile(
             leading: const Icon(AppIcons.tv),
             title: Text(context.l10n.settingsOpenKiosk),

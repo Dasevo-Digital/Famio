@@ -1,6 +1,6 @@
 # Información sobre privacidad de Famio
 
-Versión: 12 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
+Versión: 18 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
 
 Esta es una traducción de la versión alemana. Si ambas difieren, prevalece
 la versión alemana.
@@ -398,6 +398,12 @@ o en un almacenamiento en la nube; allí se aplican sus condiciones al archivo
 cifrado. Sin la contraseña no se puede abrir. «Borrar todos los datos de este
 dispositivo» elimina la base de datos y los archivos de este dispositivo; las
 copias guardadas se quedan donde se dejaron.
+
+Si más tarde se inicia sesión en un servidor, los datos se quedan cifrados en
+este dispositivo; no se envían al servidor. La página de inicio de sesión lo
+indica y permite volver a abrirlos o borrarlos; con la sesión iniciada, se
+borran en Ajustes → «Este dispositivo». Una copia que no se pudo abrir y se
+apartó también se queda hasta entonces, porque no hay otra.
 
 ## Sin telemetría del proyecto
 

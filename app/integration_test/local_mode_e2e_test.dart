@@ -7,11 +7,13 @@ import 'dart:io';
 
 import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
+import 'package:famio/src/data/device_databases.dart';
 import 'package:famio/src/screens/local_mode_screens.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catalog_kit.dart';
 import 'fresh_start.dart';
@@ -85,8 +87,30 @@ void main() {
     expect(again.localMode, isTrue);
     expect(again.engine!.record(Collections.documents, 'e2e-d1'), isNotNull);
 
-    await state.resetLocal();
+    // As 2.0.72 left it once a server's account had signed in: found
+    // without the preferences, and opened with the same key (#641).
+    await again.debugClose();
+    await state.debugClose();
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in [AppState.localProfileKey, AppState.localModeKey, 'me']) {
+      await prefs.remove(key);
+    }
+    final later = AppState();
+    await later.init();
+    expect(later.signedIn, isFalse);
+    for (var i = 0; i < 100 && !later.hasLocalData; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(later.hasLocalData, isTrue);
+    await later.openLocalData();
+    expect(later.me!.id, me);
+    expect(later.me!.displayName, 'Marie');
+    expect(later.engine!.record(Collections.documents, 'e2e-d1'), isNotNull);
+
+    await later.resetLocal();
     await tester.pumpAndSettle();
+    final support = (await getApplicationSupportDirectory()).path;
+    expect(DeviceDatabases.localIds(support), isEmpty);
     dir.deleteSync(recursive: true);
   });
 }

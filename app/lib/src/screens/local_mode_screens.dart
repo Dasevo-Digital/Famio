@@ -392,6 +392,84 @@ class LocalDataScreen extends StatelessWidget {
   }
 }
 
+/// Asks whether the data Famio without a server left on this device may go
+/// (#641), and deletes it. A server's account signed in here stays.
+Future<void> deleteLeftLocalData(BuildContext context) async {
+  final state = AppScope.read(context);
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(tr.localLeftDeleteTitle),
+      content: Text(tr.localLeftDeleteConfirm),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(tr.commonCancel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(tr.commonDelete),
+        ),
+      ],
+    ),
+  );
+  if (sure ?? false) await state.resetLocal();
+}
+
+/// On the sign-in page (#641): Famio without a server left data on this
+/// device, or ran on the one this was set up from.
+class LocalDataNote extends StatelessWidget {
+  const LocalDataNote({super.key, required this.busy});
+
+  /// The page signs in or starts just now.
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final missing = state.localDataMissing;
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            missing ? tr.localMissingNote : tr.localLeftNote,
+            style: TextStyle(color: scheme.onSecondaryContainer),
+          ),
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
+            children: [
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : missing
+                    ? state.forgetMissingLocalData
+                    : () => deleteLeftLocalData(context),
+                child: Text(missing ? tr.commonHide : tr.commonDeleteEllipsis),
+              ),
+              TextButton(
+                onPressed: busy ? null : () => restoreLocalBackup(context),
+                child: Text(tr.localRestoreTitle),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The people of the family without a server: profiles to assign things
 /// to, without a sign-in of their own.
 class LocalPeopleList extends StatelessWidget {

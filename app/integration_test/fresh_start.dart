@@ -1,3 +1,5 @@
+import 'package:famio/src/data/device_databases.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Set by `tool/integration_tests.sh`, whose servers are thrown away after
@@ -13,6 +15,15 @@ const _freshStart = bool.fromEnvironment('FAMIO_FRESH_START');
 /// question itself use widget tests.
 Future<void> freshStart() async {
   final prefs = await SharedPreferences.getInstance();
-  if (_freshStart) await prefs.clear();
+  if (_freshStart) {
+    await prefs.clear();
+    // A run that broke off leaves its data without a server, which Famio
+    // finds also without the preferences (#641).
+    final support = (await getApplicationSupportDirectory()).path;
+    final left = DeviceDatabases.localIds(support).length;
+    // ignore: avoid_print
+    if (left > 0) print('E2E: $left Datenbank(en) ohne Server entfernt');
+    DeviceDatabases.deleteLocal(support);
+  }
   await prefs.setBool('notifications.asked', true);
 }

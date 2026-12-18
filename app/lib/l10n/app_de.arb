@@ -7874,5 +7874,11 @@
   "appKeychainDeniedAgain": "macOS hat den Zugriff wieder abgelehnt.",
   "appKeychainUnavailableTitle": "Der sichere Speicher antwortet nicht",
   "appKeychainUnavailableBody": "Darin liegen deine Anmeldung und der Schlüssel für die Daten auf diesem Gerät. Famio hat eine halbe Stunde vergeblich darauf gewartet. Versuch es noch einmal; hilft das nicht, starte den Computer neu.",
-  "appKeychainUnavailableAgain": "Der sichere Speicher antwortet weiterhin nicht."
+  "appKeychainUnavailableAgain": "Der sichere Speicher antwortet weiterhin nicht.",
+  "localLeftNote": "Auf diesem Gerät liegen noch Daten von Famio ohne Server, verschlüsselt. „Ohne Server starten“ öffnet sie wieder. Wenn du dich an einem Server anmeldest, bleiben sie hier liegen, erscheinen dort aber nicht.",
+  "localLeftTitle": "Daten von Famio ohne Server",
+  "localLeftSubtitle": "Liegen noch verschlüsselt auf diesem Gerät. Nach dem Abmelden öffnest du sie mit „Ohne Server starten“. Tippen, um sie zu löschen.",
+  "localLeftDeleteTitle": "Daten von Famio ohne Server löschen?",
+  "localLeftDeleteConfirm": "Alles, was du auf diesem Gerät ohne Server eingetragen hast, ist danach weg. Das lässt sich nur mit einer Sicherung rückgängig machen. Daten auf einem Server bleiben unberührt.",
+  "localMissingNote": "Famio lief ohne Server, aber die Daten sind nicht auf diesem Gerät. Die Sicherung des Geräts enthält sie nicht. Mit einer Famio-Sicherung stellst du sie wieder her."
 }

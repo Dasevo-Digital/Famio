@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'device_databases.dart';
+
 /// Changes a session left unsent when it ended elsewhere (a new password on
 /// another device, "Überall abmelden"), #337. The database of this account
 /// stays on the device where it was, encrypted as before, with only these
@@ -46,16 +48,19 @@ class WaitingChanges {
   /// The account's database in [dir] (the app's support folder).
   String database(String dir) => p.join(dir, databaseName(memberId));
 
-  static String databaseName(String memberId) => 'famio_$memberId.db';
+  static String databaseName(String memberId) =>
+      DeviceDatabases.records(memberId);
 
   static WaitingChanges? read(SharedPreferences prefs) {
     final saved = prefs.getString(_key);
     if (saved == null) return null;
     try {
       final json = (jsonDecode(saved) as Map).cast<String, Object?>();
+      final member = json['member'] as String;
+      if (!DeviceDatabases.isAccountId(member)) return null;
       return WaitingChanges(
         server: json['server'] as String,
-        memberId: json['member'] as String,
+        memberId: member,
         username: json['username'] as String? ?? '',
         count: json['count'] as int,
         since: DateTime.fromMillisecondsSinceEpoch(json['since'] as int),
@@ -114,13 +119,15 @@ void deleteSetAside(String dir, String name) {
 }
 
 /// Deletes the copies set aside in [dir] older than [setAsideKeptFor] and,
-/// given [memberId], those of other accounts.
+/// given [memberId], those of other accounts. Not those of Famio without a
+/// server: no server has that data, only deleting it there does (#641).
 void pruneSetAside(String dir, {required DateTime now, String? memberId}) {
   final folder = Directory(dir);
   if (!folder.existsSync()) return;
   for (final entry in folder.listSync()) {
     final match = _setAsideCopy.firstMatch(p.basename(entry.path));
     if (entry is! File || match == null || !entry.existsSync()) continue;
+    if (DeviceDatabases.isLocal(match.group(2)!)) continue;
     // The copy itself decides, its journal files only without it: they
     // keep the time of their last write, not of setting aside.
     final copy = match.group(1)!;

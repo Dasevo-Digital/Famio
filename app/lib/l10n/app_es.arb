@@ -3266,5 +3266,11 @@
   "appKeychainDeniedAgain": "macOS ha vuelto a denegar el acceso.",
   "appKeychainUnavailableTitle": "El almacenamiento seguro no responde",
   "appKeychainUnavailableBody": "Guarda tu inicio de sesión y la clave de los datos de este dispositivo. Famio lo ha esperado media hora sin éxito. Vuelve a intentarlo; si no funciona, reinicia el ordenador.",
-  "appKeychainUnavailableAgain": "El almacenamiento seguro sigue sin responder."
+  "appKeychainUnavailableAgain": "El almacenamiento seguro sigue sin responder.",
+  "localLeftNote": "En este dispositivo quedan datos de Famio sin servidor, cifrados. «Empezar sin servidor» los vuelve a abrir. Si inicias sesión en un servidor, se quedan aquí, pero no aparecen allí.",
+  "localLeftTitle": "Datos de Famio sin servidor",
+  "localLeftSubtitle": "Siguen cifrados en este dispositivo. Tras cerrar sesión, «Empezar sin servidor» los abre. Toca para borrarlos.",
+  "localLeftDeleteTitle": "¿Borrar los datos de Famio sin servidor?",
+  "localLeftDeleteConfirm": "Todo lo que hayas anotado en este dispositivo sin servidor desaparecerá. Solo se puede deshacer con una copia de seguridad. Los datos de un servidor no se tocan.",
+  "localMissingNote": "Famio funcionaba sin servidor, pero los datos no están en este dispositivo. La copia de seguridad del dispositivo no los incluye. Con una copia de seguridad de Famio los recuperas."
 }

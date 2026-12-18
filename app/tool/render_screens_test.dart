@@ -1246,6 +1246,7 @@ void main() {
     bool asCarer = false,
     Brightness? brightness,
     List<String> hiddenModules = const [],
+    Map<String, Object> preferences = const {},
     double ratio = 2,
   }) async {
     tester.view.physicalSize = size * ratio;
@@ -1265,6 +1266,7 @@ void main() {
       'tour.offered': true,
       // Clean screens; the tips have their own shot.
       'tips.off': true,
+      ...preferences,
     });
     // ignore: invalid_use_of_visible_for_testing_member
     FlutterSecureStorage.setMockInitialValues({});
@@ -2070,6 +2072,42 @@ void main() {
     await tester.pumpAndSettle();
     await _shot(tester, key, 'phone_0b_ohne_server');
   });
+
+  // What Famio without a server left on this device, or should have (#641).
+  for (final here in const [true, false]) {
+    testWidgets('login local data ${here ? 'left' : 'missing'}', (
+      tester,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('famio_render_');
+      // ignore: invalid_use_of_visible_for_testing_member
+      AppState.debugSupportDir = dir.path;
+      addTearDown(() {
+        // ignore: invalid_use_of_visible_for_testing_member
+        AppState.debugSupportDir = null;
+        dir.deleteSync(recursive: true);
+      });
+      const id = 'local-00000000-0000-4000-8000-000000000000';
+      if (here) File('${dir.path}/famio_$id.db').createSync();
+      final key = await start(
+        tester,
+        phone,
+        signedIn: false,
+        preferences: {
+          AppState.localProfileKey:
+              '{"id":"$id","username":"marie","displayName":"Marie"}',
+          // Set up without the data: Famio would start with it.
+          if (!here) AppState.localModeKey: true,
+        },
+      );
+      await tester.ensureVisible(find.text('Sicherung wiederherstellen'));
+      await tester.pumpAndSettle();
+      await _shot(
+        tester,
+        key,
+        here ? 'phone_0c_daten_da' : 'phone_0d_daten_fehlen',
+      );
+    });
+  }
 }
 
 /// The tour: its first step and the emergency button, then closed.
