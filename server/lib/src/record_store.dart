@@ -1369,7 +1369,7 @@ class RecordStore {
           // A copy the server cannot keep (too large, invalid): the
           // deletion counts anyway, the bin keeps the stored version if
           // there is one (#426).
-          if (_storable(snapshot) &&
+          if (storable(snapshot) &&
               canAccess(snapshot, userId) &&
               mayWrite(role, userId, snapshot, existing, access: access) &&
               recordFileIds(
@@ -2586,7 +2586,7 @@ class RecordStore {
   SyncRecord _withoutLargeSnapshot(SyncRecord change) {
     if (!change.deleted ||
         !change.data.containsKey('deletionSnapshot') ||
-        _storable(change)) {
+        storable(change)) {
       return change;
     }
     return change.copyWith(
@@ -2597,8 +2597,10 @@ class RecordStore {
     );
   }
 
-  /// Whether [r] passes [_validate].
-  bool _storable(SyncRecord r) {
+  /// Whether [r] can be stored at all: neither too large nor malformed.
+  /// For whoever writes several at once and wants to leave such a one out
+  /// ([writeAs] refuses all of them, #467).
+  bool storable(SyncRecord r) {
     try {
       _validate(r);
       return true;

@@ -258,9 +258,14 @@ class MsTodoProvider implements ListProvider {
     );
   }
 
-  /// The day of a Graph `dueDateTime` in [zone]. Microsoft sends the time
-  /// in UTC unless asked otherwise: a task due on 14 November in Berlin
-  /// comes as `2026-11-13T23:00:00` UTC.
+  /// The day of a Graph `dueDateTime`; [zone] is the family's.
+  ///
+  /// To Do has due days, not times. Graph tells them as the midnight of the
+  /// mailbox, in UTC: a task due on 14 November in Berlin comes as
+  /// `2026-11-13T23:00:00`. The mailbox may have another zone than the
+  /// family, and asking for the family's (`Prefer: outlook.timezone`) only
+  /// rewrites the same moment. So a time that is no midnight in [zone] is
+  /// taken for the midnight it is elsewhere (#467).
   static DateTime? dueDayOf(Object? due, String zone) {
     if (due is! Map) return null;
     final text = due['dateTime'];
@@ -273,10 +278,20 @@ class MsTodoProvider implements ListProvider {
       if (instant != null) {
         try {
           final local = tz.TZDateTime.from(instant, tz.getLocation(zone));
-          return DateTime(local.year, local.month, local.day);
+          if (local.hour == 0 && local.minute == 0) {
+            return DateTime(local.year, local.month, local.day);
+          }
         } on tz.LocationNotFoundException {
-          // Unknown zone: the date as sent.
+          // Unknown zone: only the time tells.
         }
+        // Zones east of Greenwich have their midnight before that of UTC, up
+        // to 13 hours (New Zealand in summer); those to the west after it,
+        // up to 10 (Hawaii).
+        return DateTime(
+          instant.year,
+          instant.month,
+          instant.day + (instant.hour >= 11 ? 1 : 0),
+        );
       }
     }
     return DateTime(day.year, day.month, day.day);

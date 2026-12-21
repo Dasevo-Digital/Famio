@@ -547,6 +547,17 @@ class ListSync {
           stats,
         );
         if (report || stats.changes > 0) log?.call('[listen] $name: $stats');
+        if (stats.unfit.firstOrNull case final title?) {
+          error ??= stats.unfit.length == 1
+              ? t(
+                  '„{title}“ ist zu groß für Famio und wurde nicht übernommen.',
+                  {'title': _short(title)},
+                )
+              : t(
+                  '{count} Einträge sind zu groß für Famio und wurden nicht übernommen, zum Beispiel „{title}“.',
+                  {'count': stats.unfit.length, 'title': _short(title)},
+                );
+        }
       } on ListProviderException catch (e) {
         error = e.message;
         log?.call(
@@ -571,6 +582,14 @@ class ListSync {
       [DateTime.now().millisecondsSinceEpoch, error, id],
     );
     if (changed) onChanged();
+  }
+
+  /// A title for a message: one that is too large may be all title.
+  static String _short(String title) {
+    final runes = title.trim().runes;
+    return runes.length <= 60
+        ? title.trim()
+        : '${String.fromCharCodes(runes.take(60))}…';
   }
 
   static String _label(ListProvider p) =>
@@ -665,21 +684,32 @@ class ListSync {
       }
     }
 
+    /// Items whose link goes once [famioWrites] are stored.
+    final unlinking = <String>{};
+    void unlinkAfterWrite(String itemId) {
+      unlinking.add(itemId);
+      afterWrite.add(() => unlink(itemId));
+    }
+
     void pull(String itemId, RemoteItem there) {
-      stats.taken++;
-      final previous = records.get(collection, itemId);
-      famioWrites.add(
-        _record(
-          collection,
-          itemId,
-          there,
-          previous,
-          famioList,
-          isTasks,
-          steps: steps,
-          dueDates: dueDates,
-        ),
+      final record = _record(
+        collection,
+        itemId,
+        there,
+        records.get(collection, itemId),
+        famioList,
+        isTasks,
+        steps: steps,
+        dueDates: dueDates,
       );
+      // One that Famio cannot store stays there and here as it is: it would
+      // stop the whole list, this run and every later one (#467).
+      if (!records.storable(record)) {
+        stats.unfit.add(there.title);
+        return;
+      }
+      stats.taken++;
+      famioWrites.add(record);
       final state = remoteState(there);
       afterWrite.add(() => link(itemId, there.id, state));
     }
@@ -705,7 +735,7 @@ class ListSync {
             famioWrites.add(_tombstone(r));
             stats.merged++;
           }
-          afterWrite.add(() => unlink(id));
+          unlinkAfterWrite(id);
           links.remove(id);
         }
       }
@@ -757,7 +787,7 @@ class ListSync {
           famioWrites.add(_tombstone(record));
           stats.deleted++;
         }
-        afterWrite.add(() => unlink(itemId));
+        unlinkAfterWrite(itemId);
       } else {
         pull(itemId, there);
       }
@@ -789,7 +819,8 @@ class ListSync {
     }
     final paired = <String>{};
     // Names linked there now (one entry per name): a new entry of the same
-    // name here is that entry again. Entries just removed above are gone.
+    // name here is that entry again. Entries just removed above are gone;
+    // the database still has the links that go with them.
     final gone = {
       for (final w in famioWrites)
         if (w.deleted) w.id,
@@ -801,8 +832,9 @@ class ListSync {
           ' WHERE account_id = ? AND famio_list = ?',
           [accountId, famioList],
         ))
-          (row['remote_id'] as String).trim().toLowerCase():
-              row['item_id'] as String,
+          if (!unlinking.contains(row['item_id']))
+            (row['remote_id'] as String).trim().toLowerCase():
+                row['item_id'] as String,
     };
     for (final record in [...famio.values]) {
       if (links.containsKey(record.id) || gone.contains(record.id)) continue;
@@ -818,7 +850,7 @@ class ListSync {
             famioWrites.add(_tombstone(other));
             stats.merged++;
           }
-          afterWrite.add(() => unlink(otherId));
+          unlinkAfterWrite(otherId);
           linkedTitles[title] = record.id;
           await push(
             record.id,
@@ -984,6 +1016,9 @@ class _SyncStats {
 
   /// Entries here that were one entry there (see [ListProvider.oneEntryPerTitle]).
   int merged = 0;
+
+  /// Titles of entries there that Famio cannot store (too large).
+  final unfit = <String>[];
   bool missing = false;
 
   int get changes => sent + taken + deleted + merged;
@@ -1003,7 +1038,12 @@ class _SyncStats {
             ) +
             (merged == 0
                 ? ''
-                : t(', {merged} doppelte zusammengeführt', {'merged': merged}));
+                : t(', {merged} doppelte zusammengeführt', {
+                    'merged': merged,
+                  })) +
+            (unfit.isEmpty
+                ? ''
+                : t(', {count} zu groß für Famio', {'count': unfit.length}));
 }
 
 /// What both sides compare: title, note (quantity), done, due day and the

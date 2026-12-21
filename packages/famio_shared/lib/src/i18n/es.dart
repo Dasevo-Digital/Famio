@@ -1406,6 +1406,12 @@ const sharedEs = <String, String>{
   "Server|Famio {famio}, dort {remote} Einträge; {sent} gesendet, {taken} übernommen, {deleted} gelöscht":
       "Famio {famio}, allí {remote} entradas; {sent} enviadas, {taken} recibidas, {deleted} borradas",
   "Server|, {merged} doppelte zusammengeführt": ", {merged} duplicados unidos",
+  "Server|„{title}“ ist zu groß für Famio und wurde nicht übernommen.":
+      "«{title}» es demasiado grande para Famio y no se ha incorporado.",
+  "Server|{count} Einträge sind zu groß für Famio und wurden nicht übernommen, zum Beispiel „{title}“.":
+      "{count} entradas son demasiado grandes para Famio y no se han incorporado, por ejemplo «{title}».",
+  "Server|, {count} zu groß für Famio":
+      ", {count} demasiado grandes para Famio",
   "Server|Bring! hat E-Mail-Adresse oder Passwort nicht angenommen.":
       "Bring! no aceptó el correo electrónico o la contraseña.",
   "Server|Bring! antwortet mit Fehler {status}.":

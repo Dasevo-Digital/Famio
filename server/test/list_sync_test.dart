@@ -432,6 +432,99 @@ void main() {
     expect(MsTodoProvider.dueDayOf(null, 'Europe/Berlin'), isNull);
   });
 
+  test('Microsoft To Do: a mailbox in another zone keeps the due day', () {
+    tz_data.initializeTimeZones();
+    // Midnight of the mailbox, in UTC, for a task due on 14 November.
+    for (final (mailbox, dateTime) in [
+      ('UTC', '2026-11-14T00:00:00'),
+      ('Los Angeles', '2026-11-14T08:00:00'),
+      ('Honolulu', '2026-11-14T10:00:00'),
+      ('Berlin', '2026-11-13T23:00:00'),
+      ('Kolkata', '2026-11-13T18:30:00'),
+      ('Tokyo', '2026-11-13T15:00:00'),
+      ('Auckland', '2026-11-13T11:00:00'),
+    ]) {
+      for (final family in [
+        'Europe/Berlin',
+        'America/Los_Angeles',
+        'Asia/Tokyo',
+        'Pacific/Auckland',
+        'UTC',
+      ]) {
+        expect(
+          MsTodoProvider.dueDayOf({
+            'dateTime': '$dateTime.0000000',
+            'timeZone': 'UTC',
+          }, family),
+          DateTime(2026, 11, 14),
+          reason: 'mailbox in $mailbox, family in $family',
+        );
+      }
+    }
+    // In summer Berlin is two hours ahead; the end of a month.
+    expect(
+      MsTodoProvider.dueDayOf({
+        'dateTime': '2026-07-31T22:00:00.0000000',
+        'timeZone': 'UTC',
+      }, 'America/New_York'),
+      DateTime(2026, 8),
+    );
+  });
+
+  test('an entry too large for Famio does not stop the list', () async {
+    final id = account();
+    lists.setLinks(id, mama, [
+      {'famioList': 'tasks', 'remoteList': 'L'},
+    ]);
+    final large = fake.add('Protokoll', note: 'x' * SyncRecord.maxDataBytes);
+    fake.add('Milch holen');
+    String? error() =>
+        app.db.select('SELECT last_error FROM list_accounts').first.columnAt(0)
+            as String?;
+
+    await lists.syncAccount(id);
+    expect([for (final t in tasks()) t.title], ['Milch holen']);
+    expect(error(), contains('„Protokoll“ ist zu groß für Famio'));
+    // Not taken for deleted here either.
+    expect(fake.entries.keys, contains(large.id));
+
+    // Later runs go on: a change there arrives, once.
+    fake.add('Brot holen');
+    await lists.syncAccount(id);
+    await lists.syncAccount(id);
+    expect([
+      for (final t in tasks()) t.title,
+    ], unorderedEquals(['Milch holen', 'Brot holen']));
+
+    // A linked one that grows too large keeps what Famio had.
+    final milk = fake.entries.values.firstWhere(
+      (e) => e.title == 'Milch holen',
+    );
+    fake.entries[milk.id] = RemoteItem(
+      id: milk.id,
+      title: 'M' * SyncRecord.maxDataBytes,
+      modified: DateTime.now().add(const Duration(seconds: 5)),
+    );
+    await lists.syncAccount(id);
+    expect([for (final t in tasks()) t.title], contains('Milch holen'));
+    expect(error(), startsWith('2 Einträge sind zu groß für Famio'));
+    expect(error()!.length, lessThan(200));
+
+    // Shortened there: comes over, and the message goes.
+    fake.entries
+      ..[large.id] = RemoteItem(id: large.id, title: 'Protokoll', note: 'kurz')
+      ..[milk.id] = RemoteItem(
+        id: milk.id,
+        title: 'Milch und Eier holen',
+        modified: DateTime.now().add(const Duration(seconds: 10)),
+      );
+    await lists.syncAccount(id);
+    expect([
+      for (final t in tasks()) t.title,
+    ], unorderedEquals(['Milch und Eier holen', 'Brot holen', 'Protokoll']));
+    expect(error(), isNull);
+  });
+
   test('Microsoft To Do: a busy sign-in service is no sign-out', () async {
     Future<ListProviderException> refreshAnswering(int status) async {
       final provider = MsTodoProvider(
@@ -739,6 +832,47 @@ void main() {
     expect(fake.entries.keys, ['Eier']);
     expect(app.db.select('SELECT count(*) AS n FROM list_items').first['n'], 1);
   });
+
+  // Either of the doubled entries may be the newer one, which stays.
+  for (final written in [
+    ['a', 'b', 'neu'],
+    ['b', 'a', 'neu'],
+  ]) {
+    test('Bring!: doubled entries (${written[1]} newer) and a new one of the '
+        'name become one', () async {
+      fake = FakeProvider(kind: 'bring', oneEntryPerTitle: true);
+      final id = account(provider: 'bring');
+      write(Collections.shoppingLists, 'l1', {'name': 'Einkauf'});
+      lists.setLinks(id, mama, [
+        {'famioList': 'l1', 'remoteList': 'L'},
+      ]);
+      for (final itemId in written) {
+        write(
+          Collections.shoppingItems,
+          itemId,
+          ShoppingItem(id: itemId, listId: 'l1', name: 'Eier').toData(),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 3));
+      }
+      fake.add('Eier');
+      // Two linked to the one there, a third just added in Famio.
+      for (final itemId in ['a', 'b']) {
+        app.db.execute(
+          "INSERT INTO list_items (account_id, famio_list, item_id, remote_id,"
+          " hash) VALUES (?, 'l1', ?, 'Eier', '')",
+          [id, itemId],
+        );
+      }
+      // One run is enough: no "Eier" twice until the next one.
+      await lists.syncAccount(id);
+      expect(app.records.all(Collections.shoppingItems), hasLength(1));
+      expect(fake.entries.keys, ['Eier']);
+      expect(
+        app.db.select('SELECT count(*) AS n FROM list_items').first['n'],
+        1,
+      );
+    });
+  }
 
   test('done entries new on one side are not copied over', () async {
     fake = FakeProvider(kind: 'bring', oneEntryPerTitle: true);
