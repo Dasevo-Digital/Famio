@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../accounts.dart';
 import '../api_exception.dart';
+import '../family/sos.dart' show SosService;
 import '../record_store.dart';
 import '../i18n.dart';
 
@@ -62,9 +63,22 @@ class LocationService {
   /// How often phones report while sharing.
   static const reportInterval = Duration(minutes: 2);
 
-  /// The current position is republished at least this often, so the family
-  /// sees the device is alive, and otherwise only on real movement.
-  static const _heartbeat = Duration(minutes: 5);
+  /// While a phone lies still, a new measurement of the same spot is
+  /// published at most this often: every published change makes all of the
+  /// family's devices sync (#662). Well below the half hour after which the
+  /// apps call a position old, also for a phone that measures only every
+  /// ten minutes.
+  static const _measuredAgain = Duration(minutes: 15);
+
+  /// A contact that brings nothing new is published this often. What has to
+  /// be exact reads the last report itself (see [newlySilent]).
+  static const _contactAgain = Duration(hours: 1);
+
+  /// A phone that has not reported for this long: the family sees its last
+  /// contact exactly, not only the one published last (see [followClock]).
+  static const _quietAfter = Duration(hours: 2);
+
+  /// Smaller distances are never a move.
   static const _minMove = 30.0;
 
   /// Fixes less precise than this never enter a place (cell towers) …
@@ -852,6 +866,28 @@ class LocationService {
             changed;
       }
     }
+    // The contact published last may be an hour older than the last one: a
+    // phone gone quiet shows since when it really is, so "meldet sich nicht"
+    // comes neither early nor wrong (#662).
+    for (final r in records.all(Collections.memberLocations)) {
+      if (r.deleted || r.data['lastContact'] == null) continue;
+      final lead = _lead(r.id, at);
+      if (lead == null || at.difference(lead.lastReport) < _quietAfter) {
+        continue;
+      }
+      final shown = MemberLocation.fromRecord(r).lastContact;
+      if (shown == null || !shown.isBefore(lead.lastReport)) continue;
+      changed =
+          records.writeAsServer([
+            r.copyWith(
+              data: {
+                ...r.data,
+                'lastContact': lead.lastReport.toIso8601String(),
+              },
+            ),
+          ]) ||
+          changed;
+    }
     // A second device that stopped reporting is no longer named.
     for (final r in records.all(Collections.memberLocations)) {
       if (r.deleted || r.data['otherDevice'] == null) continue;
@@ -958,31 +994,15 @@ class LocationService {
     return changed;
   }
 
-  /// Publishes [next] unless it only differs from [previous] by a small
-  /// move or a recent heartbeat. Returns whether anything was written.
+  /// Publishes [next] unless it says nothing new: the phone lies still, and
+  /// neither its measurement nor its contact is due ([_measuredAgain],
+  /// [_contactAgain]). Returns whether anything was written.
   bool _publish(
     String memberId,
     MemberLocation? previous,
     MemberLocation next,
   ) {
-    if (previous != null &&
-        previous.state == next.state &&
-        previous.placeId == next.placeId &&
-        previous.pausedUntil == next.pausedUntil &&
-        previous.otherDevice == next.otherDevice &&
-        previous.lastContact != null &&
-        next.lastContact != null &&
-        next.lastContact!.difference(previous.lastContact!) < _heartbeat) {
-      final moved = previous.hasPosition && next.hasPosition
-          ? distanceMeters(
-              previous.latitude!,
-              previous.longitude!,
-              next.latitude!,
-              next.longitude!,
-            )
-          : (previous.hasPosition == next.hasPosition ? 0 : double.infinity);
-      if (moved < _minMove) return false;
-    }
+    if (previous != null && !_newsworthy(previous, next)) return false;
     return records.writeAsServer([
       SyncRecord(
         collection: Collections.memberLocations,
@@ -991,6 +1011,54 @@ class LocationService {
         updatedAt: 0,
       ),
     ]);
+  }
+
+  bool _newsworthy(MemberLocation previous, MemberLocation next) {
+    bool low(MemberLocation l) =>
+        l.battery != null && l.battery! <= SosService.lowBattery;
+    // `==` would tell a stored time from the same one in UTC.
+    bool same(DateTime? a, DateTime? b) =>
+        a == null || b == null ? a == b : a.isAtSameMomentAs(b);
+    if (previous.state != next.state ||
+        previous.placeId != next.placeId ||
+        !same(previous.placeSince, next.placeSince) ||
+        !same(previous.pausedUntil, next.pausedUntil) ||
+        previous.device != next.device ||
+        previous.platform != next.platform ||
+        previous.otherDevice != next.otherDevice ||
+        previous.hasPosition != next.hasPosition ||
+        low(previous) != low(next)) {
+      return true;
+    }
+    final contact = previous.lastContact;
+    if (contact == null ||
+        next.lastContact == null ||
+        next.lastContact!.difference(contact) >= _contactAgain) {
+      return true;
+    }
+    if (!next.hasPosition) return false;
+    if (_moved(previous, next)) return true;
+    return previous.at != null &&
+        next.at != null &&
+        next.at!.difference(previous.at!) >= _measuredAgain;
+  }
+
+  /// Whether [next] is somewhere else than [previous], as far as the two
+  /// positions can tell: each lies outside the other's circle of
+  /// uncertainty. A phone on a table reports spots within them all day.
+  /// A much better position than the one shown (indoors a phone first finds
+  /// only the block) counts too, else the map would keep the poor one.
+  static bool _moved(MemberLocation previous, MemberLocation next) {
+    final distance = distanceMeters(
+      previous.latitude!,
+      previous.longitude!,
+      next.latitude!,
+      next.longitude!,
+    );
+    if (distance < _minMove) return false;
+    final before = previous.accuracy ?? 0;
+    final now = next.accuracy ?? 0;
+    return distance > max(before, now) || now <= before / 2;
   }
 
   MemberLocation? _current(String memberId) {
@@ -1345,11 +1413,17 @@ class LocationService {
     for (final r in records.all(Collections.memberLocations)) {
       if (r.deleted) continue;
       final l = MemberLocation.fromRecord(r);
-      final last = l.lastContact ?? l.at;
+      final before = told[l.memberId];
       if (l.state != SharingState.active) {
         // Only a report ends a silence, not the window closing.
-        if (told[l.memberId] case final int ms) silent[l.memberId] = ms;
+        if (before case final int ms) silent[l.memberId] = ms;
         continue;
+      }
+      // Its last report, not only the contact published last (#662).
+      var last = l.lastContact ?? l.at;
+      if (_lead(l.memberId, now.toUtc())?.lastReport case final report?
+          when last == null || report.isAfter(last)) {
+        last = report;
       }
       if (last == null || now.difference(last) < silentAfter) {
         continue;
@@ -1357,7 +1431,10 @@ class LocationService {
       final member = accounts.byId(l.memberId);
       if (member == null) continue;
       silent[l.memberId] = last.millisecondsSinceEpoch;
-      if (told[l.memberId] != last.millisecondsSinceEpoch) {
+      // A new silence is at least [silentAfter] younger than the one told;
+      // less is the same one, told by a contact published a little earlier.
+      if (before is! int ||
+          last.millisecondsSinceEpoch - before >= silentAfter.inMilliseconds) {
         fresh.add((member, last));
       }
     }
