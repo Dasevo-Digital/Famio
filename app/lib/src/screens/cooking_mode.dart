@@ -73,6 +73,7 @@ class _CookingModeScreenState extends State<CookingModeScreen>
     title: tr.cookLeaveTitle,
     body: tr.cookLeaveBody,
     leave: tr.cookTimerStop,
+    keep: tr.commonCancel,
   );
 
   @override

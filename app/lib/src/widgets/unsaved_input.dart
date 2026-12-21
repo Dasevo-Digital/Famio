@@ -5,7 +5,12 @@ import 'package:flutter/material.dart';
 import '../l10n.dart';
 
 /// The question before a page with unsaved input closes.
-typedef LeaveQuestion = ({String title, String body, String leave});
+typedef LeaveQuestion = ({
+  String title,
+  String body,
+  String leave,
+  String keep,
+});
 
 /// A page that would lose what was entered on it if it closed. A tapped
 /// notification and the section's own tab close the pages above a section's
@@ -81,13 +86,19 @@ Iterable<UnsavedInput> openInputPages(NavigatorState navigator) =>
       (page) => page.openRoute != null && identical(page._navigator, navigator),
     );
 
-/// The page of [navigator] whose input would be lost if its pages closed,
-/// leaving out routes that [stays] keeps; null when nothing is.
+/// The page of [navigator] whose input would be lost if it went back to
+/// its start page (which itself stays), leaving out routes that [stays]
+/// keeps; null when nothing is.
 UnsavedInput? unsavedInput(
   NavigatorState navigator, {
   bool Function(Route<Object?> route)? stays,
 }) => openInputPages(navigator)
-    .where((page) => page._unsaved && !(stays?.call(page.openRoute!) ?? false))
+    .where(
+      (page) =>
+          !page.openRoute!.isFirst &&
+          !(stays?.call(page.openRoute!) ?? false) &&
+          page._unsaved,
+    )
     .lastOrNull;
 
 /// One question per page stack: notifications tapped while it is open wait
@@ -111,6 +122,7 @@ Future<bool> mayCloseInput(
         title: tr.unsavedInputTitle,
         body: tr.unsavedInputBody(place),
         leave: tr.unsavedInputDiscard,
+        keep: tr.unsavedInputKeep,
       );
   return _asking[navigator] ??=
       showDialog<bool>(
@@ -126,7 +138,7 @@ Future<bool> mayCloseInput(
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, false),
-              child: Text(tr.unsavedInputKeep),
+              child: Text(question.keep),
             ),
           ],
         ),

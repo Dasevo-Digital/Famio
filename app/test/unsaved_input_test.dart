@@ -251,6 +251,55 @@ void main() {
     expect(other, findsOneWidget);
   });
 
+  testWidgets('running kitchen timers are asked about in their own words', (
+    tester,
+  ) async {
+    await run(tester);
+    final navigator = Navigator.of(tester.element(find.byType(HomeScreen)));
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const CookingModeScreen(
+          recipe: Recipe(
+            id: 'r1',
+            title: 'Suppe',
+            servings: 2,
+            steps: '10 Minuten kochen.',
+          ),
+          servings: 2,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weiter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Timer'));
+    await tester.pump();
+    state.openRequest.value = const NoticeTarget.page(NoticeTarget.deadlines);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Kochmodus verlassen?'), findsOneWidget);
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(CookingModeScreen), findsOneWidget);
+    expect(find.byType(DeadlinesScreen), findsNothing);
+    navigator.popUntil((r) => r.isFirst);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('what is on the start page itself never asks: it stays', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: _Page(unsaved: true)));
+    final navigator = Navigator.of(tester.element(find.byType(_Page)));
+    expect(openInputPages(navigator), hasLength(1));
+    expect(unsavedInput(navigator), isNull);
+    navigator.push(
+      MaterialPageRoute<void>(builder: (_) => const _Page(unsaved: true)),
+    );
+    await tester.pumpAndSettle();
+    expect(unsavedInput(navigator), isNotNull);
+  });
+
   testWidgets('a locked app asks only after unlocking', (tester) async {
     await run(tester);
     await newAppointment(tester, title: 'Zahnarzt');
@@ -546,4 +595,24 @@ void main() {
       expect(unsavedInput(Navigator.of(home)), isNotNull);
     });
   });
+}
+
+class _Page extends StatefulWidget {
+  const _Page({required this.unsaved});
+
+  final bool unsaved;
+
+  @override
+  State<_Page> createState() => _PageState();
+}
+
+class _PageState extends State<_Page> with UnsavedInput {
+  @override
+  Object? get input => 'text';
+
+  @override
+  bool get prefilled => widget.unsaved;
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
