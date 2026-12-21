@@ -623,7 +623,17 @@ class PushService {
         // The version before a deletion says who could see it, else the
         // current one: no notice about what somebody may no longer see.
         if (!records.canAccess(edit.live, n.member)) continue;
-        deliver(n.build, gone ? edit.before : current, budget: budget);
+        if (records.canAccess(edit.before, n.member)) {
+          deliver(n.build, gone ? edit.before : current, budget: budget);
+          continue;
+        }
+        // Theirs to see only since this change: new to them, and the old
+        // time and place stay with those who knew them.
+        if (gone) continue;
+        for (final fresh in notices.created(current)) {
+          if (fresh.member != n.member) continue;
+          deliver(fresh.build, current, budget: budget);
+        }
       }
     }
     _tellSkipped(budget, name(editor));

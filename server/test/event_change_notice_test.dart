@@ -665,4 +665,26 @@ void main() {
       expect(app.notices.after(papa.id, from).last['body'], '14:00 → 13:00');
     });
   });
+
+  test('who could not see the old version does not learn its time', () {
+    final e = event(who: [papa.id], place: 'Praxis Nord');
+    sync(mama, [
+      rec(e, {
+        'visibleTo': [mama.id],
+      }),
+    ]);
+    expect(told(papa), isEmpty);
+    sync(mama, [
+      rec(event(who: [papa.id], place: 'Praxis Nord', start: at(14)), {
+        'visibleTo': null,
+      }),
+    ]);
+    // New to him, not "15:00 → 14:00".
+    expect(told(papa), ['Neuer Termin: Zahnarzt | Mi, 16.03. 14:00 Uhr']);
+    // From then on he knows it.
+    sync(mama, [
+      rec(event(who: [papa.id], place: 'Praxis Nord', start: at(13))),
+    ]);
+    expect(told(papa), ['Termin geändert: Zahnarzt | 14:00 → 13:00']);
+  });
 }
