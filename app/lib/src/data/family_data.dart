@@ -382,8 +382,11 @@ extension FamilyData on SyncEngine {
   Map<String, List<ChatMessage>> get _chats =>
       memo('chats', const [Collections.chatMessages], () {
         final byChat = <String, List<ChatMessage>>{};
-        for (final r in records(Collections.chatMessages)) {
-          final message = ChatMessage.fromRecord(r);
+        for (final message in parsed(
+          Collections.chatMessages,
+          'chat messages',
+          ChatMessage.fromRecord,
+        )) {
           (byChat[message.chatId] ??= []).add(message);
         }
         for (final messages in byChat.values) {
@@ -579,8 +582,11 @@ extension FamilyData on SyncEngine {
   List<ChildEntry> childEntries(String childId) => [
     ...?memo('child entries by child', const [Collections.childEntries], () {
       final byChild = <String, List<ChildEntry>>{};
-      for (final r in records(Collections.childEntries)) {
-        final e = ChildEntry.fromRecord(r);
+      for (final e in parsed(
+        Collections.childEntries,
+        'child entries',
+        ChildEntry.fromRecord,
+      )) {
         (byChild[e.childId] ??= []).add(e);
       }
       for (final entries in byChild.values) {
@@ -605,8 +611,11 @@ extension FamilyData on SyncEngine {
   List<ChildLog> childLogs(String childId) => [
     ...?memo('child logs by child', const [Collections.childLogs], () {
       final byChild = <String, List<ChildLog>>{};
-      for (final r in records(Collections.childLogs)) {
-        final l = ChildLog.fromRecord(r);
+      for (final l in parsed(
+        Collections.childLogs,
+        'child logs',
+        ChildLog.fromRecord,
+      )) {
         (byChild[l.childId] ??= []).add(l);
       }
       for (final logs in byChild.values) {

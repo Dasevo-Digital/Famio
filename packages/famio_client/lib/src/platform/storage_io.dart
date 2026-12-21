@@ -208,6 +208,20 @@ class _SqliteRecords implements RecordBackend {
   void close() => _db.close();
 }
 
+/// Clears away copies that were never finished, when the cache opens.
+///
+/// The keys to delete come from the index of the primary key alone. A plain
+/// `DELETE … WHERE key LIKE …` reads (and decrypts) the rows with the
+/// blocks in them: a good part of the app's start with a full cache (#663).
+const dropUnfinishedBlobs =
+    'DELETE FROM blobs WHERE key IN'
+    " (SELECT key FROM blobs WHERE key LIKE '%:pending:%')";
+
+/// Clears away blocks without an entry, in the same way.
+const dropStrayBlobs =
+    'DELETE FROM blobs WHERE key IN'
+    ' (SELECT key FROM blobs EXCEPT SELECT key FROM entries)';
+
 class _SqliteBlobs implements BlobBackend {
   _SqliteBlobs(this._db) {
     _db.execute('PRAGMA journal_mode = WAL');
@@ -220,15 +234,15 @@ class _SqliteBlobs implements BlobBackend {
       'CREATE TABLE IF NOT EXISTS entries (key TEXT PRIMARY KEY, size INTEGER'
       ' NOT NULL, used INTEGER NOT NULL)',
     );
+    _db.execute(dropUnfinishedBlobs);
     // Caches from before 1.0.10 have no entries yet: count as never used.
-    _db.execute("DELETE FROM blobs WHERE key LIKE '%:pending:%'");
     if (_db.select('SELECT 1 FROM entries LIMIT 1').isEmpty) {
       _db.execute(
         'INSERT INTO entries (key, size, used) SELECT key, SUM(length(data)),'
         ' 0 FROM blobs GROUP BY key',
       );
     }
-    _db.execute('DELETE FROM blobs WHERE key NOT IN (SELECT key FROM entries)');
+    _db.execute(dropStrayBlobs);
   }
 
   final Database _db;

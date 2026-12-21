@@ -28,6 +28,6 @@ Future<void> main() async {
   // rarely used ones when they are opened (see deferred_sections.dart).
   if (!kIsWeb) await loadAllSections();
   final state = AppState();
-  await state.init();
+  await state.start();
   runApp(FamioApp(state: state));
 }

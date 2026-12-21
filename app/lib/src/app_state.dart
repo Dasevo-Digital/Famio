@@ -695,7 +695,7 @@ class AppState extends ChangeNotifier {
     await _keepLocalProfile(me!);
     notice = null;
     this.engine = engine..start();
-    notifyListeners();
+    _sessionOpened();
     await _setUpReminders(engine, ownPushActive: () => false);
     if (this.engine == engine) _reminders?.attach(engine);
     HomeWidgetSync.attach(engine);
@@ -1158,6 +1158,22 @@ class AppState extends ChangeNotifier {
 
   /// Signing out makes no sense where Home Assistant signs in.
   bool get canSignOut => panelMode != 'server' && !localMode;
+
+  /// [init], done as far as the first page needs it: the session is open,
+  /// or there is none (#663). Its notifications, own push and the rest of
+  /// the setup follow while the app draws, as after signing in. What
+  /// depends on them waits by itself: a tapped notification that started
+  /// the app comes as [openRequest] a moment later, an emergency or a share
+  /// the app shell asks for, and the app lock is on before the first frame.
+  Future<void> start() => Future.any([_opened.future, init()]);
+
+  final _opened = Completer<void>();
+
+  /// A session is open: its data can be shown.
+  void _sessionOpened() {
+    if (!_opened.isCompleted) _opened.complete();
+    notifyListeners();
+  }
 
   Future<void> init() async {
     _lifecycle;
@@ -2138,7 +2154,7 @@ class AppState extends ChangeNotifier {
     // (see [LocationSharing.refresh] below).
     sharingWithoutSession = false;
     this.engine = engine..start();
-    notifyListeners();
+    _sessionOpened();
     // After the first sync, move older child records to guardian-only.
     engine.statusChanges
         .firstWhere(

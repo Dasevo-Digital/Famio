@@ -127,4 +127,85 @@ void main() {
     engine.store.transaction(() => engine.store.remove(Collections.notes, 'c'));
     expect(titles(), ['B']);
   });
+
+  test('a change parses only the changed records again (#663)', () {
+    final engine = SyncEngine(
+      store: LocalStore.open(':memory:'),
+      api: FamioApiClient('localhost:1'),
+      memberId: 'm1',
+    );
+    addTearDown(engine.dispose);
+    final parses = <String>[];
+    // Objects, to tell a kept one from a new one.
+    List<List<Object?>> read([String key = 'notes']) =>
+        engine.parsed(Collections.notes, key, (r) {
+          parses.add('$key ${r.id}');
+          return [r.id, r.data['title']];
+        });
+    void write(String id, String title) =>
+        engine.store.put(note(id, title), dirty: false);
+
+    for (final id in ['a', 'b', 'c']) {
+      write(id, id.toUpperCase());
+    }
+    final first = read();
+    expect(parses, ['notes a', 'notes b', 'notes c']);
+    parses.clear();
+
+    write('b', 'B2');
+    write('d', 'D');
+    final second = read();
+    expect(parses, ['notes b', 'notes d']);
+    expect(second, [
+      ['a', 'A'],
+      ['b', 'B2'],
+      ['c', 'C'],
+      ['d', 'D'],
+    ]);
+    expect(identical(second[0], first[0]), isTrue);
+    parses.clear();
+
+    // Another parser makes its own objects.
+    expect(read('other'), hasLength(4));
+    expect(parses, ['other a', 'other b', 'other c', 'other d']);
+    parses.clear();
+
+    // Taken back: the version from before, not the one of the failed write.
+    expect(
+      () => engine.store.transaction(() {
+        write('a', 'Abgebrochen');
+        expect(read().first, ['a', 'Abgebrochen']);
+        throw StateError('abort');
+      }),
+      throwsStateError,
+    );
+    expect(read(), second);
+    // Gone and back with the same contents: a new record.
+    engine.store.remove(Collections.notes, 'c');
+    expect(read(), hasLength(3));
+    write('c', 'C');
+    parses.clear();
+    expect(read().map((n) => n.first), ['a', 'b', 'd', 'c']);
+    expect(parses, ['notes c']);
+  });
+
+  test("another family zone reads everything anew (#663)", () {
+    final engine = SyncEngine(
+      store: LocalStore.open(':memory:'),
+      api: FamioApiClient('localhost:1'),
+      memberId: 'm1',
+    );
+    addTearDown(engine.dispose);
+    var parses = 0;
+    List<String> read() => engine.parsed(Collections.notes, 'notes', (r) {
+      parses++;
+      return '${r.id} in ${engine.familyTimeZone}';
+    });
+    engine.store.put(note('a', 'A'), dirty: false);
+    expect(read(), ['a in null']);
+    engine.store.setMeta('familyTimeZone', 'Europe/Berlin');
+    engine.store.put(note('b', 'B'), dirty: false);
+    expect(read(), ['a in Europe/Berlin', 'b in Europe/Berlin']);
+    expect(parses, 3);
+  });
 }

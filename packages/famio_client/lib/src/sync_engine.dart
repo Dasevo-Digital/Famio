@@ -235,20 +235,43 @@ class SyncEngine {
   }
 
   /// [records] of [collection] parsed with [parse] (and in the order of
-  /// [sort]), once per change of the collection. [key] tells the parsers
-  /// of a collection apart, and anything else they depend on. The list
-  /// and the objects in it are shared: copy the list to change it, never
-  /// change the objects.
+  /// [sort]), once per change of the collection; of the records only the
+  /// changed ones are parsed again. [key] tells the parsers of a
+  /// collection apart, and anything else they depend on. The list and the
+  /// objects in it are shared: copy the list to change it, never change
+  /// the objects.
   List<T> parsed<T>(
     String collection,
     String key,
     T Function(SyncRecord) parse, {
     int Function(T a, T b)? sort,
   }) => memo('parsed $key', [collection], () {
-    final list = records(collection).map(parse).toList();
+    final known = _parsedBy('$collection $key');
+    final list = [
+      for (final r in records(collection))
+        (known[r] ??= parse(r) as Object?) as T,
+    ];
     if (sort != null) list.sort(sort);
     return List<T>.unmodifiable(list);
   });
+
+  /// What [parsed] made of each record, per parser (#663): one new chat
+  /// message must not read the 15,000 before it again. A changed record is
+  /// another object, so nothing here is ever stale, and what was made of a
+  /// record goes with it.
+  final _parsedRecords = <String, Expando<Object>>{};
+  String? _parsedZone;
+
+  Expando<Object> _parsedBy(String key) {
+    // Times are read in the family's zone and in the device's: after a
+    // change of either (a trip, daylight saving) everything is read anew.
+    final zone = '$calendarKey ${DateTime.now().timeZoneOffset.inMinutes}';
+    if (zone != _parsedZone) {
+      _parsedRecords.clear();
+      _parsedZone = zone;
+    }
+    return _parsedRecords[key] ??= Expando(key);
+  }
 
   /// What a calendar computed in the family's zone depends on, for [memo]
   /// keys: its name and the rules this device has for it.
