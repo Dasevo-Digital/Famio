@@ -212,4 +212,60 @@ void main() {
     expect(engine.pointBalance(lina.id), 4);
     await tester.pump(const Duration(seconds: 5));
   });
+
+  /// Mama turns Lina's points into pocket money, as many as offered.
+  Future<void> convert(WidgetTester tester) async {
+    await tester.tap(find.text(tr.settingsAccount).last);
+    await tester.pumpAndSettle();
+    final chip = find.widgetWithText(ActionChip, tr.choresRedeemPoints);
+    if (chip.evaluate().isEmpty) {
+      await tester.tap(find.text('Lina').last);
+      await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('pocket money for points leaves the open wishes theirs', (
+    tester,
+  ) async {
+    await boot(
+      tester,
+      [points('p1', 20), points('w1', -15, open: true)],
+      cost: 10,
+      me: mama,
+    );
+    engine.saveAllowance(
+      Allowance(memberId: lina.id, since: DateTime(2026), centsPerPoint: 10),
+    );
+    await tester.pumpAndSettle();
+    await convert(tester);
+    // Five of the twenty are free: that much is offered.
+    expect(find.text('= ${formatEuro(50)}'), findsOneWidget);
+    await tester.tap(find.text(tr.choresRedeem).last);
+    await tester.pumpAndSettle();
+    expect(engine.pointBalance(lina.id), 15);
+    engine.decidePoints(engine.pendingPoints.single, approve: true);
+    expect(engine.pointBalance(lina.id), 0);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('no pocket money when wishes ask for all points', (tester) async {
+    await boot(
+      tester,
+      [points('p1', 20), points('w1', -20, open: true)],
+      cost: 10,
+      me: mama,
+    );
+    engine.saveAllowance(
+      Allowance(memberId: lina.id, since: DateTime(2026), centsPerPoint: 10),
+    );
+    await tester.pumpAndSettle();
+    await convert(tester);
+    expect(find.text(tr.rewardsNameWishesOpen(0, 'Lina', 20)), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(engine.pointBalance(lina.id), 20);
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

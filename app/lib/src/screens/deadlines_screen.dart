@@ -10,6 +10,7 @@ import '../data/family_extras.dart';
 import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
+import '../widgets/amount_from_when.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/dispose_with.dart';
 import '../widgets/member_avatar.dart';
@@ -303,6 +304,7 @@ class _DeadlineEditorState extends State<_DeadlineEditor> {
       null => '',
     },
   );
+  String? _monthlyError;
   late var _inBudget = widget.existing?.inBudget ?? false;
   // l10n: gespeicherte Kategorie
   late var _category = widget.existing?.budgetCategory ?? 'Sonstiges';
@@ -315,7 +317,7 @@ class _DeadlineEditorState extends State<_DeadlineEditor> {
     return n == 1 ? tr.contractNoticeMonth : tr.contractNoticeMonths(n);
   }
 
-  void _save() {
+  Future<void> _save() async {
     final title = _title.text.trim();
     if (title.isEmpty) return;
     final engine = AppScope.engineOf(context);
@@ -323,31 +325,45 @@ class _DeadlineEditorState extends State<_DeadlineEditor> {
     final contract = _area == DeadlineArea.contract;
     final notice = contract ? _notice : null;
     final cents = contract ? parseEuro(_monthly.text) : null;
-    engine.saveDeadlineWithBudget(
-      Deadline(
-        id: old?.id ?? newId(),
-        title: title,
-        due: _due,
-        area: _area,
-        subject: _subject.text.trim(),
-        repeatMonths: _repeat,
-        leadDays: _lead,
-        assigneeId: _assignee,
-        note: _note.text.trim(),
-        lastDone: old?.lastDone,
-        // A new date opens a finished one-off again.
-        done: (old?.done ?? false) && old?.due == _due,
-        noticeMonths: notice != null && notice.startsWith('m')
-            ? int.parse(notice.substring(1))
-            : null,
-        noticeWeeks: notice != null && notice.startsWith('w')
-            ? int.parse(notice.substring(1))
-            : null,
-        monthlyCents: cents == null || cents <= 0 ? null : cents,
-        inBudget: contract && _inBudget,
-        budgetCategory: contract && _inBudget ? _category : null,
-      ),
+    if (contract && cents == null && _monthly.text.trim().isNotEmpty) {
+      // Told, not taken for "costs nothing", which ends the booking (#654).
+      setState(() => _monthlyError = tr.budgetPleaseEnterAmount);
+      return;
+    }
+    final deadline = Deadline(
+      id: old?.id ?? newId(),
+      title: title,
+      due: _due,
+      area: _area,
+      subject: _subject.text.trim(),
+      repeatMonths: _repeat,
+      leadDays: _lead,
+      assigneeId: _assignee,
+      note: _note.text.trim(),
+      lastDone: old?.lastDone,
+      // A new date opens a finished one-off again.
+      done: (old?.done ?? false) && old?.due == _due,
+      noticeMonths: notice != null && notice.startsWith('m')
+          ? int.parse(notice.substring(1))
+          : null,
+      noticeWeeks: notice != null && notice.startsWith('w')
+          ? int.parse(notice.substring(1))
+          : null,
+      monthlyCents: cents == null || cents <= 0 ? null : cents,
+      inBudget: contract && _inBudget,
+      budgetCategory: contract && _inBudget ? _category : null,
     );
+    var fromNow = true;
+    if (engine.contractHasBookedMonths(deadline)) {
+      final now = DateTime.now();
+      final answer = await askAmountFromWhen(
+        context,
+        DateTime(now.year, now.month),
+      );
+      if (answer == null || !mounted) return;
+      fromNow = answer;
+    }
+    engine.saveDeadlineWithBudget(deadline, priceFromNow: fromNow);
     // A deadline always reminds (#503).
     askForNotifications(context);
     Navigator.pop(context);
@@ -492,9 +508,15 @@ class _DeadlineEditorState extends State<_DeadlineEditor> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
+                  onChanged: (_) {
+                    if (_monthlyError != null) {
+                      setState(() => _monthlyError = null);
+                    }
+                  },
                   decoration: InputDecoration(
                     labelText: tr.contractMonthly,
                     suffixText: '€',
+                    errorText: _monthlyError,
                   ),
                 ),
                 SwitchListTile(

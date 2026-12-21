@@ -78,6 +78,14 @@ class WasteScreen extends StatelessWidget {
                   child: Text(tr.sosOnlyAdultsCanChange),
                 ),
               ListHeading(tr.wasteCollectionDates, color: accent),
+              if (engine.wasteCalendarGone)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    tr.wasteCalendarGone,
+                    style: TextStyle(color: c.danger),
+                  ),
+                ),
               RadioGroup<String?>(
                 groupValue: subs.any((x) => x.id == s.sourceId)
                     ? s.sourceId

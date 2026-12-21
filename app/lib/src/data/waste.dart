@@ -10,7 +10,25 @@ import '../l10n.dart';
 extension WasteData on SyncEngine {
   WasteSettings get wasteSettings {
     final r = record(Collections.wasteSettings, WasteSettings.recordId);
-    return r == null ? const WasteSettings() : WasteSettings.fromRecord(r);
+    if (r == null) return const WasteSettings();
+    final settings = WasteSettings.fromRecord(r);
+    // A calendar that is gone has no pickups: without this there would be
+    // none at all, and no reminder, without a word (#655).
+    return wasteCalendarGone ? settings.withoutSource() : settings;
+  }
+
+  /// Whether the calendar chosen for the pickups was deleted, by an app
+  /// that left the choice.
+  bool get wasteCalendarGone {
+    final id =
+        record(
+              Collections.wasteSettings,
+              WasteSettings.recordId,
+            )?.data['sourceId']
+            as String?;
+    return id != null &&
+        calendarSubscription(id) == null &&
+        !FamilyData.isCalDavSource(id);
   }
 
   /// Whether the family set the bins up; until then Famio stays quiet.

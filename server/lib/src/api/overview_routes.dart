@@ -4,6 +4,18 @@ part of '../api.dart';
 /// chores and whose turn they are, the next bin pickups and the countdowns.
 /// For Home Assistant and other dashboards that only read.
 extension _OverviewRoutes on FamioApi {
+  /// As the apps: a calendar that is gone is no choice any more, Famio then
+  /// finds the pickups by their titles (#655).
+  WasteSettings _wasteSettings(SyncRecord r) {
+    final settings = WasteSettings.fromRecord(r);
+    final source = settings.sourceId;
+    if (source == null) return settings;
+    final calendar = records.get(Collections.calendarSubscriptions, source);
+    return calendar == null || calendar.deleted
+        ? settings.withoutSource()
+        : settings;
+  }
+
   Response _familyOverview(Request request) {
     final member = _auth(request);
     final now = tz.TZDateTime.now(location);
@@ -40,7 +52,7 @@ extension _OverviewRoutes on FamioApi {
             wasteRecord.deleted ||
             !RecordStore.canSee(wasteRecord, member.id)
         ? null
-        : WasteSettings.fromRecord(wasteRecord);
+        : _wasteSettings(wasteRecord);
     final members = accounts.members();
     final adults = [
       for (final m in members)

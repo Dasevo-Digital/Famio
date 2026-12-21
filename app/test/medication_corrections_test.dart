@@ -219,14 +219,14 @@ void main() {
       for (final text in ['20 Stück', '-3', 'NaN']) {
         await tester.enterText(field(tr.medsPiecesStock), text);
         await save(tester);
-        expect(find.text(tr.medsNumberNeeded), findsOneWidget, reason: text);
+        expect(find.text(tr.commonNumberNeeded), findsOneWidget, reason: text);
         expect(engine.medication('med')!.stock, 12, reason: text);
       }
       // Half a tablet is fine, none is not.
       await tester.enterText(field(tr.medsPiecesStock), '20');
       await tester.enterText(field(tr.medsPiecesPerDose), '0');
       await save(tester);
-      expect(find.text(tr.medsNumberNeeded), findsOneWidget);
+      expect(find.text(tr.commonNumberNeeded), findsOneWidget);
       await tester.enterText(field(tr.medsPiecesPerDose), '0,5');
       await save(tester);
       expect(find.byTooltip(tr.commonSave), findsNothing, reason: 'closed');

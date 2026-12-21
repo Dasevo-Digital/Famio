@@ -400,6 +400,13 @@ class MemberAccountScreen extends StatelessWidget {
           : formatEuro(current.centsPerPoint).replaceAll(' €', ''),
     );
     var payday = current?.payday ?? DateTime.saturday;
+    // What is no amount is told: taken for none, the pocket money would
+    // stop (#654).
+    bool invalid(TextEditingController c) =>
+        c.text.trim().isNotEmpty && parseEuro(c.text) == null;
+    var checked = false;
+    String? error(TextEditingController c) =>
+        checked && invalid(c) ? tr.budgetPleaseEnterAmount : null;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => DisposeWith(
@@ -419,10 +426,12 @@ class MemberAccountScreen extends StatelessWidget {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       labelText: tr.choresPerWeek,
                       suffixText: '€',
                       helperText: tr.choresLeaveEmptyNoPocket,
+                      errorText: error(weekly),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -446,10 +455,12 @@ class MemberAccountScreen extends StatelessWidget {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       labelText: tr.choresValueOnePoint,
                       suffixText: '€',
                       helperText: tr.choresEG010,
+                      errorText: error(rate),
                     ),
                   ),
                 ],
@@ -461,7 +472,13 @@ class MemberAccountScreen extends StatelessWidget {
                 child: Text(tr.commonCancel),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () {
+                  if (invalid(weekly) || invalid(rate)) {
+                    setState(() => checked = true);
+                  } else {
+                    Navigator.pop(context, true);
+                  }
+                },
                 child: Text(tr.commonSave),
               ),
             ],
@@ -488,8 +505,23 @@ class MemberAccountScreen extends StatelessWidget {
     SyncEngine engine,
     Allowance allowance,
   ) async {
-    final balance = engine.pointBalance(memberId);
-    var points = balance;
+    // What open wishes ask for stays, as when redeeming (#590).
+    final available = engine.availablePoints(memberId);
+    if (available <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr.rewardsNameWishesOpen(
+              0,
+              engine.member(memberId)?.name,
+              engine.reservedPoints(memberId),
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+    var points = available;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -501,7 +533,7 @@ class MemberAccountScreen extends StatelessWidget {
               _Stepper(
                 value: points,
                 min: 1,
-                max: balance,
+                max: available,
                 onChanged: (v) => setState(() => points = v),
               ),
               const SizedBox(height: 8),

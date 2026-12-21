@@ -2,6 +2,7 @@ import '../sync_record.dart';
 import '../calendar_clock.dart';
 import 'assignment.dart';
 import 'chat.dart' show FileRef;
+import 'chores.dart' show daysBetween;
 
 enum RecurrenceFrequency { daily, weekly, monthly, yearly }
 
@@ -556,6 +557,50 @@ class CalendarEvent {
         assignmentConfirmation ?? this.assignmentConfirmation,
     files: files ?? this.files,
   );
+
+  /// This series as [edited] by an editor opened at its occurrence that
+  /// began at [occurrence]: the series moves by as many calendar days as
+  /// that one did (a duration would be an hour off across a clock change)
+  /// and takes its time of day. Days left out move along, or they would come
+  /// back on the new weekday (#656).
+  CalendarEvent movedSeries(CalendarEvent edited, DateTime occurrence) {
+    final days = daysBetween(occurrence, edited.start);
+    final start = calendarDate(
+      this.start,
+      this.start.year,
+      this.start.month,
+      this.start.day + days,
+      edited.start.hour,
+      edited.start.minute,
+    );
+    final rule = edited.recurrence;
+    final before = recurrence?.weekdays ?? const <int>[];
+    // Every day, or on chosen weekdays that stay: also the days left out do.
+    final sameDays =
+        days == 0 ||
+        rule == null ||
+        (rule.frequency == RecurrenceFrequency.daily && rule.interval == 1) ||
+        (rule.weekdays.isNotEmpty &&
+            rule.weekdays.length == before.length &&
+            rule.weekdays.every(before.contains));
+    return edited.copyWith(
+      start: start,
+      end: edited.allDay
+          ? calendarDate(
+              start,
+              start.year,
+              start.month,
+              start.day + daysBetween(edited.start, edited.end),
+            )
+          : start.add(edited.end.difference(edited.start)),
+      exceptions: sameDays
+          ? exceptions
+          : {
+              for (final e in exceptions)
+                DateTime(e.year, e.month, e.day + days),
+            },
+    );
+  }
 
   /// A copy with a new [id], e.g. to detach one occurrence from a series.
   CalendarEvent withId(String id) => CalendarEvent(

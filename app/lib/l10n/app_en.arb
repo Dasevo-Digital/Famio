@@ -3277,7 +3277,8 @@
   "medsIntakeChangeTime": "Change time",
   "medsIntakeDelete": "Delete dose",
   "medsIntakeDeleted": "Dose deleted",
-  "medsNumberNeeded": "Please enter a number only, for example 20 or 0.5.",
+  "commonNumberNeeded": "Please enter a number only, for example 20 or 0.5.",
   "mealsRecipeMissing": "Recipe missing",
-  "rewardsNameWishesOpen": "{available, plural, =0{{name} has no free points.} =1{{name} only has 1 free point.} other{{name} only has {available} free points.}} ⭐ {reserved} are set aside for open wishes. Decide on those wishes first."
+  "rewardsNameWishesOpen": "{available, plural, =0{{name} has no free points.} =1{{name} only has 1 free point.} other{{name} only has {available} free points.}} ⭐ {reserved} are set aside for open wishes. Decide on those wishes first.",
+  "wasteCalendarGone": "The chosen waste calendar is gone. Famio now recognises collections by the titles of all-day events. Choose the new calendar here."
 }

@@ -178,6 +178,28 @@ void main() {
     expect(countdowns.single['running'], isFalse);
   });
 
+  test('a chosen waste calendar that is gone counts as none', () async {
+    final today = familyToday();
+    write(
+      Collections.wasteSettings,
+      WasteSettings.recordId,
+      const WasteSettings(sourceId: 'gone').toData(),
+    );
+    write(
+      Collections.events,
+      'p',
+      CalendarEvent(
+        id: 'p',
+        title: 'Altpapier',
+        start: DateTime(today.year, today.month, today.day + 3),
+        end: DateTime(today.year, today.month, today.day + 4),
+        allDay: true,
+      ).toData(),
+    );
+    final waste = ((await overview())['waste'] as List).cast<Map>();
+    expect(waste.map((w) => w['days']), [3]);
+  });
+
   test('turns go pickup by pickup, as in the apps', () async {
     final today = familyToday();
     DateTime inDays(int n) => DateTime(today.year, today.month, today.day + n);

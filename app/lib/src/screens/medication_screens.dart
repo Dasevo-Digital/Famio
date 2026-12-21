@@ -373,7 +373,7 @@ class _MedicationCard extends StatelessWidget {
                     left <= 0
                         ? tr.medsSupplyUsedUp
                         : tr.medsCountLeftLasts(
-                            _amount(left),
+                            exact(left, 2),
                             days == null ? '' : tr.medsLastsAboutDaysDays(days),
                           ),
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -433,9 +433,6 @@ class _Error extends StatelessWidget {
   }
 }
 
-String _amount(double v) =>
-    v == v.roundToDouble() ? v.toInt().toString() : decimal(v);
-
 Future<void> showMedicationEditor(
   BuildContext context, {
   Medication? medication,
@@ -465,9 +462,7 @@ class _MedicationEditorState extends State<_MedicationEditor> {
   /// another name in the field undoes it.
   late String? _childId = _old?.childId;
   late final _dose = TextEditingController(text: _old?.dose);
-  late final _perDose = TextEditingController(
-    text: _amount(_old?.perDose ?? 1),
-  );
+  late final _perDose = TextEditingController(text: exact(_old?.perDose ?? 1));
   late final _notes = TextEditingController(text: _old?.notes);
 
   /// What the stock field shows when the editor opens: what is left.
@@ -475,7 +470,7 @@ class _MedicationEditorState extends State<_MedicationEditor> {
   /// first at saving would hold the typed text, #480).
   late final String _stockBefore = _old?.stock == null
       ? ''
-      : _amount(
+      : exact(
           _old!.left(AppScope.engineOf(context).takenSinceCount(_old)) ?? 0,
         );
   late final _stock = TextEditingController(text: _stockBefore);
@@ -497,13 +492,6 @@ class _MedicationEditorState extends State<_MedicationEditor> {
     }
     super.dispose();
   }
-
-  /// Only digits with at most one decimal separator: "20 Stück" is told,
-  /// not dropped (#481).
-  double? _number(String text) =>
-      RegExp(r'^\d+([.,]\d+)?$').hasMatch(text.trim())
-      ? double.parse(text.trim().replaceAll(',', '.'))
-      : null;
 
   /// What keeps the plan from being saved, shown where it is (#544); the
   /// editor scrolls to the first such message, which may be out of sight.
@@ -545,13 +533,14 @@ class _MedicationEditorState extends State<_MedicationEditor> {
       _stockError =
           _stock.text.trim().isNotEmpty &&
               _stock.text != _stockBefore &&
-              _number(_stock.text) == null
-          ? tr.medsNumberNeeded
+              plainNumber(_stock.text) == null
+          ? tr.commonNumberNeeded
           : null;
       // A dose of nothing would last forever.
       _perDoseError =
-          _perDose.text.trim().isNotEmpty && (_number(_perDose.text) ?? 0) <= 0
-          ? tr.medsNumberNeeded
+          _perDose.text.trim().isNotEmpty &&
+              (plainNumber(_perDose.text) ?? 0) <= 0
+          ? tr.commonNumberNeeded
           : null;
     });
     if (_nameError != null ||
@@ -565,9 +554,17 @@ class _MedicationEditorState extends State<_MedicationEditor> {
     final engine = AppScope.engineOf(context);
     // Only a changed count restarts the stock calculation. The field shows
     // what is left; untouched, the stored count and its day stay, or the
-    // doses taken since would be taken off once more (#480).
-    final recount = _stock.text != _stockBefore;
-    final stock = recount ? _number(_stock.text) : _old?.stock;
+    // doses taken since would be taken off once more (#480). Another number
+    // of pieces per dose holds from now on: what is left is the new count,
+    // or it would change the doses taken before, too (#653).
+    final perDose = plainNumber(_perDose.text) ?? 1;
+    final typed = _stock.text != _stockBefore;
+    final recount = typed || (_old != null && perDose != _old.perDose);
+    final stock = typed
+        ? plainNumber(_stock.text)
+        : recount
+        ? _old!.left(engine.takenSinceCount(_old))
+        : _old?.stock;
     engine.saveMedication(
       Medication(
         id: _old?.id ?? newId(),
@@ -575,7 +572,7 @@ class _MedicationEditorState extends State<_MedicationEditor> {
         personName: _person.text.trim(),
         childId: _childId,
         dose: _dose.text.trim(),
-        perDose: _number(_perDose.text) ?? 1,
+        perDose: perDose,
         times: _asNeeded ? const [] : (_times..sort()),
         weekdays: _weekdays,
         start: _start,

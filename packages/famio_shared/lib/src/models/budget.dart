@@ -158,13 +158,15 @@ String formatEuro(int cents) {
 // Not "0.500": half a euro written with a dot, as before.
 final _thousands = RegExp(r'^[1-9]\d{0,2}(\.\d{3})+$');
 
-/// Parses "12,50", "1.234,5", "1.500" or "12.5" into cents.
+final _euro = RegExp(r'€|eur(o)?$', caseSensitive: false);
+
+/// Parses "12,50", "1.234,5", "1.500", "12.5" or "39,90 EUR" into cents.
 int? parseEuro(String text) {
   var t = text
       .trim()
-      .replaceAll('€', '')
       .replaceAll(' ', '')
-      .replaceAll('\u00a0', '');
+      .replaceAll('\u00a0', '')
+      .replaceAll(_euro, '');
   if (t.isEmpty) return null;
   if (t.contains(',')) {
     t = t.replaceAll('.', '').replaceAll(',', '.');
@@ -174,7 +176,7 @@ int? parseEuro(String text) {
     t = t.replaceAll('.', '');
   }
   final v = double.tryParse(t);
-  return v == null || v < 0 ? null : (v * 100).round();
+  return v == null || !v.isFinite || v < 0 ? null : (v * 100).round();
 }
 
 DateTime? _date(Object? v) {

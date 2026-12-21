@@ -287,8 +287,18 @@ extension FamilyData on SyncEngine {
   void saveCalendarSubscription(CalendarSubscription s) =>
       put(Collections.calendarSubscriptions, s.id, s.toData());
 
-  void deleteCalendarSubscription(String id) =>
-      delete(Collections.calendarSubscriptions, id);
+  /// The bins no longer look for pickups in it: Famio finds them by their
+  /// titles again (#655).
+  void deleteCalendarSubscription(String id) {
+    delete(Collections.calendarSubscriptions, id);
+    final waste = record(Collections.wasteSettings, WasteSettings.recordId);
+    if (waste != null && waste.data['sourceId'] == id) {
+      put(Collections.wasteSettings, waste.id, {
+        ...waste.data,
+        'sourceId': null,
+      });
+    }
+  }
 
   /// "🚗 Papa bringt · Mama holt ab", or null without lifts.
   String? liftsLabel(CalendarEvent e) {

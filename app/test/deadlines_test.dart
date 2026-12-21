@@ -207,6 +207,74 @@ void main() {
     expect(engine.record(Collections.budgetEntries, 'contract-c2'), isNull);
   });
 
+  group('a contract at another price (#654)', () {
+    late SyncEngine engine;
+    setUp(() => engine = _engine('m1'));
+
+    Deadline phone({int? cents, bool inBudget = true, bool done = false}) =>
+        Deadline(
+          id: 'c1',
+          title: 'Handyvertrag',
+          due: DateTime(2028, 6, 30),
+          area: DeadlineArea.contract,
+          repeatMonths: 12,
+          monthlyCents: cents,
+          inBudget: inBudget,
+          done: done,
+        );
+    void save(Deadline d, DateTime now, {bool fromNow = true}) =>
+        engine.saveDeadlineWithBudget(d, now: now, priceFromNow: fromNow);
+    int spent(int year, int month) =>
+        BudgetMonth(engine.budgetEntries, DateTime(year, month)).expenses;
+
+    test('the months before keep the old one', () {
+      save(phone(cents: 3990), DateTime(2026, 1, 10));
+      save(phone(cents: 4490), DateTime(2026, 12, 21));
+      expect([spent(2026, 1), spent(2026, 11)], [3990, 3990]);
+      expect([spent(2026, 12), spent(2027, 5)], [4490, 4490]);
+      // Once more in the same month: only the new price is corrected.
+      save(phone(cents: 4290), DateTime(2026, 12, 22));
+      expect([spent(2026, 11), spent(2026, 12)], [3990, 4290]);
+      // And a third price in the next year.
+      save(phone(cents: 5000), DateTime(2027, 3));
+      expect(
+        [spent(2026, 11), spent(2027, 2), spent(2027, 3)],
+        [3990, 4290, 5000],
+      );
+      // The contract goes: from then on nothing, before all as it was.
+      engine.deleteDeadlineWithBudget('c1', DateTime(2027, 8));
+      expect(
+        [spent(2026, 11), spent(2027, 2), spent(2027, 7), spent(2027, 8)],
+        [3990, 4290, 5000, 0],
+      );
+    });
+
+    test('a typing error is corrected for all months', () {
+      save(phone(cents: 399), DateTime(2026, 1));
+      save(phone(cents: 3990), DateTime(2026, 12), fromNow: false);
+      expect([spent(2026, 1), spent(2026, 12)], [3990, 3990]);
+      expect(engine.budgetEntries, hasLength(1));
+    });
+
+    test('without an amount it ends, switched off it goes', () {
+      save(phone(cents: 3990), DateTime(2026, 1));
+      save(phone(cents: 4490), DateTime(2026, 6));
+      save(phone(), DateTime(2026, 12));
+      expect(
+        [spent(2026, 1), spent(2026, 11), spent(2026, 12)],
+        [3990, 4490, 0],
+      );
+      // Paid again later: not for the months in between.
+      save(phone(cents: 2000), DateTime(2027, 4));
+      expect(
+        [spent(2026, 11), spent(2027, 1), spent(2027, 4)],
+        [4490, 0, 2000],
+      );
+      save(phone(cents: 2000, inBudget: false), DateTime(2027, 5));
+      expect(engine.budgetEntries, isEmpty);
+    });
+  });
+
   testWidgets('a contract with notice period, in the budget, cancelled', (
     tester,
   ) async {

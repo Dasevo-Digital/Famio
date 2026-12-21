@@ -532,7 +532,10 @@ class _SubscriptionsSection extends StatelessWidget {
       deleteWithUndo(
         context,
         what: sub.name,
-        collections: const {Collections.calendarSubscriptions},
+        collections: const {
+          Collections.calendarSubscriptions,
+          Collections.wasteSettings,
+        },
         delete: () => engine.deleteCalendarSubscription(sub.id),
       );
     }

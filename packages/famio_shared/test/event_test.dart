@@ -1,5 +1,7 @@
 import 'package:famio_shared/famio_shared.dart';
 import 'package:test/test.dart';
+import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 CalendarEvent event({
   required DateTime start,
@@ -255,5 +257,114 @@ void main() {
     expect(back.recurrence!.weekdays, [2, 4]);
     expect(back.uid, 'ABC-123');
     expect(back.withId('y').uid, 'y@famio');
+  });
+
+  group('a series moved as a whole (#656)', () {
+    // Thursdays at 16:00, without Christmas Eve.
+    final thursdays = event(
+      start: DateTime(2026, 12, 3, 16),
+      recurrence: const Recurrence(RecurrenceFrequency.weekly),
+      exceptions: {DateTime(2026, 12, 24)},
+    );
+    CalendarEvent at(CalendarEvent e, DateTime start, {Recurrence? rule}) =>
+        e.copyWith(
+          start: start,
+          end: start.add(const Duration(hours: 1)),
+          recurrence: rule ?? e.recurrence,
+        );
+
+    test('to another weekday: weeks left out stay out', () {
+      final moved = thursdays.movedSeries(
+        at(thursdays, DateTime(2026, 12, 7, 17, 30)),
+        DateTime(2026, 12, 10, 16),
+      );
+      expect(starts(moved, DateTime(2026, 11, 29), DateTime(2027, 1, 5)), [
+        DateTime(2026, 11, 30, 17, 30),
+        DateTime(2026, 12, 7, 17, 30),
+        DateTime(2026, 12, 14, 17, 30),
+        // Not the 21st, the week of Christmas Eve.
+        DateTime(2026, 12, 28, 17, 30),
+        DateTime(2027, 1, 4, 17, 30),
+      ]);
+    });
+
+    test('only to another time: the same days', () {
+      final moved = thursdays.movedSeries(
+        at(thursdays, DateTime(2026, 12, 10, 15)),
+        DateTime(2026, 12, 10, 16),
+      );
+      expect(moved.start, DateTime(2026, 12, 3, 15));
+      expect(moved.exceptions, thursdays.exceptions);
+    });
+
+    test('chosen weekdays and daily series keep the days left out', () {
+      final twice = event(
+        start: DateTime(2026, 12, 7, 16),
+        recurrence: const Recurrence(
+          RecurrenceFrequency.weekly,
+          weekdays: [1, 3],
+        ),
+        exceptions: {DateTime(2026, 12, 21)},
+      );
+      expect(
+        twice
+            .movedSeries(
+              at(twice, DateTime(2026, 12, 9, 16)),
+              DateTime(2026, 12, 7, 16),
+            )
+            .exceptions,
+        twice.exceptions,
+      );
+      final daily = event(
+        start: DateTime(2026, 12, 1, 8),
+        recurrence: const Recurrence(RecurrenceFrequency.daily),
+        exceptions: {DateTime(2026, 12, 24)},
+      );
+      expect(
+        daily
+            .movedSeries(
+              at(daily, DateTime(2026, 12, 11, 8)),
+              DateTime(2026, 12, 10, 8),
+            )
+            .exceptions,
+        daily.exceptions,
+      );
+    });
+
+    test('across a clock change the time of day stays', () {
+      // In the family's zone, whatever the machine's is.
+      tz_data.initializeTimeZones();
+      final berlin = tz.getLocation('Europe/Berlin');
+      final series = event(
+        start: tz.TZDateTime(berlin, 2026, 10, 1, 16),
+        recurrence: const Recurrence(RecurrenceFrequency.weekly),
+      );
+      final moved = series.movedSeries(
+        at(series, tz.TZDateTime(berlin, 2026, 10, 26, 16)),
+        tz.TZDateTime(berlin, 2026, 10, 22, 16),
+      );
+      expect(moved.start, tz.TZDateTime(berlin, 2026, 10, 5, 16));
+      expect(moved.end, tz.TZDateTime(berlin, 2026, 10, 5, 17));
+    });
+
+    test('a trip of several days keeps its length', () {
+      final trip = CalendarEvent(
+        id: 'e',
+        title: 'Oma',
+        start: DateTime(2026, 10, 9),
+        end: DateTime(2026, 10, 12),
+        allDay: true,
+        recurrence: const Recurrence(RecurrenceFrequency.monthly),
+      );
+      final moved = trip.movedSeries(
+        trip.copyWith(
+          start: DateTime(2026, 10, 24),
+          end: DateTime(2026, 10, 27),
+        ),
+        DateTime(2026, 10, 9),
+      );
+      expect(moved.start, DateTime(2026, 10, 24));
+      expect(moved.end, DateTime(2026, 10, 27));
+    });
   });
 }

@@ -3277,7 +3277,8 @@
   "medsIntakeChangeTime": "Cambiar la hora",
   "medsIntakeDelete": "Borrar la toma",
   "medsIntakeDeleted": "Toma borrada",
-  "medsNumberNeeded": "Introduce solo un número, por ejemplo 20 o 0,5.",
+  "commonNumberNeeded": "Introduce solo un número, por ejemplo 20 o 0,5.",
   "mealsRecipeMissing": "Falta la receta",
-  "rewardsNameWishesOpen": "{available, plural, =0{{name} no tiene puntos libres.} =1{{name} solo tiene 1 punto libre.} other{{name} solo tiene {available} puntos libres.}} Hay ⭐ {reserved} reservados para deseos pendientes. Decide primero sobre esos deseos."
+  "rewardsNameWishesOpen": "{available, plural, =0{{name} no tiene puntos libres.} =1{{name} solo tiene 1 punto libre.} other{{name} solo tiene {available} puntos libres.}} Hay ⭐ {reserved} reservados para deseos pendientes. Decide primero sobre esos deseos.",
+  "wasteCalendarGone": "El calendario de residuos elegido ya no existe. Famio reconoce ahora las recogidas por el título de los eventos de día completo. Elige aquí el nuevo calendario."
 }

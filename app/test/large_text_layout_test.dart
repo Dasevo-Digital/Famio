@@ -285,7 +285,7 @@ void main() {
       );
       await tester.tap(find.byTooltip(tr.commonSave));
       await tester.pumpAndSettle();
-      expect(find.text(tr.medsNumberNeeded), findsNWidgets(2));
+      expect(find.text(tr.commonNumberNeeded), findsNWidgets(2));
       await tester.ensureVisible(find.byTooltip(tr.medsIntakeDelete).last);
       await tester.pumpAndSettle();
       expect(find.byTooltip(tr.medsIntakeDelete), findsNWidgets(2));

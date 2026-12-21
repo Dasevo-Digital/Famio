@@ -1613,25 +1613,20 @@ class _LogEditorState extends State<_LogEditor> {
   late StoolAmount? _stoolAmount = _old?.stoolAmount;
   late final _photos = [...?_old?.photos];
   var _uploading = false;
-  String? _amountError;
+  String? _amountError, _intervalError;
   late final _amount = TextEditingController(
     text: _old?.amountMl?.toString() ?? '',
   );
   late final _temp = TextEditingController(
     text: switch (_old?.temperatureC) {
-      final t? => decimal(t),
+      final t? => exact(t),
       null => '',
     },
   );
   late final _medication = TextEditingController(text: _old?.medication ?? '');
   late final _dose = TextEditingController(text: _old?.dose ?? '');
   late final _interval = TextEditingController(
-    text: _old?.minIntervalHours == null
-        ? ''
-        : decimal(
-            _old!.minIntervalHours!,
-            _old.minIntervalHours! % 1 == 0 ? 0 : 1,
-          ),
+    text: _old?.minIntervalHours == null ? '' : exact(_old!.minIntervalHours!),
   );
   late final _symptom = TextEditingController(text: _old?.symptom ?? '');
   late final _note = TextEditingController(text: _old?.note ?? '');
@@ -1726,7 +1721,14 @@ class _LogEditorState extends State<_LogEditor> {
       setState(() => _amountError = tr.kidsLogAmountInvalid);
       return;
     }
-    final interval = _parse(_interval);
+    final interval = plainNumber(_interval.text);
+    if (kind == LogKind.medication &&
+        _interval.text.trim().isNotEmpty &&
+        interval == null) {
+      // Without it there would be no reminder either.
+      setState(() => _intervalError = tr.commonNumberNeeded);
+      return;
+    }
     DateTime? remindAt;
     if (_feeding && _remindHours != null) {
       remindAt = _start.add(Duration(minutes: (_remindHours! * 60).round()));
@@ -1822,8 +1824,13 @@ class _LogEditorState extends State<_LogEditor> {
       keyboardType: TextInputType.numberWithOptions(decimal: decimal),
       onChanged: (_) => setState(() {
         if (c == _amount) _amountError = null;
+        if (c == _interval) _intervalError = null;
       }),
-      decoration: InputDecoration(labelText: label, errorText: error),
+      decoration: InputDecoration(
+        labelText: label,
+        errorText: error,
+        errorMaxLines: 4,
+      ),
     );
 
     return Padding(
@@ -1991,10 +1998,8 @@ class _LogEditorState extends State<_LogEditor> {
                           _dose.text = m.dose;
                           _interval.text = m.minIntervalHours == null
                               ? ''
-                              : decimal(
-                                  m.minIntervalHours!,
-                                  m.minIntervalHours! % 1 == 0 ? 0 : 1,
-                                );
+                              : exact(m.minIntervalHours!);
+                          _intervalError = null;
                         }),
                       ),
                   ],
@@ -2017,6 +2022,7 @@ class _LogEditorState extends State<_LogEditor> {
                       _interval,
                       tr.kidsLogMinIntervalHours,
                       decimal: true,
+                      error: _intervalError,
                     ),
                   ),
                 ],

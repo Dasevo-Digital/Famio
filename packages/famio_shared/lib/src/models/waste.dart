@@ -258,6 +258,13 @@ class WasteSettings {
 
   static const recordId = 'family';
 
+  /// The same with Famio finding the pickups by their titles.
+  WasteSettings withoutSource() => WasteSettings(
+    memberIds: memberIds,
+    rotate: rotate,
+    remindHour: remindHour,
+  );
+
   factory WasteSettings.fromRecord(SyncRecord r) => WasteSettings(
     sourceId: r.data['sourceId'] as String?,
     memberIds: [

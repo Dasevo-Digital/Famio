@@ -91,6 +91,11 @@ void main() {
     expect(parseEuro('12,50'), 1250);
     expect(parseEuro('1.234,5'), 123450);
     expect(parseEuro('12.5'), 1250);
+    expect(parseEuro('39,90 EUR'), 3990);
+    expect(parseEuro('39,90Euro'), 3990);
+    for (final text in ['vierzig', 'NaN', 'Infinity', 'EUR']) {
+      expect(parseEuro(text), isNull, reason: text);
+    }
     // A dot before three digits groups thousands (#403).
     expect(parseEuro('1.500'), 150000);
     expect(parseEuro('2.000'), 200000);

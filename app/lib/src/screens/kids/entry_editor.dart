@@ -51,22 +51,25 @@ class _EntryEditor extends StatefulWidget {
 class _EntryEditorState extends State<_EntryEditor> {
   late final _title = TextEditingController(text: widget.existing?.title);
   late final _note = TextEditingController(text: widget.existing?.note);
+
+  /// Measurements as stored: rounding them for the field would save the
+  /// rounded value with any other change (#653).
+  static String _shown(double? value) => value == null ? '' : exact(value);
   late final _height = TextEditingController(
-    text: widget.existing?.heightCm == null
-        ? ''
-        : _num(widget.existing!.heightCm!),
+    text: _shown(widget.existing?.heightCm),
   );
   late final _weight = TextEditingController(
-    text: widget.existing?.weightKg == null
-        ? ''
-        : _num(widget.existing!.weightKg!),
+    text: _shown(widget.existing?.weightKg),
   );
   late final _head = TextEditingController(
-    text: widget.existing?.headCm == null ? '' : _num(widget.existing!.headCm!),
+    text: _shown(widget.existing?.headCm),
   );
   late final _foot = TextEditingController(
-    text: widget.existing?.footCm == null ? '' : _num(widget.existing!.footCm!),
+    text: _shown(widget.existing?.footCm),
   );
+
+  /// Fields whose text is no number, told there when saving.
+  final _invalid = <TextEditingController>{};
   late DateTime _date =
       widget.existing?.date ?? DateUtils.dateOnly(DateTime.now());
   late final _photos = [...?widget.existing?.photos];
@@ -126,8 +129,9 @@ class _EntryEditorState extends State<_EntryEditor> {
       widget.existing == null ? tr.kidsCaptureMemory : tr.kidsMemory,
   };
 
-  double? _parse(TextEditingController c) =>
-      double.tryParse(c.text.trim().replaceAll(',', '.'));
+  /// The value typed in [c]; untouched, the one [stored].
+  double? _value(TextEditingController c, double? stored) =>
+      c.text == _shown(stored) ? stored : plainNumber(c.text);
 
   Future<void> _addPhoto() async {
     final picked = await pickFile(context, imagesOnly: true);
@@ -151,11 +155,31 @@ class _EntryEditorState extends State<_EntryEditor> {
     if (widget.kind == ChildEntryKind.memory && _title.text.trim().isEmpty) {
       return;
     }
+    final old = widget.existing;
+    final height = _value(_height, old?.heightCm);
+    final weight = _value(_weight, old?.weightKg);
+    final head = _value(_head, old?.headCm);
+    final foot = _value(_foot, old?.footCm);
+    if (_withMeasurements) {
+      final invalid = {
+        for (final (c, value) in [
+          (_height, height),
+          (_weight, weight),
+          (_head, head),
+          (_foot, foot),
+        ])
+          if (value == null && c.text.trim().isNotEmpty) c,
+      };
+      if (invalid.isNotEmpty) {
+        setState(() => _invalid.addAll(invalid));
+        return;
+      }
+    }
     if (widget.kind == ChildEntryKind.measurement &&
-        _parse(_height) == null &&
-        _parse(_weight) == null &&
-        _parse(_head) == null &&
-        _parse(_foot) == null) {
+        height == null &&
+        weight == null &&
+        head == null &&
+        foot == null) {
       return;
     }
     AppScope.engineOf(context).saveChildEntry(
@@ -168,10 +192,10 @@ class _EntryEditorState extends State<_EntryEditor> {
         title: _title.text.trim(),
         note: _note.text.trim(),
         photos: _photos,
-        heightCm: _withMeasurements ? _parse(_height) : null,
-        weightKg: _withMeasurements ? _parse(_weight) : null,
-        headCm: _withMeasurements ? _parse(_head) : null,
-        footCm: _withMeasurements ? _parse(_foot) : null,
+        heightCm: _withMeasurements ? height : null,
+        weightKg: _withMeasurements ? weight : null,
+        headCm: _withMeasurements ? head : null,
+        footCm: _withMeasurements ? foot : null,
         dateUnknown: _datedItem && !_planned && _dateUnknown,
         planned: _planned,
         time: _planned && _time != null
@@ -286,6 +310,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                 [(_head, tr.kidsHeadCm), (_foot, tr.kidsFootCm)],
               ]) ...[
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     for (final (i, (controller, label)) in pair.indexed) ...[
                       if (i > 0) const SizedBox(width: 10),
@@ -295,7 +320,16 @@ class _EntryEditorState extends State<_EntryEditor> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          decoration: InputDecoration(labelText: label),
+                          onChanged: (_) {
+                            if (_invalid.remove(controller)) setState(() {});
+                          },
+                          decoration: InputDecoration(
+                            labelText: label,
+                            errorText: _invalid.contains(controller)
+                                ? tr.commonNumberNeeded
+                                : null,
+                            errorMaxLines: 4,
+                          ),
                         ),
                       ),
                     ],

@@ -28,25 +28,72 @@ extension DeadlineData on SyncEngine {
     endMonthlyBudgetEntry('contract-$id', now ?? DateTime.now());
   }
 
+  /// The booking of contract [id] with the price that holds now.
+  BudgetEntry? contractBudgetEntry(String id) {
+    final r = record(Collections.budgetEntries, 'contract-$id');
+    return r == null ? null : BudgetEntry.fromRecord(r);
+  }
+
+  /// Whether another price for [d] can hold from this month on only: months
+  /// before are booked with the old one.
+  bool contractHasBookedMonths(Deadline d, [DateTime? now]) {
+    final booked = contractBudgetEntry(d.id);
+    final at = now ?? DateTime.now();
+    final month = DateTime(at.year, at.month);
+    return booked != null &&
+        d.isContract &&
+        d.inBudget &&
+        (d.monthlyCents ?? 0) > 0 &&
+        booked.cents != d.monthlyCents &&
+        booked.date.isBefore(month) &&
+        (booked.until == null || !booked.until!.isBefore(month));
+  }
+
   /// Saves [d] and keeps a contract's monthly amount in the household
   /// budget (entry `contract-<id>`): from the month it was first added,
   /// until the end of the term once cancelled; removed when switched off.
-  void saveDeadlineWithBudget(Deadline d) {
+  /// With [priceFromNow] another price holds from this month on and the
+  /// months before keep theirs (#654), in an entry of their own
+  /// (`contract-<id>-<last month>`).
+  void saveDeadlineWithBudget(
+    Deadline d, {
+    bool priceFromNow = true,
+    DateTime? now,
+  }) {
+    now ??= DateTime.now();
     saveDeadline(d);
     final id = 'contract-${d.id}';
-    final existing = record(Collections.budgetEntries, id);
+    final existing = contractBudgetEntry(d.id);
     final cents = d.monthlyCents ?? 0;
-    if (!d.isContract || !d.inBudget || cents <= 0) {
-      if (existing != null) deleteBudgetEntry(id);
+    if (!d.isContract || !d.inBudget) {
+      for (final r in records(Collections.budgetEntries).toList()) {
+        if (r.id == id || r.id.startsWith('$id-')) deleteBudgetEntry(r.id);
+      }
       return;
     }
-    final now = DateTime.now();
+    if (cents <= 0) {
+      endMonthlyBudgetEntry(id, now);
+      return;
+    }
+    final month = DateTime(now.year, now.month);
+    var from = existing?.date ?? month;
+    // Ended before and running again: not paid in between.
+    final again = !d.done && (existing?.until?.isBefore(month) ?? false);
+    if (again || (priceFromNow && contractHasBookedMonths(d, now))) {
+      final last = DateTime(now.year, now.month, 0);
+      final past = '$id-${last.year}${last.month.toString().padLeft(2, '0')}';
+      put(
+        Collections.budgetEntries,
+        past,
+        record(Collections.budgetEntries, id)!.data,
+      );
+      endMonthlyBudgetEntry(past, now);
+      from = month;
+    }
     saveBudgetEntry(
       BudgetEntry(
         id: id,
-        date: existing == null
-            ? DateTime(now.year, now.month)
-            : BudgetEntry.fromRecord(existing).date,
+        date: from,
         cents: cents,
         // l10n: gespeicherte Kategorie
         category: d.budgetCategory ?? 'Sonstiges',

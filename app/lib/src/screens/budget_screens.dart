@@ -8,6 +8,7 @@ import '../data/family_extras.dart';
 import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
+import '../widgets/amount_from_when.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/sync_status_icon.dart';
@@ -435,31 +436,7 @@ class _EntryEditorState extends State<_EntryEditor> {
         !old.id.startsWith('contract-') &&
         old.date.isBefore(month) &&
         (old.until == null || !old.until!.isBefore(month))) {
-      final fromNow = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(tr.budgetNewAmountFromWhen),
-          content: Text(
-            tr.budgetNewAmountFromWhenHint(
-              DateFormat.yMMMM(appLanguage).format(month),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(tr.budgetNewAmountAllMonths),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(
-                tr.budgetNewAmountFrom(
-                  DateFormat.yMMMM(appLanguage).format(month),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
+      final fromNow = await askAmountFromWhen(context, month);
       if (fromNow == null || !mounted) return;
       if (fromNow) {
         engine.endMonthlyBudgetEntry(old.id, month);

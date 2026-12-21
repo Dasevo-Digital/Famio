@@ -210,12 +210,13 @@ String _entryTitle(ChildEntry e) => switch (e.kind) {
     return v == null ? e.title : tr.kidsVaccinationTitleDose(v.title, v.dose);
   }(),
   ChildEntryKind.measurement => [
-    if (e.heightCm != null) '${_num(e.heightCm!)} cm',
-    if (e.weightKg != null) '${_num(e.weightKg!)} kg',
-    if (e.headCm != null) tr.kidsHeadSizeCm(_num(e.headCm!)),
-    if (e.footCm != null) tr.kidsFootSizeCm(_num(e.footCm!)),
+    if (e.heightCm != null) '${exact(e.heightCm!, 2)} cm',
+    if (e.weightKg != null) '${exact(e.weightKg!, 2)} kg',
+    if (e.headCm != null) tr.kidsHeadSizeCm(exact(e.headCm!, 2)),
+    if (e.footCm != null) tr.kidsFootSizeCm(exact(e.footCm!, 2)),
   ].join(' · '),
   ChildEntryKind.memory => e.title,
 };
 
+/// A value on the axis of a chart.
 String _num(double v) => decimal(v, v % 1 == 0 ? 0 : 1);

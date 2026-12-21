@@ -7886,8 +7886,9 @@
   "medsIntakeChangeTime": "Uhrzeit ändern",
   "medsIntakeDelete": "Einnahme löschen",
   "medsIntakeDeleted": "Einnahme gelöscht",
-  "medsNumberNeeded": "Bitte nur eine Zahl eingeben, zum Beispiel 20 oder 0,5.",
+  "commonNumberNeeded": "Bitte nur eine Zahl eingeben, zum Beispiel 20 oder 0,5.",
   "mealsRecipeMissing": "Rezept fehlt",
   "rewardsNameWishesOpen": "{available, plural, =0{{name} hat keine freien Punkte.} =1{{name} hat nur 1 freien Punkt.} other{{name} hat nur {available} freie Punkte.}} Für offene Wünsche sind ⭐ {reserved} vorgemerkt. Entscheide zuerst über diese Wünsche.",
-  "@rewardsNameWishesOpen": {"placeholders": {"available": {"type": "int"}, "name": {"type": "Object?"}, "reserved": {"type": "int"}}}
+  "@rewardsNameWishesOpen": {"placeholders": {"available": {"type": "int"}, "name": {"type": "Object?"}, "reserved": {"type": "int"}}},
+  "wasteCalendarGone": "Der gewählte Abfallkalender ist nicht mehr da. Famio erkennt Abholungen jetzt am Titel ganztägiger Termine. Wähle den neuen Kalender hier aus."
 }

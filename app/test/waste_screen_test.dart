@@ -2,6 +2,7 @@ import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/family_data.dart';
 import 'package:famio/src/data/waste.dart';
+import 'package:famio/src/l10n.dart';
 import 'package:famio/src/reminders/reminder_service.dart';
 import 'package:famio/src/screens/waste_screen.dart';
 import 'package:famio_client/famio_client.dart';
@@ -32,6 +33,68 @@ CalendarEvent _bin(String id, String title, DateTime day) => CalendarEvent(
 
 void main() {
   setUpAll(() => initializeDateFormatting('de'));
+
+  group('the chosen calendar is gone (#655)', () {
+    final day = DateTime(2027, 1, 12);
+    int pickups(SyncEngine e) =>
+        e.wastePickups(day, DateTime(2027, 1, 13)).length;
+    SyncEngine withCalendar() => _engine('m1')
+      ..saveCalendarSubscription(
+        const CalendarSubscription(
+          id: 'abo',
+          name: 'Abfall 2026',
+          url: 'https://example.org/abfall.ics',
+        ),
+      )
+      ..saveWasteSettings(
+        const WasteSettings(sourceId: 'abo', memberIds: ['m2'], remindHour: 19),
+      )
+      ..saveEvent(_bin('a', 'Restmüll', day));
+
+    test('deleting it goes back to finding pickups by title', () {
+      final e = withCalendar();
+      expect(pickups(e), 0, reason: 'only the chosen calendar counts');
+      e.deleteCalendarSubscription('abo');
+      expect(e.wasteSettings.sourceId, isNull);
+      expect(e.wasteSettings.memberIds, ['m2']);
+      expect(e.wasteSettings.remindHour, 19);
+      expect(e.wasteCalendarGone, isFalse, reason: 'nothing left to say');
+      expect(pickups(e), 1);
+    });
+
+    test('deleted by an older app: found by title, and said', () {
+      final e = withCalendar()
+        ..delete(Collections.calendarSubscriptions, 'abo');
+      expect(e.wasteCalendarGone, isTrue);
+      expect(pickups(e), 1);
+    });
+
+    testWidgets('the page says so until another is chosen', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      final e = withCalendar()
+        ..delete(Collections.calendarSubscriptions, 'abo');
+      final state = AppState();
+      await state.init();
+      state
+        ..me = const FamilyMember(
+          id: 'm1',
+          username: 'mama',
+          displayName: 'Mama',
+        )
+        ..engine = e;
+      await tester.pumpWidget(FamioApp(state: state));
+      Navigator.of(
+        tester.element(find.byType(Scaffold).first),
+      ).push(MaterialPageRoute<void>(builder: (_) => const WasteScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text(tr.wasteCalendarGone), findsOneWidget);
+      e.saveWasteSettings(const WasteSettings());
+      await tester.pumpAndSettle();
+      expect(find.text(tr.wasteCalendarGone), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+    });
+  });
 
   test('reminds whoever\'s turn it is, on the evening before', () {
     final now = DateTime(2026, 10, 8, 12);

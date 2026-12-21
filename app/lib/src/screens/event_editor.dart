@@ -533,15 +533,8 @@ class _EventEditorState extends State<_EventEditor> {
         engine.saveEvent(_skip(original, occurrence), opened: original);
         engine.saveEvent(_edited(newId()).copyWith(recurrence: null));
       } else {
-        // Shift the whole series by how much this occurrence was moved.
-        final shift = _start.difference(occurrence.start);
-        final start = original.start.add(shift);
         engine.saveEvent(
-          _edited(original.id).copyWith(
-            start: start,
-            end: start.add(_end.difference(_start)),
-            exceptions: original.exceptions,
-          ),
+          original.movedSeries(_edited(original.id), occurrence.start),
           opened: original,
         );
       }

@@ -28,6 +28,23 @@ String decimal(num value, [int digits = 1]) {
   return appLanguage == 'en' ? text : text.replaceAll('.', ',');
 }
 
+/// [value] as it is, with at most [digits] decimals and none that are zero
+/// ("3,45", "20"): for input fields, whose text is saved again, and for
+/// measurements (#653).
+String exact(num value, [int digits = 3]) {
+  final text = value.toStringAsFixed(digits);
+  return decimalMark(
+    text.contains('.') ? text.replaceFirst(RegExp(r'\.?0+$'), '') : text,
+  );
+}
+
+/// The number typed in a field: digits with at most one decimal separator.
+/// Null for anything else ("20 Stück", "-3"), to be told, not dropped.
+double? plainNumber(String text) =>
+    RegExp(r'^\d+([.,]\d+)?$').hasMatch(text.trim())
+    ? double.parse(text.trim().replaceAll(',', '.'))
+    : null;
+
 /// Short name of the ISO [weekday] (1 = Monday) in the app's language,
 /// without the abbreviation dot ("Mo", "Mon", "lun").
 String weekdayShort(int weekday) => DateFormat.E(
