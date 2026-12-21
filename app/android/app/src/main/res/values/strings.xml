@@ -3,13 +3,13 @@
 <resources>
     <string name="widget_description">Today\'s events, meals and shopping</string>
     <string name="sos_widget_description">Emergency button: alarm to the parents with location</string>
-    <string name="sos_widget_label">Trigger Famio emergency call</string>
+    <string name="sos_widget_label">Trigger Famio SOS alarm</string>
     <string name="sos_widget_name">Famio emergency</string>
     <string name="today_widget_name">Famio today</string>
     <string name="widget_nothing_today">Nothing planned today 🌈</string>
     <string name="widget_open_famio">Open Famio to show your day here.</string>
     <string name="sos_short">Emergency</string>
-    <string name="sos_shortcut_long">Trigger Famio emergency call</string>
+    <string name="sos_shortcut_long">Trigger Famio SOS alarm</string>
     <string name="permission_busy">Request already running</string>
     <string name="channel_connection">Connection</string>
     <string name="channel_connection_description">Shows that Famio receives notifications. Can be hidden.</string>
@@ -26,16 +26,16 @@
     <string name="device_signed_out">The device was signed out. Turn it on again in Famio.</string>
     <string name="famio_ready">Famio is ready</string>
     <string name="famio_ready_text">Receives notifications – long-press to hide</string>
-    <string name="channel_sos_running">Emergency call running</string>
-    <string name="channel_sos_running_description">During an emergency call: Famio sends the location to the family</string>
-    <string name="sos_active">Emergency call active</string>
+    <string name="channel_sos_running">SOS alarm running</string>
+    <string name="channel_sos_running_description">During an SOS alarm: Famio sends the location to the family</string>
+    <string name="sos_active">SOS alarm active</string>
     <string name="sos_active_text">Your location is sent to your family continuously.</string>
     <string name="channel_location">Location sharing</string>
     <string name="channel_location_description">Shows that Famio shares the location</string>
     <string name="channel_places">Places</string>
     <string name="channel_places_description">Who arrived where or left</string>
     <string name="channel_live">Running now</string>
-    <string name="channel_live_description">Running timers of the children, kitchen timers, your emergency call and your way, as long as they run</string>
+    <string name="channel_live_description">Running timers of the children, kitchen timers, your SOS alarm and your way, as long as they run</string>
     <string name="error_network">Network error</string>
     <string name="error_transfer">Transfer error</string>
     <string name="location_sharing_ended">Location sharing ended</string>

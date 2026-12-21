@@ -1165,15 +1165,14 @@ void main() {
       // SIC-008 (the child's side): someone is on the way.
       await bea.sosComing(first);
       await waitFor(tester, find.text(de.sosNameHasSeenAlarm('E2E Bea')));
-      // The heading is German in every language (sos_screens.dart).
-      expect(find.text('E2E Bea kommt!'), findsOneWidget);
+      expect(find.text(de.sosNameComing('E2E Bea')), findsOneWidget);
       // The screen turns green.
       expect(
         tester
             .widget<Scaffold>(
               find
                   .ancestor(
-                    of: find.text('E2E Bea kommt!'),
+                    of: find.text(de.sosNameComing('E2E Bea')),
                     matching: find.byType(Scaffold),
                   )
                   .first,
@@ -1249,8 +1248,6 @@ void main() {
     await finish(tester, state);
   });
 
-  // The catalog's note on SIC-008: the big heading "<B> kommt!" is German
-  // in every language.
   testWidgets('SIC-008 the heading on the child side in English', (
     tester,
   ) async {
@@ -1269,7 +1266,7 @@ void main() {
     await waitFor(tester, find.text(en.sosEmergencyCallRunning));
     await tap(tester, find.text(en.sosEmergencyCallRunning));
     await waitFor(tester, find.text(en.sosNameHasSeenAlarm('E2E Bea')));
-    expect(find.text('E2E Bea kommt!'), findsOneWidget);
+    expect(find.text(en.sosNameComing('E2E Bea')), findsOneWidget);
     await tap(tester, find.text(en.sosBackFamioAlarmKeeps));
     await state.setLanguage('system');
     await tester.pump(const Duration(seconds: 1));

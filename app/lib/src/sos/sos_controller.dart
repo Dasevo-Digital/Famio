@@ -9,7 +9,16 @@ import 'sos_device.dart';
 import '../l10n.dart';
 
 /// What happened when the button was pressed, for the screen.
-enum SosStep { starting, sent, offline, failed }
+enum SosStep {
+  starting,
+  sent,
+  offline,
+  failed,
+
+  /// Famio without a server: there is nobody to alert, only the siren, the
+  /// call and the text (#657).
+  local,
+}
 
 /// Runs one press of the emergency button on this device: siren, alarm to
 /// the server (or a text without internet), the call, and the position
@@ -47,6 +56,9 @@ class SosController extends ChangeNotifier {
   bool sirenOn = false;
   bool smsSent = false;
   String? callNumber;
+
+  /// The phone did not take the call (a computer without a phone).
+  bool callFailed = false;
   Timer? _live;
   DateTime? _liveUntil;
   bool _disposed = false;
@@ -100,7 +112,9 @@ class SosController extends ChangeNotifier {
       }
     } on ApiError catch (e) {
       // Without a server (#635) as without internet: text and call.
-      step = e.code == 'network' || e.isLocalOnly
+      step = e.isLocalOnly
+          ? SosStep.local
+          : e.code == 'network'
           ? SosStep.offline
           : SosStep.failed;
       _notify();
@@ -111,11 +125,11 @@ class SosController extends ChangeNotifier {
     }
     final number = call ? callNumber : null;
     if (text == null) {
-      if (number != null) await SosDevice.call(number);
+      if (number != null) await _call(number);
     } else if (!SosDevice.smsNeedsTap) {
       // Android texts on its own and calls right after.
       await text();
-      if (number != null) await SosDevice.call(number);
+      if (number != null) await _call(number);
     } else {
       // An iPhone's text waits for a tap on "Send", which nobody must have
       // to understand before the call goes out: first the call, then the
@@ -124,6 +138,25 @@ class SosController extends ChangeNotifier {
       if (!_stopped) await text();
     }
   }
+
+  Future<bool> _call(String number) async {
+    final started = await SosDevice.call(number);
+    callFailed = !started;
+    _notify();
+    return started;
+  }
+
+  /// Whom [callNumber] belongs to; null for 112.
+  FamilyMember? get called {
+    final id = settings.callMember(_me, adults);
+    return adults.where((m) => m.id == id).firstOrNull;
+  }
+
+  /// Whether a text with the position goes out (or is prepared) as well.
+  bool get texts =>
+      settings.sms &&
+      SosDevice.canSms &&
+      settings.smsNumbers(_me, adults).isNotEmpty;
 
   /// The text without internet, with the position once it is there.
   Future<void> _text(List<String> numbers, Future<SosFix?> fix) async {
@@ -148,7 +181,7 @@ class SosController extends ChangeNotifier {
   Future<void> _callFirst(String number) async {
     final watch = _ForegroundWatch();
     try {
-      if (!await SosDevice.call(number)) return;
+      if (!await _call(number)) return;
       await watch.back(callLeaveWait, _ended.future);
     } finally {
       watch.dispose();
@@ -173,7 +206,8 @@ class SosController extends ChangeNotifier {
 
   /// "Notruf läuft" on this phone's lock screen while it runs (#629).
   void _showLive() {
-    if (_stopped) return;
+    // Without a server no alarm runs: nobody was alerted.
+    if (_stopped || engine.local) return;
     LiveActivities.sos.value = SosLive(
       alertId: alertId,
       since: _since ?? DateTime.now(),

@@ -18,6 +18,7 @@ import 'package:famio/src/screens/notes_screen.dart';
 import 'package:famio/src/screens/pantry_screens.dart';
 import 'package:famio/src/screens/settings_screen.dart';
 import 'package:famio/src/screens/sos_screens.dart';
+import 'package:famio/src/sos/sos_controller.dart';
 import 'package:famio/src/screens/tasks_screen.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
@@ -379,10 +380,25 @@ void main() {
     await push(tester, const PantryScreen());
   });
 
+  testWidgets('a running emergency: all buttons within reach', (tester) async {
+    await open(tester);
+    final sos = SosController(engine, device: 'Telefon')
+      ..step = SosStep.local
+      ..callNumber = '0152 222';
+    addTearDown(sos.dispose);
+    await push(tester, SosActiveScreen(controller: sos));
+    await tester.scrollUntilVisible(
+      find.text(tr.sosBackFamioAlarmKeeps),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text(tr.sosIAmSafeEnd).hitTestable(), findsOneWidget);
+  });
+
   testWidgets('emergency setup: whom the button calls', (tester) async {
     await open(tester);
     await push(tester, const SosSettingsScreen());
-    await scroll(tester, 3);
+    await scroll(tester, 4);
     // Each name keeps the width of a line (not a letter per line).
     expect(tester.getRect(find.text('Papa').last).width, greaterThan(40));
   });

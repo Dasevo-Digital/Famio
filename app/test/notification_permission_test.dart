@@ -347,7 +347,7 @@ void main() {
       await tester.tap(find.text('Notfallknopf'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Damit dich ein Notruf aus der Familie'),
+        find.textContaining('Damit dich ein SOS-Alarm aus der Familie'),
         findsOneWidget,
       );
     });

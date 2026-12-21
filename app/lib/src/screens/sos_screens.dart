@@ -61,12 +61,47 @@ class _SosHoldButtonState extends State<SosHoldButton>
     if (_progress.value >= 1 || !_progress.isAnimating) return;
     final short = _progress.value < 0.3;
     _progress.reverse();
-    if (tap && short) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(tr.sosHold3SecondsEmergency)));
-    }
+    if (tap && short) _explain();
   }
+
+  void _explain() {
+    final engine = AppScope.read(context).engine;
+    final local = engine?.local ?? false;
+    final missing = local && _numberToCall(engine!) == null;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          content: Text(
+            !local
+                ? tr.sosHold3SecondsEmergency
+                : missing
+                ? tr.sosLocalNoNumber
+                : tr.sosLocalHold,
+          ),
+          action: !missing
+              ? null
+              : SnackBarAction(
+                  label: tr.sosLocalAddNumber,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SosSettingsScreen(),
+                    ),
+                  ),
+                ),
+        ),
+      );
+  }
+
+  /// What this member's button dials; null: nobody has a number.
+  static String? _numberToCall(SyncEngine engine) =>
+      SosSettings.fromRecord(
+        engine.record(Collections.sosSettings, SosSettings.recordId),
+      ).callNumber(engine.memberId, [
+        for (final m in engine.members)
+          if (m.isAdult) m,
+      ]);
 
   @override
   void dispose() {
@@ -524,7 +559,7 @@ class _SosActiveScreenState extends State<SosActiveScreen> with OverLock {
           final (title, text) = switch (_c.step) {
             SosStep.starting => (tr.sosSendingAlarm, tr.sosOneMoment),
             SosStep.sent when coming != null => (
-              '$coming kommt!',
+              tr.sosNameComing(coming),
               tr.sosNameHasSeenAlarm(coming),
             ),
             SosStep.sent => (tr.sosAlarmSent, tr.sosFamilyWasAlertedSees),
@@ -535,12 +570,38 @@ class _SosActiveScreenState extends State<SosActiveScreen> with OverLock {
                   : tr.sosAlarmCouldNotSent,
             ),
             SosStep.failed => (tr.sosAlarmNotSent, tr.sosServerDidNotAccept),
+            // Nothing here may sound as if somebody had been alerted (#657).
+            SosStep.local when _c.callNumber == null => (
+              tr.sosLocalNobody,
+              tr.sosLocalNobodyText,
+            ),
+            SosStep.local when _c.callFailed => (
+              tr.sosLocalCallFailed,
+              tr.sosLocalCallFailedText(_c.callNumber!),
+            ),
+            SosStep.local => (
+              tr.sosLocalCalling(_c.called?.name ?? _c.callNumber!),
+              _c.smsSent
+                  ? tr.sosLocalTextSent
+                  : _c.texts
+                  ? tr.sosLocalTextNext
+                  : tr.sosLocalNoServer,
+            ),
           };
+          // Nobody was alerted and maybe nobody can be called: the
+          // emergency number at hand.
+          final call112 =
+              _c.callNumber != SosSettings.emergencyNumber &&
+              (_c.step == SosStep.local ||
+                  (_c.callNumber == null &&
+                      (_c.step == SosStep.offline ||
+                          _c.step == SosStep.failed)));
           return Scaffold(
             backgroundColor: coming != null ? const Color(0xFF2E7D32) : sosRed,
             body: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
+              // With large text everything stays within reach by scrolling:
+              // "I am safe" would be cut off below.
+              child: _FillOrScroll(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -573,6 +634,13 @@ class _SosActiveScreenState extends State<SosActiveScreen> with OverLock {
                         icon: AppIcons.phoneCall,
                         label: tr.commonCall,
                         onPressed: () => SosDevice.call(_c.callNumber!),
+                      ),
+                    if (call112)
+                      _BigButton(
+                        icon: AppIcons.phoneCall,
+                        label: tr.sosCall112,
+                        onPressed: () =>
+                            SosDevice.call(SosSettings.emergencyNumber),
                       ),
                     if (_c.sirenOn)
                       _BigButton(
@@ -607,6 +675,25 @@ class _SosActiveScreenState extends State<SosActiveScreen> with OverLock {
       ),
     );
   }
+}
+
+/// [child], a column with spacers, over the whole height; one that needs
+/// more scrolls.
+class _FillOrScroll extends StatelessWidget {
+  const _FillOrScroll({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
+        child: IntrinsicHeight(child: child),
+      ),
+    ),
+  );
 }
 
 class _BigButton extends StatelessWidget {
@@ -791,15 +878,28 @@ class SosSettingsScreen extends StatelessWidget {
           value.toData(),
         );
         final accent = FamioColors.of(context).strong(FamioSection.settings);
+        final local = engine.local;
         return SectionPage(
           section: FamioSection.settings,
           title: tr.settingsSos,
-          subtitle: tr.sosSosAlarmParents,
+          subtitle: local ? tr.sosLocalSubtitle : tr.sosSosAlarmParents,
           maxBodyWidth: 720,
           body: ListView(
             padding: EdgeInsets.only(bottom: listBottomPadding(context)),
             children: [
-              SoftCard(child: Text(tr.sosStartPageBigKids)),
+              SoftCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(local ? tr.sosLocalIntro : tr.sosStartPageBigKids),
+                    const SizedBox(height: 8),
+                    Text(
+                      tr.sosNotRescueService,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
               if (!mayEdit)
                 Padding(
                   padding: EdgeInsets.all(16),
@@ -814,9 +914,15 @@ class SosSettingsScreen extends StatelessWidget {
               ),
               SwitchListTile(
                 secondary: const Icon(AppIcons.chatsCircle),
-                title: Text(tr.sosTextMessageWithoutInternetShort),
+                title: Text(
+                  local
+                      ? tr.sosLocalTextTitle
+                      : tr.sosTextMessageWithoutInternetShort,
+                ),
                 subtitle: Text(
-                  AppEnv.onIos
+                  local
+                      ? tr.sosLocalTextHint
+                      : AppEnv.onIos
                       ? tr.sosIfPhoneOfflineTextApple
                       : tr.sosIfPhoneOfflineText,
                 ),
@@ -831,13 +937,18 @@ class SosSettingsScreen extends StatelessWidget {
                   title: Text(tr.sosAppleEmergencySos),
                   subtitle: Text(tr.sosAppleEmergencySosHow),
                 ),
-              if (mayEdit) ...[
+              if (mayEdit && !local) ...[
                 ListHeading(tr.sosWhoGetsAlarms, color: accent),
                 // This device, while it may not show them (#503).
                 const NotificationAccessTile(),
                 _Reachability(members: others),
               ],
               ListHeading(tr.sosPhoneNumbers, color: accent),
+              if (local && !adults.any((m) => m.id != engine.memberId))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(tr.sosLocalNoPerson),
+                ),
               for (final m in others)
                 ListTile(
                   leading: const Icon(AppIcons.phone),

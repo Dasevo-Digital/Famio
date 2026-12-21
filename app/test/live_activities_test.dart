@@ -439,7 +439,7 @@ void main() {
     LiveActivities.sos.value = SosLive(alertId: 'a1', since: since);
     await service.settled;
     var args = phone.shown['sos']!;
-    expect(args['title'], 'Notruf läuft');
+    expect(args['title'], 'SOS-Alarm läuft');
     expect(args['link'], const NoticeTarget.sos('a1').link);
     // Papa is on his way.
     engine.put(Collections.sosAlerts, 'a1', {

@@ -43,6 +43,7 @@ class TourStep {
 List<TourStep> tourSteps({
   required FamilyMember me,
   required List<FamioSection> sections,
+  bool local = false,
 }) {
   final steps = <TourStep>[];
   void add(FamioSection section, String title, String text) {
@@ -78,7 +79,7 @@ List<TourStep> tourSteps({
       TourStep(
         target: TourTargets.sos,
         title: tr.tourSosTitle,
-        text: tr.tourSosText,
+        text: local ? tr.tourSosLocalText : tr.tourSosText,
       ),
     );
   }
@@ -129,7 +130,11 @@ Future<void> startFamioTour(
   // The start page with its buttons is laid out in the next frame.
   await WidgetsBinding.instance.endOfFrame;
   if (!context.mounted) return;
-  final steps = tourSteps(me: me, sections: sections);
+  final steps = tourSteps(
+    me: me,
+    sections: sections,
+    local: AppScope.read(context).engine?.local ?? false,
+  );
   if (steps.isEmpty) return;
   await Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(

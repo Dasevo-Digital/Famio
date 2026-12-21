@@ -49,7 +49,7 @@ void main() {
     await tester.tap(button);
     await tester.pump();
     expect(
-      find.text('Für einen Notruf 3 Sekunden gedrückt halten'),
+      find.text('Für einen SOS-Alarm 3 Sekunden gedrückt halten'),
       findsOneWidget,
     );
     expect(find.text('Ich bin sicher – Alarm beenden'), findsNothing);
@@ -139,7 +139,7 @@ void main() {
     expect(find.text('5'), findsOneWidget);
     await tester.tap(find.text('Abbrechen'));
     await tester.pumpAndSettle();
-    expect(find.text('Notruf in'), findsNothing);
+    expect(find.text('SOS-Alarm in'), findsNothing);
     expect(SosController.current, isNull);
 
     startSosCountdown(context);
