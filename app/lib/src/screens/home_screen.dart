@@ -662,10 +662,15 @@ class _MemoriesTile extends StatelessWidget {
                 for (final p in photos.take(3)) ...[
                   SizedBox.square(
                     dimension: 72,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => openFileRef(context, p, gallery: photos),
-                      child: CachedImage(p, thumb: 240, radius: 14),
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      label: openFileLabel(p),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => openFileRef(context, p, gallery: photos),
+                        child: CachedImage(p, thumb: 240, radius: 14),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),

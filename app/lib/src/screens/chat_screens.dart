@@ -639,15 +639,20 @@ class _Bubble extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: attachment.isImage
-                    ? GestureDetector(
-                        onTap: () => openFileRef(context, attachment),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 280),
-                          child: CachedImage(
-                            attachment,
-                            thumb: 480,
-                            fit: BoxFit.cover,
-                            radius: 16,
+                    ? Semantics(
+                        container: true,
+                        button: true,
+                        label: openFileLabel(attachment),
+                        child: GestureDetector(
+                          onTap: () => openFileRef(context, attachment),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 280),
+                            child: CachedImage(
+                              attachment,
+                              thumb: 480,
+                              fit: BoxFit.cover,
+                              radius: 16,
+                            ),
                           ),
                         ),
                       )

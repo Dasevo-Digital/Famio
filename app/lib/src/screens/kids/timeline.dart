@@ -291,15 +291,23 @@ class _TimelineRow extends StatelessWidget {
                             itemCount: item.photos.length,
                             separatorBuilder: (_, _) =>
                                 const SizedBox(width: 8),
-                            itemBuilder: (context, i) => GestureDetector(
-                              onTap: () => openFileRef(
-                                context,
-                                item.photos[i],
-                                gallery: item.photos,
-                              ),
-                              child: SizedBox(
-                                width: 110,
-                                child: CachedImage(item.photos[i], thumb: 480),
+                            itemBuilder: (context, i) => Semantics(
+                              container: true,
+                              button: true,
+                              label: openFileLabel(item.photos[i]),
+                              child: GestureDetector(
+                                onTap: () => openFileRef(
+                                  context,
+                                  item.photos[i],
+                                  gallery: item.photos,
+                                ),
+                                child: SizedBox(
+                                  width: 110,
+                                  child: CachedImage(
+                                    item.photos[i],
+                                    thumb: 480,
+                                  ),
+                                ),
                               ),
                             ),
                           ),

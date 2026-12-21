@@ -304,6 +304,9 @@ Future<FileRef> _uploadPicked(AppState state, PickedFile file) async {
       : cache.uploadBytes(bytes: bytes, name: file.name, mime: file.mime);
 }
 
+/// What a screen reader says for a picture or file that opens on a tap.
+String openFileLabel(FileRef file) => '${tr.tasksOpenPhoto}: ${file.name}';
+
 /// Opens a file: pictures in Famio's own viewer, together with the other
 /// pictures of [gallery] to go through; everything else in the device's
 /// app for it (PDF viewer …), in the browser as a download.
@@ -475,7 +478,7 @@ class FileThumb extends StatelessWidget {
     final theme = Theme.of(context);
     final open = Semantics(
       button: true,
-      label: '${tr.tasksOpenPhoto}: ${file.name}',
+      label: openFileLabel(file),
       child: GestureDetector(
         onTap: () => openFileRef(context, file, gallery: gallery),
         child: file.isImage

@@ -3303,5 +3303,6 @@
   "unsavedInputTitle": "¿Descartar lo introducido?",
   "unsavedInputBody": "En «{section}» hay una página abierta con datos que aún no se han guardado.",
   "unsavedInputDiscard": "Descartar",
-  "unsavedInputKeep": "Seguir editando"
+  "unsavedInputKeep": "Seguir editando",
+  "calendarDayEvents": "{count, plural, =0{sin eventos} =1{1 evento} other{{count} eventos}}"
 }
