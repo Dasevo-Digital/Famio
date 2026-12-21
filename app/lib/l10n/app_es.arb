@@ -3272,5 +3272,12 @@
   "localLeftSubtitle": "Siguen cifrados en este dispositivo. Tras cerrar sesión, «Empezar sin servidor» los abre. Toca para borrarlos.",
   "localLeftDeleteTitle": "¿Borrar los datos de Famio sin servidor?",
   "localLeftDeleteConfirm": "Todo lo que hayas anotado en este dispositivo sin servidor desaparecerá. Solo se puede deshacer con una copia de seguridad. Los datos de un servidor no se tocan.",
-  "localMissingNote": "Famio funcionaba sin servidor, pero los datos no están en este dispositivo. La copia de seguridad del dispositivo no los incluye. Con una copia de seguridad de Famio los recuperas."
+  "localMissingNote": "Famio funcionaba sin servidor, pero los datos no están en este dispositivo. La copia de seguridad del dispositivo no los incluye. Con una copia de seguridad de Famio los recuperas.",
+  "medsIntakeNoted": "{name}: anotado a las {time}",
+  "medsIntakeChangeTime": "Cambiar la hora",
+  "medsIntakeDelete": "Borrar la toma",
+  "medsIntakeDeleted": "Toma borrada",
+  "medsNumberNeeded": "Introduce solo un número, por ejemplo 20 o 0,5.",
+  "mealsRecipeMissing": "Falta la receta",
+  "rewardsNameWishesOpen": "{available, plural, =0{{name} no tiene puntos libres.} =1{{name} solo tiene 1 punto libre.} other{{name} solo tiene {available} puntos libres.}} Hay ⭐ {reserved} reservados para deseos pendientes. Decide primero sobre esos deseos."
 }

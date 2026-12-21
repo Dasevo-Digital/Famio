@@ -1359,7 +1359,7 @@ class _MealsTile extends StatelessWidget {
         children: [
           for (final m in meals.take(4))
             _Line(
-              engine.recipe(m.recipeId)?.title ?? m.title,
+              engine.mealTitle(m),
               leading: Icon(
                 AppIcons.cookingPot,
                 size: 18,

@@ -37,11 +37,7 @@ typedef WidgetLine = ({String kind, String lead, String text});
     ));
   }
   for (final m in engine.plannedMeals(today, tomorrow).take(1)) {
-    lines.add((
-      kind: 'meal',
-      lead: '🍽',
-      text: engine.recipe(m.recipeId)?.title ?? m.title,
-    ));
+    lines.add((kind: 'meal', lead: '🍽', text: engine.mealTitle(m)));
   }
   final tasks = engine.tasks
       .where(

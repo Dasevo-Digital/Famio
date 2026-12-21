@@ -663,7 +663,27 @@ extension FamilyData on SyncEngine {
 
   void saveRecipe(Recipe r) => put(Collections.recipes, r.id, r.toData());
 
-  void deleteRecipe(String id) => delete(Collections.recipes, id);
+  /// Meals planned with it keep its name, as meals without a recipe
+  /// (#482).
+  void deleteRecipe(String id) {
+    final title = recipe(id)?.title ?? '';
+    for (final r in records(Collections.mealPlan).toList()) {
+      if (r.data['recipeId'] != id) continue;
+      put(Collections.mealPlan, r.id, {
+        ...r.data,
+        'recipeId': null,
+        'title': title,
+      });
+    }
+    delete(Collections.recipes, id);
+  }
+
+  /// What a planned meal is called: its recipe or its own title. The recipe
+  /// may be gone, deleted by an older app or while another device planned
+  /// with it.
+  String mealTitle(PlannedMeal m) =>
+      recipe(m.recipeId)?.title ??
+      (m.title.isEmpty && m.recipeId != null ? tr.mealsRecipeMissing : m.title);
 
   /// Planned meals between [from] and [to] (exclusive), by day and slot.
   List<PlannedMeal> plannedMeals(DateTime from, DateTime to) =>

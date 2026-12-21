@@ -1356,8 +1356,12 @@ void main() {
       () async =>
           (await titlesOf(bea, Collections.recipes)).contains('E2E Testsuppe'),
     );
+    PlannedMeal planned() => engine
+        .plannedMeals(week, DateUtils.addDaysToDate(week, 7))
+        .singleWhere((m) => m.id == meal);
+    expect(planned().recipeId, soup, reason: 'linked again');
 
-    // Hint: for good, without a trash; the planned meal stays without title.
+    // Hint: for good, without a trash; the planned meal keeps its name.
     await snackGone(tester);
     await deleteIt();
     await waitGone(tester, find.byType(RecipeScreen));
@@ -1375,19 +1379,20 @@ void main() {
       isEmpty,
       reason: 'recipes do not go to the trash',
     );
-    expect(
-      engine
-          .plannedMeals(week, DateUtils.addDaysToDate(week, 7))
-          .map((m) => m.id),
-      contains(meal),
-      reason: 'the planned meal stays (#482)',
+    expect(planned().recipeId, isNull);
+    expect(planned().title, 'E2E Testsuppe', reason: '#482');
+    await eventually(
+      tester,
+      'Bea sees what was planned',
+      () async =>
+          (await titlesOf(bea, Collections.mealPlan)).contains('E2E Testsuppe'),
     );
     await tab(tester, de.mealsWeekPlan);
     await waitFor(tester, inDay(week, find.text(MealSlot.dinner.label)));
-    debugPrint(
-      'E2E HAU-006 meal of the deleted recipe: '
-      '${find.descendant(of: dayCard(week), matching: find.byType(Text)).evaluate().map((e) => (e.widget as Text).data).join(' | ')}',
-    );
+    // Its row opens the editor, as just text.
+    await tap(tester, inDay(week, find.text('E2E Testsuppe')));
+    await waitFor(tester, inSheet(find.text(de.mealsNoRecipeJustText)));
+    expect(inSheet(find.text('E2E Testsuppe')), findsOneWidget);
     await finish(tester, state);
   });
 
@@ -1706,6 +1711,7 @@ void main() {
       findsOneWidget,
       reason: 'stays open',
     );
+    expect(inSheet(find.text(de.commonEnterTitle)), findsOneWidget);
     expect(engine.plannedMeals(monday, next), hasLength(before));
     await closeSheet(tester);
 
@@ -1726,13 +1732,12 @@ void main() {
     await waitFor(tester, snackText(de.undoWhatDeleted('E2E Pizza bestellen')));
     await undo(tester);
     await waitFor(tester, inDay(thursday, find.text('E2E Pizza bestellen')));
-    // Hint: a meal with a recipe says only "Gelöscht".
+    // A meal with a recipe is called by it.
     await snackGone(tester);
     await tap(tester, inDay(tuesday, find.byTooltip(de.commonChange)));
     await tap(tester, inSheet(find.text(de.commonRemove)));
     await sheetClosed(tester);
-    await waitFor(tester, find.byType(SnackBar));
-    expect(snackText(de.undoDeleted), findsOneWidget, reason: 'hint');
+    await waitFor(tester, snackText(de.undoWhatDeleted('E2E Lasagne')));
     await undo(tester);
     await waitFor(tester, inDay(tuesday, find.text('E2E Lasagne')));
 

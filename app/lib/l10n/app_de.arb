@@ -7880,5 +7880,14 @@
   "localLeftSubtitle": "Liegen noch verschlüsselt auf diesem Gerät. Nach dem Abmelden öffnest du sie mit „Ohne Server starten“. Tippen, um sie zu löschen.",
   "localLeftDeleteTitle": "Daten von Famio ohne Server löschen?",
   "localLeftDeleteConfirm": "Alles, was du auf diesem Gerät ohne Server eingetragen hast, ist danach weg. Das lässt sich nur mit einer Sicherung rückgängig machen. Daten auf einem Server bleiben unberührt.",
-  "localMissingNote": "Famio lief ohne Server, aber die Daten sind nicht auf diesem Gerät. Die Sicherung des Geräts enthält sie nicht. Mit einer Famio-Sicherung stellst du sie wieder her."
+  "localMissingNote": "Famio lief ohne Server, aber die Daten sind nicht auf diesem Gerät. Die Sicherung des Geräts enthält sie nicht. Mit einer Famio-Sicherung stellst du sie wieder her.",
+  "medsIntakeNoted": "{name}: um {time} eingetragen",
+  "@medsIntakeNoted": {"placeholders": {"name": {"type": "Object?"}, "time": {"type": "Object?"}}},
+  "medsIntakeChangeTime": "Uhrzeit ändern",
+  "medsIntakeDelete": "Einnahme löschen",
+  "medsIntakeDeleted": "Einnahme gelöscht",
+  "medsNumberNeeded": "Bitte nur eine Zahl eingeben, zum Beispiel 20 oder 0,5.",
+  "mealsRecipeMissing": "Rezept fehlt",
+  "rewardsNameWishesOpen": "{available, plural, =0{{name} hat keine freien Punkte.} =1{{name} hat nur 1 freien Punkt.} other{{name} hat nur {available} freie Punkte.}} Für offene Wünsche sind ⭐ {reserved} vorgemerkt. Entscheide zuerst über diese Wünsche.",
+  "@rewardsNameWishesOpen": {"placeholders": {"available": {"type": "int"}, "name": {"type": "Object?"}, "reserved": {"type": "int"}}}
 }

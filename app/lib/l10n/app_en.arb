@@ -3272,5 +3272,12 @@
   "localLeftSubtitle": "Still on this device, encrypted. After signing out, “Start without a server” opens it. Tap to delete it.",
   "localLeftDeleteTitle": "Delete the data from Famio without a server?",
   "localLeftDeleteConfirm": "Everything you entered on this device without a server will be gone. Only a backup can undo this. Data on a server is not affected.",
-  "localMissingNote": "Famio ran without a server, but its data is not on this device. The device's own backup does not include it. A Famio backup brings it back."
+  "localMissingNote": "Famio ran without a server, but its data is not on this device. The device's own backup does not include it. A Famio backup brings it back.",
+  "medsIntakeNoted": "{name}: noted at {time}",
+  "medsIntakeChangeTime": "Change time",
+  "medsIntakeDelete": "Delete dose",
+  "medsIntakeDeleted": "Dose deleted",
+  "medsNumberNeeded": "Please enter a number only, for example 20 or 0.5.",
+  "mealsRecipeMissing": "Recipe missing",
+  "rewardsNameWishesOpen": "{available, plural, =0{{name} has no free points.} =1{{name} only has 1 free point.} other{{name} only has {available} free points.}} ⭐ {reserved} are set aside for open wishes. Decide on those wishes first."
 }

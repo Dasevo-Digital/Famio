@@ -1,5 +1,6 @@
 // Open wishes keep the points they ask for: a child sees what is set aside
-// and cannot wish for more than is left (#377).
+// and cannot wish for more than is left (#377), nor can adults spend it for
+// the child (#590).
 import 'dart:convert';
 
 import 'package:famio/src/app.dart';
@@ -37,11 +38,13 @@ void main() {
     status: open ? PointStatus.pending : PointStatus.approved,
   );
 
-  /// Lina's app with [entries] and a reward of [cost] points.
+  /// Lina's app (or that of [me]) with [entries] and a reward of [cost]
+  /// points.
   Future<void> boot(
     WidgetTester tester,
     List<PointEntry> entries, {
     required int cost,
+    FamilyMember me = lina,
   }) async {
     tester.view.physicalSize = const Size(1400, 2000);
     tester.view.devicePixelRatio = 1;
@@ -57,7 +60,7 @@ void main() {
           ]),
         ),
       api: FamioApiClient('localhost:1'),
-      memberId: lina.id,
+      memberId: me.id,
     );
     for (final e in entries) {
       engine.put(Collections.pointEntries, e.id, e.toData());
@@ -70,7 +73,7 @@ void main() {
     final state = AppState();
     await state.init();
     state
-      ..me = lina
+      ..me = me
       ..engine = engine;
     await tester.pumpWidget(FamioApp(state: state));
     await tester.pump();
@@ -156,6 +159,57 @@ void main() {
     await tester.tap(find.text(tr.rewardsRedeem));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text(tr.rewardsYouStillNeedPoints(6)), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  /// Mama redeems the reward for Lina.
+  Future<void> redeemForLina(WidgetTester tester) async {
+    await tester.tap(find.text(tr.rewardsRedeem));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SimpleDialog),
+        matching: find.text('Lina'),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('adults do not spend what open wishes ask for', (tester) async {
+    await boot(
+      tester,
+      [points('p1', 20), points('w1', -20, open: true)],
+      cost: 20,
+      me: mama,
+    );
+    await redeemForLina(tester);
+    expect(find.text(tr.rewardsNameWishesOpen(0, 'Lina', 20)), findsOneWidget);
+    expect(engine.pointBalance(lina.id), 20);
+    // Granting the wish then leaves the account at zero, not below.
+    engine.decidePoints(engine.pendingPoints.single, approve: true);
+    expect(engine.pointBalance(lina.id), 0);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('adults redeem within what is left', (tester) async {
+    await boot(
+      tester,
+      [points('p1', 20), points('w1', -5, open: true)],
+      cost: 15,
+      me: mama,
+    );
+    await redeemForLina(tester);
+    expect(find.text(tr.rewardsTitleRedeemed('Kino')), findsOneWidget);
+    expect(engine.pointBalance(lina.id), 5);
+    expect(engine.availablePoints(lina.id), 0);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('adults: without open wishes the balance counts', (tester) async {
+    await boot(tester, [points('p1', 4)], cost: 10, me: mama);
+    await redeemForLina(tester);
+    expect(find.text(tr.rewardsNameOnlyHasBalance('Lina', 4)), findsOneWidget);
+    expect(engine.pointBalance(lina.id), 4);
     await tester.pump(const Duration(seconds: 5));
   });
 }

@@ -5,6 +5,7 @@ import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/deadlines.dart';
 import 'package:famio/src/data/family_data.dart';
 import 'package:famio/src/data/family_extras.dart';
+import 'package:famio/src/l10n.dart';
 import 'package:famio/src/screens/admin_screens.dart';
 import 'package:famio/src/screens/budget_screens.dart';
 import 'package:famio/src/screens/deadlines_screen.dart';
@@ -12,6 +13,7 @@ import 'package:famio/src/screens/doctor_report_screen.dart';
 import 'package:famio/src/screens/kids_screens.dart';
 import 'package:famio/src/screens/loans_screen.dart';
 import 'package:famio/src/screens/meals_screens.dart';
+import 'package:famio/src/screens/medication_screens.dart';
 import 'package:famio/src/screens/notes_screen.dart';
 import 'package:famio/src/screens/pantry_screens.dart';
 import 'package:famio/src/screens/settings_screen.dart';
@@ -249,6 +251,51 @@ void main() {
     );
     await tester.pumpAndSettle();
   });
+
+  for (final (size, text) in [(_phone, 2.0), (const Size(320, 700), 1.0)]) {
+    testWidgets('medication: history and what is missing at ${size.width}, '
+        'text $text', (tester) async {
+      await open(tester, size: size, text: text);
+      final plan = Medication(
+        id: 'med',
+        name: 'Ibuprofen',
+        start: DateTime(2026),
+        asNeeded: true,
+        stock: 12,
+        careIds: const ['m1', 'm2'],
+      );
+      engine
+        ..saveMedication(plan)
+        ..recordIntake(plan)
+        ..recordIntake(
+          plan,
+          scheduled: DateTime(2026, 11, 1, 8),
+          skipped: true,
+        );
+      await push(tester, const MedicationScreen());
+      await tester.tap(find.text('Ibuprofen'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, tr.medsPiecesStock),
+        'zwanzig',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, tr.medsPiecesPerDose),
+        'eine',
+      );
+      await tester.tap(find.byTooltip(tr.commonSave));
+      await tester.pumpAndSettle();
+      expect(find.text(tr.medsNumberNeeded), findsNWidgets(2));
+      await tester.ensureVisible(find.byTooltip(tr.medsIntakeDelete).last);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(tr.medsIntakeDelete), findsNWidgets(2));
+      // The time keeps room beside the two buttons.
+      expect(
+        tester.getSize(find.textContaining('Genommen ')).width,
+        greaterThan(120),
+      );
+    });
+  }
 
   testWidgets('recipe on a narrow screen: servings', (tester) async {
     await open(tester, size: const Size(320, 700));

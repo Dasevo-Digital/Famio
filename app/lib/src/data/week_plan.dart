@@ -187,11 +187,7 @@ WeekPlan buildWeekPlan(SyncEngine engine, DateTime monday) {
           ],
           meals: [
             for (final m in meals)
-              if (m.date == day)
-                (
-                  slot: m.slot,
-                  title: engine.recipe(m.recipeId)?.title ?? m.title,
-                ),
+              if (m.date == day) (slot: m.slot, title: engine.mealTitle(m)),
           ],
           chores: perDay[day] ?? const [],
           waste: [

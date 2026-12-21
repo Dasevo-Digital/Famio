@@ -58,12 +58,22 @@ class _RewardsTab extends StatelessWidget {
     }
     final who = await _pickMember(context, engine, tr.rewardsWhoRedeems);
     if (who == null) return;
-    final balance = engine.pointBalance(who);
-    if (balance < reward.cost) {
+    // As for the child's own wishes: what open ones ask for is spoken for,
+    // or confirming them later would take the account below zero (#590).
+    final available = engine.availablePoints(who);
+    if (available < reward.cost) {
+      final name = engine.member(who)?.name;
+      final reserved = engine.reservedPoints(who);
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            tr.rewardsNameOnlyHasBalance(engine.member(who)?.name, balance),
+            reserved > 0
+                ? tr.rewardsNameWishesOpen(
+                    available < 0 ? 0 : available,
+                    name,
+                    reserved,
+                  )
+                : tr.rewardsNameOnlyHasBalance(name, available),
           ),
         ),
       );

@@ -252,7 +252,7 @@ class _WeekPlan extends StatelessWidget {
                               ),
                               Expanded(
                                 child: Text(
-                                  engine.recipe(m.recipeId)?.title ?? m.title,
+                                  engine.mealTitle(m),
                                   style: theme.textTheme.bodyLarge,
                                 ),
                               ),
@@ -755,9 +755,14 @@ class _MealEditor extends StatefulWidget {
 class _MealEditorState extends State<_MealEditor> {
   late DateTime _day = widget.existing?.date ?? widget.day;
   late MealSlot _slot = widget.existing?.slot ?? MealSlot.dinner;
-  late String? _recipeId = widget.existing?.recipeId ?? widget.recipe?.id;
+
+  /// Null for just text; also when the recipe is gone (#482).
+  late String? _recipeId = AppScope.engineOf(
+    context,
+  ).recipe(widget.existing?.recipeId ?? widget.recipe?.id)?.id;
   late final _title = TextEditingController(text: widget.existing?.title);
   late int? _servings = widget.existing?.servings ?? widget.servings;
+  String? _titleError;
 
   @override
   void dispose() {
@@ -766,7 +771,10 @@ class _MealEditorState extends State<_MealEditor> {
   }
 
   void _save() {
-    if (_recipeId == null && _title.text.trim().isEmpty) return;
+    if (_recipeId == null && _title.text.trim().isEmpty) {
+      setState(() => _titleError = tr.commonEnterTitle);
+      return;
+    }
     AppScope.engineOf(context).saveMeal(
       PlannedMeal(
         id: widget.existing?.id ?? newId(),
@@ -775,6 +783,7 @@ class _MealEditorState extends State<_MealEditor> {
         recipeId: _recipeId,
         title: _recipeId == null ? _title.text.trim() : '',
         servings: _servings,
+        note: widget.existing?.note ?? '',
       ),
     );
     Navigator.pop(context);
@@ -786,6 +795,8 @@ class _MealEditorState extends State<_MealEditor> {
     final theme = Theme.of(context);
     final color = FamioColors.of(context).strong(FamioSection.meals);
     final recipes = engine.recipes;
+    // Deleted on another device while the editor is open: just text.
+    if (engine.recipe(_recipeId) == null) _recipeId = null;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -827,6 +838,8 @@ class _MealEditorState extends State<_MealEditor> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String?>(
+              // The field keeps its value; it must be one of the recipes.
+              key: ValueKey(recipes.any((r) => r.id == _recipeId)),
               initialValue: _recipeId,
               isExpanded: true,
               decoration: InputDecoration(labelText: tr.commonRecipe),
@@ -846,9 +859,13 @@ class _MealEditorState extends State<_MealEditor> {
                 controller: _title,
                 autofocus: widget.existing == null && widget.recipe == null,
                 textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) {
+                  if (_titleError != null) setState(() => _titleError = null);
+                },
                 decoration: InputDecoration(
                   labelText: tr.mealsWhatSDinner,
                   hintText: tr.mealsEGLeftoversOrder,
+                  errorText: _titleError,
                 ),
               ),
             ] else ...[
@@ -891,7 +908,7 @@ class _MealEditorState extends State<_MealEditor> {
                       onPressed: () {
                         deleteWithUndo(
                           context,
-                          what: widget.existing!.title,
+                          what: engine.mealTitle(widget.existing!),
                           collections: const {Collections.mealPlan},
                           delete: () => engine.deleteMeal(widget.existing!.id),
                         );
@@ -1229,7 +1246,7 @@ class _RecipeEditorState extends State<_RecipeEditor> {
     deleteWithUndo(
       context,
       what: widget.existing!.title,
-      collections: const {Collections.recipes},
+      collections: const {Collections.recipes, Collections.mealPlan},
       delete: () => engine.deleteRecipe(widget.existing!.id),
     );
     Navigator.of(context).popUntil((r) => r.isFirst);

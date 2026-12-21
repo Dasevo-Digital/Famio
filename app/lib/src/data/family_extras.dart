@@ -722,7 +722,9 @@ extension FamilyExtras on SyncEngine {
     if (careIds.isEmpty) careIds.add(memberId);
     data['careIds'] = careIds;
     data[SyncRecord.visibilityKey] = careIds;
+    final before = medication(m.id);
     put(Collections.medications, m.id, data);
+    if (before != null) _moveTodaysDoses(before, medication(m.id)!);
     final audience = careIds.toSet();
     for (final i in intakes(m.id)) {
       final now = record(Collections.medicationIntakes, i.id)?.visibleTo;
@@ -730,6 +732,35 @@ extension FamilyExtras on SyncEngine {
           now?.length != audience.length) {
         put(Collections.medicationIntakes, i.id, i.toData(visibleTo: careIds));
       }
+    }
+  }
+
+  /// A dose ticked off (or skipped) today stays so when its time in the plan
+  /// changes: it is found by the planned time, so it would be open again,
+  /// remind once more and be counted twice (#481). It goes to the new time
+  /// nearest to the old one.
+  void _moveTodaysDoses(Medication before, Medication after) {
+    final today = DateTime.now();
+    final was = before.dosesOn(today);
+    final now = after.dosesOn(today);
+    final free = [
+      for (final at in now)
+        if (!was.contains(at) && intakeAt(after, at) == null) at,
+    ];
+    for (final at in was) {
+      if (free.isEmpty) return;
+      if (now.contains(at)) continue;
+      final intake = record(Collections.medicationIntakes, before.intakeId(at));
+      if (intake == null) continue;
+      final to = free.reduce(
+        (a, b) => b.difference(at).abs() < a.difference(at).abs() ? b : a,
+      );
+      free.remove(to);
+      put(Collections.medicationIntakes, after.intakeId(to), {
+        ...intake.data,
+        'scheduled': to.toUtc().toIso8601String(),
+      });
+      delete(Collections.medicationIntakes, intake.id);
     }
   }
 
@@ -759,7 +790,12 @@ extension FamilyExtras on SyncEngine {
       )
       .length;
 
-  void recordIntake(Medication m, {DateTime? scheduled, bool skipped = false}) {
+  /// Returns the id of the entry, to take it back.
+  String recordIntake(
+    Medication m, {
+    DateTime? scheduled,
+    bool skipped = false,
+  }) {
     final intake = MedicationIntake(
       id: scheduled == null ? newId() : m.intakeId(scheduled),
       medicationId: m.id,
@@ -773,6 +809,17 @@ extension FamilyExtras on SyncEngine {
       intake.id,
       intake.toData(visibleTo: m.careIds.isEmpty ? [memberId] : m.careIds),
     );
+    return intake.id;
+  }
+
+  /// Corrects when a dose was taken; who took it and the planned time stay.
+  void moveIntake(String id, DateTime at) {
+    final r = record(Collections.medicationIntakes, id);
+    if (r == null) return;
+    put(Collections.medicationIntakes, id, {
+      ...r.data,
+      'at': at.toUtc().toIso8601String(),
+    });
   }
 
   void deleteIntake(String id) => delete(Collections.medicationIntakes, id);

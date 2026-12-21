@@ -274,6 +274,28 @@ class _MedicationCard extends StatelessWidget {
     messenger.showSnackBar(SnackBar(content: Text(tr.medsList(list.name))));
   }
 
+  /// An as-needed dose has no tile to take it back on, so the message does
+  /// (#481); later on the history in the editor.
+  void _takeNow(BuildContext context) {
+    final messenger = ScaffoldMessenger.of(context);
+    final id = engine.recordIntake(medication);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          // With an action a snack bar would stay until tapped.
+          persist: false,
+          content: Text(
+            tr.medsIntakeNoted(medication.name, timeLabel(DateTime.now())),
+          ),
+          action: SnackBarAction(
+            label: tr.commonUndo,
+            onPressed: () => engine.deleteIntake(id),
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = FamioColors.of(context);
@@ -380,7 +402,7 @@ class _MedicationCard extends StatelessWidget {
                 TextButton.icon(
                   icon: const Icon(AppIcons.check, size: 18),
                   label: Text(tr.medsTakenNow),
-                  onPressed: () => engine.recordIntake(m),
+                  onPressed: () => _takeNow(context),
                 ),
               ],
             ),
@@ -476,13 +498,20 @@ class _MedicationEditorState extends State<_MedicationEditor> {
     super.dispose();
   }
 
+  /// Only digits with at most one decimal separator: "20 Stück" is told,
+  /// not dropped (#481).
   double? _number(String text) =>
-      double.tryParse(text.trim().replaceAll(',', '.'));
+      RegExp(r'^\d+([.,]\d+)?$').hasMatch(text.trim())
+      ? double.parse(text.trim().replaceAll(',', '.'))
+      : null;
 
   /// What keeps the plan from being saved, shown where it is (#544); the
   /// editor scrolls to the first such message, which may be out of sight.
-  String? _nameError, _timesError, _endError;
-  final _nameKey = GlobalKey(), _timesKey = GlobalKey(), _endKey = GlobalKey();
+  String? _nameError, _timesError, _endError, _stockError, _perDoseError;
+  final _nameKey = GlobalKey(),
+      _timesKey = GlobalKey(),
+      _endKey = GlobalKey(),
+      _stockKey = GlobalKey();
 
   void _showFirstError() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -490,7 +519,9 @@ class _MedicationEditorState extends State<_MedicationEditor> {
           ? _nameKey
           : _timesError != null
           ? _timesKey
-          : _endKey;
+          : _endError != null
+          ? _endKey
+          : _stockKey;
       final at = key.currentContext;
       if (at != null && at.mounted) {
         Scrollable.ensureVisible(
@@ -511,8 +542,23 @@ class _MedicationEditorState extends State<_MedicationEditor> {
       _endError = !_asNeeded && _end != null && _end!.isBefore(_start)
           ? tr.commonEndBeforeStart
           : null;
+      _stockError =
+          _stock.text.trim().isNotEmpty &&
+              _stock.text != _stockBefore &&
+              _number(_stock.text) == null
+          ? tr.medsNumberNeeded
+          : null;
+      // A dose of nothing would last forever.
+      _perDoseError =
+          _perDose.text.trim().isNotEmpty && (_number(_perDose.text) ?? 0) <= 0
+          ? tr.medsNumberNeeded
+          : null;
     });
-    if (_nameError != null || _timesError != null || _endError != null) {
+    if (_nameError != null ||
+        _timesError != null ||
+        _endError != null ||
+        _stockError != null ||
+        _perDoseError != null) {
       _showFirstError();
       return;
     }
@@ -781,6 +827,8 @@ class _MedicationEditorState extends State<_MedicationEditor> {
             ],
             ListHeading(tr.conflictsPantry),
             Row(
+              key: _stockKey,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: TextField(
@@ -788,9 +836,16 @@ class _MedicationEditorState extends State<_MedicationEditor> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    onChanged: (_) {
+                      if (_stockError != null) {
+                        setState(() => _stockError = null);
+                      }
+                    },
                     decoration: InputDecoration(
                       labelText: tr.medsPiecesStock,
                       helperText: tr.medsLeaveEmptyIfDoesn,
+                      errorText: _stockError,
+                      errorMaxLines: 4,
                     ),
                   ),
                 ),
@@ -801,8 +856,15 @@ class _MedicationEditorState extends State<_MedicationEditor> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    onChanged: (_) {
+                      if (_perDoseError != null) {
+                        setState(() => _perDoseError = null);
+                      }
+                    },
                     decoration: InputDecoration(
                       labelText: tr.medsPiecesPerDose,
+                      errorText: _perDoseError,
+                      errorMaxLines: 4,
                     ),
                   ),
                 ),
@@ -863,27 +925,94 @@ class _MedicationEditorState extends State<_MedicationEditor> {
             ),
             if (_old != null) ...[
               ListHeading(tr.pregnancyHistory),
-              for (final i in engine.intakes(_old.id).take(20))
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    i.skipped ? AppIcons.x : AppIcons.check,
-                    color: i.skipped
-                        ? c.inkSoft
-                        : c.strong(FamioSection.health),
-                  ),
-                  title: Text(
-                    i.skipped
-                        ? tr.medsSkippedTime(timeLabel(i.scheduled ?? i.at))
-                        : tr.medsTakenTime2(dateTimeLabel(i.at)),
-                  ),
-                  subtitle: Text(engine.member(i.byId)?.name ?? ''),
+              DataBuilder(
+                collections: const {Collections.medicationIntakes},
+                builder: (context, engine) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final i in engine.intakes(_old.id).take(20))
+                      _IntakeTile(intake: i, engine: engine),
+                  ],
                 ),
+              ),
             ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// One dose in the history: its time can be corrected, the entry deleted
+/// (#481).
+class _IntakeTile extends StatelessWidget {
+  const _IntakeTile({required this.intake, required this.engine});
+
+  final MedicationIntake intake;
+  final SyncEngine engine;
+
+  /// Asks for the time only. One that is still to come today was yesterday:
+  /// the evening's dose, entered in the morning.
+  Future<void> _changeTime(BuildContext context) async {
+    final before = intake.at;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(before),
+    );
+    if (picked == null) return;
+    DateTime on(int day) =>
+        DateTime(before.year, before.month, day, picked.hour, picked.minute);
+    final at = on(before.day);
+    engine.moveIntake(
+      intake.id,
+      at.isAfter(DateTime.now()) ? on(before.day - 1) : at,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = FamioColors.of(context);
+    final i = intake;
+    final mayChange = engine.mayChangeHealthRecord(
+      Collections.medicationIntakes,
+      i.id,
+    );
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        i.skipped ? AppIcons.x : AppIcons.check,
+        color: i.skipped ? c.inkSoft : c.strong(FamioSection.health),
+      ),
+      title: Text(
+        i.skipped
+            ? tr.medsSkippedTime(timeLabel(i.scheduled ?? i.at))
+            : tr.medsTakenTime2(dateTimeLabel(i.at)),
+      ),
+      subtitle: Text(engine.member(i.byId)?.name ?? ''),
+      trailing: !mayChange
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!i.skipped)
+                  IconButton(
+                    icon: const Icon(AppIcons.pencilSimple, size: 18),
+                    tooltip: tr.medsIntakeChangeTime,
+                    onPressed: () => _changeTime(context),
+                  ),
+                IconButton(
+                  icon: const Icon(AppIcons.trash, size: 18),
+                  tooltip: tr.medsIntakeDelete,
+                  onPressed: () => deleteWithUndo(
+                    context,
+                    message: tr.medsIntakeDeleted,
+                    collections: const {Collections.medicationIntakes},
+                    delete: () => engine.deleteIntake(i.id),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

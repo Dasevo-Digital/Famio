@@ -619,7 +619,7 @@ class _MealsPanel extends StatelessWidget {
         if (meals.isEmpty) _BigLine(tr.kioskNothingPlannedYet, dim: true),
         for (final m in meals)
           _BigLine(
-            engine.recipe(m.recipeId)?.title ?? m.title,
+            engine.mealTitle(m),
             leading: SizedBox(
               width: 90,
               child: Text(
