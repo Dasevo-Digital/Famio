@@ -123,9 +123,9 @@ void main() {
         assigneeIds: [state.me!.id],
       ).toData(),
     });
-    await hostOk(
-      'tap-notification ${b64('E2E Push-Aufgabe|Neue Aufgabe für dich')} 60',
-    );
+    // By the notification's own title: the task itself is also on the start
+    // page behind the shade, and a tap there opens nothing.
+    await hostOk('tap-notification ${b64('Neue Aufgabe für dich')} 60');
     await waitFor(
       tester,
       find.widgetWithText(TextField, 'E2E Push-Aufgabe'),
