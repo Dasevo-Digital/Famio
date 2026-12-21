@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/family_data.dart';
+import 'package:famio/src/home_widget/widget_sync.dart';
 import 'package:famio/src/screens/connect_screen.dart';
 import 'package:famio/src/screens/home_shell.dart';
 import 'package:famio_client/famio_client.dart';
@@ -167,6 +168,48 @@ void main() {
     expect(state.lock.locked, isFalse);
     expect(find.byType(HomeShell), findsOneWidget);
     expect(editor, findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('a session that ends meanwhile fills no widget afterwards', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    HomeWidgetSync.debugSupported = true;
+    addTearDown(() => HomeWidgetSync.debugSupported = null);
+    final widget = <String>[];
+    const channel = MethodChannel('famio/widget');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      widget.add(call.method);
+      return call.method == 'placed' ? true : null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.runAsync(() async {
+      final before = created();
+      await before.init();
+      await before.startLocal(displayName: 'Marie');
+      before.engine!.saveTask(Task(id: 't1', title: 'Zahnarzt anrufen'));
+      await before.debugClose();
+      await HomeWidgetSync.clear();
+      widget.clear();
+
+      final ready = Completer<void>();
+      plugin(ready);
+      final state = created();
+      await state.start();
+      expect(state.signedIn, isTrue);
+      // Signed out from another device, before the setup is through.
+      await state.debugClose();
+      ready.complete();
+      // Longer than a change rests before the widget is written.
+      await Future<void>.delayed(const Duration(milliseconds: 2500));
+      await HomeWidgetSync.clear();
+    });
+    expect(widget, isNot(contains('save')));
     debugDefaultTargetPlatformOverride = null;
   });
 

@@ -697,7 +697,9 @@ class AppState extends ChangeNotifier {
     this.engine = engine..start();
     _sessionOpened();
     await _setUpReminders(engine, ownPushActive: () => false);
-    if (this.engine == engine) _reminders?.attach(engine);
+    // Ended meanwhile: nothing of it is set up any more.
+    if (this.engine != engine) return;
+    _reminders?.attach(engine);
     HomeWidgetSync.attach(engine);
     live.attach(engine);
   }
@@ -2202,9 +2204,12 @@ class AppState extends ChangeNotifier {
         .attach(api, serverUrl: normalized, pin: pin, device: deviceName)
         .catchError((Object _) {});
     await _setUpReminders(engine, ownPushActive: () => push.active);
+    // Signed out meanwhile, here or from another device: neither the widget
+    // nor the location sharing may follow the ended session (#663).
+    if (this.engine != engine) return;
     _loadQuietHours(api);
     unawaited(reloadNoticeChoices());
-    if (this.engine == engine) _reminders?.attach(engine);
+    _reminders?.attach(engine);
     _loadConfig(api);
     refreshTwoFactor();
     HomeWidgetSync.attach(engine);
