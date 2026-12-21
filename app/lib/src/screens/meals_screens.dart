@@ -18,6 +18,7 @@ import '../widgets/dispose_with.dart';
 import '../widgets/files.dart';
 import '../widgets/sync_status_icon.dart';
 import '../widgets/undo_delete.dart';
+import '../widgets/unsaved_input.dart';
 import '../l10n.dart';
 import 'cooking_mode.dart';
 import 'meal_suggest_screen.dart';
@@ -954,7 +955,7 @@ class _RecipeEditor extends StatefulWidget {
   State<_RecipeEditor> createState() => _RecipeEditorState();
 }
 
-class _RecipeEditorState extends State<_RecipeEditor> {
+class _RecipeEditorState extends State<_RecipeEditor> with UnsavedInput {
   late final _id = widget.existing?.id ?? newId();
   late final _title = TextEditingController(text: widget.existing?.title);
   late final _servings = TextEditingController(
@@ -977,6 +978,22 @@ class _RecipeEditorState extends State<_RecipeEditor> {
   );
   late FileRef? _photo = widget.existing?.photo;
   var _busy = false;
+
+  @override
+  Object? get input => [
+    _title,
+    _servings,
+    _minutes,
+    _ingredients,
+    _steps,
+    _source,
+    _tags,
+    _photo,
+    _busy,
+  ];
+
+  @override
+  bool get prefilled => widget.importFrom != null;
 
   @override
   void initState() {

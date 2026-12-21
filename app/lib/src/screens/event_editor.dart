@@ -19,6 +19,7 @@ import '../widgets/assignment_confirmation.dart';
 import 'list_templates.dart';
 import '../l10n.dart';
 import '../widgets/notification_ask.dart';
+import '../widgets/unsaved_input.dart';
 
 /// Opens the editor for a new event on [day], or for an existing
 /// [occurrence] (which may be one appearance of a series).
@@ -242,7 +243,7 @@ class _EventEditor extends StatefulWidget {
   State<_EventEditor> createState() => _EventEditorState();
 }
 
-class _EventEditorState extends State<_EventEditor> {
+class _EventEditorState extends State<_EventEditor> with UnsavedInput {
   late final CalendarEvent? _original = widget.occurrence?.event;
   late final _title = TextEditingController(
     text: _original?.title ?? widget.title,
@@ -284,6 +285,39 @@ class _EventEditorState extends State<_EventEditor> {
         when !_Repeat.presets.contains(own))
       own,
   ];
+
+  @override
+  Object? get input => [
+    _title,
+    _location,
+    _notes,
+    _files,
+    _uploading,
+    _allDay,
+    _start,
+    _end,
+    _repeat.frequency,
+    _repeat.interval,
+    _until,
+    _weekdays,
+    _memberIds,
+    _reminders,
+    _confidential,
+    _bringerId,
+    _pickerId,
+    _countdown,
+    _confirmation,
+  ];
+
+  /// From the quick entry or a letter: typed or read, but not saved.
+  @override
+  bool get prefilled =>
+      _original == null &&
+      [
+        widget.title,
+        widget.location,
+        widget.notes,
+      ].any((text) => text != null && text.isNotEmpty);
 
   @override
   void initState() {

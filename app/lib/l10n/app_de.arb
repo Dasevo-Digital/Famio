@@ -7911,5 +7911,10 @@
   "sosLocalTextTitle": "SMS mit Standort",
   "sosLocalTextHint": "Zum Anruf kommt eine SMS mit deinem Standort. Auf dem iPhone tippst du dafür nur noch auf „Senden“.",
   "sosLocalNoPerson": "Füge in den Einstellungen unter „Familie“ eine weitere Person hinzu, um ihre Nummer zu hinterlegen. Oder wähle unten „Notruf 112“.",
-  "tourSosLocalText": "Im Notfall drei Sekunden gedrückt halten: Famio ruft die Nummer an, die du in den Einstellungen unter „Notfallknopf“ hinterlegst. Kurzes Antippen löst nichts aus."
+  "tourSosLocalText": "Im Notfall drei Sekunden gedrückt halten: Famio ruft die Nummer an, die du in den Einstellungen unter „Notfallknopf“ hinterlegst. Kurzes Antippen löst nichts aus.",
+  "unsavedInputTitle": "Eingaben verwerfen?",
+  "unsavedInputBody": "Unter „{section}“ ist eine Seite offen, deren Eingaben noch nicht gespeichert sind.",
+  "@unsavedInputBody": {"placeholders": {"section": {"type": "Object?"}}},
+  "unsavedInputDiscard": "Verwerfen",
+  "unsavedInputKeep": "Weiter bearbeiten"
 }

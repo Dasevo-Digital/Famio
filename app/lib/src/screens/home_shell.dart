@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -17,6 +18,7 @@ import '../widgets/refused_changes.dart';
 import '../widgets/section_shown.dart';
 import '../widgets/section_tips.dart';
 import '../widgets/trust_certificate.dart';
+import '../widgets/unsaved_input.dart';
 import '../design/palette.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/famio_tour.dart';
@@ -211,7 +213,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Future<void> _open(NoticeTarget target) => openNoticeTarget(
     context,
     target,
-    go: _go,
+    go: _show,
     navigatorOf: (section) => _navigators[section]?.currentState,
   );
 
@@ -230,11 +232,28 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (await SosDevice.takeLaunch()) _sosLaunch();
   }
 
+  /// A notification tapped outside Famio, or a link. Never in line behind
+  /// what else was handed over, nor behind the page an earlier one opened
+  /// or a question about unsaved input: it may be an emergency (#658).
+  Future<void> _openedNotice() async {
+    if (!mounted) return;
+    final state = AppScope.read(context);
+    final engine = state.engine;
+    if (engine == null) return;
+    final target = await OpenedFiles.takeTarget(
+      resolve: engine.api.noticeTarget,
+    );
+    if (target != null && mounted && identical(state.engine, engine)) {
+      await _open(target);
+    }
+  }
+
   bool _openingFiles = false;
   bool _openFilesAgain = false;
 
   /// Handles one native signal at a time and shows queued shares in order.
   Future<void> _openedFile() async {
+    unawaited(_openedNotice());
     if (_openingFiles) {
       _openFilesAgain = true;
       return;
@@ -249,11 +268,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     try {
       do {
         _openFilesAgain = false;
-        final target = await OpenedFiles.takeTarget(
-          resolve: engine.api.noticeTarget,
-        );
-        if (target != null && active()) await _open(target);
-        if (!active()) return;
         final file = await OpenedFiles.take();
         if (file != null && active()) await _importCalendarFile(file);
         while (active()) {
@@ -264,7 +278,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           await showShareTarget(
             context,
             share,
-            go: _go,
+            go: _bring,
             navigatorOf: (section) => _navigators[section]?.currentState,
           );
         }
@@ -290,7 +304,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     await showShareTarget(
       context,
       SharedContent(files: files),
-      go: _go,
+      go: _bring,
       navigatorOf: (section) => _navigators[section]?.currentState,
     );
   }
@@ -318,7 +332,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         utf8.decode(file.bytes, allowMalformed: true),
       );
       if (!mounted) return;
-      _go(FamioSection.calendar);
+      _bring(FamioSection.calendar);
       // The calendar's page stack exists from the next frame on.
       await WidgetsBinding.instance.endOfFrame;
       await _navigators[FamioSection.calendar]!.currentState?.push(
@@ -337,11 +351,38 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (mounted) startSosCountdown(context);
   }
 
-  void _go(FamioSection section) {
-    if (section == _section) {
-      // Tapping the current section again returns to its start page.
-      _navigators[section]!.currentState?.popUntil((r) => r.isFirst);
+  Future<void> _go(FamioSection section) async {
+    final navigator = _navigators[section]!.currentState;
+    if (section == _section && navigator != null) {
+      // Tapping the current section again returns to its start page, but
+      // not without asking when something entered there would be lost.
+      if (unsavedInput(navigator) != null) {
+        final may = await mayCloseInput(
+          context,
+          navigator,
+          place: section.title(context),
+        );
+        if (!may || !mounted) return;
+      }
+      navigator.popUntil((r) => r.isFirst);
     }
+    _show(section);
+  }
+
+  /// [section] for what another app handed over: at its start page, unless
+  /// something entered there would be lost; then the new page goes on top.
+  void _bring(FamioSection section) {
+    final navigator = _navigators[section]!.currentState;
+    if (section == _section &&
+        navigator != null &&
+        unsavedInput(navigator) == null) {
+      navigator.popUntil((r) => r.isFirst);
+    }
+    _show(section);
+  }
+
+  /// Switches to [section] and leaves its pages as they are.
+  void _show(FamioSection section) {
     setState(() {
       _section = section;
       _visited.add(section);

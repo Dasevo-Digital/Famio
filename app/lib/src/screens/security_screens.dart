@@ -14,6 +14,7 @@ import '../platform/passkey.dart';
 import '../widgets/sign_out.dart';
 import '../widgets/dispose_with.dart';
 import '../widgets/password_reveal.dart';
+import '../widgets/unsaved_input.dart';
 import '../l10n.dart';
 import 'location/pause_dialog.dart';
 
@@ -283,7 +284,7 @@ class TotpSetupScreen extends StatefulWidget {
   State<TotpSetupScreen> createState() => _TotpSetupScreenState();
 }
 
-class _TotpSetupScreenState extends State<TotpSetupScreen> {
+class _TotpSetupScreenState extends State<TotpSetupScreen> with UnsavedInput {
   final _code = TextEditingController();
   final _password = TextEditingController();
   ({String secret, String uri})? _setup;
@@ -292,6 +293,10 @@ class _TotpSetupScreenState extends State<TotpSetupScreen> {
   var _busy = false;
 
   FamioApiClient get _api => AppScope.read(context).engine!.api;
+
+  /// The recovery codes are shown this once.
+  @override
+  Object? get input => _recovery;
 
   @override
   void initState() {

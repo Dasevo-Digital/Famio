@@ -89,13 +89,16 @@ class PlaceEditor extends StatefulWidget {
   State<PlaceEditor> createState() => _PlaceEditorState();
 }
 
-class _PlaceEditorState extends State<PlaceEditor> {
+class _PlaceEditorState extends State<PlaceEditor> with UnsavedInput {
   late final _name = TextEditingController(text: widget.place?.name);
   LatLng? _center;
   late double _radius = widget.place?.radius ?? Place.defaultRadius;
   late bool _notify;
   late bool _shop = widget.place?.shop ?? false;
   final _map = MapController();
+
+  @override
+  Object? get input => [_name, _center, _radius, _notify, _shop];
 
   @override
   void initState() {

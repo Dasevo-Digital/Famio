@@ -12,6 +12,7 @@ import '../widgets/data_builder.dart';
 import '../widgets/phone.dart';
 import '../widgets/sync_status_icon.dart';
 import '../widgets/undo_delete.dart';
+import '../widgets/unsaved_input.dart';
 import '../l10n.dart';
 
 const _contactCollections = {
@@ -188,7 +189,7 @@ class _ContactEditor extends StatefulWidget {
   State<_ContactEditor> createState() => _ContactEditorState();
 }
 
-class _ContactEditorState extends State<_ContactEditor> {
+class _ContactEditorState extends State<_ContactEditor> with UnsavedInput {
   late final _name = TextEditingController(text: widget.existing?.name);
   late final _phone = TextEditingController(text: widget.existing?.phone);
   late final _phone2 = TextEditingController(text: widget.existing?.phone2);
@@ -198,6 +199,19 @@ class _ContactEditorState extends State<_ContactEditor> {
   late var _role = widget.existing?.role ?? widget.role ?? ContactRole.other;
   late final _kids = {...?widget.existing?.childIds, ?widget.childId};
   late Birthday? _birthday = widget.existing?.birthday;
+
+  @override
+  Object? get input => [
+    _name,
+    _phone,
+    _phone2,
+    _email,
+    _address,
+    _note,
+    _role,
+    _kids,
+    _birthday?.toString(),
+  ];
 
   @override
   void dispose() {

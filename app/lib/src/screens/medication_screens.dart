@@ -16,6 +16,7 @@ import '../widgets/sync_status_icon.dart';
 import '../widgets/undo_delete.dart';
 import '../l10n.dart';
 import '../widgets/notification_ask.dart';
+import '../widgets/unsaved_input.dart';
 
 const _collections = {
   Collections.medications,
@@ -452,7 +453,8 @@ class _MedicationEditor extends StatefulWidget {
   State<_MedicationEditor> createState() => _MedicationEditorState();
 }
 
-class _MedicationEditorState extends State<_MedicationEditor> {
+class _MedicationEditorState extends State<_MedicationEditor>
+    with UnsavedInput {
   late final Medication? _old = widget.medication;
   late final _name = TextEditingController(text: _old?.name);
   late final _person = TextEditingController(text: _old?.personName);
@@ -483,6 +485,24 @@ class _MedicationEditorState extends State<_MedicationEditor> {
   late final List<String> _careIds = [
     ...?_old?.careIds,
     if (_old == null) AppScope.engineOf(context).memberId,
+  ];
+
+  @override
+  Object? get input => [
+    _name,
+    _person,
+    _childId,
+    _dose,
+    _perDose,
+    _notes,
+    _stock,
+    _refillDays,
+    {..._times},
+    _weekdays,
+    _start,
+    _end,
+    _asNeeded,
+    {..._careIds},
   ];
 
   @override

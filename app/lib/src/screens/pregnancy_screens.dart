@@ -16,6 +16,7 @@ import '../design/palette.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/dispose_with.dart';
 import '../widgets/member_avatar.dart';
+import '../widgets/unsaved_input.dart';
 import 'contacts_screens.dart';
 import 'kids_screens.dart';
 import '../format.dart';
@@ -741,7 +742,7 @@ class _PregnancyEditor extends StatefulWidget {
   State<_PregnancyEditor> createState() => _PregnancyEditorState();
 }
 
-class _PregnancyEditorState extends State<_PregnancyEditor> {
+class _PregnancyEditorState extends State<_PregnancyEditor> with UnsavedInput {
   late final _name = TextEditingController(text: widget.existing?.name);
   late DateTime? _due = widget.existing?.dueDate;
   late String? _mother = widget.existing?.motherId;
@@ -749,6 +750,9 @@ class _PregnancyEditorState extends State<_PregnancyEditor> {
     ...?widget.existing?.guardianIds,
     if (widget.existing == null) ?AppScope.read(context).me?.id,
   };
+
+  @override
+  Object? get input => [_name, _due, _mother, _guardians];
 
   @override
   void dispose() {

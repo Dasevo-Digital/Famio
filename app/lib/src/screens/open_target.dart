@@ -16,14 +16,19 @@ import 'loans_screen.dart';
 import 'settings_screen.dart';
 import 'tasks_screen.dart';
 import 'waste_screen.dart';
+import '../l10n.dart';
 import '../widgets/app_update_banner.dart';
+import '../widgets/unsaved_input.dart';
 
 /// Opens what a tapped notification is about (#385): its section, there
 /// the task or appointment, the chat, the child or the page. What no
 /// longer exists or is not for this member opens only its section, or
 /// nothing where the section is not theirs (a guest, a section switched
 /// off). With the app lock on, it waits until the person has unlocked.
-/// [go] switches to a section, [navigatorOf] gives its page stack.
+/// Pages with unsaved input in that section close only once the person
+/// agrees (#658); an emergency closes none and never waits for that.
+/// [go] switches to a section and leaves its pages, [navigatorOf] gives its
+/// page stack.
 Future<void> openNoticeTarget(
   BuildContext context,
   NoticeTarget target, {
@@ -80,15 +85,30 @@ Future<void> openNoticeTarget(
   await _unlocked(state.lock);
   if (!context.mounted || !identical(state.engine, engine)) return;
 
-  /// The section [s] on screen at its start page; null when it is not this
-  /// member's.
-  Future<NavigatorState?> at(FamioSection s) async {
+  /// The section [s] on screen at its start page (or at a page that
+  /// [stays]); null when it is not this member's, or when what is entered
+  /// there is to be kept: then nothing moves.
+  Future<NavigatorState?> at(
+    FamioSection s, {
+    bool Function(Route<Object?> route)? stays,
+  }) async {
     if (!visible(s)) return null;
+    bool stop(Route<Object?> r) => r.isFirst || (stays?.call(r) ?? false);
+    if (navigatorOf(s) case final open?) {
+      final may = await mayCloseInput(
+        context,
+        open,
+        place: s.title(context),
+        stays: stays,
+      );
+      if (!may || !visible(s)) return null;
+      open.popUntil(stop);
+    }
     go(s);
     await WidgetsBinding.instance.endOfFrame;
     if (!visible(s)) return null;
     final navigator = navigatorOf(s);
-    navigator?.popUntil((r) => r.isFirst);
+    navigator?.popUntil(stop);
     return navigator != null && navigator.mounted ? navigator : null;
   }
 
@@ -116,8 +136,16 @@ Future<void> openNoticeTarget(
         CalendarScreen.requestedDay.value = target.at;
       }
     case NoticeTarget.chatKind:
-      final navigator = await at(FamioSection.chat);
-      if (navigator != null && chat()) {
+      // Open already: it stays, with what is being written in it.
+      Route<Object?>? open;
+      if (navigatorOf(FamioSection.chat) case final navigator?) {
+        open = ChatScreen.openIn(navigator, target.id);
+      }
+      final navigator = await at(
+        FamioSection.chat,
+        stays: (r) => identical(r, open),
+      );
+      if (navigator != null && open == null && chat()) {
         await push(
           navigator,
           ChatScreen(chatId: target.id, title: chatTitle(engine, target.id)),

@@ -9,6 +9,7 @@ import '../design/components.dart';
 import '../design/palette.dart';
 import '../l10n.dart';
 import '../widgets/data_builder.dart';
+import '../widgets/unsaved_input.dart';
 import 'contacts_screens.dart';
 import 'kids_emergency_screens.dart';
 
@@ -133,7 +134,8 @@ class _MemberEmergencyEditor extends StatefulWidget {
   State<_MemberEmergencyEditor> createState() => _MemberEmergencyEditorState();
 }
 
-class _MemberEmergencyEditorState extends State<_MemberEmergencyEditor> {
+class _MemberEmergencyEditorState extends State<_MemberEmergencyEditor>
+    with UnsavedInput {
   late final EmergencyInfo _info = widget.current.info;
   late final _allergies = TextEditingController(text: _info.allergies);
   late final _conditions = TextEditingController(text: _info.conditions);
@@ -158,6 +160,9 @@ class _MemberEmergencyEditorState extends State<_MemberEmergencyEditor> {
     _documents,
     _note,
   ];
+
+  @override
+  Object? get input => [_fields, _doctor, _contact];
 
   @override
   void dispose() {

@@ -15,6 +15,7 @@ import '../widgets/member_avatar.dart';
 import '../widgets/sheet_messenger.dart';
 import '../widgets/sync_status_icon.dart';
 import '../widgets/undo_delete.dart';
+import '../widgets/unsaved_input.dart';
 import '../l10n.dart';
 
 (IconData, Color) categoryLook(DocumentCategory c) => switch (c) {
@@ -417,7 +418,7 @@ class DocumentEditor extends StatefulWidget {
   State<DocumentEditor> createState() => _DocumentEditorState();
 }
 
-class _DocumentEditorState extends State<DocumentEditor> {
+class _DocumentEditorState extends State<DocumentEditor> with UnsavedInput {
   late final _title = TextEditingController(
     text: widget.existing?.title ?? _titleFromName(widget.picked?.name ?? ''),
   );
@@ -442,6 +443,21 @@ class _DocumentEditorState extends State<DocumentEditor> {
   late var _content = widget.existing?.content ?? '';
   var _reading = false;
   var _readNothing = false;
+
+  @override
+  Object? get input => [
+    _title,
+    _notes,
+    _category,
+    _about,
+    _expires,
+    _visibility,
+    _audience,
+  ];
+
+  /// A new file is stored nowhere before it is saved here.
+  @override
+  bool get prefilled => widget.picked != null;
 
   @override
   void initState() {

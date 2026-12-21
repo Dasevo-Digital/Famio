@@ -23,6 +23,7 @@ import 'ics_import_screen.dart';
 import 'tasks_screen.dart';
 import '../security/app_lock.dart';
 import '../widgets/camera.dart';
+import '../widgets/unsaved_input.dart';
 
 /// Appointments from a photo of a letter, an invitation or pasted text:
 /// recognised on the device, checked by hand, then added. Calendar files
@@ -62,7 +63,8 @@ class _Source {
   }
 }
 
-class _EventImportScreenState extends State<EventImportScreen> {
+class _EventImportScreenState extends State<EventImportScreen>
+    with UnsavedInput {
   final _text = TextEditingController();
   List<EventSuggestion>? _found;
   final _chosen = <int>{};
@@ -83,6 +85,9 @@ class _EventImportScreenState extends State<EventImportScreen> {
   var _notKept = false;
 
   static bool get _camera => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+  @override
+  Object? get input => [_text, ..._titles.values, _source?.name];
 
   @override
   void initState() {

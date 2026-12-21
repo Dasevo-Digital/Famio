@@ -3299,5 +3299,9 @@
   "sosLocalTextTitle": "SMS con ubicación",
   "sosLocalTextHint": "Además de la llamada va un SMS con tu ubicación. En un iPhone solo tienes que pulsar «Enviar».",
   "sosLocalNoPerson": "Añade a otra persona en los ajustes, en «Familia», para guardar su número. O elige abajo «Emergencias 112».",
-  "tourSosLocalText": "En una emergencia, mantenlo pulsado tres segundos: Famio llama al número que guardes en los ajustes, en «Botón de emergencia». Un toque corto no hace nada."
+  "tourSosLocalText": "En una emergencia, mantenlo pulsado tres segundos: Famio llama al número que guardes en los ajustes, en «Botón de emergencia». Un toque corto no hace nada.",
+  "unsavedInputTitle": "¿Descartar lo introducido?",
+  "unsavedInputBody": "En «{section}» hay una página abierta con datos que aún no se han guardado.",
+  "unsavedInputDiscard": "Descartar",
+  "unsavedInputKeep": "Seguir editando"
 }

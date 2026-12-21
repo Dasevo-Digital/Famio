@@ -14,7 +14,7 @@ class _SettingsForm extends StatefulWidget {
   State<_SettingsForm> createState() => _SettingsFormState();
 }
 
-class _SettingsFormState extends State<_SettingsForm> {
+class _SettingsFormState extends State<_SettingsForm> with UnsavedInput {
   late final _publicUrl = TextEditingController(
     text: widget.overview.settings.publicUrl ?? '',
   );
@@ -45,6 +45,19 @@ class _SettingsFormState extends State<_SettingsForm> {
   );
   var _busy = false;
   String? _error;
+
+  @override
+  Object? get input => [
+    _publicUrl,
+    _upload,
+    _tiles,
+    _locationHistory,
+    _zone,
+    _mapProvider,
+    _policy,
+    _country,
+    _region?.code,
+  ];
 
   @override
   void dispose() {

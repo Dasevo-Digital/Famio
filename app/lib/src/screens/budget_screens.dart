@@ -13,6 +13,7 @@ import '../widgets/data_builder.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/sync_status_icon.dart';
 import '../widgets/undo_delete.dart';
+import '../widgets/unsaved_input.dart';
 import 'bank_import_screen.dart';
 import 'subscriptions_screen.dart';
 // Opened from a notification as well (see open_target.dart).
@@ -648,7 +649,7 @@ class _BudgetSettings extends StatefulWidget {
   State<_BudgetSettings> createState() => _BudgetSettingsState();
 }
 
-class _BudgetSettingsState extends State<_BudgetSettings> {
+class _BudgetSettingsState extends State<_BudgetSettings> with UnsavedInput {
   late final BudgetSettings _old = AppScope.engineOf(context).budgetSettings;
   late final _members = {..._old.memberIds};
   late final _limits = {
@@ -659,6 +660,9 @@ class _BudgetSettingsState extends State<_BudgetSettings> {
             : formatEuro(_old.limits[c]!).replaceAll(' €', ''),
       ),
   };
+
+  @override
+  Object? get input => [_members, ..._limits.values];
 
   @override
   void dispose() {

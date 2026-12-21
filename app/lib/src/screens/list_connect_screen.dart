@@ -15,6 +15,7 @@ import '../widgets/form_dialog.dart';
 import '../widgets/password_reveal.dart';
 import 'calendar_connect_screen.dart';
 import '../widgets/section_header.dart';
+import '../widgets/unsaved_input.dart';
 import '../l10n.dart';
 
 /// Whether this member may connect lists in other apps.
@@ -469,7 +470,7 @@ class _LinksPage extends StatefulWidget {
   State<_LinksPage> createState() => _LinksPageState();
 }
 
-class _LinksPageState extends State<_LinksPage> {
+class _LinksPageState extends State<_LinksPage> with UnsavedInput {
   late final Future<List<RemoteListInfo>> _remote = AppScope.read(
     context,
   ).engine!.api.remoteLists(widget.account.id);
@@ -502,6 +503,9 @@ class _LinksPageState extends State<_LinksPage> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  @override
+  Object? get input => _choice;
 
   @override
   Widget build(BuildContext context) {

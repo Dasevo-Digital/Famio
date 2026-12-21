@@ -19,6 +19,7 @@ import '../widgets/form_dialog.dart';
 import '../widgets/password_reveal.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/section_header.dart';
+import '../widgets/unsaved_input.dart';
 import '../l10n.dart';
 import '../security/app_lock.dart';
 import '../environment.dart';
@@ -726,7 +727,8 @@ class _ConnectCalDavPage extends StatefulWidget {
   State<_ConnectCalDavPage> createState() => _ConnectCalDavPageState();
 }
 
-class _ConnectCalDavPageState extends State<_ConnectCalDavPage> {
+class _ConnectCalDavPageState extends State<_ConnectCalDavPage>
+    with UnsavedInput {
   var _provider = _Provider.icloud;
   final _clientId = TextEditingController();
   final _clientSecret = TextEditingController();
@@ -742,6 +744,19 @@ class _ConnectCalDavPageState extends State<_ConnectCalDavPage> {
   var _sharing = const CalendarSharing.family();
   var _busy = false;
   String? _error;
+
+  @override
+  Object? get input => [
+    _provider,
+    _url,
+    _user,
+    _password,
+    _clientId,
+    _clientSecret,
+    _googleGrant,
+    _onlyMine,
+    _sharing,
+  ];
 
   @override
   void dispose() {

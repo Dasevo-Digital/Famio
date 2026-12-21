@@ -14,7 +14,7 @@ class _ChildEditor extends StatefulWidget {
   State<_ChildEditor> createState() => _ChildEditorState();
 }
 
-class _ChildEditorState extends State<_ChildEditor> {
+class _ChildEditorState extends State<_ChildEditor> with UnsavedInput {
   late final _name = TextEditingController(text: widget.existing?.name);
   late DateTime? _birth = widget.existing?.birthDate;
   late int _color = widget.existing?.color ?? 0xFFDB4A7E;
@@ -33,6 +33,9 @@ class _ChildEditorState extends State<_ChildEditor> {
     ],
   };
   var _busy = false;
+
+  @override
+  Object? get input => [_name, _birth, _color, _photo, _sex, _guardians, _busy];
 
   @override
   void dispose() {

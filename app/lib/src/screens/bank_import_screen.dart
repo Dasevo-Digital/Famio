@@ -12,6 +12,7 @@ import '../l10n.dart';
 import '../data/budget_month.dart';
 import 'budget_screens.dart';
 import '../security/app_lock.dart';
+import '../widgets/unsaved_input.dart';
 
 /// Budget → "Kontoauszug importieren": a CSV or CAMT file from the bank,
 /// read on this device only.
@@ -54,11 +55,14 @@ class BankImportScreen extends StatefulWidget {
   State<BankImportScreen> createState() => _BankImportScreenState();
 }
 
-class _BankImportScreenState extends State<BankImportScreen> {
+class _BankImportScreenState extends State<BankImportScreen> with UnsavedInput {
   final _chosen = <int>{};
   final _categories = <int, String>{};
   final _duplicates = <int, BankDuplicate>{};
   var _ready = false;
+
+  @override
+  Object? get input => [_chosen, ..._categories.values];
 
   @override
   void didChangeDependencies() {

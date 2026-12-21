@@ -12,6 +12,7 @@ import '../design/components.dart';
 import '../design/palette.dart';
 import '../format.dart';
 import '../widgets/too_long.dart';
+import '../widgets/unsaved_input.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/files.dart';
 import '../widgets/member_avatar.dart';
@@ -271,12 +272,23 @@ class ChatScreen extends StatefulWidget {
   final String chatId;
   final String title;
 
+  /// The page of [navigator] that shows [chatId], also beside the list of
+  /// chats; null when the chat is not open there.
+  static Route<Object?>? openIn(NavigatorState navigator, String chatId) =>
+      openInputPages(navigator)
+          .whereType<_ChatScreenState>()
+          .where((chat) => chat.widget.chatId == chatId)
+          .lastOrNull
+          ?.openRoute;
+
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
-  final _input = TextEditingController();
+class _ChatScreenState extends State<ChatScreen> with UnsavedInput {
+  late final _drafts = AppScope.read(context).chatDrafts;
+  late final _input = TextEditingController(text: _drafts[widget.chatId])
+    ..addListener(_keepDraft);
   final _focus = FocusNode();
   var _uploading = false;
 
@@ -286,6 +298,18 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _look() {
     if (mounted) setState(() {});
+  }
+
+  /// The text itself stays as a draft; only an attachment on its way would
+  /// not be sent any more.
+  @override
+  Object? get input => _uploading;
+
+  void _keepDraft() {
+    final text = _input.text;
+    text.trim().isEmpty
+        ? _drafts.remove(widget.chatId)
+        : _drafts[widget.chatId] = text;
   }
 
   /// Only messages somebody can actually see count as read: not while the

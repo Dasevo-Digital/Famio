@@ -372,6 +372,10 @@ class AppState extends ChangeNotifier {
   StreamSubscription<NoticeTarget>? _taps;
   StreamSubscription<String>? _webTaps;
 
+  /// What is being written in each chat and not sent yet: kept while Famio
+  /// runs, never on the device, and gone with the session (#658).
+  final chatDrafts = <String, String>{};
+
   /// The waiting [openRequest], once.
   NoticeTarget? takeOpenRequest() {
     final target = openRequest.value;
@@ -1972,6 +1976,7 @@ class AppState extends ChangeNotifier {
     // from another device can come while one is open): they go first, at
     // once, as a closing animation would build them again without it.
     openRoutes.closeAll();
+    chatDrafts.clear();
     this.engine = null;
     notifyListeners();
     await engine.dispose();

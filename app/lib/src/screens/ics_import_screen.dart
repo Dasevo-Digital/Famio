@@ -7,6 +7,7 @@ import '../data/family_data.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import '../l10n.dart';
+import '../widgets/unsaved_input.dart';
 
 /// The events of a calendar file (`.ics`), all chosen at first: the member
 /// unticks what should not go into the family calendar and takes over the
@@ -20,7 +21,7 @@ class IcsImportScreen extends StatefulWidget {
   State<IcsImportScreen> createState() => _IcsImportScreenState();
 }
 
-class _IcsImportScreenState extends State<IcsImportScreen> {
+class _IcsImportScreenState extends State<IcsImportScreen> with UnsavedInput {
   late final _chosen = <int>{
     for (var i = 0; i < widget.preview.events.length; i++) i,
   };
@@ -63,6 +64,9 @@ class _IcsImportScreenState extends State<IcsImportScreen> {
         ? tr.importDayAllDay(day.format(e.start))
         : '${day.format(e.start)} – ${day.format(last)}';
   }
+
+  @override
+  Object? get input => _chosen;
 
   @override
   Widget build(BuildContext context) {

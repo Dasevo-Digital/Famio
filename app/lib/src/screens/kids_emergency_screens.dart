@@ -12,6 +12,7 @@ import '../design/components.dart';
 import '../design/palette.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/phone.dart';
+import '../widgets/unsaved_input.dart';
 import 'contacts_screens.dart';
 import '../format.dart';
 import '../l10n.dart';
@@ -401,7 +402,7 @@ class _EmergencyEditor extends StatefulWidget {
   State<_EmergencyEditor> createState() => _EmergencyEditorState();
 }
 
-class _EmergencyEditorState extends State<_EmergencyEditor> {
+class _EmergencyEditorState extends State<_EmergencyEditor> with UnsavedInput {
   late final EmergencyInfo _info = widget.child.emergency;
   late final _allergies = TextEditingController(text: _info.allergies);
   late final _conditions = TextEditingController(text: _info.conditions);
@@ -413,6 +414,18 @@ class _EmergencyEditorState extends State<_EmergencyEditor> {
   );
   late final _note = TextEditingController(text: _info.note);
   late String? _doctor = _info.doctorContactId;
+
+  @override
+  Object? get input => [
+    _allergies,
+    _conditions,
+    _medications,
+    _blood,
+    _insurance,
+    _insuranceNumber,
+    _note,
+    _doctor,
+  ];
 
   @override
   void dispose() {

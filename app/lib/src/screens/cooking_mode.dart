@@ -14,6 +14,7 @@ import '../design/palette.dart';
 import '../l10n.dart';
 import '../platform/live_activities.dart';
 import '../widgets/notification_ask.dart';
+import '../widgets/unsaved_input.dart';
 
 /// A recipe at the stove: first the ingredients to tick off, then one big
 /// step per page. The screen stays on, times in a step ("10 Minuten")
@@ -44,7 +45,8 @@ class _KitchenTimer {
   bool rang = false;
 }
 
-class _CookingModeScreenState extends State<CookingModeScreen> {
+class _CookingModeScreenState extends State<CookingModeScreen>
+    with UnsavedInput {
   final _pages = PageController();
   var _page = 0;
   final _ticked = <int>{};
@@ -58,6 +60,20 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
   ];
 
   int get _count => _steps.length + 1;
+
+  /// Kitchen timers end with the page.
+  @override
+  Object? get input => [
+    for (final t in _timers)
+      if (!t.rang) t.slot,
+  ];
+
+  @override
+  LeaveQuestion? get leaveQuestion => (
+    title: tr.cookLeaveTitle,
+    body: tr.cookLeaveBody,
+    leave: tr.cookTimerStop,
+  );
 
   @override
   void initState() {

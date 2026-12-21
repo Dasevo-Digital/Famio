@@ -14,6 +14,7 @@ import '../design/components.dart';
 import '../design/palette.dart';
 import '../l10n.dart';
 import '../widgets/sign_out.dart';
+import '../widgets/unsaved_input.dart';
 import 'contacts_screens.dart' show ContactCard;
 import 'settings_screen.dart' show deleteOwnAccount;
 import 'invite_screens.dart' show InviteCodeView;
@@ -65,7 +66,7 @@ class CareSetupScreen extends StatefulWidget {
   State<CareSetupScreen> createState() => _CareSetupScreenState();
 }
 
-class _CareSetupScreenState extends State<CareSetupScreen> {
+class _CareSetupScreenState extends State<CareSetupScreen> with UnsavedInput {
   final _name = TextEditingController();
   String? _relation;
   late DateTime _from = DateUtils.dateOnly(DateTime.now());
@@ -97,6 +98,24 @@ class _CareSetupScreenState extends State<CareSetupScreen> {
     final begins = _from.isAfter(today) ? _from : today;
     return begins.add(CareScope.maxLength);
   }
+
+  /// Nothing once the access is set up: the page then only shows it.
+  @override
+  Object? get input => _created != null
+      ? null
+      : [
+          _name,
+          _relation,
+          _from,
+          _until,
+          _children,
+          _events,
+          _familyEvents,
+          _numbers,
+          _emergency,
+          _contacts,
+          _medications,
+        ];
 
   @override
   void dispose() {

@@ -10,6 +10,7 @@ import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import '../l10n.dart';
+import '../widgets/unsaved_input.dart';
 
 /// "Woche vorschlagen": fills the free days of [monday]'s week from the
 /// family's recipes; each day can be swapped or left out before it is
@@ -35,7 +36,8 @@ class MealSuggestScreen extends StatefulWidget {
   State<MealSuggestScreen> createState() => _MealSuggestScreenState();
 }
 
-class _MealSuggestScreenState extends State<MealSuggestScreen> {
+class _MealSuggestScreenState extends State<MealSuggestScreen>
+    with UnsavedInput {
   late final SyncEngine _engine = AppScope.engineOf(context);
   late final List<PlannedMeal> _planned = _engine.plannedMeals(
     DateTime(widget.monday.year, widget.monday.month, widget.monday.day - 28),
@@ -49,6 +51,9 @@ class _MealSuggestScreenState extends State<MealSuggestScreen> {
   late List<int?> _chosen;
 
   var _ready = false;
+
+  @override
+  Object? get input => [_slot, _seed, _chosen];
 
   @override
   void didChangeDependencies() {

@@ -3299,5 +3299,9 @@
   "sosLocalTextTitle": "Text message with location",
   "sosLocalTextHint": "A text message with your location goes with the call. On an iPhone you only tap “Send”.",
   "sosLocalNoPerson": "Add another person in the settings under “Family” to save their number. Or choose “Emergency 112” below.",
-  "tourSosLocalText": "In an emergency, hold it for three seconds: Famio calls the number you save in the settings under “Emergency button”. A short tap does nothing."
+  "tourSosLocalText": "In an emergency, hold it for three seconds: Famio calls the number you save in the settings under “Emergency button”. A short tap does nothing.",
+  "unsavedInputTitle": "Discard what you entered?",
+  "unsavedInputBody": "Under “{section}” a page is open whose input has not been saved yet.",
+  "unsavedInputDiscard": "Discard",
+  "unsavedInputKeep": "Keep editing"
 }
