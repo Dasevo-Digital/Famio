@@ -59,6 +59,7 @@ void main() {
     tester,
   ) async {
     Future<void> start(String version) async {
+      var done = false;
       PackageInfo.setMockInitialValues(
         appName: 'Famio',
         packageName: 'famio',
@@ -70,13 +71,23 @@ void main() {
         MaterialApp(
           home: Builder(
             builder: (context) => TextButton(
-              onPressed: () => maybeShowWhatsNew(context),
+              onPressed: () =>
+                  maybeShowWhatsNew(context).then((_) => done = true),
               child: const Text('Start'),
             ),
           ),
         ),
       );
       await tester.tap(find.text('Start'));
+      // From 50 KB on Flutter reads a text in an isolate, which pumping does
+      // not wait for (on Windows sooner: its line ends are longer).
+      for (var i = 0; i < 500 && !done; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+        if (find.byType(BottomSheet).evaluate().isNotEmpty) break;
+      }
       await tester.pumpAndSettle();
     }
 

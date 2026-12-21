@@ -120,8 +120,12 @@ jobs:
           cd android && ./gradlew :app:testDevDebugUnitTest --console=plain
       - if: matrix.target == 'linux'
         run: flutter build linux --debug
+      # Paths, line ends and open files behave differently there; without this
+      # such a test fails only once the release is tagged.
       - if: matrix.target == 'windows'
-        run: flutter build windows --debug
+        run: |
+          flutter test
+          flutter build windows --debug
       - name: macOS, iOS and the iOS unit tests
         if: matrix.target == 'apple'
         run: |
