@@ -2,6 +2,25 @@
 
 Was sich je Version ändert. Die ausführlichen Release-Texte stehen bei den Releases.
 
+## 2.0.74 – Geänderte Termine melden sich, Eingaben bleiben genau
+
+- Verschobene und abgesagte Termine: Wer dabei ist, bekommt eine
+  Mitteilung, ebenso wer als Fahrer eingetragen wird.
+- Notfallknopf ohne Server: Famio sagt klar, wen es anruft, und bietet 112
+  an. Ohne hinterlegte Nummer weist es vorher darauf hin.
+- Eine Mitteilung antippen verwirft keine Eingaben mehr. Angefangene
+  Chat-Nachrichten bleiben stehen.
+- Medikamente: „Genommen“ lässt sich rückgängig machen, Einnahmen im Verlauf
+  lassen sich ändern oder löschen, der Vorrat stimmt nach Änderungen.
+- Messwerte, Vertragspreise, Terminserien und Müllabfuhr: Bearbeiten
+  verändert keine Werte und keine Vergangenheit mehr.
+- Essensplan: Wird ein Rezept gelöscht, behält die geplante Mahlzeit ihren
+  Namen.
+- Bring! und Microsoft To Do: Fälligkeiten und Doppelungen stimmen, ein zu
+  großer Eintrag hält den Abgleich nicht mehr auf.
+- Ortsmeldungen öffnen den Standort und bleiben in der Ruhezeit stumm; der
+  Monatskalender lässt sich mit Bildschirmlesern bedienen.
+
 ## 2.0.73 – Daten ohne Server bleiben auffindbar
 
 - Famio ohne Server: Meldest du dich später an einem Server an, bleiben deine

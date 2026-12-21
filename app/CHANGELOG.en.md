@@ -4,6 +4,24 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.74 – Changed events tell you, input stays exact
+
+- Moved and cancelled events: everyone taking part gets a notification, and
+  so does whoever is entered as the driver.
+- Emergency button without a server: Famio says clearly whom it calls and
+  offers 112. Without a saved number it points that out beforehand.
+- Tapping a notification no longer discards what you entered. Chat messages
+  you started stay.
+- Medication: “Taken” can be undone, doses in the history can be changed or
+  deleted, and the supply is right after changes.
+- Measurements, contract prices, recurring events and waste collection:
+  editing no longer changes values or the past.
+- Meal plan: if a recipe is deleted, the planned meal keeps its name.
+- Bring! and Microsoft To Do: due dates and duplicates are right, and an
+  entry that is too large no longer stops the sync.
+- Place alerts open the location and stay silent during quiet hours; the
+  month calendar now works with screen readers.
+
 ## 2.0.73 – Data without a server stays within reach
 
 - Famio without a server: if you sign in to a server later, your existing

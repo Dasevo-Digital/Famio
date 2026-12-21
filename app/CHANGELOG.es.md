@@ -4,6 +4,25 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.74 – Los eventos cambiados avisan, los datos siguen exactos
+
+- Eventos movidos o cancelados: quien participa recibe un aviso, y también
+  quien figura como conductor.
+- Botón de emergencia sin servidor: Famio dice claramente a quién llama y
+  ofrece el 112. Si no hay ningún número guardado, lo indica antes.
+- Tocar un aviso ya no descarta lo que has escrito. Los mensajes de chat
+  empezados se conservan.
+- Medicamentos: «Tomado» se puede deshacer, las tomas del historial se
+  pueden cambiar o borrar y las existencias son correctas tras los cambios.
+- Mediciones, precios de contratos, eventos repetidos y recogida de basura:
+  editar ya no cambia valores ni el pasado.
+- Plan de comidas: si se borra una receta, la comida planificada conserva su
+  nombre.
+- Bring! y Microsoft To Do: las fechas y los duplicados son correctos, y una
+  entrada demasiado grande ya no detiene la sincronización.
+- Los avisos de lugares abren la ubicación y quedan en silencio durante las
+  horas de silencio; el calendario mensual funciona con lectores de pantalla.
+
 ## 2.0.73 – Los datos sin servidor siguen a mano
 
 - Famio sin servidor: si más tarde inicias sesión en un servidor, tus datos
