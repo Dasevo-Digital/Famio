@@ -34,6 +34,11 @@ Uint8List? _renderThumbnail((Uint8List bytes, int size) input) {
   return img.encodeJpg(resized, quality: 82);
 }
 
+/// Makes a JPEG at most `size` wide and high of an image; null if it cannot
+/// be read.
+typedef ThumbnailRenderer =
+    Future<Uint8List?> Function(Uint8List bytes, int size);
+
 class StoredFile {
   const StoredFile({
     required this.id,
@@ -73,8 +78,10 @@ class FileStore {
     required this.records,
     int Function()? maxBytes,
     int Function()? maxTotalBytes,
+    ThumbnailRenderer? renderThumbnail,
   }) : _maxBytes = maxBytes ?? (() => 100 * 1024 * 1024),
-       _maxTotalBytes = maxTotalBytes ?? (() => 5 * 1024 * 1024 * 1024) {
+       _maxTotalBytes = maxTotalBytes ?? (() => 5 * 1024 * 1024 * 1024),
+       _render = renderThumbnail ?? _decodeThumbnail {
     blobs.execute('PRAGMA journal_mode = WAL');
     blobs.execute(
       'CREATE TABLE IF NOT EXISTS blobs (id TEXT NOT NULL, kind TEXT NOT NULL,'
@@ -107,6 +114,7 @@ class FileStore {
   final RecordStore records;
   final int Function() _maxBytes;
   final int Function() _maxTotalBytes;
+  final ThumbnailRenderer _render;
 
   /// Current upload limit (admins can change it at runtime).
   int get maxBytes => _maxBytes();
@@ -299,23 +307,38 @@ class FileStore {
       (s) => s >= size,
       orElse: () => thumbSizes.last,
     );
-    final kind = 't$stored';
+    // One that is ready does not queue behind new photos being converted,
+    // which takes seconds on a small server (#664).
+    final ready = _readAll(file.id, _thumbKind(stored));
+    if (ready != null) return ready;
     return _serializeThumbnail(() async {
       // Check after entering the queue too: a preceding request may have
       // produced the same preview while this one was waiting.
-      final cached = _readAll(file.id, kind);
+      final cached = _readAll(file.id, _thumbKind(stored));
       if (cached != null) return cached;
-      final bytes = _readAll(file.id, originalKind);
-      if (bytes == null) return null;
-      Uint8List? jpeg;
-      try {
-        jpeg = await _decodeThumbnail(bytes, stored);
-      } catch (_) {
-        jpeg = null; // Unsupported or broken image.
-      }
-      if (jpeg != null) _putBlock(file.id, kind, 0, jpeg);
+      final jpeg = await _makeThumbnail(file, stored);
+      if (jpeg != null) _putBlock(file.id, _thumbKind(stored), 0, jpeg);
       return jpeg;
     });
+  }
+
+  static String _thumbKind(int size) => 't$size';
+
+  /// From the largest preview there is, if one is larger than [size]: a
+  /// photo is decoded several times faster from it than from the original.
+  Future<Uint8List?> _makeThumbnail(StoredFile file, int size) async {
+    final larger = thumbSizes.where((s) => s > size).toList().reversed;
+    for (final kind in [...larger.map(_thumbKind), originalKind]) {
+      final bytes = _readAll(file.id, kind);
+      if (bytes == null) continue;
+      try {
+        final jpeg = await _render(bytes, size);
+        if (jpeg != null) return jpeg;
+      } catch (_) {
+        // Unsupported or broken: the next one, in the end none.
+      }
+    }
+    return null;
   }
 
   static Future<Uint8List?> _decodeThumbnail(Uint8List bytes, int size) =>
