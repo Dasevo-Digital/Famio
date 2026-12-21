@@ -1,6 +1,6 @@
 # Privacy information for Famio
 
-As of: 18 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
+As of: 21 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
 
 This is a translation of the German version. If the two differ, the German
 version applies.
@@ -62,11 +62,11 @@ Not encrypted on the device are:
 
 Live Activities and live updates show on the lock screen, that is without
 unlocking, what is running right now: timers of a child's log (sleep,
-nursing, walk), kitchen timers, the own emergency call and the own way with
+nursing, walk), kitchen timers, the own SOS alarm and the own way with
 "On my way". They show names and kinds only if "Names on the lock screen"
 is switched on on the device (off by default), "Show contents" is switched
 on and the app lock is off; otherwise only "Famio – Timer running since 2:05
-PM" or "Emergency call running". They follow the rights
+PM" or "SOS alarm running". They follow the rights
 of the entries: a device only shows timers it may see. Famio uses no push
 service of Apple or Google for them: the app starts, changes and ends them
 itself while it runs. If a timer is stopped on another device, it goes away
@@ -201,7 +201,7 @@ technically process connection data.
 **OpenStreetMap or your own map server.** Opening the map loads tiles for the
 area viewed. The map provider receives the IP address and the tile
 coordinates, from which the area viewed can be derived. Because the family
-map follows the members' positions and the map of an emergency call zooms in
+map follows the members' positions and the map of an SOS alarm zooms in
 closely, this reveals roughly where someone is. The web app also sends the
 address of the Famio server (without a path) as referrer, because
 OpenStreetMap refuses browser requests without a referrer. Your own map
@@ -233,8 +233,8 @@ the images or the recognised texts. The document scanner always comes from
 Google Play services. On iPhone and iPad Apple's Vision recognises text and
 barcodes on the device without sending anything.
 
-**Text message for an emergency call.** If "Text message without internet"
-is switched on and the phone has no connection, the emergency call goes as a
+**Text message for an SOS alarm.** If "Text message without internet"
+is switched on and the phone has no connection (or Famio has no server), the alarm goes as a
 text message with name and position through the mobile operator to the
 chosen numbers. Android sends it itself; on iPhone and iPad Famio opens the
 iOS message window with the prepared text, and it only goes out after a tap
@@ -266,7 +266,7 @@ is stored there; the identifier reveals neither the entry nor who writes to
 whom. According to its own privacy policy, the public service ntfy.sh keeps
 messages for up to twelve hours and delivers them to phones through Google
 (FCM) or Apple. On the iPhone, without Apple Push, ntfy is the only way for
-notifications in the background, emergency calls included. Your own ntfy
+notifications in the background, SOS alarms included. Your own ntfy
 server keeps this within your own operation.
 
 **Web Push.** In the browser, the browser's push service (Google, Mozilla,
@@ -385,7 +385,7 @@ their location history (password confirmation). An adult administrator can
 export the whole family's data in the server administration, for example to
 move to another server. This export is a complete backup: it also contains
 private entries, direct messages and health data of other members as well as
-last positions and emergency calls, but no location histories. It appears in
+last positions and SOS alarms, but no location histories. It appears in
 the audit log, and the other adults get a notification. Neither export is
 encrypted. The file is only created on the server for a short time for the
 download and deleted afterwards. For correction and deletion and for further

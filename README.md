@@ -48,7 +48,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Modul | Stand |
 |---|---|
 | Start-Übersicht (Familien-Dashboard) | ✅ |
-| Ohne Server: Famio nur auf diesem Gerät, verschlüsselt, mit Profilen für die Familie und einer Sicherung mit Passwort (zum Ausprobieren oder allein; ohne Chat, Standort, Abgleich mit anderen Geräten und Verbindungen zu anderen Diensten) | ✅ (Apps, nicht im Browser) |
+| Ohne Server: Famio nur auf diesem Gerät, verschlüsselt, mit Profilen für die Familie und einer Sicherung mit Passwort (zum Ausprobieren oder allein; ohne Chat, Standort, SOS-Alarm an die Familie, Abgleich mit anderen Geräten und Verbindungen zu anderen Diensten) | ✅ (Apps, nicht im Browser) |
 | Suche über alle Bereiche, offline auf dem Gerät | ✅ |
 | Server-Verwaltung → Bereiche: ganze Bereiche und einzelne Kacheln der Startseite für die Familie ein- und ausblenden | ✅ |
 | Schnell eintragen auf der Startseite: aus „Donnerstag 16 Uhr Kinderarzt“, „morgen Müll rausbringen“ oder „in 3 Tagen Paket abholen“ wird ein Termin- oder Aufgaben-Entwurf, der im Editor geprüft wird; kann der Text zwei Tage meinen („nächsten Donnerstag“), fragt Famio nach (Deutsch, Englisch, Spanisch, auf dem Gerät) | ✅ |
@@ -91,7 +91,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Medikamentenplan mit Erinnerung und Vorrat | ✅ |
 | Wochenvorschau (sonntags 18 Uhr) und auf Wunsch ein Tagesüberblick am Morgen (Termine, Fahrten, fällige Aufgaben, Abfall, Geburtstage, Essen, Wetter) als Mitteilung | ✅ |
 | Widget für den Startbildschirm | ✅ Android (iOS: braucht bezahlten Apple-Entwickler-Account) |
-| Was gerade läuft, auf dem Sperrbildschirm: Timer des Baby-Protokolls (Schlaf, Stillen, Spaziergang), Kochtimer, der eigene Notruf und „Bin unterwegs“ mit selbst weiterzählender Uhr; Namen nur, wenn auf dem Gerät „Namen auf dem Sperrbildschirm“ eingeschaltet ist (standardmäßig aus), mit „Inhalte anzeigen“ und ohne App-Sperre, sonst „Famio – Timer läuft“; ein Bereich, den die Server-Verwaltung ausblendet, verschwindet auch dort; je Gerät abschaltbar, ohne Push-Dienst von Apple oder Google (die App aktualisiert sie, solange sie läuft) | ✅ iOS 16.2+ (Live-Aktivitäten, Dynamic Island), Android (Live-Updates ab Android 16, sonst laufende Mitteilung) |
+| Was gerade läuft, auf dem Sperrbildschirm: Timer des Baby-Protokolls (Schlaf, Stillen, Spaziergang), Kochtimer, der eigene SOS-Alarm und „Bin unterwegs“ mit selbst weiterzählender Uhr; Namen nur, wenn auf dem Gerät „Namen auf dem Sperrbildschirm“ eingeschaltet ist (standardmäßig aus), mit „Inhalte anzeigen“ und ohne App-Sperre, sonst „Famio – Timer läuft“; ein Bereich, den die Server-Verwaltung ausblendet, verschwindet auch dort; je Gerät abschaltbar, ohne Push-Dienst von Apple oder Google (die App aktualisiert sie, solange sie läuft) | ✅ iOS 16.2+ (Live-Aktivitäten, Dynamic Island), Android (Live-Updates ab Android 16, sonst laufende Mitteilung) |
 | Web-App im Browser und in der Home-Assistant-Seitenleiste (Add-on als Server oder nur als Client) | ✅ |
 | „Teilen an Famio“: Text, Links, Fotos und Dateien aus anderen Apps in den Familien-Eingang, auf die Einkaufsliste (eine Zeile, ein Artikel), als Aufgabe, Notiz oder Dokument oder in den Familien-Chat; am Computer Dateien ins Fenster ziehen | ✅ Android, iOS, macOS, Windows, Linux |
 | Multi-Device-Sync, offlinefähig, Rechte pro Datensatz | ✅ |
@@ -511,7 +511,7 @@ wählen); den Verlauf sehen nur Eltern (Administratoren) und das Mitglied
 selbst. Mitglieder ohne Handy (etwa kleine Kinder) blenden Erwachsene über
 „…“ → „Hier ausblenden“ in „Wo ist wer?“ für die ganze Familie aus
 (`location_settings`); unter „Ausgeblendet“ am Ende der Liste kommen sie
-zurück. Notruf und Check-ins betrifft das nicht.
+zurück. SOS-Alarm und Check-ins betrifft das nicht.
 
 Pausieren und Beenden – auch Abmelden auf einem teilenden Handy oder seiner
 Standort-Sitzung unter „Meine Geräte“ – geht nur mit dem **Eltern-Code**
@@ -671,7 +671,7 @@ Titel noch Ort noch Zeit.
 „Sicherheit“ ist eine eigene Art: Wer Ankunft und Abfahrt abschaltet, erfährt
 weiter, wenn eine erwartete Ankunft fehlt; sie lässt sich einzeln abschalten.
 
-Immer an und nicht abschaltbar: Notruf und „Notfall beendet“, Klingeln, die
+Immer an und nicht abschaltbar: SOS-Alarm und „Notfall beendet“, Klingeln, die
 Bitte um einen Check-in, der Check-in „Bitte abholen“ (in jeder Sprache), eine
 neue Anmeldung, der Export aller Daten, ein neues Mitglied über Home
 Assistant, der Hinweis „Ankunft wird erwartet“ an den, auf dessen Ankunft

@@ -1,6 +1,6 @@
 # Información sobre privacidad de Famio
 
-Versión: 18 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
+Versión: 21 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
 
 Esta es una traducción de la versión alemana. Si ambas difieren, prevalece
 la versión alemana.
@@ -67,11 +67,11 @@ Sin cifrar en el dispositivo quedan:
 Las actividades en vivo y las actualizaciones en vivo muestran en la
 pantalla de bloqueo, es decir, sin desbloquear, lo que está en marcha: los
 temporizadores del registro de los niños (sueño, lactancia, paseo), los
-temporizadores de cocina, la propia llamada de emergencia y el propio camino
+temporizadores de cocina, la propia alarma SOS y el propio camino
 con «Voy de camino». Muestran nombres y tipos solo si en el dispositivo está
 activado «Nombres en la pantalla de bloqueo» (desactivado por defecto), está
 activado «Mostrar contenido» y el bloqueo de la app está desactivado; si no,
-solo «Famio – Temporizador en marcha desde las 14:05» o «Emergencia en
+solo «Famio – Temporizador en marcha desde las 14:05» o «Alarma SOS en
 curso». Siguen los permisos de las entradas: un dispositivo solo muestra los
 temporizadores que puede ver. Famio no usa para ello ningún servicio push de
 Apple ni de Google: la app las inicia, cambia y termina ella misma mientras
@@ -223,7 +223,7 @@ de conexión.
 mosaicos de la zona que se mira. El proveedor del mapa recibe la dirección IP
 y las coordenadas de los mosaicos; de ellas puede deducirse la zona vista.
 Como el mapa de la familia sigue las posiciones de los miembros y el mapa de
-una llamada de emergencia se acerca mucho, eso revela aproximadamente dónde
+una alarma SOS se acerca mucho, eso revela aproximadamente dónde
 está alguien. La web app envía además la dirección del servidor de Famio (sin
 ruta) como referer, porque OpenStreetMap rechaza las solicitudes del
 navegador sin referer. Un servidor de mapas propio mantiene esta consulta
@@ -257,8 +257,8 @@ documentos procede siempre de los servicios de Google Play. En iPhone y iPad,
 Vision de Apple reconoce texto y códigos de barras en el dispositivo sin
 enviar nada.
 
-**SMS en una llamada de emergencia.** Si «SMS sin internet» está activado y
-el teléfono no tiene conexión, la llamada de emergencia se envía como SMS con
+**SMS en una alarma SOS.** Si «SMS sin internet» está activado y
+el teléfono no tiene conexión (o Famio no tiene servidor), la alarma se envía como SMS con
 el nombre y la posición, a través del operador de telefonía móvil, a los
 números elegidos. Android lo envía por sí mismo; en el iPhone y el iPad
 Famio abre la ventana de mensajes de iOS con el SMS ya preparado, que solo
@@ -291,8 +291,8 @@ aviso esté guardado allí; el identificador no revela ni la entrada ni quién
 escribe a quién. Según su propia política de privacidad, el servicio público
 ntfy.sh conserva los mensajes hasta doce horas y los entrega a los teléfonos a
 través de Google (FCM) o de Apple. En el iPhone, sin Apple Push, ntfy es la
-única vía para los avisos en segundo plano, también para las llamadas de
-emergencia. Un servidor ntfy propio mantiene esto dentro del propio servicio.
+única vía para los avisos en segundo plano, también para las alarmas
+SOS. Un servidor ntfy propio mantiene esto dentro del propio servicio.
 
 **Web Push.** En el navegador, el servicio push del navegador (Google,
 Mozilla, Apple o Microsoft) recibe el aviso cifrado, su urgencia y la
@@ -421,7 +421,7 @@ administrador adulto puede exportar los datos de toda la familia en la
 administración del servidor, por ejemplo para trasladarse a otro servidor.
 Esta exportación es una copia de seguridad completa: contiene también
 entradas privadas, mensajes directos y datos de salud de otros miembros, así
-como las últimas posiciones y las llamadas de emergencia, pero no los
+como las últimas posiciones y las alarmas SOS, pero no los
 historiales de ubicación. Aparece en el registro de auditoría, y los demás
 adultos reciben un aviso. Ninguna de las dos exportaciones está cifrada. El
 archivo solo se crea en el servidor por poco tiempo para la descarga y

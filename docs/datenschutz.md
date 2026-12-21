@@ -1,6 +1,6 @@
 # Datenschutzinformationen für Famio
 
-Stand: 18. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
+Stand: 21. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
 
 ## Verantwortlichkeit
 
@@ -60,11 +60,11 @@ Unverschlüsselt auf dem Gerät bleiben:
 
 Live-Aktivitäten und Live-Updates zeigen auf dem Sperrbildschirm, also ohne
 Entsperren, was gerade läuft: Timer des Kinder-Protokolls (Schlaf, Stillen,
-Spaziergang), Kochtimer, den eigenen Notruf und den eigenen Weg mit „Bin
+Spaziergang), Kochtimer, den eigenen SOS-Alarm und den eigenen Weg mit „Bin
 unterwegs“. Namen und Art zeigen sie nur, wenn auf dem Gerät „Namen auf dem
 Sperrbildschirm“ eingeschaltet ist (standardmäßig aus), „Inhalte anzeigen“
 eingeschaltet und die App-Sperre aus ist; sonst nur „Famio – Timer läuft seit
-14:05“ oder „Notruf läuft“. Sie folgen den Rechten der Einträge:
+14:05“ oder „SOS-Alarm läuft“. Sie folgen den Rechten der Einträge:
 Ein Gerät zeigt nur Timer, die es sehen darf. Famio nutzt dafür keinen
 Push-Dienst von Apple oder Google: Die App startet, ändert und beendet sie
 selbst, solange sie läuft. Wird ein Timer auf einem anderen Gerät gestoppt,
@@ -207,7 +207,7 @@ kann technisch Verbindungsdaten verarbeiten.
 Kacheln für den betrachteten Ausschnitt geladen. Der Kartenanbieter erhält die
 IP-Adresse und Kachelkoordinaten; daraus lässt sich der betrachtete Bereich
 ableiten. Weil die Familienkarte den Positionen der Mitglieder folgt und die
-Karte eines Notrufs nah heranzoomt, verrät das ungefähr, wo sich jemand
+Karte eines SOS-Alarms nah heranzoomt, verrät das ungefähr, wo sich jemand
 aufhält. Die Web-App schickt dabei zusätzlich die Adresse des Famio-Servers
 (ohne Pfad) als Referer mit, weil OpenStreetMap Browser-Anfragen ohne Referer
 ablehnt. Ein eigener Kartenserver hält diesen Abruf im eigenen Betrieb.
@@ -238,8 +238,8 @@ die Bilder oder erkannten Texte. Der Dokumentenscanner kommt immer von den
 Google-Play-Diensten. Auf iPhone und iPad erkennt Apples Vision Text und
 Barcodes auf dem Gerät, ohne etwas zu senden.
 
-**SMS beim Notruf.** Ist „SMS ohne Internet“ eingeschaltet und das Handy ohne
-Verbindung, geht der Notruf mit Name und Position als SMS über den
+**SMS beim SOS-Alarm.** Ist „SMS ohne Internet“ eingeschaltet und das Handy ohne
+Verbindung (oder Famio ohne Server), geht der Alarm mit Name und Position als SMS über den
 Mobilfunkanbieter an die gewählten Nummern. Android schickt sie selbst; auf
 iPhone und iPad öffnet Famio das Nachrichtenfenster von iOS mit der fertigen
 SMS, und sie geht erst nach einem Tipp auf „Senden“ hinaus. Ob iOS sie als
@@ -271,7 +271,7 @@ wer wem schreibt. Der öffentliche
 Dienst ntfy.sh hält Nachrichten laut eigener Datenschutzerklärung bis zu zwölf
 Stunden vor und stellt sie auf Handys über Google (FCM) beziehungsweise Apple
 zu. Auf dem iPhone ist ntfy ohne Apple Push der einzige Weg für Mitteilungen im
-Hintergrund, auch für Notrufe. Ein eigener ntfy-Server hält das im eigenen
+Hintergrund, auch für SOS-Alarme. Ein eigener ntfy-Server hält das im eigenen
 Betrieb.
 
 **Web Push.** Im Browser erhält der Push-Dienst des Browsers (Google, Mozilla,
@@ -397,7 +397,7 @@ erwachsener Administrator kann in der Server-Verwaltung die Daten der ganzen
 Familie exportieren, etwa für einen Umzug auf einen anderen Server. Dieser
 Export ist eine vollständige Sicherung: Er enthält auch private Einträge,
 Direktnachrichten und Gesundheitsdaten anderer Mitglieder sowie letzte
-Positionen und Notrufe, aber keine Standortverläufe. Er steht im Audit-Log,
+Positionen und SOS-Alarme, aber keine Standortverläufe. Er steht im Audit-Log,
 und die anderen Erwachsenen bekommen eine Mitteilung. Beide Exporte sind nicht
 verschlüsselt. Die Datei wird auf
 dem Server nur kurz für den Download angelegt und danach gelöscht. Für
