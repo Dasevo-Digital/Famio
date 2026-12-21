@@ -24,9 +24,39 @@ import VisionKit
     // event: sharing continues without the Flutter UI.
     LocationReporter.shared.resumeIfEnabled()
     // Taps on reminders reach the notifications plugin (#385), which
-    // FlutterAppDelegate forwards them to.
+    // FlutterAppDelegate forwards them to; those of the location service
+    // are answered below (#659).
     UNUserNotificationCenter.current().delegate = self
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  // The plugin leaves notifications it did not make without an answer:
+  // iOS then shows none while Famio is open, and a tap does nothing.
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if let options = NativeNotice.presentation(of: notification.request.content) {
+      completionHandler(options)
+      return
+    }
+    super.userNotificationCenter(
+      center, willPresent: notification, withCompletionHandler: completionHandler)
+  }
+
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    if let target = NativeNotice.target(of: response.notification.request.content) {
+      if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+        OpenedFiles.shared.open(target: target)
+      }
+      completionHandler()
+      return
+    }
+    super.userNotificationCenter(
+      center, didReceive: response, withCompletionHandler: completionHandler)
   }
 
   override func applicationDidBecomeActive(_ application: UIApplication) {
@@ -488,6 +518,12 @@ final class OpenedFiles: NSObject, FlutterSceneLifeCycleDelegate {
       .deletingLastPathComponent().path == inbox
   }
 
+  /// Dart opens [target] (a NoticeTarget), at once or when it has started.
+  func open(target: String) {
+    pendingTarget = target
+    channel?.invokeMethod("opened", arguments: nil)
+  }
+
   /// The links taken last, and when: Flutter may hand the same ones over
   /// as well (see SceneDelegate).
   private var lastLinks: (urls: [URL], at: Date)?
@@ -510,7 +546,8 @@ final class OpenedFiles: NSObject, FlutterSceneLifeCycleDelegate {
           items?.first(where: { $0.name == "target" })?.value
           ?? items?.first(where: { $0.name == "notice" })?.value.map { "notice:" + $0 }
         guard let target, target.count <= 512 else { return false }
-        pendingTarget = target
+        open(target: target)
+        return true
       case "share":
         // The share extension left something in the app group.
         break
@@ -1346,10 +1383,9 @@ final class LocationReporter: NSObject, CLLocationManagerDelegate, URLSessionDel
     for alert in alerts {
       guard let id = alert["id"] as? String, let text = alert["text"] as? String else { continue }
       newest = max(newest, (alert["at"] as? NSNumber)?.doubleValue ?? 0)
-      let content = UNMutableNotificationContent()
-      content.title = "Famio"
-      content.body = text
-      content.sound = .default
+      // Older servers say nothing about the quiet time: loud as before.
+      let content = NativeNotice.content(
+        title: "Famio", body: text, loud: !(alert["quiet"] as? Bool ?? false))
       UNUserNotificationCenter.current().add(
         UNNotificationRequest(identifier: "place-\(id)", content: content, trigger: nil))
     }
@@ -1369,9 +1405,7 @@ final class LocationReporter: NSObject, CLLocationManagerDelegate, URLSessionDel
       ),
     ]
     let (title, body) = texts[Bundle.main.preferredLocalizations.first ?? "en"] ?? texts["en"]!
-    let content = UNMutableNotificationContent()
-    content.title = title
-    content.body = body
+    let content = NativeNotice.content(title: title, body: body, loud: false)
     UNUserNotificationCenter.current().add(
       UNNotificationRequest(identifier: "famio-location-revoked", content: content, trigger: nil))
   }
@@ -1408,6 +1442,37 @@ final class LocationReporter: NSObject, CLLocationManagerDelegate, URLSessionDel
     } else {
       completionHandler(.cancelAuthenticationChallenge, nil)
     }
+  }
+}
+
+/// Notifications the location service shows itself, also while Famio is
+/// closed (#659). They say what tapping them opens, like those the server
+/// sends (NoticeTarget), and AppDelegate answers iOS for them.
+enum NativeNotice {
+  static let targetKey = "famio.target"
+
+  /// [loud]: with sound; not in the member's quiet time.
+  static func content(
+    title: String, body: String, loud: Bool, target: String = "section:location"
+  ) -> UNMutableNotificationContent {
+    let content = UNMutableNotificationContent()
+    content.title = title
+    content.body = body
+    content.sound = loud ? .default : nil
+    content.userInfo = [targetKey: target]
+    return content
+  }
+
+  /// What tapping it opens; nil for notifications of the plugin.
+  static func target(of content: UNNotificationContent) -> String? {
+    content.userInfo[targetKey] as? String
+  }
+
+  /// How it appears while Famio is open: silent ones only in the list; nil
+  /// for notifications of the plugin.
+  static func presentation(of content: UNNotificationContent) -> UNNotificationPresentationOptions? {
+    guard target(of: content) != nil else { return nil }
+    return content.sound == nil ? [.list] : [.banner, .list, .sound]
   }
 }
 

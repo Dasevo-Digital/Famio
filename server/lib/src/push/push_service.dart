@@ -352,10 +352,17 @@ class PushService {
       notice.urgent || noticeChoices(memberId).allows(notice.category);
 
   /// Whether [notice] reaches [memberId] silently right now.
-  bool isQuiet(String memberId, PushNotice notice, {DateTime? now}) {
-    if (notice.urgent) return false;
+  bool isQuiet(String memberId, PushNotice notice, {DateTime? now}) =>
+      !notice.urgent && _inQuietTime(memberId, place: notice.place, now: now);
+
+  /// Whether the arrivals a sharing phone shows itself (#659) are to be
+  /// silent for [memberId] right now.
+  bool placesQuiet(String memberId, {DateTime? now}) =>
+      _inQuietTime(memberId, place: true, now: now);
+
+  bool _inQuietTime(String memberId, {required bool place, DateTime? now}) {
     final quiet = quietHours(memberId);
-    if (notice.place && quiet.placesLoud) return false;
+    if (place && quiet.placesLoud) return false;
     final local = tz.TZDateTime.from(now ?? DateTime.now(), location());
     return quiet.isQuietAt(local);
   }

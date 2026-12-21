@@ -164,6 +164,7 @@ class LocationService : Service(), LocationListener {
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ).apply { description = getString(R.string.channel_places_description) },
             )
+            manager.createNotificationChannel(NotifyService.quietChannel(this))
         }
     }
 
@@ -593,30 +594,32 @@ class LocationService : Service(), LocationListener {
         showAlerts(answer.optJSONArray("alerts"))
     }
 
-    private fun showAlerts(alerts: JSONArray?) {
-        if (alerts == null || alerts.length() == 0) return
+    private fun showAlerts(answer: JSONArray?) {
+        val alerts = PlaceAlert.read(answer)
+        if (alerts.isEmpty()) return
         val manager = getSystemService(NotificationManager::class.java)
-        var newest = prefs.getLong("alertsSince", 0)
-        for (i in 0 until alerts.length()) {
-            val alert = alerts.getJSONObject(i)
-            val id = alert.getString("id")
-            val at = alert.optLong("at", 0)
-            if (at > newest) newest = at
-            val notification = builder(ALERT_CHANNEL)
+        for (alert in alerts) {
+            val notification = builder(if (alert.quiet) NotifyService.QUIET else ALERT_CHANNEL)
+                .setContentIntent(openLocation())
                 .setContentTitle("Famio")
-                .setContentText(alert.getString("text"))
+                .setContentText(alert.text)
                 .setAutoCancel(true)
-                .setWhen(at)
+                .setWhen(alert.at)
                 .setShowWhen(true)
                 .build()
-            // Same id as the app uses, so it never shows twice.
-            manager.notify(alertNotificationId(id), notification)
+            manager.notify(alert.notificationId, notification)
         }
+        val newest = maxOf(prefs.getLong("alertsSince", 0), alerts.maxOf { it.at })
         prefs.edit().putLong("alertsSince", newest).apply()
     }
 
-    private fun alertNotificationId(id: String): Int =
-        id.substring(0, 7).toIntOrNull(16) ?: id.hashCode()
+    /** Tapped: Famio opens "Standort" (#659), not just itself. */
+    private fun openLocation(): PendingIntent = PendingIntent.getActivity(
+        this,
+        NOTIFICATION_ID + 1,
+        MainActivity.openIntent(this, PlaceAlert.TARGET),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     /** The token was signed out (e.g. in the device list): stop for good. */
     private fun revoked() {
@@ -626,6 +629,7 @@ class LocationService : Service(), LocationListener {
         manager.notify(
             NOTIFICATION_ID + 1,
             builder(ALERT_CHANNEL)
+                .setContentIntent(openLocation())
                 .setContentTitle(getString(R.string.location_sharing_ended))
                 .setContentText(getString(R.string.device_signed_out))
                 .setAutoCancel(true)

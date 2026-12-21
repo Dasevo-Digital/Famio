@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Build
 import android.os.IBinder
+import androidx.annotation.RequiresApi
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -41,7 +42,7 @@ class NotifyService : Service() {
         const val PREFS = "famio_notify"
         private const val CHANNEL = "famio_connection"
         private const val MESSAGES = "famio_messages"
-        private const val QUIET = "famio_quiet"
+        const val QUIET = "famio_quiet"
         private const val ALARM = "famio_sos"
         private const val STOP_RING = "de.status403.famio.STOP_RING"
 
@@ -49,6 +50,14 @@ class NotifyService : Service() {
         private const val RING_MS = 30_000L
         private const val NOTIFICATION_ID = 47120
         private const val WAIT_SECONDS = 240
+
+        /** For notices in the member's quiet time, also those of [LocationService]. */
+        @RequiresApi(26)
+        fun quietChannel(context: Context) = NotificationChannel(
+            QUIET,
+            context.getString(R.string.channel_quiet),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply { description = context.getString(R.string.channel_quiet_description) }
 
         fun start(context: Context) {
             val intent = Intent(context, NotifyService::class.java)
@@ -93,13 +102,7 @@ class NotifyService : Service() {
                     NotificationManager.IMPORTANCE_HIGH,
                 ).apply { description = getString(R.string.channel_messages_description) },
             )
-            manager.createNotificationChannel(
-                NotificationChannel(
-                    QUIET,
-                    getString(R.string.channel_quiet),
-                    NotificationManager.IMPORTANCE_LOW,
-                ).apply { description = getString(R.string.channel_quiet_description) },
-            )
+            manager.createNotificationChannel(quietChannel(this))
             manager.createNotificationChannel(
                 NotificationChannel(
                     ALARM,

@@ -470,6 +470,45 @@ void main() {
     expect(app.notices.after(parentId, 0), isNotEmpty);
   });
 
+  test('in the quiet time the sharing phone is told to show place notices '
+      'silently (#659)', () async {
+    await ok('POST', 'api/location/report', kidToken, {
+      'fixes': [
+        fix(home, DateTime.now().toUtc().subtract(const Duration(minutes: 2))),
+      ],
+    });
+    Future<Map<String, Object?>> alert() async {
+      final report = await ok('POST', 'api/location/report', parentToken, {
+        'fixes': <Object>[],
+        'alertsSince': 0,
+      });
+      return ((report['alerts'] as List).single as Map).cast();
+    }
+
+    // Without a quiet time as before.
+    expect(await alert(), isNot(contains('quiet')));
+
+    // Around now, on the family's clock.
+    final now = tz.TZDateTime.now(app.settings.location);
+    String at(int minutes) =>
+        QuietHours.format((now.hour * 60 + now.minute + minutes) % (24 * 60));
+    Future<void> quietTime({required int from, required bool loud}) =>
+        ok('PUT', 'api/me/quiet-hours', parentToken, {
+          'enabled': true,
+          'start': at(from),
+          'end': at(from + 120),
+          'placesLoud': loud,
+        });
+    await quietTime(from: -60, loud: false);
+    expect((await alert())['quiet'], isTrue);
+    // "Ortsmeldungen trotzdem laut".
+    await quietTime(from: -60, loud: true);
+    expect(await alert(), isNot(contains('quiet')));
+    // Not yet quiet.
+    await quietTime(from: 180, loud: false);
+    expect(await alert(), isNot(contains('quiet')));
+  });
+
   test('a coarse fix does not move the pin away from the place', () async {
     final t0 = DateTime.now().toUtc().subtract(const Duration(minutes: 30));
     // Precise at school, then a cell fix near home that still covers it,

@@ -86,6 +86,9 @@ extension _LocationRoutes on FamioApi {
     final wanted =
         push?.noticeChoices(member.id).allows(NoticeCategory.places) ?? true;
     final on = push?.placesOnSince(member.id)?.millisecondsSinceEpoch ?? 0;
+    // The phone shows them without sound in the member's quiet time (#659);
+    // older apps do not look and ring as before.
+    final quiet = push?.placesQuiet(member.id) ?? false;
     return _json({
       ...result.toJson(),
       if (since != null && wanted)
@@ -102,6 +105,7 @@ extension _LocationRoutes on FamioApi {
                 'id': a.id,
                 'text': a.text(names[a.memberId] ?? t('Jemand')),
                 'at': a.at.millisecondsSinceEpoch,
+                if (quiet) 'quiet': true,
               },
         ],
     });

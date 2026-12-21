@@ -3,6 +3,7 @@ import PhotosUI
 import QuickLook
 import UIKit
 import UniformTypeIdentifiers
+import UserNotifications
 import VisionKit
 import XCTest
 
@@ -200,6 +201,29 @@ class FormerInstallTests: XCTestCase {
     XCTAssertFalse(
       FormerInstall.isNewInstall(preferenceKeys: ["famio.location.enabled"], supportFiles: []))
     XCTAssertFalse(FormerInstall.isNewInstall(preferenceKeys: [], supportFiles: ["famio_m1.db"]))
+  }
+}
+
+class NativeNoticeTests: XCTestCase {
+  func testArrivalsOpenTheLocation() {
+    let loud = NativeNotice.content(title: "Famio", body: "Mia ist zu Hause", loud: true)
+    XCTAssertEqual(loud.sound, .default)
+    XCTAssertEqual(NativeNotice.target(of: loud), "section:location")
+    XCTAssertEqual(NativeNotice.presentation(of: loud), [.banner, .list, .sound])
+  }
+
+  func testInTheQuietTimeTheyMakeNoSound() {
+    let quiet = NativeNotice.content(title: "Famio", body: "Mia ist zu Hause", loud: false)
+    XCTAssertNil(quiet.sound)
+    XCTAssertEqual(NativeNotice.target(of: quiet), "section:location")
+    XCTAssertEqual(NativeNotice.presentation(of: quiet), [.list])
+  }
+
+  func testThoseOfThePluginAreLeftToIt() {
+    let content = UNMutableNotificationContent()
+    content.userInfo = ["NotificationId": 7, "payload": "task:t1"]
+    XCTAssertNil(NativeNotice.target(of: content))
+    XCTAssertNil(NativeNotice.presentation(of: content))
   }
 }
 
