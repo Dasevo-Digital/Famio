@@ -60,7 +60,13 @@ void main() {
       location: () => h.app.location,
       lookup: (_) async => [InternetAddress.loopbackIPv4],
       tlsContext: h.trusted,
-      parseLimit: Duration.zero,
+      parseLimit: const Duration(seconds: 3),
+      // The real reader against a limit of nothing won now and then; that
+      // it gives up in time is tested above.
+      read: (_, _, limit, _) async {
+        expect(limit, const Duration(seconds: 3));
+        throw const MailTooComplex();
+      },
     );
     addTearDown(slow.stop);
     await slow.check();
