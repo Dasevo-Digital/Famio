@@ -13,6 +13,7 @@ import '../record_store.dart';
 import '../remote_url_policy.dart';
 import '../i18n.dart';
 import 'delivery.dart';
+import 'event_notices.dart';
 import 'web_push.dart';
 
 /// A notification for some members, with and without details.
@@ -210,7 +211,11 @@ class PushService {
   /// shared with other server services and remains owned by its caller.
   /// Stops waiting to try again (before [idle] when the server shuts down).
   void stop() {
-    if (!_stopped.isCompleted) _stopped.complete();
+    if (!_stopped.isCompleted) {
+      // Changes still resting are told now: nobody remembers them later.
+      tellEventChanges();
+      _stopped.complete();
+    }
     web?.stop();
     // Waiting notices are not sent any more.
     while (_turns.isNotEmpty) {
@@ -398,6 +403,7 @@ class PushService {
         (chats['${r.data['chatId']}'] ??= []).add(r);
       }
     }
+    _storedEvents(userId, changes, name, budget);
     for (final (r, before) in changes) {
       if (r.deleted) continue;
       if (r.collection == Collections.chatMessages &&
@@ -456,13 +462,17 @@ class PushService {
         Collections.chatMessages when fresh => _chat(r, userId, name),
         Collections.tasks => _task(r, before, userId),
         Collections.eventComments when fresh => _comment(r, userId, name),
-        Collections.events when fresh => _event(r, userId),
         Collections.pointEntries => _points(r, before, userId, name),
         Collections.trips => _trip(r, userId, name),
         _ => null,
       };
       if (build() != null) deliver(() => build()!, r, budget: budget);
     }
+    _tellSkipped(budget, name(userId));
+  }
+
+  /// One more notice for whoever had enough of [author]'s changes (#475).
+  void _tellSkipped(NoticeBudget budget, String author) {
     for (final MapEntry(key: member, value: count) in budget.skipped.entries) {
       deliver(
         () => PushNotice(
@@ -470,13 +480,153 @@ class PushService {
           title: 'Famio',
           body: t('{count} weitere Änderungen von {name}', {
             'count': count,
-            'name': name(userId),
+            'name': author,
           }),
           brief: t('Weitere Änderungen in Famio'),
         ),
         null,
       );
     }
+  }
+
+  // --- appointments ----------------------------------------------------------
+
+  /// Appointments changed or deleted, by who did it: told together once
+  /// that member leaves them alone for [eventSettle] (#648), so moving one
+  /// twice, or deleting it and "Rückgängig", is one notice or none. New ones
+  /// are told right away.
+  final _eventEdits = <String, EventEdits>{};
+
+  /// How long changes of appointments rest before they are told, and at the
+  /// latest after the first of them.
+  Duration eventSettle = const Duration(minutes: 2);
+  static const _eventSettleMax = Duration(minutes: 5);
+
+  /// More of them do not wait: whoever changes this many keeps no list of
+  /// them in memory.
+  static const _maxEventEdits = 200;
+
+  EventNotices _eventNotices(
+    String editor,
+    String Function(String?) name, [
+    DateTime? now,
+  ]) => EventNotices(
+    zone: location(),
+    now: now ?? DateTime.now(),
+    editor: editor,
+    name: name,
+  );
+
+  void _storedEvents(
+    String userId,
+    List<(SyncRecord, SyncRecord?)> changes,
+    String Function(String?) name,
+    NoticeBudget budget,
+  ) {
+    final created = <SyncRecord>[];
+    var held = false;
+    // [live]: the last version that is no deletion mark.
+    void hold(SyncRecord before, SyncRecord after, SyncRecord live) {
+      final edits = _eventEdits[userId] ??= EventEdits();
+      (edits.byId[after.id] ??= EventEdit(before, after))
+        ..after = after
+        ..live = live;
+      held = true;
+    }
+
+    for (final (r, before) in changes) {
+      if (r.collection != Collections.events) continue;
+      if (before == null || before.deleted) {
+        if (!r.deleted) created.add(r);
+      } else if (recordDataIsValid(before)) {
+        hold(before, r, r.deleted ? before : r);
+      }
+    }
+    if (created.isNotEmpty) {
+      final notices = _eventNotices(userId, name);
+      final series = [
+        for (final edit in [...?_eventEdits[userId]?.byId.values])
+          if (edit.skipsDates) edit,
+      ];
+      for (final r in created) {
+        // Back before anyone heard that it was gone ("Rückgängig"), or a
+        // date taken out of its series ("nur diesen Termin") together with
+        // the appointment that replaces it: one change, not two.
+        final before =
+            _takeDeletion(r.id)?.before ?? notices.detachedFrom(series, r);
+        if (before != null) {
+          hold(before, r, r);
+          continue;
+        }
+        for (final n in notices.created(r)) {
+          deliver(n.build, r, budget: budget);
+        }
+      }
+    }
+    if (!held || _stopped.isCompleted) return;
+    final edits = _eventEdits[userId]!;
+    edits.timer?.cancel();
+    if (edits.byId.length >= _maxEventEdits) {
+      _tellEdits(userId);
+      return;
+    }
+    final latest = edits.since.add(_eventSettleMax).difference(DateTime.now());
+    edits.timer = Timer(latest < eventSettle ? latest : eventSettle, () {
+      try {
+        _tellEdits(userId);
+      } catch (_) {
+        onOperationalError?.call('push_event_changes_failed');
+      }
+    });
+  }
+
+  /// The deletion of appointment [id] nobody has been told of yet, whoever
+  /// deleted it; it is not told any more.
+  EventEdit? _takeDeletion(String id) {
+    for (final edits in _eventEdits.values) {
+      if (edits.byId[id]?.after.deleted ?? false) return edits.byId.remove(id);
+    }
+    return null;
+  }
+
+  /// Tells the changes of appointments that still rest (see [eventSettle]).
+  void tellEventChanges({DateTime? now}) {
+    for (final editor in _eventEdits.keys.toList()) {
+      _tellEdits(editor, now: now);
+    }
+  }
+
+  /// "Alle Daten löschen": nothing about them is told any more.
+  void forgetEventChanges() {
+    for (final edits in _eventEdits.values) {
+      edits.timer?.cancel();
+    }
+    _eventEdits.clear();
+  }
+
+  void _tellEdits(String editor, {DateTime? now}) {
+    final edits = _eventEdits.remove(editor);
+    if (edits == null) return;
+    edits.timer?.cancel();
+    final names = {for (final m in accounts.members()) m.id: m.name};
+    String name(String? id) => names[id] ?? t('Jemand');
+    final notices = _eventNotices(editor, name, now);
+    final budget = NoticeBudget(noticesPerSync);
+    for (final MapEntry(key: id, value: edit) in edits.byId.entries) {
+      final current = records.get(Collections.events, id);
+      final gone = current == null || current.deleted;
+      // Meanwhile deleted or brought back by someone else: that is told
+      // for them.
+      if (gone != edit.after.deleted) continue;
+      final secret = !gone && current.data['confidential'] == true;
+      for (final n in notices.changed(edit, confidential: secret)) {
+        // The version before a deletion says who could see it, else the
+        // current one: no notice about what somebody may no longer see.
+        if (!records.canAccess(edit.live, n.member)) continue;
+        deliver(n.build, gone ? edit.before : current, budget: budget);
+      }
+    }
+    _tellSkipped(budget, name(editor));
   }
 
   Future<void>? _assignmentRun;
@@ -826,25 +976,6 @@ class PushService {
     );
   }
 
-  PushNotice? _event(SyncRecord r, String author) {
-    final event = CalendarEvent.fromRecord(r);
-    if (event.memberIds.isEmpty || event.sourceId != null) return null;
-    final to = event.memberIds.toSet().difference({author});
-    if (to.isEmpty) return null;
-    final brief = t('Neuer Termin für dich');
-    return PushNotice(
-      to: to,
-      title: event.confidential
-          ? brief
-          : t('Neuer Termin: {title}', {'title': event.title}),
-      body: _when(event),
-      brief: brief,
-      tag: 'calendar',
-      target: NoticeTarget.event(r.id),
-      category: NoticeCategory.events,
-    );
-  }
-
   PushNotice? _points(
     SyncRecord r,
     SyncRecord? before,
@@ -902,32 +1033,6 @@ class PushService {
       (r.visibleTo ?? [for (final m in accounts.members()) m.id])
           .toSet()
           .difference({except});
-
-  String _when(CalendarEvent e) {
-    final start = e.allDay ? e.start : tz.TZDateTime.from(e.start, location());
-    String two(int n) => n.toString().padLeft(2, '0');
-    final weekday = switch (start.weekday) {
-      1 => t('Mo'),
-      2 => t('Di'),
-      3 => t('Mi'),
-      4 => t('Do'),
-      5 => t('Fr'),
-      6 => t('Sa'),
-      _ => t('So'),
-    };
-    final day = t('{weekday}, {day}.{month}.', {
-      'weekday': weekday,
-      'day': two(start.day),
-      'month': two(start.month),
-    });
-    return e.allDay
-        ? t('{day} ganztägig', {'day': day})
-        : t('{day} {hour}:{minute} Uhr', {
-            'day': day,
-            'hour': two(start.hour),
-            'minute': two(start.minute),
-          });
-  }
 
   // --- delivery --------------------------------------------------------------
 

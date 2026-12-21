@@ -3111,7 +3111,7 @@
   "pushKindTasks": "Tasks",
   "pushKindTasksSubtitle": "New for you, replies",
   "pushKindEvents": "Appointments",
-  "pushKindEventsSubtitle": "New appointments, comments, replies",
+  "pushKindEventsSubtitle": "New, changed and cancelled appointments, comments, replies",
   "pushKindChores": "Chores and points",
   "pushKindChoresSubtitle": "Requests and approvals",
   "pushKindPlaces": "Places and location",

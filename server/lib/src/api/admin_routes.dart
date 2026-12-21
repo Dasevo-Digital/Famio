@@ -462,6 +462,7 @@ extension _AdminRoutes on FamioApi {
     locations?.deleteAll();
     feeds.deleteAll();
     notices?.deleteAll();
+    push?.forgetEventChanges();
     calendarAccess?.clearHidden();
     var memberCount = 0;
     if (removeMembers) {

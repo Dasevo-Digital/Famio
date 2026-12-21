@@ -86,6 +86,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Wandanzeige fürs Küchen-Tablet | ✅ |
 | Texterkennung auf dem Gerät für Fotos, Scans und PDFs. Aus einem Schulbrief mit Frist können Termin und Aufgabe als getrennt prüfbare Entwürfe mit demselben Originalanhang entstehen. Termine unterstützen Fotos und Dateien. | ✅ |
 | Kommentare an Terminen, Umfragen im Chat, Listen-Vorlagen (Packlisten) | ✅ |
+| Mitteilung an die Beteiligten, wenn ein Termin verschoben, verlegt oder abgesagt wird oder jemand bringt bzw. abholt | ✅ |
 | Vorrat mit Barcode-Scanner (Open Food Facts) und MHD-Erinnerung | ✅ (Scanner: Android, iOS, macOS) |
 | Medikamentenplan mit Erinnerung und Vorrat | ✅ |
 | Wochenvorschau (sonntags 18 Uhr) und auf Wunsch ein Tagesüberblick am Morgen (Termine, Fahrten, fällige Aufgaben, Abfall, Geburtstage, Essen, Wetter) als Mitteilung | ✅ |
@@ -646,12 +647,26 @@ gewohnt. Eine eigene Liste der Mitteilungen in der App gibt es nicht.
 |---|---|
 | Chat-Nachrichten (`chat`) | neue Nachrichten in Familie und Direktchats |
 | Aufgaben (`tasks`) | neu zugewiesene Aufgaben, Zusagen und offene Zusagen zu Aufgaben |
-| Termine (`events`) | neue Termine für einen, Kommentare, Zusagen und offene Zusagen zu Fahrten |
+| Termine (`events`) | neue, geänderte und abgesagte Termine für einen, eigene Fahrten (bringen, abholen), Kommentare, Zusagen und offene Zusagen zu Fahrten |
 | Ämter und Punkte (`chores`) | Anfragen, Bestätigungen und Ablehnungen |
 | Orte und Standort (`places`) | Ankunft und Abfahrt an Orten, „Bin unterwegs“ |
 | Sicherheit (`safety`) | Check-ins, eine erwartete Ankunft fehlt (und die Ankunft danach), ein Handy meldet sich nicht, Akku fast leer |
 | Einkauf (`shopping`) | offene Einkäufe beim Ankommen im Laden |
 | Familie und Famio (`family`) | Ende eines Betreuungszugangs, neue Version, ablaufende Installation |
+
+**Geänderte Termine:** Wer an einem Termin teilnimmt oder bringt bzw. abholt,
+erfährt, wenn ein anderer ihn verschiebt, verlegt oder absagt oder die Fahrt
+ändert, mit altem und neuem Wert („15:00 → 14:00“, das Datum nur, wenn es sich
+ändert). Wer neu dazukommt, bekommt ihn als neuen Termin, wer bringt oder
+abholt, als „Du bringst: …“. Ein Termin für die ganze Familie (niemand
+ausgewählt) meldet sich nur bei denen, die fahren. „Nur diesen Termin“ einer
+Serie ist eine Mitteilung, eine Änderung der ganzen Serie auch. Der Server
+wartet, bis zwei Minuten lang nichts mehr geändert wurde (höchstens fünf), und
+fasst zusammen: Zweimal verschoben ist eine Mitteilung, gelöscht und rückgängig
+gemacht keine. Nichts meldet er bei Notizen, Titel, Farben, Erinnerungen,
+Anhängen und Sichtbarkeit, bei vergangenen und abonnierten Terminen und an die
+Person, die geändert hat. Vertrauliche Termine nennt die Mitteilung nicht: weder
+Titel noch Ort noch Zeit.
 
 „Sicherheit“ ist eine eigene Art: Wer Ankunft und Abfahrt abschaltet, erfährt
 weiter, wenn eine erwartete Ankunft fehlt; sie lässt sich einzeln abschalten.
@@ -698,8 +713,8 @@ eintragen (`https://ntfy.sh/<geheimer-name>` oder ein eigener ntfy-Server,
 optional mit Token). Öffentliche Ziele müssen HTTPS verwenden; ein privater
 oder HTTP-ntfy-Server braucht die ausdrückliche Serverfreigabe
 `FAMIO_ALLOW_PRIVATE_PUSH_HOSTS=true`. Der Server meldet dort neue Nachrichten, zugewiesene
-Aufgaben, Termin-Kommentare, Ämter-Anfragen und Ortsmeldungen (außer den
-abgeschalteten Arten). Ohne
+Aufgaben, neue, geänderte und abgesagte Termine, Termin-Kommentare,
+Ämter-Anfragen und Ortsmeldungen (außer den abgeschalteten Arten). Ohne
 „Details“ enthält die Meldung nur einen Hinweis wie „Neue Nachricht“ –
 Namen und Inhalte verlassen den Server dann nicht.
 
