@@ -19,7 +19,8 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * Hosts Flutter and the channels `famio/location` (location sharing),
  * `famio/notify` (Famio's own push), `famio/widget` ("Famio heute"),
- * `famio/sos` (emergency button), `famio/live` (what runs right now, #629) and
+ * `famio/sos` (emergency button), `famio/live` (what runs right now, #629),
+ * `famio/notices` (the bundle of Famio's notifications, #667) and
  * `famio/open_file` (calendar files opened with Famio and text or files
  * shared to Famio from other apps) and `famio/privacy` (the app lock).
  * A FragmentActivity, as the fingerprint dialog of the app lock needs one.
@@ -478,6 +479,26 @@ class MainActivity : FlutterFragmentActivity() {
                             mapOf("id" to it.id, "title" to it.title)
                         },
                     )
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "famio/notices")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "list" -> result.success(NoticeBundle.list(this))
+                    "take" -> {
+                        NoticeBundle.take(this, call.argument<List<Int>>("ids").orEmpty())
+                        result.success(null)
+                    }
+                    "tap" -> {
+                        NoticeBundle.tap(this, call.argument<Int>("id") ?: 0)
+                        result.success(null)
+                    }
+                    // One the app showed itself, through the plugin.
+                    "posted" -> {
+                        NoticeBundle.posted(this, call.argument<Int>("id") ?: 0)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }

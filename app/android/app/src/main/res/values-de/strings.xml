@@ -22,6 +22,7 @@
     <string name="channel_sos">Notfall (SOS)</string>
     <string name="channel_sos_description">Wenn jemand aus der Familie den Notfallknopf drückt – laut, auch bei „Nicht stören“</string>
     <string name="action_silence">Ruhe</string>
+    <string name="notices_several">Mehrere Mitteilungen</string>
     <string name="notifications_ended">Benachrichtigungen beendet</string>
     <string name="device_signed_out">Das Gerät wurde abgemeldet. In Famio neu einschalten.</string>
     <string name="famio_ready">Famio ist bereit</string>

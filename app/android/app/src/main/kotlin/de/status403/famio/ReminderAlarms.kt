@@ -40,6 +40,7 @@ object ReminderAlarms {
         alarms(context).cancel(pending(context, id))
         ReminderStore(prefs(context)).remove(id)
         notifications(context).cancel(id)
+        NoticeBundle.removed(context, id)
     }
 
     /** Forgets all planned ones (signing out); shown ones stay to the app. */
@@ -85,7 +86,7 @@ object ReminderAlarms {
         )
         manager.notify(
             id,
-            builder
+            NoticeBundle.join(builder, r.target)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
                 .setContentTitle(r.title)
                 .setContentText(r.body)
@@ -97,6 +98,7 @@ object ReminderAlarms {
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .build(),
         )
+        NoticeBundle.posted(context, id)
     }
 
     private fun arm(context: Context, r: Reminder) {

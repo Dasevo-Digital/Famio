@@ -223,13 +223,18 @@ Entsperren; was es nicht mehr gibt, öffnet nur den Bereich. Auf dem
 Sperrbildschirm entscheidet iOS: Ohne nutzbare Face ID oder Touch ID zeigt ein
 Tipp nur kurz „Öffnen“, Wischen nach rechts öffnet Famio.
 
+Liegen auf Android mehrere Mitteilungen in der Leiste, fasst Famio sie zu einem
+Bündel zusammen. Ein Tipp auf das zugeklappte Bündel fragt in Famio, welche
+gemeint ist; geht es bei allen um dasselbe (etwa Nachrichten aus einem Chat),
+öffnet es sich gleich. Die geöffnete verschwindet aus der Leiste, die anderen
+bleiben. Notfälle und ein klingelndes Handy stehen immer für sich.
+
 Ob Erinnerungen auf einem Gerät ankommen, zeigt „Testerinnerung in
 30 Sekunden“ unter Einstellungen → Push-Benachrichtigungen. Darunter stehen die
 letzten fünf angetippten Mitteilungen, die Famio erreicht haben: Zeitpunkt, ob
 Famio offen, im Hintergrund oder beendet war, und ob sie nur Famio öffnen,
-nichts vom Inhalt. Fehlt dort ein Antippen, kam es nicht bei Famio an: iOS
-zeigte nur „Öffnen“, oder Android hatte mehrere Mitteilungen gebündelt (ein
-Tipp auf das Bündel öffnet nur Famio).
+nichts vom Inhalt. Fehlt dort ein Antippen, kam es nicht bei Famio an, etwa
+weil iOS nur „Öffnen“ zeigte.
 
 ### Google Kalender, Apple Kalender & Co.
 

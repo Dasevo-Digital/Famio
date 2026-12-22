@@ -18,6 +18,7 @@ import 'pantry_screens.dart';
 import 'push_settings_screen.dart';
 import 'settings_screen.dart';
 import 'shopping_screens.dart';
+import 'shown_notices_sheet.dart';
 import 'tasks_screen.dart';
 import 'waste_screen.dart';
 import '../l10n.dart';
@@ -206,6 +207,14 @@ Future<void> openNoticeTarget(
           .firstOrNull;
       if (section != null) await at(section);
     case NoticeTarget.pageKind:
+      if (target.id == NoticeTarget.shown) {
+        // The bundle of several notifications (#667): one of them.
+        final one = await chooseShownNotice(context);
+        if (one == null || one == target || !context.mounted || !active()) {
+          return;
+        }
+        return openNoticeTarget(context, one, go: go, navigatorOf: navigatorOf);
+      }
       if (target.id == NoticeTarget.update) {
         // "Famio … ist da": straight to the search and the install (#622),
         // over the settings, where "Nach Updates suchen" stays.

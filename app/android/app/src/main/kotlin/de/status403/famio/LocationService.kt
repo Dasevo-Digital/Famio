@@ -599,7 +599,8 @@ class LocationService : Service(), LocationListener {
         if (alerts.isEmpty()) return
         val manager = getSystemService(NotificationManager::class.java)
         for (alert in alerts) {
-            val notification = builder(if (alert.quiet) NotifyService.QUIET else ALERT_CHANNEL)
+            val builder = builder(if (alert.quiet) NotifyService.QUIET else ALERT_CHANNEL)
+            val notification = NoticeBundle.join(builder, PlaceAlert.TARGET)
                 .setContentIntent(openLocation())
                 .setContentTitle("Famio")
                 .setContentText(alert.text)
@@ -609,6 +610,7 @@ class LocationService : Service(), LocationListener {
                 .build()
             manager.notify(alert.notificationId, notification)
         }
+        NoticeBundle.posted(this, *alerts.map { it.notificationId }.toIntArray())
         val newest = maxOf(prefs.getLong("alertsSince", 0), alerts.maxOf { it.at })
         prefs.edit().putLong("alertsSince", newest).apply()
     }

@@ -22,6 +22,7 @@
     <string name="channel_sos">Emergency (SOS)</string>
     <string name="channel_sos_description">When someone in the family presses the emergency button – loud, even with “Do not disturb”</string>
     <string name="action_silence">Silence</string>
+    <string name="notices_several">Several notifications</string>
     <string name="notifications_ended">Notifications ended</string>
     <string name="device_signed_out">The device was signed out. Turn it on again in Famio.</string>
     <string name="famio_ready">Famio is ready</string>

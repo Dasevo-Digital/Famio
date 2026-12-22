@@ -28,6 +28,7 @@ import '../data/departures.dart';
 import '../data/week_preview.dart';
 import '../format.dart';
 import '../location/location_sharing.dart';
+import '../platform/shown_notices.dart';
 import '../push/own_push.dart';
 import '../environment.dart';
 import '../l10n.dart';
@@ -157,6 +158,7 @@ class ReminderService {
       priority: Priority.high,
       // Lock screen shows only "Famio", not e.g. a child's check-up.
       visibility: NotificationVisibility.private,
+      groupKey: ShownNotices.group,
     ),
     iOS: DarwinNotificationDetails(),
     macOS: DarwinNotificationDetails(),
@@ -279,7 +281,7 @@ class ReminderService {
     _test?.cancel();
     _test = Timer(
       testDelay,
-      () => _plugin.show(
+      () => _show(
         id: _testId,
         title: title,
         body: body,
@@ -389,18 +391,38 @@ class ReminderService {
   }
 
   /// A notification of Famio's own push (see OwnPush).
-  Future<void> showNotice(Notice notice, {required bool details}) =>
-      _plugin.show(
-        id: 800000 + notice.id % 100000,
-        title: details ? notice.title : AppEnv.appName,
-        body: details ? notice.body : notice.brief,
-        payload: notice.target?.encode(),
-        notificationDetails: notice.alarm
-            ? _alarmDetails
-            : notice.quiet
-            ? _quietDetails
-            : _chatDetails,
-      );
+  Future<void> showNotice(Notice notice, {required bool details}) => _show(
+    id: 800000 + notice.id % 100000,
+    title: details ? notice.title : AppEnv.appName,
+    body: details ? notice.body : notice.brief,
+    payload: notice.target?.encode(),
+    notificationDetails: notice.alarm
+        ? _alarmDetails
+        : notice.quiet
+        ? _quietDetails
+        : _chatDetails,
+  );
+
+  /// Shows one now; on Android it joins the bundle of Famio's
+  /// notifications (#667), an emergency stands on its own.
+  Future<void> _show({
+    required int id,
+    required String title,
+    required String body,
+    required NotificationDetails notificationDetails,
+    String? payload,
+  }) async {
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: notificationDetails,
+      payload: payload,
+    );
+    if (notificationDetails.android?.groupKey == ShownNotices.group) {
+      await ShownNotices.posted(id);
+    }
+  }
 
   SyncEngine? _engine;
   StreamSubscription<Set<String>>? _sub;
@@ -696,7 +718,7 @@ class ReminderService {
     if (next == null) return;
     _next = Timer(next.at.difference(DateTime.now()), () async {
       _shown.add(next.key);
-      await _plugin.show(
+      await _show(
         id: next.notificationId,
         title: _title(next),
         body: _text(next),
@@ -789,7 +811,7 @@ class ReminderService {
     if (!_wanted(NoticeCategory.chat)) return;
     for (final m in fresh.take(3)) {
       final author = engine.member(m.authorId)?.name ?? 'Famio';
-      _plugin.show(
+      _show(
         id: DueReminder(
           key: 'chat:${m.id}',
           at: m.sentAt,
@@ -837,7 +859,7 @@ class ReminderService {
         LocationSharing.supported && (await LocationSharing.status()).enabled;
     for (final a
         in wanted.where((a) => !sharing || a.checkIn != null).take(5)) {
-      await _plugin.show(
+      await _show(
         id: int.tryParse(a.id.substring(0, 7), radix: 16) ?? a.id.hashCode,
         title: AppEnv.appName,
         body: a.text(engine.member(a.memberId)?.name ?? tr.commonSomeone),
@@ -855,6 +877,7 @@ class ReminderService {
       tr.remindersPlaces,
       channelDescription: tr.remindersWhoArrivedWhereLeft,
       visibility: NotificationVisibility.private,
+      groupKey: ShownNotices.group,
     ),
     iOS: DarwinNotificationDetails(),
     macOS: DarwinNotificationDetails(),
@@ -871,6 +894,7 @@ class ReminderService {
       priority: Priority.high,
       // Lock screen shows only "Famio", not e.g. a child's check-up.
       visibility: NotificationVisibility.private,
+      groupKey: ShownNotices.group,
     ),
     iOS: DarwinNotificationDetails(),
     macOS: DarwinNotificationDetails(),
@@ -914,6 +938,7 @@ class ReminderService {
       playSound: false,
       enableVibration: false,
       visibility: NotificationVisibility.private,
+      groupKey: ShownNotices.group,
     ),
     iOS: const DarwinNotificationDetails(
       presentAlert: false,

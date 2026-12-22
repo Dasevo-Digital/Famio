@@ -22,6 +22,7 @@
     <string name="channel_sos">Emergencia (SOS)</string>
     <string name="channel_sos_description">Cuando alguien de la familia pulsa el botón de emergencia: con sonido, incluso en «No molestar»</string>
     <string name="action_silence">Silencio</string>
+    <string name="notices_several">Varias notificaciones</string>
     <string name="notifications_ended">Notificaciones desactivadas</string>
     <string name="device_signed_out">Se ha cerrado la sesión del dispositivo. Vuelve a activarlo en Famio.</string>
     <string name="famio_ready">Famio está listo</string>

@@ -130,10 +130,12 @@ Future<ActiveNotification> tapNotice(
   );
   note('$what: ${n.title} / ${n.body}');
   // Alone on the screen: two or more of Famio's are bundled, and a tap
-  // on a bundled one may only open the bundle.
+  // on the bundle asks which one (#667). Its summary stays, without it the
+  // one to tap would go as well.
   for (final other in await shown()) {
     if (other.id == null ||
         other.id == n.id ||
+        other.tag == 'famio-bundle' ||
         other.channelId == 'famio_connection') {
       continue;
     }

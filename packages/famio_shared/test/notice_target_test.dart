@@ -26,6 +26,11 @@ void main() {
     );
   });
 
+  test('the bundle of notifications is what Android writes (#667)', () {
+    // NoticeBundle.kt in the app names it itself.
+    expect(const NoticeTarget.page(NoticeTarget.shown).encode(), 'page:shown');
+  });
+
   test('ids from other calendars keep their @', () {
     final t = NoticeTarget.decode(
       'event:abc@example.com@2026-11-17T09:00:00.000',

@@ -94,8 +94,8 @@ Future<void> _task(
   );
 }
 
-/// Takes Famio's notifications off the shade. Android bundles several of
-/// them, and a tap on the bundle only starts the app.
+/// Takes Famio's notifications off the shade: with others there, a tap
+/// would hit their bundle (#667).
 Future<void> _clearShade(WidgetTester tester) async {
   // What earlier sign-ins still send.
   await tester.pump(const Duration(seconds: 3));
@@ -143,6 +143,86 @@ void main() {
       find.widgetWithText(TextField, 'E2E Push-Aufgabe'),
       timeout: const Duration(seconds: 30),
     );
+    await state.ownPush!.setEnabled(false);
+    await finish(tester, state);
+  }, skip: defaultTargetPlatform != TargetPlatform.android);
+
+  testWidgets('a tap on the bundle lets the person choose; unfolded, each '
+      'opens its own (#667)', (tester) async {
+    final state = await startApp(tester);
+    await hostOk('grant');
+    await state.ownPush!.setEnabled(true);
+    await tester.pump(const Duration(seconds: 3));
+    final family = await theFamily();
+    final bea = await sessionOf(family.bea);
+    await _clearShade(tester);
+    await hostOk('home');
+    await put(bea, Collections.tasks, {
+      for (final n in [1, 2, 3, 4])
+        'e2e-bundle-$n': Task(
+          id: 'e2e-bundle-$n',
+          title: 'E2E Bündel $n',
+          assigneeIds: [state.me!.id],
+        ).toData(),
+    });
+    List<String> lines(String out) =>
+        out.split('\n').where((l) => l.contains('Neue Aufgabe')).toList();
+    var shown = '';
+    await eventually(tester, 'four notifications', () async {
+      shown = await hostOk('notices');
+      return lines(shown).length == 4;
+    });
+    // One bundle, Famio's own: Android made none of it.
+    expect(lines(shown), everyElement(startsWith('famio single')));
+    expect(shown.split('\n').where((l) => l.contains(' summary ')), [
+      'famio summary Famio',
+    ]);
+
+    // While they still pop up, Android shows them one by one.
+    await Future<void>.delayed(const Duration(seconds: 12));
+    await hostOk('tap-notification ${b64('E2E Bündel')} 30');
+    await waitFor(
+      tester,
+      find.text('Welche Mitteilung öffnen?'),
+      timeout: const Duration(seconds: 30),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Neue Aufgabe für dich'), findsNWidgets(4));
+    await tester.tap(find.text('E2E Bündel 2').last);
+    await waitFor(tester, find.widgetWithText(TextField, 'E2E Bündel 2'));
+    // Only the one opened left the shade.
+    shown = await hostOk('notices');
+    expect(lines(shown), hasLength(3));
+
+    await hostOk('home');
+    await hostOk('expand-bundle');
+    await hostOk('tap-notification ${b64('E2E Bündel 3')} 30');
+    await waitFor(
+      tester,
+      find.widgetWithText(TextField, 'E2E Bündel 3'),
+      timeout: const Duration(seconds: 30),
+    );
+    shown = await hostOk('notices');
+    expect(lines(shown), hasLength(2));
+
+    // The last ones, too; the bundle does not outlive them.
+    await hostOk('home');
+    await hostOk('expand-bundle');
+    await hostOk('tap-notification ${b64('E2E Bündel 4')} 30');
+    await waitFor(
+      tester,
+      find.widgetWithText(TextField, 'E2E Bündel 4'),
+      timeout: const Duration(seconds: 30),
+    );
+    await hostOk('home');
+    await hostOk('tap-notification ${b64('E2E Bündel 1')} 30');
+    await waitFor(
+      tester,
+      find.widgetWithText(TextField, 'E2E Bündel 1'),
+      timeout: const Duration(seconds: 30),
+    );
+    shown = await hostOk('notices');
+    expect(shown.split('\n').where((l) => l.startsWith('famio ')), isEmpty);
     await state.ownPush!.setEnabled(false);
     await finish(tester, state);
   }, skip: defaultTargetPlatform != TargetPlatform.android);

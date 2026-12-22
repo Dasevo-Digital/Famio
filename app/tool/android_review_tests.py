@@ -780,6 +780,43 @@ def _cmd_tap_notification(device, rest, changed):
     return node["text"] or node["desc"]
 
 
+def _cmd_notices(device, rest, changed):
+    """Famio's notifications in the shade, one per line: the group's name
+    (- for none), "summary" for the one that stands for a group, title."""
+    out = device.shell("dumpsys notification --noredact")
+    lines = {}
+    for block in out.split("NotificationRecord(")[1:]:
+        first = block.split("\n")[0]
+        # Listed again below as the summary of its group.
+        key = re.search(r" key=([^:]+):", first)
+        if f"pkg={PACKAGE} " not in first or key is None or key.group(1) in lines:
+            continue
+        group = re.search(r"^\s+groupKey=.*\|g:(\S+)$", block, re.M)
+        summary = re.search(r"^\s+flags=\S*GROUP_SUMMARY", block, re.M)
+        title = re.search(r"android\.title=\w+ \((.*)\)", block)
+        lines[key.group(1)] = " ".join([
+            group.group(1) if group else "-",
+            "summary" if summary else "single",
+            title.group(1) if title else "",
+        ])
+    for line in lines.values():
+        print(f"   {line}", flush=True)
+    return "\n".join(lines.values())
+
+
+def _cmd_expand_bundle(device, rest, changed):
+    """Pulls the shade down and unfolds Famio's bundle with its arrow."""
+    device.shell("cmd statusbar expand-notifications")
+    time.sleep(1.5)
+    arrow = next(
+        (n for n in device.nodes() if n["id"].endswith("id/expand_button")), None)
+    if arrow is None:
+        raise RuntimeError("kein Bündel zum Aufklappen")
+    device.tap(arrow["centre"])
+    time.sleep(1.5)
+    return ""
+
+
 CATALOG_COMMANDS = {
     "audio": _cmd_audio,
     "alarm-volume": _cmd_alarm_volume,
@@ -812,6 +849,8 @@ CATALOG_COMMANDS = {
     "prefs-grep": _cmd_prefs_grep,
     "view-link": _cmd_view_link,
     "tap-notification": _cmd_tap_notification,
+    "notices": _cmd_notices,
+    "expand-bundle": _cmd_expand_bundle,
 }
 
 

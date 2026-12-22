@@ -245,6 +245,7 @@ class NotifyService : Service() {
         // A sharing phone shows arrivals from its location service already.
         val placesElsewhere = getSharedPreferences(LocationService.PREFS, Context.MODE_PRIVATE)
             .getBoolean("enabled", false)
+        val bundled = mutableListOf<Int>()
         for (i in 0 until notices.length()) {
             val notice = notices.getJSONObject(i)
             if (placesElsewhere && notice.optString("tag") == "round_pushpin") continue
@@ -319,9 +320,17 @@ class NotifyService : Service() {
                 // The lock screen shows only the short hint.
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setPublicVersion(public)
+                .apply {
+                    // An emergency or a ringing phone stands on its own.
+                    if (!alarm && !ring) {
+                        NoticeBundle.join(this, target.ifEmpty { null })
+                        bundled += id
+                    }
+                }
                 .build()
             manager.notify(id, notification)
         }
+        if (bundled.isNotEmpty()) NoticeBundle.posted(this, *bundled.toIntArray())
     }
 
     /** "2026-09-28T14:03:00.000Z" → epoch milliseconds (Android 7+). */

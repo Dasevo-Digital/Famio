@@ -3316,5 +3316,6 @@
   "tapsOpen": "Famio estaba abierto",
   "tapsBackground": "Famio estaba en segundo plano",
   "tapsClosed": "Famio estaba cerrado",
-  "tapsNoTarget": "solo abre Famio"
+  "tapsNoTarget": "solo abre Famio",
+  "shownNoticesTitle": "¿Qué notificación abrir?"
 }

@@ -7930,5 +7930,6 @@
   "tapsOpen": "Famio war offen",
   "tapsBackground": "Famio war im Hintergrund",
   "tapsClosed": "Famio war beendet",
-  "tapsNoTarget": "öffnet nur Famio"
+  "tapsNoTarget": "öffnet nur Famio",
+  "shownNoticesTitle": "Welche Mitteilung öffnen?"
 }
