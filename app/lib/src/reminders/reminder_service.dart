@@ -45,7 +45,9 @@ class ReminderService {
   ///
   /// Starting asks nobody whether Famio may notify (#503): that question
   /// comes where a notification is needed (see askForNotifications).
-  /// Planned without the permission, reminders just do not show.
+  /// Planned without the permission, reminders just do not show; once
+  /// allowed they are planned again where the system dropped them (see
+  /// [_systemPlanned]).
   static Future<ReminderService?> create(SharedPreferences prefs) async {
     if (kIsWeb) return null;
     // The iPhone test variant goes without: its tests need no reminders,
@@ -83,10 +85,7 @@ class ReminderService {
       );
       // Apple's platforms answer whether the person allowed notifications,
       // which nobody was asked yet.
-      final apple =
-          defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.macOS;
-      if (ok == false && !apple) return null;
+      if (ok == false && !_apple) return null;
       final android = plugin
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
@@ -102,6 +101,10 @@ class ReminderService {
   final FlutterLocalNotificationsPlugin _plugin;
   final SharedPreferences _prefs;
   var _exactAlarms = false;
+
+  static bool get _apple =>
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.macOS;
 
   /// What tapped notifications open (#385), while the app runs; see
   /// [launchTarget] for the one that started it.
@@ -218,10 +221,33 @@ class ReminderService {
     required String body,
   }) async {
     if (!_canSchedule) return;
-    await _plan(id: 900000 + slot, at: at, title: title, body: body);
+    _timers[slot] = (at: at, title: title, body: body);
+    await _planTimer(slot);
   }
 
-  Future<void> cancelTimer(int slot) => _unplan(900000 + slot);
+  Future<void> cancelTimer(int slot) {
+    _timers.remove(slot);
+    return _unplan(_timerId(slot));
+  }
+
+  /// The kitchen timers running, to plan one again that the system did not
+  /// take (see [_systemPlanned]).
+  final _timers = <int, ({DateTime at, String title, String body})>{};
+
+  static int _timerId(int slot) => 900000 + slot;
+
+  Future<void> _planTimer(int slot) async {
+    final timer = _timers[slot];
+    if (timer == null) return;
+    await _plan(
+      id: _timerId(slot),
+      at: timer.at,
+      title: timer.title,
+      body: timer.body,
+    );
+    // Stopped in the meantime.
+    if (!_timers.containsKey(slot)) await _unplan(_timerId(slot));
+  }
 
   /// Android keeps what it plans in Famio's own encrypted store: the
   /// plugin would put title and text – a child's name, a medicine – into
@@ -557,8 +583,20 @@ class ReminderService {
         await _unplan(id);
       }
     }
+    final planned = await _systemPlanned();
+    // Not one that is just coming up: it may be on the screen already.
+    bool lost(int id, DateTime at) =>
+        planned != null &&
+        !planned.contains(id) &&
+        at.isAfter(DateTime.now().add(const Duration(seconds: 1)));
+    for (final MapEntry(key: slot, value: timer) in {..._timers}.entries) {
+      if (lost(_timerId(slot), timer.at)) await _planTimer(slot);
+    }
     for (final r in due) {
-      if (previous[r.notificationId] == wanted[r.notificationId]) continue;
+      if (previous[r.notificationId] == wanted[r.notificationId] &&
+          !lost(r.notificationId, r.at)) {
+        continue;
+      }
       await _plan(
         id: r.notificationId,
         at: r.at,
@@ -582,6 +620,25 @@ class ReminderService {
       return {for (final n in await _plugin.getActiveNotifications()) ?n.id};
     } catch (_) {
       return const {};
+    }
+  }
+
+  /// The ids the system really has planned, on Apple's platforms; null
+  /// elsewhere or if it does not say.
+  ///
+  /// iOS and macOS drop what is planned while notifications are not allowed,
+  /// without an error. Famio asks for them only once a reminder is set
+  /// (#503), so the very first ones were lost for good: the list kept here
+  /// said they were planned (#665). Comparing also repairs devices that
+  /// lost some before.
+  Future<Set<int>?> _systemPlanned() async {
+    if (!_apple) return null;
+    try {
+      return {
+        for (final r in await _plugin.pendingNotificationRequests()) r.id,
+      };
+    } catch (_) {
+      return null;
     }
   }
 

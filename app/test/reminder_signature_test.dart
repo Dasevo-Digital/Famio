@@ -64,7 +64,9 @@ void main() {
           calls.add('cancel ${call.arguments}');
           return null;
         case 'pendingNotificationRequests':
-          return [];
+          return [
+            for (final id in planned.keys) {'id': id},
+          ];
         case 'getActiveNotifications':
           return [
             for (final id in shown) {'id': id},
