@@ -4,6 +4,16 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.76 – Tapping a notification leads to the right place
+
+- Routine, school bag, packing list, pantry and “restock medication”:
+  tapping the reminder now opens the matching page.
+- Android: if several notifications are bundled in the shade, Famio asks
+  which one you mean when you tap them. If all are about the same, it opens
+  right away.
+- New under Settings → Push notifications: a test reminder and the
+  notifications you tapped last.
+
 ## 2.0.75 – The first reminder arrives again
 
 - iPhone, iPad and Mac: reminders set before notifications were allowed

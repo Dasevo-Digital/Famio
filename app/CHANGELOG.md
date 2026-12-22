@@ -4,6 +4,16 @@ Je Version das Wichtigste in wenigen Zeilen. Die App zeigt den Abschnitt
 ihrer Version nach einem Update einmal an; die ausführlichen Release-Texte
 stehen bei den Releases.
 
+## 2.0.76 – Mitteilungen antippen führt ans Ziel
+
+- Routine, Schulranzen, Packliste, Vorrat und „Medikament nachkaufen“: Ein
+  Tipp auf die Erinnerung öffnet jetzt die passende Seite.
+- Android: Liegen mehrere Mitteilungen gebündelt in der Leiste, fragt Famio
+  beim Antippen, welche du meinst. Geht es bei allen um dasselbe, öffnet es
+  sich gleich.
+- Neu unter Einstellungen → Push-Benachrichtigungen: eine Testerinnerung und
+  die zuletzt angetippten Mitteilungen.
+
 ## 2.0.75 – Die erste Erinnerung kommt wieder an
 
 - iPhone, iPad und Mac: Erinnerungen, die vor dem Erlauben der Mitteilungen

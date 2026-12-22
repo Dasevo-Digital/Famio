@@ -4,6 +4,15 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.76 – Tocar un aviso lleva al sitio correcto
+
+- Rutina, mochila, lista de equipaje, despensa y «reponer medicamento»:
+  tocar el recordatorio abre ahora la página correspondiente.
+- Android: si hay varios avisos agrupados, Famio pregunta cuál quieres abrir
+  al tocarlos. Si todos tratan de lo mismo, se abre directamente.
+- Nuevo en Ajustes → Notificaciones push: un recordatorio de prueba y los
+  últimos avisos que has tocado.
+
 ## 2.0.75 – El primer recordatorio vuelve a llegar
 
 - iPhone, iPad y Mac: los recordatorios creados antes de permitir los avisos
