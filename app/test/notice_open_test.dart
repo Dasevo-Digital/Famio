@@ -11,6 +11,13 @@ import 'package:famio/src/screens/calendar_screen.dart';
 import 'package:famio/src/screens/chat_screens.dart';
 import 'package:famio/src/screens/chores_screens.dart';
 import 'package:famio/src/screens/deadlines_screen.dart';
+import 'package:famio/src/screens/deferred_sections.dart';
+import 'package:famio/src/screens/kids_screens.dart';
+import 'package:famio/src/screens/medication_screens.dart';
+import 'package:famio/src/screens/pantry_screens.dart';
+import 'package:famio/src/screens/push_settings_screen.dart';
+import 'package:famio/src/screens/shopping_screens.dart';
+import 'package:famio/src/screens/timetable_view.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,7 +33,10 @@ const _members =
     '{"id":"m2","username":"tom","displayName":"Tom"}]';
 
 void main() {
-  setUpAll(() => initializeDateFormatting('de'));
+  setUpAll(() async {
+    await initializeDateFormatting('de');
+    await loadAllSections();
+  });
 
   group('reminder keys', () {
     final engine = SyncEngine(
@@ -69,6 +79,15 @@ void main() {
       expect(of('day:2026-11-22'), NoticeTarget.day(DateTime(2026, 11, 22)));
       expect(of('week:2026-11-23'), NoticeTarget.day(DateTime(2026, 11, 23)));
       expect(of('med:m1:x'), const NoticeTarget.section('health'));
+      // These five opened only Famio before (#666).
+      expect(of('med-refill:m1:17'), const NoticeTarget.section('health'));
+      expect(of('routine:r1:2026-11-20'), const NoticeTarget.routine('r1'));
+      expect(of('bag:k1:2026-11-23'), const NoticeTarget.timetable('k1'));
+      expect(of('pack:s1:2026-11-21'), const NoticeTarget.list('s1'));
+      expect(
+        of('pantry:p1:2026-11-21'),
+        const NoticeTarget.page(NoticeTarget.pantry),
+      );
       expect(
         of('deadline:d1:2026-11-20'),
         const NoticeTarget.page(NoticeTarget.deadlines),
@@ -380,6 +399,79 @@ void main() {
       expect(find.byType(ChoresScreen), findsOneWidget);
       await tap(tester, const NoticeTarget.page(NoticeTarget.deadlines));
       expect(find.byType(DeadlinesScreen), findsOneWidget);
+    });
+
+    testWidgets('a routine: the own checklist for today (#666)', (
+      tester,
+    ) async {
+      await run(tester);
+      engine.put(
+        Collections.routines,
+        'r1',
+        Routine(
+          id: 'r1',
+          title: 'Abends',
+          steps: const [RoutineStep(id: 's1', title: 'Zähne putzen')],
+        ).toData(),
+      );
+      await tap(tester, const NoticeTarget.routine('r1'));
+      final page = tester.widget<RoutineRunScreen>(
+        find.byType(RoutineRunScreen),
+      );
+      expect((page.routineId, page.memberId), ('r1', 'm1'));
+      expect(find.text('Zähne putzen'), findsOneWidget);
+    });
+
+    testWidgets('the school bag: the child\'s timetable (#666)', (
+      tester,
+    ) async {
+      await run(tester);
+      engine.saveChild(
+        Child(id: 'k1', name: 'Mia', birthDate: DateTime(2018, 5, 1)),
+      );
+      await tap(tester, const NoticeTarget.timetable('k1'));
+      expect(find.byType(TimetableView), findsOneWidget);
+      // From the child's other reminders its page opens as before.
+      await tap(tester, const NoticeTarget.child('k1'));
+      expect(find.byType(ChildScreen), findsOneWidget);
+      expect(find.byType(TimetableView), findsNothing);
+    });
+
+    testWidgets('a packing list, and only the section once it is gone '
+        '(#666)', (tester) async {
+      await run(tester);
+      engine
+        ..saveShoppingList(
+          ShoppingList(id: 's1', name: 'Ostsee', packing: true, eventId: 'e1'),
+        )
+        ..saveShoppingItem(
+          ShoppingItem(id: 'i1', listId: 's1', name: 'Badehose'),
+        );
+      await tap(tester, const NoticeTarget.list('s1'));
+      expect(
+        tester
+            .widget<ShoppingListScreen>(find.byType(ShoppingListScreen))
+            .listId,
+        's1',
+      );
+      expect(find.text('Badehose'), findsOneWidget);
+      engine.deleteShoppingList('s1');
+      await tap(tester, const NoticeTarget.list('s1'));
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShoppingListScreen), findsNothing);
+      expect(find.byType(PantryCard), findsOneWidget);
+    });
+
+    testWidgets('the pantry, the medications, the notification settings '
+        '(#666)', (tester) async {
+      await run(tester);
+      await tap(tester, const NoticeTarget.page(NoticeTarget.pantry));
+      expect(find.byType(PantryScreen), findsOneWidget);
+      await tap(tester, const NoticeTarget.section('health'));
+      expect(find.byType(MedicationScreen), findsOneWidget);
+      await tap(tester, const NoticeTarget.page(NoticeTarget.notifications));
+      expect(find.byType(PushSettingsScreen), findsOneWidget);
     });
 
     testWidgets('nothing of a section that is not the member\'s', (

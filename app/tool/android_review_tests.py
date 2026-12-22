@@ -763,7 +763,9 @@ def _cmd_tap_notification(device, rest, changed):
     this text, like a person (#385)."""
     texts = _text(rest[0]).split("|")
     # What Famio shows: titles and groups (Android bundles many into one).
-    shown = device.shell(f"dumpsys notification --noredact | grep -A40 'pkg={PACKAGE}'")
+    # Nothing yet is no error: a planned one comes in a moment.
+    shown = device.shell(
+        f"dumpsys notification --noredact | grep -A40 'pkg={PACKAGE}'; true")
     for line in shown.splitlines():
         if re.search(r"NotificationRecord|groupKey=|android\.title=|android\.text=|contentIntent", line):
             print(f"   {line.strip()[:160]}", flush=True)

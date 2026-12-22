@@ -1,6 +1,6 @@
 # Privacy information for Famio
 
-As of: 21 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
+As of: 22 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
 
 This is a translation of the German version. If the two differ, the German
 version applies.
@@ -57,6 +57,8 @@ Not encrypted on the device are:
   reminders about medication and children they include names;
 - on iPhone and iPad, what is sent to Famio from another app via "Share",
   until Famio takes it over, for one day at most;
+- when the last five notifications were tapped and whether Famio was open then,
+  without their content; signing out deletes this;
 - the texts of Live Activities (iPhone) and live updates (Android), while
   they are shown (see below).
 

@@ -111,10 +111,14 @@ class ReminderService {
   static Stream<NoticeTarget> get taps => _taps.stream;
   static final _taps = StreamController<NoticeTarget>.broadcast();
 
+  /// Hears of every tapped notification that reached Famio, also of one
+  /// that opens nothing (#666); [started]: the tap started the app.
+  static void Function({required bool target, bool started})? onTapped;
+
   static void _tapped(NotificationResponse response) {
-    if (NoticeTarget.decode(response.payload) case final target?) {
-      _taps.add(target);
-    }
+    final target = NoticeTarget.decode(response.payload);
+    onTapped?.call(target: target != null);
+    if (target != null) _taps.add(target);
   }
 
   /// What the notification opens that started the app, once.
@@ -124,7 +128,9 @@ class ReminderService {
     try {
       final details = await _plugin.getNotificationAppLaunchDetails();
       if (details == null || !details.didNotificationLaunchApp) return null;
-      return NoticeTarget.decode(details.notificationResponse?.payload);
+      final target = NoticeTarget.decode(details.notificationResponse?.payload);
+      onTapped?.call(target: target != null, started: true);
+      return target;
     } catch (_) {
       return null;
     }
@@ -248,6 +254,45 @@ class ReminderService {
     // Stopped in the meantime.
     if (!_timers.containsKey(slot)) await _unplan(_timerId(slot));
   }
+
+  /// The test reminder of the notification settings (#666): planned like
+  /// any other, it shows whether reminders come on this device; tapping it
+  /// opens those settings again, where the tap then stands. A second one
+  /// replaces the first. Linux shows it while Famio runs, as all reminders.
+  Future<void> scheduleTest() async {
+    final title = tr.reminderTestTitle;
+    final body = tr.reminderTestBody;
+    final payload = const NoticeTarget.page(
+      NoticeTarget.notifications,
+    ).encode();
+    if (_canSchedule) {
+      _testPlanned = true;
+      await _plan(
+        id: _testId,
+        at: DateTime.now().add(testDelay),
+        title: title,
+        body: body,
+        payload: payload,
+      );
+      return;
+    }
+    _test?.cancel();
+    _test = Timer(
+      testDelay,
+      () => _plugin.show(
+        id: _testId,
+        title: title,
+        body: body,
+        notificationDetails: _details,
+        payload: payload,
+      ),
+    );
+  }
+
+  static const testDelay = Duration(seconds: 30);
+  static const _testId = 900200;
+  Timer? _test;
+  var _testPlanned = false;
 
   /// Android keeps what it plans in Famio's own encrypted store: the
   /// plugin would put title and text – a child's name, a medicine – into
@@ -408,6 +453,9 @@ class ReminderService {
     for (final id in _scheduled().keys) {
       await _unplan(id);
     }
+    _test?.cancel();
+    if (_testPlanned) await _unplan(_testId);
+    _testPlanned = false;
     if (_nativeAlarms) {
       try {
         await _native.invokeMethod<void>('cancelAll');

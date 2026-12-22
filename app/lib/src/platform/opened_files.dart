@@ -74,10 +74,15 @@ abstract final class OpenedFiles {
   /// once. A link from ntfy names only a stored notification
   /// (`famio://open?notice=…`, #578): [resolve] asks the server what it
   /// opens; null (offline, removed, someone else's) opens nothing more.
+  /// [tapped] hears of each one, also of one that opens nothing (#666);
+  /// `started`: it was there when Famio first asked, so it started it.
   static Future<NoticeTarget?> takeTarget({
     Future<NoticeTarget?> Function(String key)? resolve,
+    void Function({required bool target, bool started})? tapped,
   }) async {
     if (!_supported) return null;
+    final first = !_asked;
+    _asked = true;
     final String? handedOver;
     try {
       handedOver = await _channel.invokeMethod<String>('takeTarget');
@@ -86,16 +91,20 @@ abstract final class OpenedFiles {
     } on PlatformException {
       return null;
     }
-    if (NoticeLink.keyIn(handedOver) case final key?) {
-      if (resolve == null) return null;
-      try {
-        return await resolve(key).timeout(const Duration(seconds: 15));
-      } catch (_) {
-        return null;
-      }
+    if (handedOver == null) return null;
+    final key = NoticeLink.keyIn(handedOver);
+    final target = NoticeTarget.decode(handedOver);
+    tapped?.call(target: key != null || target != null, started: first);
+    if (key == null) return target;
+    if (resolve == null) return null;
+    try {
+      return await resolve(key).timeout(const Duration(seconds: 15));
+    } catch (_) {
+      return null;
     }
-    return NoticeTarget.decode(handedOver);
   }
+
+  static var _asked = false;
 
   /// The waiting file, once.
   static Future<({String name, Uint8List bytes})?> take() async {

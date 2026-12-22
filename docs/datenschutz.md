@@ -1,6 +1,6 @@
 # Datenschutzinformationen für Famio
 
-Stand: 21. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
+Stand: 22. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
 
 ## Verantwortlichkeit
 
@@ -55,6 +55,8 @@ Unverschlüsselt auf dem Gerät bleiben:
   bei Erinnerungen an Medikamente und Kinder nennen sie Namen;
 - auf iPhone und iPad, was über „Teilen“ aus einer anderen App an Famio geht,
   bis Famio es übernimmt, höchstens einen Tag;
+- wann die letzten fünf Mitteilungen angetippt wurden und ob Famio dabei offen
+  war, ohne ihren Inhalt; beim Abmelden löscht Famio das;
 - die Texte der Live-Aktivitäten (iPhone) und Live-Updates (Android), solange
   sie zu sehen sind (siehe unten).
 

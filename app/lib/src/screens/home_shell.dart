@@ -242,6 +242,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (engine == null) return;
     final target = await OpenedFiles.takeTarget(
       resolve: engine.api.noticeTarget,
+      tapped: state.notificationTaps.add,
     );
     if (target != null && mounted && identical(state.engine, engine)) {
       await _open(target);

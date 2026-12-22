@@ -1,6 +1,6 @@
 # Información sobre privacidad de Famio
 
-Versión: 21 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
+Versión: 22 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
 
 Esta es una traducción de la versión alemana. Si ambas difieren, prevalece
 la versión alemana.
@@ -61,6 +61,8 @@ Sin cifrar en el dispositivo quedan:
   en los recordatorios de medicamentos y de niños incluyen nombres;
 - en iPhone y iPad, lo que llega a Famio desde otra app mediante «Compartir»,
   hasta que Famio lo recoge, como máximo un día;
+- cuándo se tocaron las últimas cinco notificaciones y si Famio estaba abierto
+  entonces, sin su contenido; al cerrar sesión, Famio lo borra;
 - los textos de las actividades en vivo (iPhone) y de las actualizaciones en
   vivo (Android), mientras se ven (véase abajo).
 

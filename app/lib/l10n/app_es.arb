@@ -3304,5 +3304,17 @@
   "unsavedInputBody": "En «{section}» hay una página abierta con datos que aún no se han guardado.",
   "unsavedInputDiscard": "Descartar",
   "unsavedInputKeep": "Seguir editando",
-  "calendarDayEvents": "{count, plural, =0{sin eventos} =1{1 evento} other{{count} eventos}}"
+  "calendarDayEvents": "{count, plural, =0{sin eventos} =1{1 evento} other{{count} eventos}}",
+  "reminderTestTitle": "Recordatorio de prueba",
+  "reminderTestHint": "Muestra si los recordatorios llegan a este dispositivo y si al tocarlos se abre Famio.",
+  "reminderTestButton": "Recordatorio de prueba en 30 segundos",
+  "reminderTestPlanned": "El recordatorio de prueba llegará en unos 30 segundos. Bloquea el dispositivo o abre otra app y luego tócalo.",
+  "reminderTestBody": "Tócame y Famio abrirá los ajustes de notificaciones.",
+  "tapsTitle": "Últimas notificaciones tocadas",
+  "tapsNone": "Todavía ninguna",
+  "tapsHint": "Solo la hora y el estado de Famio, nada del contenido. Si aquí falta un toque, no llegó a Famio.",
+  "tapsOpen": "Famio estaba abierto",
+  "tapsBackground": "Famio estaba en segundo plano",
+  "tapsClosed": "Famio estaba cerrado",
+  "tapsNoTarget": "solo abre Famio"
 }

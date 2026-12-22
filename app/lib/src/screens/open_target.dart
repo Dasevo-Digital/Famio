@@ -9,11 +9,15 @@ import '../design/palette.dart';
 import '../security/app_lock.dart';
 import 'calendar_screen.dart';
 import 'chat_screens.dart';
+import 'chores_screens.dart';
 import 'deadlines_screen.dart';
 import 'deferred_sections.dart';
 import 'home_shell.dart';
 import 'loans_screen.dart';
+import 'pantry_screens.dart';
+import 'push_settings_screen.dart';
 import 'settings_screen.dart';
+import 'shopping_screens.dart';
 import 'tasks_screen.dart';
 import 'waste_screen.dart';
 import '../l10n.dart';
@@ -62,7 +66,11 @@ Future<void> openNoticeTarget(
     NoticeTarget.taskKind => FamioSection.tasks,
     NoticeTarget.eventKind => FamioSection.calendar,
     NoticeTarget.chatKind => FamioSection.chat,
-    NoticeTarget.childKind || NoticeTarget.pregnancyKind => FamioSection.kids,
+    NoticeTarget.childKind ||
+    NoticeTarget.timetableKind ||
+    NoticeTarget.pregnancyKind => FamioSection.kids,
+    NoticeTarget.routineKind => FamioSection.chores,
+    NoticeTarget.listKind => FamioSection.shopping,
     _ => null,
   };
   if (section != null && !visible(section)) return;
@@ -74,7 +82,11 @@ Future<void> openNoticeTarget(
         engine.record(Collections.tasks, target.id) != null,
       NoticeTarget.eventKind => event() != null,
       NoticeTarget.chatKind => chat(),
-      NoticeTarget.childKind => engine.child(target.id) != null,
+      NoticeTarget.childKind ||
+      NoticeTarget.timetableKind => engine.child(target.id) != null,
+      NoticeTarget.routineKind =>
+        engine.record(Collections.routines, target.id) != null,
+      NoticeTarget.listKind => engine.shoppingList(target.id) != null,
       NoticeTarget.pregnancyKind => engine.pregnancy(target.id) != null,
       NoticeTarget.sosKind =>
         engine.record(Collections.sosAlerts, target.id) != null,
@@ -151,10 +163,30 @@ Future<void> openNoticeTarget(
           ChatScreen(chatId: target.id, title: chatTitle(engine, target.id)),
         );
       }
-    case NoticeTarget.childKind:
+    case NoticeTarget.childKind || NoticeTarget.timetableKind:
       final navigator = await at(FamioSection.kids);
       if (navigator != null && engine.child(target.id) != null) {
-        await push(navigator, childPage(target.id));
+        await push(
+          navigator,
+          childPage(
+            target.id,
+            timetable: target.kind == NoticeTarget.timetableKind,
+          ),
+        );
+      }
+    case NoticeTarget.routineKind:
+      final navigator = await at(FamioSection.chores);
+      if (navigator != null &&
+          engine.record(Collections.routines, target.id) != null) {
+        await push(
+          navigator,
+          RoutineRunScreen(routineId: target.id, memberId: engine.memberId),
+        );
+      }
+    case NoticeTarget.listKind:
+      final navigator = await at(FamioSection.shopping);
+      if (navigator != null && engine.shoppingList(target.id) != null) {
+        await push(navigator, ShoppingListScreen(listId: target.id));
       }
     case NoticeTarget.pregnancyKind:
       final navigator = await at(FamioSection.kids);
@@ -192,6 +224,11 @@ Future<void> openNoticeTarget(
         NoticeTarget.subscriptions => (
           FamioSection.budget,
           subscriptionsPage(),
+        ),
+        NoticeTarget.pantry => (FamioSection.shopping, const PantryScreen()),
+        NoticeTarget.notifications => (
+          FamioSection.settings,
+          const PushSettingsScreen(),
         ),
         NoticeTarget.devices => (
           FamioSection.settings,

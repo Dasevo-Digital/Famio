@@ -28,6 +28,7 @@ import 'platform/live_activities.dart';
 import 'platform/local_network.dart';
 import 'platform/temporary_copies.dart';
 import 'reminders/notification_permission.dart';
+import 'reminders/notification_taps.dart';
 import 'reminders/reminder_service.dart';
 import 'security/app_lock.dart';
 import 'weather/weather.dart';
@@ -362,8 +363,14 @@ class AppState extends ChangeNotifier {
     onGranted: () => _reminders?.refresh(),
   );
 
+  /// The last notifications tapped on this device (#666).
+  late final notificationTaps = NotificationTaps(_prefs);
+
   /// Reminders of this device; null before sign-in and in the web app.
   ReminderService? get reminders => _reminders;
+
+  @visibleForTesting
+  set debugReminders(ReminderService? value) => _reminders = value;
 
   /// What a tapped notification asks to open (#385), until the app shell
   /// takes it ([takeOpenRequest]).
@@ -1130,6 +1137,7 @@ class AppState extends ChangeNotifier {
   /// Ends the session of Famio without a server; its data stays.
   Future<void> _closeLocalSession() async {
     await _reminders?.clear();
+    await notificationTaps.clear();
     await HomeWidgetSync.clear();
     await live.detach().catchError((Object _) {});
     await _stopSession();
@@ -1872,6 +1880,7 @@ class AppState extends ChangeNotifier {
       }
     }
     await _reminders?.clear();
+    await notificationTaps.clear();
     // The member's kinds of notifications go with the session (#344).
     if (_noticeChoicesKey(engine) case final key?) await _prefs.remove(key);
     if (!kIsWeb) await HomeWidgetSync.clear();
@@ -2231,6 +2240,7 @@ class AppState extends ChangeNotifier {
     SyncEngine engine, {
     required bool Function() ownPushActive,
   }) async {
+    ReminderService.onTapped = notificationTaps.add;
     _reminders ??= await ReminderService.create(_prefs);
     _taps ??= ReminderService.taps.listen((t) => openRequest.value = t);
     // Started by tapping one of them.

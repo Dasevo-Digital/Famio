@@ -23,16 +23,19 @@ enum _Tab {
 /// One child's development: timeline, milestones, check-ups, vaccinations,
 /// growth.
 class ChildScreen extends StatefulWidget {
-  const ChildScreen({super.key, required this.childId});
+  const ChildScreen({super.key, required this.childId, this.timetable = false});
 
   final String childId;
+
+  /// Opens at the timetable (the reminder for the school bag, #666).
+  final bool timetable;
 
   @override
   State<ChildScreen> createState() => _ChildScreenState();
 }
 
 class _ChildScreenState extends State<ChildScreen> {
-  _Tab? _tab;
+  late _Tab? _tab = widget.timetable ? _Tab.timetable : null;
 
   @override
   Widget build(BuildContext context) {

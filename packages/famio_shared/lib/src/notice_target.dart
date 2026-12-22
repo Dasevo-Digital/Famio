@@ -20,14 +20,23 @@ class NoticeTarget {
 
   const NoticeTarget.pregnancy(String id) : this(pregnancyKind, id);
 
+  /// A child's timetable, with what goes into the bag for tomorrow (#666).
+  const NoticeTarget.timetable(String childId) : this(timetableKind, childId);
+
+  /// The member's own checklist of a routine for today (#666).
+  const NoticeTarget.routine(String id) : this(routineKind, id);
+
+  /// A shopping or packing list (#666).
+  const NoticeTarget.list(String id) : this(listKind, id);
+
   const NoticeTarget.sos(String alertId) : this(sosKind, alertId);
 
   /// A section by its name in the apps (`location`, `chores`, …).
   const NoticeTarget.section(String name) : this(sectionKind, name);
 
   /// A page of a section: [devices], [deadlines], [loans], [waste],
-  /// [subscriptions]; [update] looks for a newer Famio for this device and
-  /// installs it where the app can.
+  /// [subscriptions], [pantry], [notifications]; [update] looks for a newer
+  /// Famio for this device and installs it where the app can.
   const NoticeTarget.page(String name) : this(pageKind, name);
 
   /// The calendar on that day (only its date counts).
@@ -39,6 +48,9 @@ class NoticeTarget {
   static const chatKind = 'chat';
   static const childKind = 'child';
   static const pregnancyKind = 'pregnancy';
+  static const timetableKind = 'timetable';
+  static const routineKind = 'routine';
+  static const listKind = 'list';
   static const sosKind = 'sos';
   static const sectionKind = 'section';
   static const pageKind = 'page';
@@ -53,6 +65,8 @@ class NoticeTarget {
   static const loans = 'loans';
   static const waste = 'waste';
   static const subscriptions = 'subscriptions';
+  static const pantry = 'pantry';
+  static const notifications = 'notifications';
   static const update = 'update';
 
   final String kind;
@@ -109,6 +123,9 @@ class NoticeTarget {
     chatKind,
     childKind,
     pregnancyKind,
+    timetableKind,
+    routineKind,
+    listKind,
     sosKind,
     sectionKind,
     pageKind,

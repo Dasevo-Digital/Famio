@@ -45,8 +45,17 @@ NoticeTarget? reminderTarget(DueReminder r, SyncEngine engine) {
     case 'week':
       // On Sunday evening for the week from [rest], its Monday.
       return NoticeTarget.day(DateTime.tryParse(rest) ?? dayOf(r.at));
-    case 'med':
+    // Its page has the button to take a dose and the one to buy more.
+    case 'med' || 'med-refill':
       return const NoticeTarget.section('health');
+    case 'routine':
+      return NoticeTarget.routine(first());
+    case 'bag':
+      return NoticeTarget.timetable(first());
+    case 'pack':
+      return NoticeTarget.list(first());
+    case 'pantry':
+      return const NoticeTarget.page(NoticeTarget.pantry);
     case 'deadline':
       return const NoticeTarget.page(NoticeTarget.deadlines);
     case 'subscription':

@@ -213,14 +213,23 @@ vergleicht deshalb nach dem Erlauben und bei jedem Start mit den Mitteilungen,
 die das System wirklich geplant hat, und holt fehlende nach.
 
 Eine Mitteilung antippen öffnet, worum es geht: die Aufgabe, den Termin an
-seinem Tag, den Chat, das Kind, den Notfall oder die passende Seite (Fristen,
-Abos, Verleih, Abfall). Das gilt für Erinnerungen, die eigenen Mitteilungen
+seinem Tag, den Chat, das Kind, den Notfall, die Routine, die Packliste, den
+Stundenplan mit dem Schulranzen für morgen oder die passende Seite (Fristen,
+Abos, Verleih, Abfall, Vorrat, Medikamente). Das gilt für Erinnerungen, die eigenen Mitteilungen
 des Servers, Browser-Mitteilungen und ntfy (dort über einen
 `famio://open`-Link mit einer zufälligen Kennung; was sie öffnet, fragt die App
 beim eigenen Server nach). Ist die App-Sperre an, öffnet Famio es nach dem
 Entsperren; was es nicht mehr gibt, öffnet nur den Bereich. Auf dem
 Sperrbildschirm entscheidet iOS: Ohne nutzbare Face ID oder Touch ID zeigt ein
 Tipp nur kurz „Öffnen“, Wischen nach rechts öffnet Famio.
+
+Ob Erinnerungen auf einem Gerät ankommen, zeigt „Testerinnerung in
+30 Sekunden“ unter Einstellungen → Push-Benachrichtigungen. Darunter stehen die
+letzten fünf angetippten Mitteilungen, die Famio erreicht haben: Zeitpunkt, ob
+Famio offen, im Hintergrund oder beendet war, und ob sie nur Famio öffnen,
+nichts vom Inhalt. Fehlt dort ein Antippen, kam es nicht bei Famio an: iOS
+zeigte nur „Öffnen“, oder Android hatte mehrere Mitteilungen gebündelt (ein
+Tipp auf das Bündel öffnet nur Famio).
 
 ### Google Kalender, Apple Kalender & Co.
 

@@ -3304,5 +3304,17 @@
   "unsavedInputBody": "Under “{section}” a page is open whose input has not been saved yet.",
   "unsavedInputDiscard": "Discard",
   "unsavedInputKeep": "Keep editing",
-  "calendarDayEvents": "{count, plural, =0{no events} =1{1 event} other{{count} events}}"
+  "calendarDayEvents": "{count, plural, =0{no events} =1{1 event} other{{count} events}}",
+  "reminderTestTitle": "Test reminder",
+  "reminderTestHint": "Shows whether reminders arrive on this device and whether tapping one opens Famio.",
+  "reminderTestButton": "Test reminder in 30 seconds",
+  "reminderTestPlanned": "The test reminder arrives in about 30 seconds. Lock the device or open another app, then tap it.",
+  "reminderTestBody": "Tap me and Famio opens the notification settings.",
+  "tapsTitle": "Last notifications tapped",
+  "tapsNone": "None yet",
+  "tapsHint": "Only the time and the state of Famio, nothing of the content. If a tap is missing here, it did not reach Famio.",
+  "tapsOpen": "Famio was open",
+  "tapsBackground": "Famio was in the background",
+  "tapsClosed": "Famio was closed",
+  "tapsNoTarget": "only opens Famio"
 }

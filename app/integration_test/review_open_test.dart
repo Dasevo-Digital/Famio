@@ -11,10 +11,13 @@ import 'dart:io';
 
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/family_data.dart';
+import 'package:famio/src/screens/push_settings_screen.dart';
+import 'package:famio/src/screens/tasks_screen.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -91,6 +94,14 @@ Future<void> _task(
   );
 }
 
+/// Takes Famio's notifications off the shade. Android bundles several of
+/// them, and a tap on the bundle only starts the app.
+Future<void> _clearShade(WidgetTester tester) async {
+  // What earlier sign-ins still send.
+  await tester.pump(const Duration(seconds: 3));
+  await FlutterLocalNotificationsPlugin().cancelAll();
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -116,6 +127,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     final family = await theFamily();
     final bea = await sessionOf(family.bea);
+    await _clearShade(tester);
     await put(bea, Collections.tasks, {
       'e2e-open-push': Task(
         id: 'e2e-open-push',
@@ -132,6 +144,34 @@ void main() {
       timeout: const Duration(seconds: 30),
     );
     await state.ownPush!.setEnabled(false);
+    await finish(tester, state);
+  }, skip: defaultTargetPlatform != TargetPlatform.android);
+
+  testWidgets('the test reminder comes while Famio is away, and its tap is '
+      'noted (#666)', (tester) async {
+    final state = await startApp(tester);
+    await hostOk('grant');
+    state.openRequest.value = const NoticeTarget.page(
+      NoticeTarget.notifications,
+    );
+    await waitFor(tester, find.byType(ReminderTestCard));
+    expect(find.text('Noch keine'), findsOneWidget);
+    await _clearShade(tester);
+    await tester.tap(find.text('Testerinnerung in 30 Sekunden'));
+    await waitFor(tester, find.textContaining('in etwa 30 Sekunden'));
+    // Away from these settings: the tap is to bring them back.
+    state.openRequest.value = const NoticeTarget.section('tasks');
+    await waitFor(tester, find.byType(TasksScreen));
+    await tester.pumpAndSettle();
+    await hostOk('home');
+    await hostOk('tap-notification ${b64('Testerinnerung')} 90');
+    await waitFor(
+      tester,
+      find.byType(ReminderTestCard),
+      timeout: const Duration(seconds: 30),
+    );
+    await waitFor(tester, find.textContaining('Famio war im Hintergrund'));
+    expect(state.notificationTaps.all.single.target, isTrue);
     await finish(tester, state);
   }, skip: defaultTargetPlatform != TargetPlatform.android);
 

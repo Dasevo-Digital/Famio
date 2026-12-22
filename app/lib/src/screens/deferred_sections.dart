@@ -89,11 +89,11 @@ Widget kidsPage() => DeferredPage(
   builder: (_) => kids.KidsScreen(),
 );
 
-/// A child's page.
-Widget childPage(String childId) => DeferredPage(
+/// A child's page, with [timetable] at the timetable.
+Widget childPage(String childId, {bool timetable = false}) => DeferredPage(
   id: 'kids',
   load: kids.loadLibrary,
-  builder: (_) => kids.ChildScreen(childId: childId),
+  builder: (_) => kids.ChildScreen(childId: childId, timetable: timetable),
 );
 
 /// A pregnancy's page.

@@ -12,9 +12,11 @@ import '../design/components.dart';
 import '../design/palette.dart';
 import '../platform/web_push.dart';
 import '../push/own_push.dart';
+import '../reminders/notification_taps.dart';
 import '../l10n.dart';
 import '../widgets/account_password.dart';
 import '../environment.dart';
+import '../format.dart';
 import '../widgets/notification_ask.dart';
 
 /// Push notifications: directly from the Famio server (own push) or
@@ -101,6 +103,10 @@ class _PushSettingsScreenState extends State<PushSettingsScreen> {
                 const _WebPushCard()
               else if (!_local)
                 const _OwnPushCard(),
+              if (AppScope.of(context).reminders != null) ...[
+                const SizedBox(height: 12),
+                const ReminderTestCard(),
+              ],
               const SizedBox(height: 12),
               const QuietHoursCard(),
               const SizedBox(height: 12),
@@ -204,6 +210,101 @@ class _PushSettingsScreenState extends State<PushSettingsScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// A reminder on trial and the last notifications tapped (#666): whether
+/// they come on this device, and whether a tap reaches Famio at all – the
+/// lock screen of an iPhone may keep it to itself (#646).
+class ReminderTestCard extends StatefulWidget {
+  const ReminderTestCard({super.key});
+
+  @override
+  State<ReminderTestCard> createState() => _ReminderTestCardState();
+}
+
+class _ReminderTestCardState extends State<ReminderTestCard> {
+  var _busy = false;
+
+  Future<void> _plan() async {
+    final state = AppScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await askForNotifications(context, why: NotificationReason.general);
+      // Planned while they are off, it would only be waited for in vain.
+      if (state.notifications.missing) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(tr.notificationsOffHint)),
+        );
+        return;
+      }
+      await state.reminders?.scheduleTest();
+      messenger.showSnackBar(SnackBar(content: Text(tr.reminderTestPlanned)));
+    } on PlatformException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(e.message ?? tr.pushNotPossible)),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static String _how(TapState state) => switch (state) {
+    TapState.open => tr.tapsOpen,
+    TapState.background => tr.tapsBackground,
+    TapState.closed => tr.tapsClosed,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final taps = AppScope.read(context).notificationTaps;
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr.reminderTestTitle, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(tr.reminderTestHint, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            icon: const Icon(AppIcons.bellRing, size: 18),
+            label: Text(tr.reminderTestButton),
+            onPressed: _busy ? null : _plan,
+          ),
+          const SizedBox(height: 14),
+          Text(tr.tapsTitle, style: theme.textTheme.titleSmall),
+          ListenableBuilder(
+            listenable: taps,
+            builder: (context, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final t in taps.all)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      [
+                        dateTimeLabel(t.at),
+                        _how(t.state),
+                        if (!t.target) tr.tapsNoTarget,
+                      ].join(' · '),
+                    ),
+                  ),
+                if (taps.all.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(tr.tapsNone),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(tr.tapsHint, style: theme.textTheme.bodySmall),
+        ],
       ),
     );
   }
