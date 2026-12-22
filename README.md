@@ -207,13 +207,20 @@ nächsten liegen.
 | Android, iOS, macOS, Windows | System-Benachrichtigung nach erteilter Berechtigung, auch bei geschlossener App |
 | Linux | nur solange die App läuft (kein geplantes Anzeigen unter Linux) |
 
+Nach der Berechtigung fragt Famio erst, wenn eine Erinnerung gesetzt wird. iOS
+und macOS nehmen vorher keine Mitteilung an und melden das nicht. Famio
+vergleicht deshalb nach dem Erlauben und bei jedem Start mit den Mitteilungen,
+die das System wirklich geplant hat, und holt fehlende nach.
+
 Eine Mitteilung antippen öffnet, worum es geht: die Aufgabe, den Termin an
 seinem Tag, den Chat, das Kind, den Notfall oder die passende Seite (Fristen,
 Abos, Verleih, Abfall). Das gilt für Erinnerungen, die eigenen Mitteilungen
 des Servers, Browser-Mitteilungen und ntfy (dort über einen
 `famio://open`-Link mit einer zufälligen Kennung; was sie öffnet, fragt die App
 beim eigenen Server nach). Ist die App-Sperre an, öffnet Famio es nach dem
-Entsperren; was es nicht mehr gibt, öffnet nur den Bereich.
+Entsperren; was es nicht mehr gibt, öffnet nur den Bereich. Auf dem
+Sperrbildschirm entscheidet iOS: Ohne nutzbare Face ID oder Touch ID zeigt ein
+Tipp nur kurz „Öffnen“, Wischen nach rechts öffnet Famio.
 
 ### Google Kalender, Apple Kalender & Co.
 
