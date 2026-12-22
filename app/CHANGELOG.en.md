@@ -4,6 +4,14 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.75 – The first reminder arrives again
+
+- iPhone, iPad and Mac: reminders set before notifications were allowed
+  never came. Famio now catches up on them, also on devices that were
+  already missing some.
+- The kitchen timer in cooking mode also rings if Famio asked about
+  notifications only afterwards.
+
 ## 2.0.74 – Changed events tell you, input stays exact
 
 - Moved and cancelled events: everyone taking part gets a notification, and

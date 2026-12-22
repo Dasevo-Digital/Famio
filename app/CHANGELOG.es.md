@@ -4,6 +4,14 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.75 – El primer recordatorio vuelve a llegar
+
+- iPhone, iPad y Mac: los recordatorios creados antes de permitir los avisos
+  no llegaban nunca. Famio ahora los recupera, también en dispositivos en los
+  que ya faltaba alguno.
+- El temporizador de cocina suena también cuando Famio preguntó por los
+  avisos solo después.
+
 ## 2.0.74 – Los eventos cambiados avisan, los datos siguen exactos
 
 - Eventos movidos o cancelados: quien participa recibe un aviso, y también

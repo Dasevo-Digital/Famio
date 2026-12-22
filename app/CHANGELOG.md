@@ -4,6 +4,14 @@ Je Version das Wichtigste in wenigen Zeilen. Die App zeigt den Abschnitt
 ihrer Version nach einem Update einmal an; die ausführlichen Release-Texte
 stehen bei den Releases.
 
+## 2.0.75 – Die erste Erinnerung kommt wieder an
+
+- iPhone, iPad und Mac: Erinnerungen, die vor dem Erlauben der Mitteilungen
+  angelegt wurden, kamen nie. Famio holt sie jetzt nach, auch auf Geräten,
+  auf denen schon welche fehlten.
+- Der Küchentimer im Kochmodus klingelt auch dann, wenn Famio erst danach
+  nach Mitteilungen gefragt hat.
+
 ## 2.0.74 – Geänderte Termine melden sich, Eingaben bleiben genau
 
 - Verschobene und abgesagte Termine: Wer dabei ist, bekommt eine
