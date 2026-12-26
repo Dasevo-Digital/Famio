@@ -14,8 +14,12 @@ import 'dart:io';
 /// successful run for the commit; a run still going or one that failed or
 /// was cancelled stops the release.
 ///
-/// A job GitHub never gave a machine (macOS runners ran out for 2.0.23 and
-/// 2.0.32) is not a failed check. With GITHUB_RERUN_TOKEN (fine-grained,
+/// A job GitHub never gave a machine (macOS runners ran out for 2.0.23,
+/// 2.0.32, 2.0.76 and 2.0.77) is not a failed check. The tag's macOS build
+/// then counts as passed if the tests of the same commit on main did, with
+/// their own macOS job on a real machine ([coveredByMain], #670); the app
+/// itself comes from release.sh anyway. For any other such job:
+/// with GITHUB_RERUN_TOKEN (fine-grained,
 /// "Actions: Read and write" on the repository) such runs are started again
 /// and awaited (at most FAMIO_CI_WAIT_MINUTES, default 90); without it the
 /// report says so, with the run to restart by hand.
@@ -47,21 +51,43 @@ Future<void> main(List<String> args) async {
   final rerun = <int, int>{};
   final deadline = DateTime.now().add(wait);
   late List<String> problems;
+  // What passed without its macOS job, for the report.
+  var covered = <Map<String, Object?>, String>{};
   while (true) {
     final runs = await github.runs(commit);
     problems = checkRuns(runs);
     // Runs whose only unfinished jobs never got a machine.
     final idle = <Map<String, Object?>, List<String>>{};
-    for (final run in newestRuns(runs).values) {
+    covered = {};
+    final newest = newestRuns(runs);
+    for (final run in newest.values) {
       if (run['status'] != 'completed' || run['conclusion'] == 'success') {
         continue;
       }
       final jobs = await github.jobs(run['id'] as int);
       final names = withoutRunner(jobs);
-      if (names.isNotEmpty && names.length == unfinished(jobs).length) {
+      if (names.isEmpty || names.length != unfinished(jobs).length) continue;
+      final tests = newest[testWorkflow];
+      if (tests != null &&
+          tests != run &&
+          coveredByMain(
+            run,
+            jobs,
+            tests: tests,
+            testJobs: await github.jobs(tests['id'] as int),
+          )) {
+        covered[run] =
+            'GitHub ${run['name']}: ${names.join(', ')} bekam keinen Rechner; '
+            'zählt als bestanden, weil derselbe Commit auf main auch auf dem '
+            'Mac grün war: ${tests['html_url']}';
+      } else {
         idle[run] = names;
       }
     }
+    problems = [
+      for (final p in problems)
+        if (!covered.keys.any((r) => p.contains('${r['html_url']}'))) p,
+    ];
     // A run started again counts as going until its new attempt finished.
     final going = runs.any(
       (r) =>
@@ -117,6 +143,7 @@ Future<void> main(List<String> args) async {
     }
     exit(1);
   }
+  covered.values.forEach(stdout.writeln);
   stdout.writeln(
     'CI für $what bestanden: Gitea ($giteaWorkflow), GitHub '
     '(${requiredWorkflows.map((w) => w.split('/').last).join(', ')})',
@@ -206,11 +233,14 @@ class _GitHub {
 
 const githubRepository = 'Dasevo-Digital/Famio';
 
+const testWorkflow = '.github/workflows/ci.yml';
+const appReleaseWorkflow = '.github/workflows/app-release.yml';
+
 /// The GitHub workflows a release commit runs: tests (from the push to
 /// main) and the build checks of the tag.
 const requiredWorkflows = [
-  '.github/workflows/ci.yml',
-  '.github/workflows/app-release.yml',
+  testWorkflow,
+  appReleaseWorkflow,
   '.github/workflows/server-release.yml',
 ];
 
@@ -271,6 +301,38 @@ List<String> withoutRunner(List<Map<String, Object?>> jobs) => [
         (job['steps'] as List? ?? const []).isEmpty)
       '${job['name']}',
 ];
+
+/// Whether the tag's build check [run] passed but for its macOS build, which
+/// GitHub gave no machine, while [tests], the run of the same commit on
+/// main, passed completely with its own macOS job on a machine (#670).
+///
+/// Only that one job may be missing: a macOS build that ran and failed, or
+/// any other job without a machine, still stops the release.
+bool coveredByMain(
+  Map<String, Object?> run,
+  List<Map<String, Object?>> jobs, {
+  required Map<String, Object?> tests,
+  required List<Map<String, Object?>> testJobs,
+}) {
+  final open = unfinished(jobs);
+  final idle = withoutRunner(jobs);
+  return run['path'] == appReleaseWorkflow &&
+      run['status'] == 'completed' &&
+      open.length == 1 &&
+      idle.length == 1 &&
+      idle.single.startsWith('build (macos,') &&
+      tests['path'] == testWorkflow &&
+      run['head_sha'] != null &&
+      tests['head_sha'] == run['head_sha'] &&
+      tests['status'] == 'completed' &&
+      tests['conclusion'] == 'success' &&
+      testJobs.any(
+        (job) =>
+            '${job['name']}'.startsWith('native (apple,') &&
+            job['conclusion'] == 'success' &&
+            '${job['runner_name'] ?? ''}'.isNotEmpty,
+      );
+}
 
 /// What stops the release, given the commit's statuses on Gitea (its
 /// JSON, newest first per context): each job of [giteaWorkflow] passed.

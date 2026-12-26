@@ -44,6 +44,8 @@ jobs:
         run: bash tool/repo_privacy_check.sh
       - name: Release upload only takes listed files
         run: bash tool/publish_gitea_release_test.sh
+      - name: Release gate only lets a missing macOS machine pass
+        run: dart tool/check_ci_test.dart
       - name: Check release version
         run: dart tool/check_versions.dart
       - name: Formatting

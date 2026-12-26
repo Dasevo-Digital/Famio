@@ -1198,10 +1198,14 @@ GitHub-Release seiner Version; seine Version in
 `homeassistant-addon/famio/config.yaml` folgt deshalb erst, wenn das
 GitHub-Release vollständig ist (`bash tool/addon_release.sh <version>`,
 danach committen und pushen), sonst schlägt das angebotene Update fehl.
-Bekommt ein GitHub-Job gar keinen
-Rechner (das passierte mit macOS), meldet die Prüfung das gesondert; mit
-`GITHUB_RERUN_TOKEN` (Actions: Lesen und Schreiben) startet sie den Lauf
-einmal neu und wartet auf ihn (`FAMIO_CI_WAIT_MINUTES`, Standard 90). Die
+Bekommt der macOS-Build des Tags bei
+GitHub gar keinen Rechner (abgebrochen, kein Schritt gelaufen), zählt er als
+bestanden, wenn der ganze Testlauf desselben Commits auf `main` grün war und
+sein macOS-Job wirklich lief; die Prüfung nennt das in ihrer Ausgabe. Ein
+gescheiterter macOS-Build sperrt weiter. Jeden anderen Job ohne Rechner meldet
+die Prüfung gesondert; mit `GITHUB_RERUN_TOKEN` (Actions: Lesen und Schreiben)
+startet sie den Lauf einmal neu und wartet auf ihn (`FAMIO_CI_WAIT_MINUTES`,
+Standard 90). Die
 Tokens bleiben ausschließlich in `GITEA_TOKEN`, `GITHUB_TOKEN` (nur
 Lesezugriff auf Actions) und `GITHUB_RERUN_TOKEN` außerhalb des
 Repositories. Release-Builds, CI und der
