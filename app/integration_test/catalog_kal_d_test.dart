@@ -22,6 +22,7 @@ import 'package:famio/src/l10n.dart';
 import 'package:famio/src/screens/event_import_screen.dart';
 import 'package:famio/src/screens/free_time_screen.dart';
 import 'package:famio/src/screens/ics_import_screen.dart';
+import 'package:famio/src/screens/kids_screens.dart';
 import 'package:famio/src/widgets/files.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/foundation.dart';
@@ -599,7 +600,8 @@ void main() {
     ]) {
       expect(schoolBag(engine, kid, day), isNull, reason: 'school-free $day');
     }
-    // School days: the bag, also on a day of the subscribed holidays.
+    // School days: the bag, also where a calendar that is not Famio's own of
+    // the school holidays has something.
     expect(schoolBag(engine, kid, DateTime(2026, 11, 3)), isNotNull);
     expect(schoolBag(engine, kid, DateTime(2026, 11, 4)), isNotNull);
     final tomorrow = inDays(1);
@@ -609,7 +611,13 @@ void main() {
       await scrollTo(tester, find.text('E2E Schulkind'));
       await tap(tester, find.text('E2E Schulkind'));
       await dismissTip(tester);
-      await tap(tester, find.text(de.commonTimetable));
+      await tap(
+        tester,
+        find.descendant(
+          of: find.byType(ChildScreen),
+          matching: find.text(de.commonTimetable),
+        ),
+      );
       await scrollTo(tester, find.text(de.timetableForTomorrow));
     }
     await finish(tester, state);

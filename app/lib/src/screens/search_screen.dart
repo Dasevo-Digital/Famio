@@ -60,10 +60,7 @@ class _SearchScreenState extends State<SearchScreen> {
       if (!mounted || _query.text != value) return;
       final state = AppScope.of(context);
       final engine = state.engine!;
-      final sections = sectionsFor(
-        engine.myRole,
-        hidden: state.hiddenModules,
-      ).toSet();
+      final sections = sectionsOf(engine, state.hiddenModules).toSet();
       final hits = searchFamily(engine, value, sections: sections);
       if (!mounted || _query.text != value) return;
       setState(() {

@@ -20,6 +20,7 @@ import 'package:famio/src/screens/settings_screen.dart';
 import 'package:famio/src/screens/sos_screens.dart';
 import 'package:famio/src/sos/sos_controller.dart';
 import 'package:famio/src/screens/tasks_screen.dart';
+import 'package:famio/src/screens/timetable_screen.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -358,6 +359,74 @@ void main() {
     await scroll(tester, 6);
     expect(find.text('PDF erstellen'), findsOneWidget);
   });
+
+  for (final size in [_phone, const Size(320, 700)]) {
+    testWidgets('timetable at ${size.width}: children, week, one lesson, a day '
+        'off', (tester) async {
+      await open(tester, size: size);
+      final now = DateTime.now();
+      for (final (id, name) in [('c1', 'Johanna-Sophie'), ('c2', 'Ben')]) {
+        engine.saveChild(
+          Child(id: id, name: name, birthDate: DateTime(now.year - 9, 3, 1)),
+        );
+      }
+      final monday = DateTime(now.year, now.month, now.day - now.weekday + 8);
+      var t = const Timetable(childId: 'c1', school: 'Grundschule am Park, 3b');
+      for (var day = 1; day <= 5; day++) {
+        t = t.withLesson(day, 0, 'Naturwissenschaften', 'Raum 204');
+      }
+      engine.saveTimetable(
+        t
+            .withBring('Naturwissenschaften', 'Lupe, Heft und Schutzbrille')
+            .withChange(
+              LessonChange(date: Timetable.dateKey(monday), period: 0),
+            ),
+      );
+      await push(tester, const TimetableScreen());
+      await scroll(tester, 2);
+      await tester.ensureVisible(find.text('Johanna-Sophie').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Johanna-Sophie').first);
+      await tester.pumpAndSettle();
+      final head = find.descendant(
+        of: find.byType(Table),
+        matching: find.text('${monday.day}.${monday.month}.'),
+      );
+      // On weekends the coming week is there already.
+      if (head.evaluate().isEmpty) {
+        await tester.tap(find.byTooltip(tr.timetableNextWeek));
+        await tester.pumpAndSettle();
+      }
+      final cells = find.descendant(
+        of: find.byType(Table),
+        matching: find.text('Naturwissenschaften'),
+      );
+      await tester.ensureVisible(cells.first);
+      await tester.pumpAndSettle();
+      await tester.tap(cells.first);
+      await tester.pumpAndSettle();
+      // Once and every week.
+      for (final label in [
+        tr.timetableOnlyOn('${monday.day}.${monday.month}.'),
+        tr.timetableEveryWeek,
+      ]) {
+        await tester.ensureVisible(find.text(label));
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.text(tr.commonCancel));
+      await tester.tap(find.text(tr.commonCancel));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(head);
+      await tester.pumpAndSettle();
+      await tester.tap(head);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(tr.commonCancel));
+      await tester.pumpAndSettle();
+      await scroll(tester);
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 
   testWidgets('loan editor, normal text: who of us', (tester) async {
     await open(tester, text: 1);

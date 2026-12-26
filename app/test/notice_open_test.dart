@@ -17,6 +17,7 @@ import 'package:famio/src/screens/medication_screens.dart';
 import 'package:famio/src/screens/pantry_screens.dart';
 import 'package:famio/src/screens/push_settings_screen.dart';
 import 'package:famio/src/screens/shopping_screens.dart';
+import 'package:famio/src/screens/timetable_screen.dart';
 import 'package:famio/src/screens/timetable_view.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
@@ -429,12 +430,41 @@ void main() {
       engine.saveChild(
         Child(id: 'k1', name: 'Mia', birthDate: DateTime(2018, 5, 1)),
       );
+      engine.saveChild(
+        Child(id: 'k2', name: 'Tom', birthDate: DateTime(2016, 5, 1)),
+      );
+      await tap(tester, const NoticeTarget.timetable('k2'));
+      expect(
+        tester.widget<TimetableView>(find.byType(TimetableView)).child.id,
+        'k2',
+      );
+      expect(find.byType(TimetableScreen), findsOneWidget);
+      // Again, for the other child, while the area is open.
       await tap(tester, const NoticeTarget.timetable('k1'));
-      expect(find.byType(TimetableView), findsOneWidget);
+      expect(
+        tester.widget<TimetableView>(find.byType(TimetableView)).child.id,
+        'k1',
+      );
       // From the child's other reminders its page opens as before.
       await tap(tester, const NoticeTarget.child('k1'));
       expect(find.byType(ChildScreen), findsOneWidget);
       expect(find.byType(TimetableView), findsNothing);
+      // Without the area: the same on the child's page.
+      // As the app does once the server settings arrived.
+      state
+        ..hiddenModules = {'timetable'}
+        // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+        ..notifyListeners();
+      await tester.pumpAndSettle();
+      await tap(tester, const NoticeTarget.timetable('k1'));
+      expect(find.byType(TimetableScreen), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ChildScreen),
+          matching: find.byType(TimetableView),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a packing list, and only the section once it is gone '

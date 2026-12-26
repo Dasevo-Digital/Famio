@@ -76,7 +76,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Schwangerschaft: SSW, Termine, Checklisten, Wehen-Timer | ✅ |
 | Essen: Rezepte (Import von Webseiten samt Foto, auf Android, iPhone und iPad auch per „Teilen an Famio“, bei Links von Rezeptseiten als erste Wahl, überall aus dem Familien-Eingang), Kochmodus (Schritt für Schritt, Bildschirm bleibt an, Timer aus den Schritten), Wochenplan, Zutaten auf die Einkaufsliste, Nährwerte pro Portion (Open Food Facts, opt-in) | ✅ |
 | Finanzen: Haushaltsbuch mit Limits, nur für ausgewählte Mitglieder, Kontoauszug-Import (CSV, CAMT); Gehalt ab dem 15. zählt für den Folgemonat, je Buchung änderbar; optional Abos im Blick (Kosten pro Monat und Jahr, nächste Zahlungen, Erinnerung vor der Abbuchung) | ✅ |
-| Stundenplan pro Schulkind | ✅ |
+| Stundenplan als eigener Bereich, sobald ein Kind im Schulalter ist (in der Server-Verwaltung abschaltbar): alle Kinder mit ihrem nächsten Schultag auf einen Blick, Woche mit Raum, Lehrkraft und Sachen zum Mitbringen; Ausfall, Vertretung und freie Tage nur für den einen Tag; Plan von Geschwistern übernehmen, neues Schuljahr beginnen; Schulranzen-Check am Vorabend, nicht vor Ferien, Feiertagen und freien Tagen | ✅ |
 | Jahresrückblick: Zahlen, Meilensteine, Reisen, Fotos aus dem Chat, Ämter; als PDF | ✅ |
 | PhotoVault: „Heute vor einem Jahr“ und Wandanzeige mit Fotos aus PhotoVault, Chat-Fotos als Beiträge an einen Link, Geburtstage aus dem Stammbaum (nur was noch nirgends steht) | ✅ |
 | Ämter mit Punkten und Rotation, Belohnungen, Taschengeld-Konto; Urlaubsmodus für alle sowie persönliche Abwesenheiten mit optionaler Vertretung für Aufgaben und Ämter | ✅ |

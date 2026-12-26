@@ -13,6 +13,7 @@ import 'location_screens.dart' deferred as location;
 import 'meals_screens.dart' deferred as meals;
 import 'medication_screens.dart' deferred as health;
 import 'sos_alert_screen.dart' deferred as sos;
+import 'timetable_screen.dart' deferred as timetable;
 import 'week_plan_pdf.dart' deferred as weekplan;
 import 'year_review_screen.dart' deferred as review;
 
@@ -29,6 +30,7 @@ Future<void> loadAllSections() => Future.wait([
   DeferredPage.ensure('admin', admin.loadLibrary),
   DeferredPage.ensure('budget', budget.loadLibrary),
   DeferredPage.ensure('kids', kids.loadLibrary),
+  DeferredPage.ensure('timetable', timetable.loadLibrary),
   DeferredPage.ensure('meals', meals.loadLibrary),
   DeferredPage.ensure('health', health.loadLibrary),
   DeferredPage.ensure('location', location.loadLibrary),
@@ -95,6 +97,17 @@ Widget childPage(String childId, {bool timetable = false}) => DeferredPage(
   load: kids.loadLibrary,
   builder: (_) => kids.ChildScreen(childId: childId, timetable: timetable),
 );
+
+/// The timetables of all children who go to school.
+Widget timetablePage() => DeferredPage(
+  id: 'timetable',
+  load: timetable.loadLibrary,
+  builder: (_) => timetable.TimetableScreen(),
+);
+
+/// The child whose timetable that page is asked to show (a tapped reminder
+/// for the school bag).
+final requestedTimetable = ValueNotifier<String?>(null);
 
 /// A pregnancy's page.
 Widget pregnancyPage(String pregnancyId) => DeferredPage(

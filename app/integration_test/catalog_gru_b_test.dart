@@ -3785,9 +3785,11 @@ void main() {
 
   testWidgets('GRU-162 the areas of a guest', (tester) async {
     tall(tester);
+    await theFamily();
     const hidden = {
       FamioSection.documents,
       FamioSection.kids,
+      FamioSection.timetable,
       FamioSection.location,
       FamioSection.budget,
       FamioSection.health,
@@ -3855,8 +3857,10 @@ void main() {
       FamioSection.calendar,
       FamioSection.chat,
     };
+    // The timetable only with a child of school age.
+    final areas = sectionsOf(state.engine!, const {});
     expect(more, [
-      for (final s in FamioSection.values)
+      for (final s in areas)
         if (!bar.contains(s)) s,
     ]);
     // Three a row.
@@ -3873,7 +3877,7 @@ void main() {
     tester.view.physicalSize =
         const Size(1280, 900) * tester.view.devicePixelRatio;
     await tester.pump(const Duration(seconds: 1));
-    expect(railSections(), FamioSection.values);
+    expect(railSections(), areas);
     final label = find.descendant(
       of: railItems.last,
       matching: find.text(de.sectionSettings),

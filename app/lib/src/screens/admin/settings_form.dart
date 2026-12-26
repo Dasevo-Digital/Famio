@@ -167,6 +167,9 @@ class _SettingsFormState extends State<_SettingsForm> with UnsavedInput {
                     contentPadding: EdgeInsets.zero,
                     secondary: Icon(s.icon),
                     title: Text(s.title(context)),
+                    subtitle: s == FamioSection.timetable
+                        ? Text(tr.adminTimetableHint)
+                        : null,
                     value: !hidden.contains(s.name),
                     onChanged: (on) => setDialog(
                       () => on ? hidden.remove(s.name) : hidden.add(s.name),

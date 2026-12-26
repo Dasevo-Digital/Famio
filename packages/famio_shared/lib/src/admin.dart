@@ -230,6 +230,7 @@ class ServerSettings {
     'chat',
     'documents',
     'kids',
+    'timetable',
     'location',
     'chores',
     'meals',

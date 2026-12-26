@@ -19,6 +19,7 @@ abstract final class SectionTips {
     FamioSection.tasks => tr.tipTasks,
     FamioSection.shopping => tr.tipShopping,
     FamioSection.kids => tr.tipKids,
+    FamioSection.timetable => tr.tipTimetable,
     FamioSection.documents => tr.tipDocuments,
     FamioSection.location => tr.tipLocation,
     FamioSection.chores => tr.tipChores,

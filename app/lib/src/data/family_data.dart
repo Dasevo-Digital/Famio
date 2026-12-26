@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:famio_client/famio_client.dart';
 
 import 'birthdays.dart';
@@ -765,6 +766,17 @@ extension FamilyData on SyncEngine {
     return r == null ? null : Timetable.fromRecord(r);
   }
 
+  /// The children the timetable area is for: from six on, or with a
+  /// timetable already (entered on the child's page before school starts).
+  /// Families with small children only do not get the area (#669).
+  List<Child> get timetableChildren {
+    final now = clock.now();
+    return [
+      for (final c in children)
+        if (c.ageInMonths(now) >= 72 || timetable(c.id) != null) c,
+    ];
+  }
+
   /// Visible like the child.
   void saveTimetable(Timetable t) => put(Collections.timetables, t.childId, {
     ...t.toData(),
@@ -939,6 +951,28 @@ extension FamilyData on SyncEngine {
     }
     return SchoolHolidaysKnown.of(familyHolidayRegion, ends);
   }
+
+  /// Days without school in the subscribed school holiday calendars, as
+  /// dates (UTC midnight): first day and the day after the last.
+  List<(DateTime, DateTime)> get subscribedSchoolHolidays => memo(
+    'subscribed school holidays',
+    const [Collections.externalEvents, Collections.calendarSubscriptions],
+    () {
+      final feeds = {
+        for (final s in calendarSubscriptions)
+          if (schoolHolidayState(s.url) != null) s.id,
+      };
+      DateTime date(DateTime t) => DateTime.utc(t.year, t.month, t.day);
+      final days = <(DateTime, DateTime)>[];
+      if (feeds.isEmpty) return days;
+      for (final r in records(Collections.externalEvents)) {
+        if (!feeds.contains(r.data['sourceId'])) continue;
+        final e = CalendarEvent.fromRecord(r);
+        if (e.allDay) days.add((date(e.start), date(e.end)));
+      }
+      return days;
+    },
+  );
 
   void saveArrivalWatch(ArrivalWatch w) =>
       put(Collections.arrivalWatches, w.id, w.toData());

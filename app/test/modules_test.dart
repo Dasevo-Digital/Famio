@@ -8,6 +8,7 @@ import 'package:famio/src/data/family_data.dart';
 import 'package:famio/src/design/app_icons.dart';
 import 'package:famio/src/design/components.dart';
 import 'package:famio/src/reminders/reminder_service.dart';
+import 'package:famio/src/screens/kids_screens.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -957,7 +958,13 @@ void main() {
     await pumpData(tester);
     await tester.tap(find.text('Lena'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Stundenplan'));
+    // The tab on the child's page, not the area of the same name.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ChildScreen),
+        matching: find.text('Stundenplan'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(AppIcons.plus).first);
     await tester.pumpAndSettle();

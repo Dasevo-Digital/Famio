@@ -47,10 +47,7 @@ Future<void> openNoticeTarget(
   bool visible(FamioSection section) =>
       active() &&
       state.me != null &&
-      sectionsFor(
-        state.me!.role,
-        hidden: state.hiddenModules,
-      ).contains(section);
+      sectionsOf(engine, state.hiddenModules).contains(section);
   await _unlocked(state.lock);
   if (!active()) return;
 
@@ -67,9 +64,7 @@ Future<void> openNoticeTarget(
     NoticeTarget.taskKind => FamioSection.tasks,
     NoticeTarget.eventKind => FamioSection.calendar,
     NoticeTarget.chatKind => FamioSection.chat,
-    NoticeTarget.childKind ||
-    NoticeTarget.timetableKind ||
-    NoticeTarget.pregnancyKind => FamioSection.kids,
+    NoticeTarget.childKind || NoticeTarget.pregnancyKind => FamioSection.kids,
     NoticeTarget.routineKind => FamioSection.chores,
     NoticeTarget.listKind => FamioSection.shopping,
     _ => null,
@@ -164,7 +159,14 @@ Future<void> openNoticeTarget(
           ChatScreen(chatId: target.id, title: chatTitle(engine, target.id)),
         );
       }
+    case NoticeTarget.timetableKind when visible(FamioSection.timetable):
+      if (engine.child(target.id) == null) break;
+      requestedTimetable.value = target.id;
+      if (await at(FamioSection.timetable) == null) {
+        requestedTimetable.value = null;
+      }
     case NoticeTarget.childKind || NoticeTarget.timetableKind:
+      // Without the timetable area: the same on the child's page.
       final navigator = await at(FamioSection.kids);
       if (navigator != null && engine.child(target.id) != null) {
         await push(

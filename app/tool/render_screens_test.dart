@@ -1526,6 +1526,68 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('timetable phone', (tester) async {
+    final key = await start(tester, phone);
+    // A second child at school, a cancelled lesson and one with a stand-in.
+    final engine = AppScope.read(
+      tester.element(find.byType(Scaffold).first),
+    ).engine!;
+    final now = DateTime.now();
+    engine.saveChild(
+      Child(
+        id: 'k9',
+        name: 'Jonas',
+        birthDate: DateTime(now.year - 10, 4, 2),
+        guardianIds: const ['mama', 'papa'],
+        color: 0xFF2A9D6E,
+      ),
+    );
+    final own = engine.timetable('k2')!;
+    final monday = DateTime(
+      now.year,
+      now.month,
+      now.day - now.weekday + (now.weekday > DateTime.friday ? 8 : 1),
+    );
+    engine.saveTimetable(
+      own
+          .withTeacher('Mathe', 'Frau Berg')
+          .withBring('Sport', 'Sportzeug')
+          .withChange(LessonChange(date: Timetable.dateKey(monday), period: 4))
+          .withChange(
+            LessonChange(
+              date: Timetable.dateKey(monday),
+              period: 2,
+              subject: 'Musik',
+              room: 'Aula',
+            ),
+          ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(AppIcons.dotsThreeCircle));
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_24a_mehr_mit_stundenplan');
+    await tester.tap(find.text('Stundenplan').last);
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_24b_stundenplan_alle');
+    await go(tester, 'Lena');
+    await _shot(tester, key, 'phone_24c_stundenplan_woche');
+    await tester.tap(
+      find
+          .descendant(of: find.byType(Table), matching: find.text('Musik'))
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_24d_nur_an_diesem_tag');
+    await go(tester, 'Jede Woche');
+    await _shot(tester, key, 'phone_24e_jede_woche');
+    await go(tester, 'Abbrechen');
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_24f_verwalten');
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('subscriptions phone', (tester) async {
     final key = await start(tester, phone);
     await tester.tap(find.byIcon(AppIcons.dotsThreeCircle));

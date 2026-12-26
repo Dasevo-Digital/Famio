@@ -29,6 +29,12 @@ enum FamioSection {
     Color(0xFFB07A3C),
   ),
   kids('Kinder', AppIcons.baby, Color(0xFFFFD6E4), Color(0xFFDB4A7E)),
+  timetable(
+    'Stundenplan',
+    AppIcons.backpack,
+    Color(0xFFF5D9F1),
+    Color(0xFFA8479E),
+  ),
   location(
     'Standort',
     AppIcons.mapPinned,

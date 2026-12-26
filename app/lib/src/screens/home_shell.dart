@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:famio_client/famio_client.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import '../design/app_icons.dart';
@@ -55,6 +56,7 @@ Widget _pageFor(FamioSection section) => switch (section) {
   FamioSection.chat => const ChatListScreen(),
   FamioSection.documents => const DocumentsScreen(),
   FamioSection.kids => kidsPage(),
+  FamioSection.timetable => timetablePage(),
   FamioSection.location => locationPage(),
   FamioSection.chores => const ChoresScreen(),
   FamioSection.meals => mealsPage(),
@@ -78,22 +80,34 @@ const _barSections = [
 const _guestHidden = {
   FamioSection.documents,
   FamioSection.kids,
+  FamioSection.timetable,
   FamioSection.location,
   FamioSection.budget,
   FamioSection.health,
 };
 
 /// The sections [role] sees, without those the family switched off
-/// ([hidden], by name; see `ServerSettings.hiddenModules`).
+/// ([hidden], by name; see `ServerSettings.hiddenModules`) and without the
+/// timetable as long as no child needs one ([school]).
 List<FamioSection> sectionsFor(
   MemberRole role, {
   Set<String> hidden = const {},
+  required bool school,
 }) => [
   for (final s in FamioSection.values)
     if ((role != MemberRole.guest || !_guestHidden.contains(s)) &&
+        (school || s != FamioSection.timetable) &&
         !hidden.contains(s.name))
       s,
 ];
+
+/// The sections of the member [engine] is signed in for.
+List<FamioSection> sectionsOf(SyncEngine engine, Set<String> hidden) =>
+    sectionsFor(
+      engine.myRole,
+      hidden: hidden,
+      school: engine.timetableChildren.isNotEmpty,
+    );
 
 /// Lets any page switch sections, e.g. the dashboard tiles.
 class FamioNav extends InheritedWidget {
@@ -566,14 +580,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           collections: const {
             Collections.chatMessages,
             Collections.chatReads,
+            // The timetable appears with the first child of school age.
+            Collections.children,
+            Collections.timetables,
             'members',
           },
           builder: (context, engine) {
             final unread = engine.totalUnread;
-            _sections = sectionsFor(
-              engine.myRole,
-              hidden: AppScope.of(context).hiddenModules,
-            );
+            _sections = sectionsOf(engine, AppScope.of(context).hiddenModules);
             if (!_sections.contains(_section)) {
               // Switched off while open: back to the start page.
               WidgetsBinding.instance.addPostFrameCallback(
@@ -658,10 +672,15 @@ class _SideRail extends StatelessWidget {
             // The rail divides all available height between its logo and
             // items, so it stays calm on a 13" laptop and a tall window
             // alike. Items keep at least 48 dp to tap (an iPad uses this
-            // rail too): the logo gives way first, and only below that the
-            // rail scrolls.
+            // rail too), a little less where a mouse points: the logo gives
+            // way first, and only below that the rail scrolls.
             const outerPadding = 12.0;
-            const minItem = 48.0;
+            final minItem = switch (defaultTargetPlatform) {
+              TargetPlatform.macOS ||
+              TargetPlatform.windows ||
+              TargetPlatform.linux => 44.0,
+              _ => 48.0,
+            };
             final usableHeight = math.max(
               0.0,
               constraints.maxHeight - outerPadding * 2,
@@ -670,11 +689,10 @@ class _SideRail extends StatelessWidget {
             if (sections.isNotEmpty &&
                 usableHeight - logoExtent < minItem * sections.length) {
               // A smaller logo without the name first (a 1366 × 768
-              // laptop still needs no scrolling).
-              logoExtent = math.max(
-                44.0,
-                usableHeight - minItem * sections.length,
-              );
+              // laptop still needs no scrolling), then none: every area
+              // in sight counts more (an iPad on its side).
+              final rest = usableHeight - minItem * sections.length;
+              logoExtent = rest >= 44 ? rest : 0;
             }
             final itemExtent = sections.isEmpty
                 ? 0.0
@@ -686,18 +704,19 @@ class _SideRail extends StatelessWidget {
                 logoExtent + itemExtent * sections.length > usableHeight + 0.5;
             // Below this there is not enough room for a useful text label.
             // Tooltips keep every destination discoverable in icon mode.
-            final showLabel = itemExtent >= 45;
+            final showLabel = itemExtent >= 44;
             final iconSize = (itemExtent * (showLabel ? 0.42 : 0.64))
                 .clamp(18.0, 36.0)
                 .toDouble();
             final labelSize = (itemExtent * 0.18).clamp(9.0, 13.0).toDouble();
             final children = [
-              SizedBox(
-                height: logoExtent,
-                child: _Logo(
-                  size: (logoExtent * 0.62).clamp(32.0, 52.0).toDouble(),
+              if (logoExtent > 0)
+                SizedBox(
+                  height: logoExtent,
+                  child: _Logo(
+                    size: (logoExtent * 0.62).clamp(32.0, 52.0).toDouble(),
+                  ),
                 ),
-              ),
               for (final s in sections)
                 SizedBox(
                   height: itemExtent,
@@ -1020,14 +1039,21 @@ class _BarItem extends StatelessWidget {
                 ),
               ),
               if (selected)
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  softWrap: false,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: c.ink,
-                    fontSize: 10.5,
+                // The names of the areas behind "Mehr" are longer than
+                // those of the bar: smaller, not cut off.
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: c.ink,
+                        fontSize: 10.5,
+                      ),
+                    ),
                   ),
                 ),
             ],

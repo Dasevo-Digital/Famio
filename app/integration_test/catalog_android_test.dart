@@ -27,6 +27,7 @@ import 'package:famio/src/format.dart';
 import 'package:famio/src/home_widget/widget_sync.dart';
 import 'package:famio/src/l10n.dart';
 import 'package:famio/src/location/location_sharing.dart';
+import 'package:famio/src/screens/kids_screens.dart';
 import 'package:famio/src/screens/location/labels.dart';
 import 'package:famio/src/screens/pantry_screens.dart' show PantryCard;
 import 'package:famio/src/security/app_lock.dart' show AppLock;
@@ -2204,7 +2205,13 @@ void main() {
       if (schoolTomorrow) {
         await section(tester, de.sectionKids);
         await tap(tester, find.text('E2E Ida'));
-        await tap(tester, find.text(de.commonTimetable));
+        await tap(
+          tester,
+          find.descendant(
+            of: find.byType(ChildScreen),
+            matching: find.text(de.commonTimetable),
+          ),
+        );
         await phoneScroll(tester, find.text(de.timetableBagCheck));
         await tap(tester, find.text(de.timetableBagCheck));
         await phoneScroll(

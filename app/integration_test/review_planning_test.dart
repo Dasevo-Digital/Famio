@@ -19,6 +19,7 @@ import 'package:famio/src/design/components.dart';
 import 'package:famio/src/l10n.dart';
 import 'package:famio/src/widgets/member_avatar.dart';
 import 'package:famio/src/widgets/section_tips.dart';
+import 'package:famio/src/screens/kids_screens.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1133,7 +1134,13 @@ void main() {
 
     await openSection(tester, 'Kinder');
     await tap(tester, find.text('Mia'));
-    await tap(tester, find.text(de.commonTimetable));
+    await tap(
+      tester,
+      find.descendant(
+        of: find.byType(ChildScreen),
+        matching: find.text(de.commonTimetable),
+      ),
+    );
     await waitFor(tester, find.byType(Table));
     final free = find.descendant(
       of: find.byType(Table),
@@ -1177,7 +1184,13 @@ void main() {
     Future<void> reopen() async {
       await scrollTo(tester, find.text(de.kidsTabTimeline), up: true);
       await tap(tester, find.text(de.kidsTabTimeline));
-      await tap(tester, find.text(de.commonTimetable));
+      await tap(
+        tester,
+        find.descendant(
+          of: find.byType(ChildScreen),
+          matching: find.text(de.commonTimetable),
+        ),
+      );
       await waitFor(tester, find.byType(Table));
     }
 

@@ -1183,7 +1183,10 @@ class RecordStore {
             incoming = incoming.copyWith(updatedAt: prior.updatedAt + 1);
           }
         }
-        incoming = _keepEventFiles(incoming, existing);
+        incoming = _keepTimetable(
+          _keepEventFiles(incoming, existing),
+          existing,
+        );
         // Even a losing edit can be retained as a readable conflict. Check
         // new attachments before either version can reach persistent data.
         final previousFiles =
@@ -2247,6 +2250,25 @@ class RecordStore {
     return files is List && files.isNotEmpty && recordDataIsValid(previous)
         ? next.copyWith(data: {...next.data, 'files': files})
         : next;
+  }
+
+  /// Teachers and single changed days of a timetable: apps before 2.0.77 do
+  /// not know them and leave both out when they save it (#669). An app that
+  /// removes the last one sends it empty.
+  static SyncRecord _keepTimetable(SyncRecord next, SyncRecord? previous) {
+    if (next.collection != Collections.timetables ||
+        next.deleted ||
+        previous == null ||
+        previous.deleted ||
+        !recordDataIsValid(previous)) {
+      return next;
+    }
+    final kept = {
+      for (final key in const ['teachers', 'changes'])
+        if (!next.data.containsKey(key) && previous.data[key] != null)
+          key: previous.data[key],
+    };
+    return kept.isEmpty ? next : next.copyWith(data: {...next.data, ...kept});
   }
 
   /// Who made an appointment confidential, after what a child may change

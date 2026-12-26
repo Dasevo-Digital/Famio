@@ -65,6 +65,7 @@ extension SectionTitle on FamioSection {
       FamioSection.chat => l.sectionChat,
       FamioSection.documents => l.sectionDocuments,
       FamioSection.kids => l.sectionKids,
+      FamioSection.timetable => l.commonTimetable,
       FamioSection.location => l.sectionLocation,
       FamioSection.chores => l.sectionChores,
       FamioSection.meals => l.sectionMeals,

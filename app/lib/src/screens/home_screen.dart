@@ -1101,7 +1101,7 @@ class _KidsTile extends StatelessWidget {
                       ) ==
                       null
                   ? null
-                  : engine.timetable(k.id)?.endOf(now.weekday);
+                  : engine.timetable(k.id)?.endOn(now);
               final status = sleeping != null
                   ? tr.homeAsleepSinceTime(timeLabel(sleeping.start))
                   : school != null

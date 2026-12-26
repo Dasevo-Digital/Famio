@@ -4183,13 +4183,25 @@ void main() {
       await waitFor(tester, find.byType(ChildScreen));
       await dismissTip(tester);
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text(de.commonTimetable), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ChildScreen),
+          matching: find.text(de.commonTimetable),
+        ),
+        findsNothing,
+      );
       await back(tester);
       await scrollTo(tester, find.text('E2E Tom'));
       await tap(tester, find.text('E2E Tom'));
       await waitFor(tester, find.byType(ChildScreen));
       await dismissTip(tester);
-      await tap(tester, find.text(de.commonTimetable));
+      await tap(
+        tester,
+        find.descendant(
+          of: find.byType(ChildScreen),
+          matching: find.text(de.commonTimetable),
+        ),
+      );
       await waitFor(tester, cellOf(1, 1));
       for (var d = 1; d <= 5; d++) {
         expect(find.text(weekdayShort(d)), findsWidgets);

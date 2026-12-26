@@ -56,6 +56,7 @@ const _areas = [
   FamioSection.chat,
   FamioSection.documents,
   FamioSection.kids,
+  FamioSection.timetable,
   FamioSection.chores,
   FamioSection.meals,
   FamioSection.budget,
@@ -166,6 +167,29 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     semantics.dispose();
   });
+
+  for (final (name, platform, size) in [
+    ('small laptop', TargetPlatform.macOS, const Size(1366, 768)),
+    ('iPad on its side', TargetPlatform.iOS, const Size(1180, 820)),
+  ]) {
+    testWidgets('$name: every area in sight without scrolling', (tester) async {
+      if (platform == TargetPlatform.iOS) {
+        tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
+      }
+      await open(tester, size: size);
+      for (final area in _areas) {
+        expect(find.text(area.label), findsWidgets, reason: area.label);
+      }
+      expect(
+        find.ancestor(
+          of: find.text('Einstellungen'),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsNothing,
+      );
+      await tester.pump(const Duration(seconds: 1));
+    }, variant: TargetPlatformVariant.only(platform));
+  }
 
   testWidgets('every control has a label and a 48 dp target', (tester) async {
     final semantics = tester.ensureSemantics();
