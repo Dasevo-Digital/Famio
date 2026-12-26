@@ -4,6 +4,20 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.77 – The timetable gets its own area
+
+- New in the menu: “Timetable”. It appears once a child is six or already has
+  a timetable, and can be switched off under Server administration → Areas.
+- All school children at a glance: the next school day with times, subjects
+  and what to bring.
+- If a lesson is cancelled or someone stands in, you enter it for that day
+  only. Tapping the weekday marks the whole day as free.
+- Enter teachers and class, take over a sibling's timetable and start a new
+  school year.
+- The school bag check the evening before now also stays quiet during school
+  holidays and on days off.
+- On the iPad and in low windows every area of the side bar stays visible.
+
 ## 2.0.76 – Tapping a notification leads to the right place
 
 - Routine, school bag, packing list, pantry and “restock medication”:

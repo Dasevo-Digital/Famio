@@ -4,6 +4,21 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.77 – El horario tiene su propia área
+
+- Nuevo en el menú: «Horario». Aparece cuando un niño tiene seis años o ya
+  tiene horario, y se puede desactivar en Administración del servidor →
+  Áreas.
+- Todos los niños en edad escolar de un vistazo: el próximo día de clase con
+  horas, asignaturas y lo que hay que llevar.
+- Si se cancela una clase o hay sustitución, lo anotas solo para ese día.
+  Tocar el día de la semana marca el día entero como libre.
+- Anotar profesores y clase, copiar el horario de un hermano y empezar un
+  nuevo curso.
+- La revisión de la mochila la tarde anterior ya no avisa en vacaciones
+  escolares ni en días libres.
+- En el iPad y en ventanas bajas se ven todas las áreas de la barra lateral.
+
 ## 2.0.76 – Tocar un aviso lleva al sitio correcto
 
 - Rutina, mochila, lista de equipaje, despensa y «reponer medicamento»:

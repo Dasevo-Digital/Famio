@@ -2,6 +2,22 @@
 
 Was sich je Version ändert. Die ausführlichen Release-Texte stehen bei den Releases.
 
+## 2.0.77 – Der Stundenplan bekommt einen eigenen Bereich
+
+- Neu im Menü: „Stundenplan“. Er erscheint, sobald ein Kind sechs ist oder
+  schon einen Stundenplan hat, und lässt sich unter Server-Verwaltung →
+  Bereiche abschalten.
+- Alle Schulkinder auf einen Blick: der nächste Schultag mit Zeiten, Fächern
+  und dem, was mit muss.
+- Fällt eine Stunde aus oder gibt es Vertretung, trägst du das nur für diesen
+  Tag ein. Ein Tipp auf den Wochentag markiert den ganzen Tag als frei.
+- Lehrkräfte und Klasse eintragen, den Plan von Geschwistern übernehmen und
+  ein neues Schuljahr beginnen.
+- Der Schulranzen-Check am Vorabend schweigt jetzt auch in den Schulferien
+  und an freien Tagen.
+- Auf dem iPad und in niedrigen Fenstern bleiben alle Bereiche der
+  Seitenleiste zu sehen.
+
 ## 2.0.76 – Mitteilungen antippen führt ans Ziel
 
 - Routine, Schulranzen, Packliste, Vorrat und „Medikament nachkaufen“: Ein
