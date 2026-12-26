@@ -1,6 +1,6 @@
 # Privacy information for Famio
 
-As of: 22 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
+As of: 26 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
 
 This is a translation of the German version. If the two differ, the German
 version applies.
@@ -12,6 +12,10 @@ account run by the project. Responsible for the actual operation, the
 accounts created and the data stored in them is the person or organisation
 that runs the Famio server in question. They must give the members a contact
 they can reach and, where required, further legally required information.
+
+Whoever runs a server for other families, even free of charge and only for
+friends, has further duties:
+[Running Famio for other families](betrieb-fuer-andere.en.md).
 
 ## Data processed
 

@@ -1,6 +1,6 @@
 # Datenschutzinformationen für Famio
 
-Stand: 22. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
+Stand: 26. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
 
 ## Verantwortlichkeit
 
@@ -10,6 +10,10 @@ Betrieb, die angelegten Konten und die darin gespeicherten Daten ist die
 Person oder Organisation, die den jeweiligen Famio-Server betreibt. Sie muss
 den Mitgliedern eine erreichbare Kontaktstelle und, soweit erforderlich,
 weitere rechtliche Pflichtinformationen mitteilen.
+
+Wer einen Server für andere Familien betreibt, auch kostenlos und nur für
+Freunde, hat zusätzliche Pflichten:
+[Famio für andere Familien betreiben](betrieb-fuer-andere.md).
 
 ## Verarbeitete Daten
 

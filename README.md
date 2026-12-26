@@ -22,7 +22,9 @@ Nutzung sind ohne gesonderte schriftliche Genehmigung nicht gestattet. Hinweise 
 Komponenten und Daten Dritter in
 [THIRD_PARTY_NOTICES.md](https://github.com/Dasevo-Digital/Famio/blob/main/THIRD_PARTY_NOTICES.md). Für selbst gehostete
 Installationen gelten die [Datenschutzinformationen](https://github.com/Dasevo-Digital/Famio/blob/main/docs/datenschutz.md); der
-jeweilige Betreiber muss darin seine eigene Kontaktstelle ergänzen.
+jeweilige Betreiber muss darin seine eigene Kontaktstelle ergänzen. Wer Famio
+für andere Familien betreibt, auch nur für Freunde, findet seine Rechte und
+Pflichten unter [Famio für andere Familien betreiben](https://github.com/Dasevo-Digital/Famio/blob/main/docs/betrieb-fuer-andere.md).
 
 Famio ist kostenlos und ohne Werbung. Wer die Entwicklung unterstützen
 möchte, kann das über [Ko-fi](https://ko-fi.com/superkuh86) tun. In der App

@@ -1,6 +1,6 @@
 # Información sobre privacidad de Famio
 
-Versión: 22 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
+Versión: 26 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
 
 Esta es una traducción de la versión alemana. Si ambas difieren, prevalece
 la versión alemana.
@@ -13,6 +13,10 @@ funcionamiento concreto, de las cuentas creadas y de los datos guardados en
 ellas recae en la persona u organización que gestiona el servidor de Famio
 correspondiente. Debe facilitar a los miembros un contacto accesible y, en la
 medida necesaria, la demás información legalmente obligatoria.
+
+Quien gestiona un servidor para otras familias, aunque sea gratis y solo para
+amigos, tiene más obligaciones:
+[Gestionar Famio para otras familias](betrieb-fuer-andere.es.md).
 
 ## Datos tratados
 
