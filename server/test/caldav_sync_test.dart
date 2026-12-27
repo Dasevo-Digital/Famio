@@ -71,16 +71,22 @@ class Node {
   }
 
   void save(CalendarEvent e, {int? updatedAt, bool deleted = false}) {
+    // Always later than the last one: two changes within the same
+    // millisecond, and the second would not count as newer.
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _lastSave = now > _lastSave ? now : _lastSave + 1;
     app.records.writeAs(memberId, [
       SyncRecord(
         collection: Collections.events,
         id: e.id,
         data: deleted ? const {} : e.toData(),
         deleted: deleted,
-        updatedAt: updatedAt ?? DateTime.now().millisecondsSinceEpoch,
+        updatedAt: updatedAt ?? _lastSave,
       ),
     ]);
   }
+
+  var _lastSave = 0;
 
   Map<String, CalendarEvent> get events => {
     for (final r in app.records.all(Collections.events))
