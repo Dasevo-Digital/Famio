@@ -75,8 +75,17 @@ String _inFigures(String step) {
   for (final (words, figures) in _words) {
     text = text.replaceAll(words, figures);
   }
-  return text;
+  return text.replaceAllMapped(_slash, (m) {
+    final a = int.parse(m[1]!), b = int.parse(m[2]!);
+    // "3/4 Std." is one, "10/12 Min." are two.
+    if (a < b && const {2, 3, 4, 8}.contains(b)) return m[0]!;
+    if (a < b && b <= 2 * a) return '$a–$b';
+    // "Stufe 1/10 Min.": the first has nothing to do with the time.
+    return '$a; $b';
+  });
 }
+
+final _slash = RegExp(r'(?<![\d/])(\d+)\s*/\s*(\d+)(?![\d/])');
 
 final _words = [
   for (final (words, figures) in const [
@@ -111,7 +120,9 @@ final _words = [
 // "10 a 12", then the unit. "Std."/"h" for hours, "Min."/"min" for minutes.
 const _figure = r'(?:\d+\s*[½¼¾⅓⅔]|[½¼¾⅓⅔]|(?:\d+\s+)?\d+/\d+|\d+(?:[.,]\d+)?)';
 final _time = RegExp(
-  '(?<![\\d.,/])($_figure)(\\s*(?:-|–|bis|to|a)\\s*$_figure)?\\s*'
+  // Not inside a number ("1.30"), but right after a word or a unit: "ca.30
+  // Min.", "160 °C/30 Minuten" (#700).
+  '(?<!\\d)(?<!\\d[.,/])($_figure)(\\s*(?:-|–|bis|to|a)\\s*$_figure)?\\s*'
   r'(sekunden|sekunde|sek\.?|seconds?|secs?|segundos?|seg\.?|'
   r'stunden|stunde|std\.?|hours?|hrs?|horas?|h|'
   r'minuten|minute|minutes|minutos?|mins?\.?|min\.?)'

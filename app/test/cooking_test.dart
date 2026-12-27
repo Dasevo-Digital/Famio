@@ -53,6 +53,29 @@ void main() {
     }
   });
 
+  // Recipes from the web often lack the blank, and Thermomix recipes put
+  // everything between slashes (#700).
+  for (final (step, minutes) in const [
+    ('Bei 180 Grad ca.30 Min. backen.', [30.0]),
+    ('Den Teig mind.20 Minuten ruhen lassen.', [20.0]),
+    ('Umluft 160 °C/30 Minuten backen', [30.0]),
+    ('100°C/Stufe 1/10 Min. garen', [10.0]),
+    ('10 Min./100°C/Stufe 1', [10.0]),
+    ('5 Sek./Stufe 5 zerkleinern', [5 / 60]),
+    ('Alles 10/12 Min. kochen', [10.0]),
+    ('(20 Min.)', [20.0]),
+    ('1/2 Std. ziehen lassen', [30.0]),
+    ('3/4 Stunde backen', [45.0]),
+    ('1 1/2 Std. schmoren', [90.0]),
+    ('1/2 bis 3/4 Stunde', [30.0]),
+  ]) {
+    test('"$step"', () {
+      expect(stepTimers(step), [
+        for (final m in minutes) Duration(seconds: (m * 60).round()),
+      ]);
+    });
+  }
+
   test('amounts and temperatures are no timers', () {
     expect(stepTimers('200 g Mehl, 4 Stück Butter, 3 Hände voll'), isEmpty);
     expect(stepTimers('Auf 180 °C vorheizen'), isEmpty);
