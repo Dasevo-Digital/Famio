@@ -3008,17 +3008,15 @@ void main() {
       await openSettingsEntry(tester, de.loansTitle);
       await waitFor(tester, find.text(de.loansEmpty));
 
-      // ALL-180: without "Was?" nothing is saved.
+      // ALL-180: without "Was?" nothing is saved, and the dialog says so
+      // instead of closing (#704).
       await tap(tester, find.byTooltip(de.loansAdd));
       await waitFor(tester, find.text(de.loansNew));
       await tap(tester, inDialog(find.text(de.commonSave)));
-      await dialogClosed(tester);
-      await settle(tester);
+      await waitFor(tester, inDialog(find.text(de.commonPleaseFillIn)));
       expect(engine.loans, isEmpty);
-
-      await tap(tester, find.byTooltip(de.loansAdd));
-      await waitFor(tester, find.text(de.loansNew));
       await enter(tester, field(de.loansWhat), 'E2E Bohrmaschine');
+      await waitGone(tester, find.text(de.commonPleaseFillIn));
       await enter(tester, field(de.loansToWhom), 'Nachbarn');
       await leaveField(tester);
       await choose(tester, de.loansWhoOfUs, f.bea.displayName);
