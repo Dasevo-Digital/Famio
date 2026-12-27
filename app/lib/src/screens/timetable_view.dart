@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:clock/clock.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
@@ -719,17 +721,51 @@ class _LessonDialogState extends State<_LessonDialog> {
     }
   }
 
+  /// Another subject takes them away again: "Sportabzeichen" kept what
+  /// "Sport" had brought along on the way there, "Kunst" in its place the
+  /// sports things (#704). Not so where only a slip of the pen is put right.
   void _subjectTyped(String text) {
-    final typed = text.trim().toLowerCase();
-    final known = t.lessons
-        .map((l) => l.subject)
-        .where((s) => s.toLowerCase() == typed)
-        .firstOrNull;
-    if (known != null) _fill(known, typed: true);
+    final typed = text.trim();
+    final opened = _lesson?.subject ?? '';
+    _fill(
+      _known(typed) ?? (_corrects(opened, typed) ? opened : ''),
+      typed: true,
+    );
+  }
+
+  /// The subject of this timetable that [typed] means, whatever its case.
+  String? _known(String typed) => t.lessons
+      .map((l) => l.subject)
+      .where((s) => s.toLowerCase() == typed.toLowerCase())
+      .firstOrNull;
+
+  /// "sport" is the "Sport" there is, no subject of its own.
+  String _spelled(String typed) =>
+      typed == typed.toLowerCase() ? _known(typed) ?? typed : typed;
+
+  /// Whether [now] is [before] with a letter or two put right.
+  static bool _corrects(String before, String now) {
+    if (before.isEmpty || now.isEmpty) return false;
+    final a = before.toLowerCase(), b = now.toLowerCase();
+    var row = [for (var i = 0; i <= b.length; i++) i];
+    for (var i = 1; i <= a.length; i++) {
+      final next = [i];
+      for (var j = 1; j <= b.length; j++) {
+        next.add(
+          [
+            row[j] + 1,
+            next[j - 1] + 1,
+            row[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1),
+          ].reduce(math.min),
+        );
+      }
+      row = next;
+    }
+    return row.last <= math.max(1, a.length ~/ 3);
   }
 
   void _saveWeekly() {
-    final subject = _subject.text.trim();
+    final subject = _spelled(_subject.text.trim());
     final room = _room.text;
     final bring = _bring.text.trim(), teacher = _teacher.text.trim();
     // Only what is different here: the rest may have changed on another
@@ -750,7 +786,7 @@ class _LessonDialogState extends State<_LessonDialog> {
   }
 
   void _saveOnce() {
-    final subject = _onceSubject.text.trim();
+    final subject = _spelled(_onceSubject.text.trim());
     final room = _onceRoom.text.trim();
     final note = _note.text.trim();
     final date = Timetable.dateKey(widget.day);

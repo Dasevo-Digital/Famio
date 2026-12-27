@@ -596,7 +596,8 @@ extension FamilyExtras on SyncEngine {
   String listFromTemplate(ListTemplate t, {String? name}) {
     final list = ShoppingList(
       id: newId(),
-      name: name ?? '${t.emoji} ${t.name}',
+      name: name ?? t.listName,
+      packing: t.packing,
     );
     saveShoppingList(list);
     for (final item in t.items) {
@@ -660,11 +661,16 @@ extension FamilyExtras on SyncEngine {
   }
 
   /// Saves the items of a list as a template (unticked).
+  /// One of the same name is replaced: whoever saves the holiday list each
+  /// year had one more template each time (#704).
   ListTemplate templateFromList(ShoppingList list, {String emoji = '📋'}) {
+    final (own, name) = ListTemplate.splitEmoji(list.name);
+    final before = templateNamed(name);
     final t = ListTemplate(
-      id: newId(),
-      name: list.name,
-      emoji: emoji,
+      id: before?.id ?? newId(),
+      name: name,
+      emoji: own ?? before?.emoji ?? emoji,
+      packing: list.packing,
       items: [
         // A packing list has each person's things once per person.
         for (final i in {
@@ -675,6 +681,13 @@ extension FamilyExtras on SyncEngine {
     );
     saveListTemplate(t);
     return t;
+  }
+
+  /// The family's own template called [name], whatever emoji it has.
+  ListTemplate? templateNamed(String name) {
+    String key(String name) =>
+        ListTemplate.splitEmoji(name).$2.trim().toLowerCase();
+    return listTemplates.where((t) => key(t.name) == key(name)).firstOrNull;
   }
 
   // --- pantry -----------------------------------------------------------------------

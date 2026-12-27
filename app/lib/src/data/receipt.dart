@@ -27,7 +27,9 @@ const _totalWords = [
 /// Lines that carry an amount but not the one to pay.
 final _notTotal = RegExp(
   r'zwischen|netto|mwst|ust|steuer|rabatt|gegeben|bar\b|ruckgeld|wechselgeld|'
-  r'pfand|punkte|tax|change|cash',
+  r'pfand|punkte|tax|change|cash|'
+  // "SUBTOTAL", "Sub-total", "Sous-total", "Subtotale" (#704).
+  r'\b(?:sub|sous)[\s-]?tot',
 );
 
 /// Reads the text of a receipt (from the device's text recognition): the

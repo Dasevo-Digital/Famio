@@ -201,76 +201,90 @@ class _WishesScreenState extends State<WishesScreen> {
     final link = TextEditingController(text: w?.link);
     final price = TextEditingController(text: w?.price);
     final note = TextEditingController(text: w?.note);
+    // Closed without a word, everything typed in was gone (#704).
+    var missing = false;
     final save = await showDialog<bool>(
       context: context,
       builder: (context) => DisposeWith(
         controllers: [title, link, price, note],
-        child: AlertDialog(
-          title: Text(
-            idea
-                ? (w == null
-                      ? tr.wishesNewIdea(engine.member(owner)?.name ?? '')
-                      : tr.wishesEditIdea)
-                : (w == null ? tr.wishesNewWish : tr.wishesEditWish),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: title,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(labelText: tr.wishesWhat),
-                ),
-                TextField(
-                  controller: link,
-                  keyboardType: TextInputType.url,
-                  decoration: InputDecoration(labelText: tr.wishesLinkOptional),
-                ),
-                TextField(
-                  controller: price,
-                  decoration: InputDecoration(
-                    labelText: tr.wishesPriceOptional,
-                    hintText: tr.wishesEGAbout25,
-                  ),
-                ),
-                TextField(
-                  controller: note,
-                  decoration: InputDecoration(
-                    labelText: tr.wishesNoteSizeColor,
-                  ),
-                ),
-              ],
+        child: StatefulBuilder(
+          builder: (context, setState) => AlertDialog(
+            title: Text(
+              idea
+                  ? (w == null
+                        ? tr.wishesNewIdea(engine.member(owner)?.name ?? '')
+                        : tr.wishesEditIdea)
+                  : (w == null ? tr.wishesNewWish : tr.wishesEditWish),
             ),
-          ),
-          actions: [
-            if (w != null)
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(context, false);
-                  deleteWithUndo(
-                    this.context,
-                    what: w.title,
-                    collections: const {Collections.wishes},
-                    delete: () => engine.deleteWish(w.id),
-                  );
-                },
-                child: Text(tr.commonDelete),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: title,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      labelText: tr.wishesWhat,
+                      errorText: missing ? tr.commonPleaseFillIn : null,
+                    ),
+                    onChanged: missing
+                        ? (_) => setState(() => missing = false)
+                        : null,
+                  ),
+                  TextField(
+                    controller: link,
+                    keyboardType: TextInputType.url,
+                    decoration: InputDecoration(
+                      labelText: tr.wishesLinkOptional,
+                    ),
+                  ),
+                  TextField(
+                    controller: price,
+                    decoration: InputDecoration(
+                      labelText: tr.wishesPriceOptional,
+                      hintText: tr.wishesEGAbout25,
+                    ),
+                  ),
+                  TextField(
+                    controller: note,
+                    decoration: InputDecoration(
+                      labelText: tr.wishesNoteSizeColor,
+                    ),
+                  ),
+                ],
               ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(tr.commonCancel),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(tr.commonSave),
-            ),
-          ],
+            actions: [
+              if (w != null)
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context, false);
+                    deleteWithUndo(
+                      this.context,
+                      what: w.title,
+                      collections: const {Collections.wishes},
+                      delete: () => engine.deleteWish(w.id),
+                    );
+                  },
+                  child: Text(tr.commonDelete),
+                ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(tr.commonCancel),
+              ),
+              FilledButton(
+                onPressed: () => title.text.trim().isEmpty
+                    ? setState(() => missing = true)
+                    : Navigator.pop(context, true),
+                child: Text(tr.commonSave),
+              ),
+            ],
+          ),
         ),
       ),
     );
-    if (save == true && title.text.trim().isNotEmpty) {
+    if (save == true) {
       engine.saveWish(
         Wish(
           id: w?.id ?? newId(),

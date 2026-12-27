@@ -2,7 +2,9 @@ import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/loans.dart';
 import 'package:famio/src/reminders/reminder_service.dart';
+import 'package:famio/src/design/components.dart';
 import 'package:famio/src/screens/loans_screen.dart';
+import 'package:famio/src/screens/wishes_screen.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -149,6 +151,63 @@ void main() {
     expect(find.text('Zurückgegeben'), findsOneWidget);
     expect(find.textContaining('Noch nichts eingetragen'), findsOneWidget);
     // Let the timers the changes started run out.
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  // The dialog closed without a word and everything typed in was gone
+  // (#704).
+  testWidgets('without a name a loan and a wish stay open and say so', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'tour.offered': true});
+    FlutterSecureStorage.setMockInitialValues({});
+    final state = AppState();
+    await state.init();
+    final engine = _engine('m1');
+    state
+      ..me = const FamilyMember(id: 'm1', username: 'mama', displayName: 'Mama')
+      ..engine = engine;
+    await tester.pumpWidget(FamioApp(state: state));
+    Future<void> show(Widget page) async {
+      Navigator.of(
+        tester.element(find.byType(Scaffold).first),
+      ).push(MaterialPageRoute<void>(builder: (_) => page));
+      await tester.pumpAndSettle();
+    }
+
+    Finder field(String label) => find.widgetWithText(TextField, label);
+    Future<void> save() async {
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+    }
+
+    await show(const LoansScreen());
+    await tester.tap(find.byTooltip('Leihgabe eintragen'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('An wen?'), 'Tante Jule');
+    await save();
+    expect(find.text('Bitte ausfüllen'), findsOneWidget);
+    expect(find.text('Tante Jule'), findsOneWidget);
+    await tester.enterText(field('Was?'), 'Leiter');
+    await tester.pumpAndSettle();
+    expect(find.text('Bitte ausfüllen'), findsNothing);
+    await save();
+    expect(engine.loans.single.person, 'Tante Jule');
+
+    await show(const WishesScreen());
+    await tester.tap(find.byType(AddButton).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Link (optional)'), 'https://example.org/x');
+    await save();
+    expect(find.text('Bitte ausfüllen'), findsOneWidget);
+    expect(engine.wishes, isEmpty);
+    await tester.enterText(field('Was?'), 'Roller');
+    await tester.pumpAndSettle();
+    await save();
+    expect(engine.wishes.single.link, 'https://example.org/x');
     await tester.pump(const Duration(seconds: 5));
   });
 }

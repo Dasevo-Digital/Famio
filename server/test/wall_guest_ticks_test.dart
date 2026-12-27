@@ -82,6 +82,71 @@ void main() {
   );
   SyncRecord stored(String id) => app.records.get(Collections.tasks, id)!;
 
+  group('a monthly task for the 31st, ticked in an app that does not know '
+      'about it (#704)', () {
+    /// Due on the last day of a shorter month, this month or before.
+    Task task(DateTime due, int day) => Task(
+      id: 'm',
+      title: 'Blumen düngen',
+      assigneeIds: [oma.id],
+      due: due,
+      remindAt: DateTime.utc(due.year, due.month, due.day, 8),
+      repeat: TaskRepeat.monthly,
+      monthDay: day,
+    );
+    // The next February to come, always before the 31st of March.
+    final now = DateTime.now();
+    final february = DateTime(now.year + (now.month > 1 ? 1 : 0), 3, 0);
+
+    Future<SyncResponse> tick(FamilyMember who, DateTime to) async {
+      await sync(mama, [
+        rec(Collections.tasks, 'm', task(february, 31).toData()),
+      ]);
+      final before = stored('m');
+      expect(before.data['monthDay'], 31);
+      return sync(who, [
+        rec(
+          Collections.tasks,
+          'm',
+          {
+            ...before.data,
+            'due': to.toIso8601String(),
+            'remindAt': DateTime.utc(
+              to.year,
+              to.month,
+              to.day,
+              8,
+            ).toIso8601String(),
+          }..remove('monthDay'),
+        ),
+      ]);
+    }
+
+    for (final guest in [true, false]) {
+      test('by ${guest ? 'a guest' : 'the wall display'}', () async {
+        final r = await tick(
+          guest ? oma : wall,
+          DateTime(february.year, 3, february.day),
+        );
+        expect(r.refused, isEmpty);
+        final after = Task.fromRecord(stored('m'));
+        expect(after.due, DateTime(february.year, 3, 31));
+        // The reminder comes along to that day.
+        expect(after.remindAt!.toUtc().day, 31);
+        expect(after.remindAt!.toUtc().month, 3);
+        // April has 30: the next tick finds the 31st in May again.
+        final april = after.completed(today: after.due);
+        expect(april.due, DateTime(february.year, 4, 30));
+        expect(april.monthDay, 31);
+      });
+    }
+
+    test('any other day still is none', () async {
+      await tick(oma, DateTime(february.year, 3, 12));
+      expect(Task.fromRecord(stored('m')).due, february);
+    });
+  });
+
   group('wall display (#556)', () {
     test('ticks a repeating task: it moves on', () async {
       final due = DateTime.now();

@@ -287,9 +287,24 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   }
 
   void _saveTemplate(SyncEngine engine, ShoppingList list) {
-    engine.templateFromList(list);
+    final replaces = engine.templateNamed(list.name) != null;
+    late final ListTemplate saved;
+    final undo = undoable(engine, const {
+      Collections.listTemplates,
+    }, () => saved = engine.templateFromList(list));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr.shoppingNameSavedTemplate(list.name))),
+      SnackBar(
+        persist: false,
+        content: Text(
+          replaces
+              ? tr.shoppingNameUpdatedTemplate(saved.name)
+              : tr.shoppingNameSavedTemplate(saved.name),
+        ),
+        // What the template had before is gone otherwise.
+        action: replaces
+            ? SnackBarAction(label: tr.commonUndo, onPressed: undo)
+            : null,
+      ),
     );
   }
 

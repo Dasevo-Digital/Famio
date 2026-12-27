@@ -3361,5 +3361,7 @@
   "weatherWhereIsHome": "The weather is for your home. Where is that?",
   "weatherSetHome": "Set home",
   "weatherChangeHome": "Change place",
-  "placesHomeName": "Home"
+  "placesHomeName": "Home",
+  "commonPleaseFillIn": "Please fill in",
+  "shoppingNameUpdatedTemplate": "Template “{name}” updated"
 }

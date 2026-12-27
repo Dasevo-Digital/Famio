@@ -155,6 +155,8 @@ Future<void> showLoanEditor(
   final person = TextEditingController(text: existing?.person);
   final note = TextEditingController(text: existing?.note);
   var lentOut = existing?.lentOut ?? true;
+  // Closed without a word, everything typed in was gone (#704).
+  var missing = false;
   String? memberId = existing == null ? engine.memberId : existing.memberId;
   var due = existing?.due;
   final people = [
@@ -185,7 +187,13 @@ Future<void> showLoanEditor(
                 controller: title,
                 autofocus: existing == null,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(labelText: tr.loansWhat),
+                decoration: InputDecoration(
+                  labelText: tr.loansWhat,
+                  errorText: missing ? tr.commonPleaseFillIn : null,
+                ),
+                onChanged: missing
+                    ? (_) => setState(() => missing = false)
+                    : null,
               ),
               TextField(
                 controller: person,
@@ -259,7 +267,9 @@ Future<void> showLoanEditor(
               child: Text(tr.commonCancel),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
+              onPressed: () => title.text.trim().isEmpty
+                  ? setState(() => missing = true)
+                  : Navigator.pop(dialogContext, true),
               child: Text(tr.commonSave),
             ),
           ],
@@ -267,7 +277,7 @@ Future<void> showLoanEditor(
       ),
     ),
   );
-  if (save == true && title.text.trim().isNotEmpty) {
+  if (save == true) {
     final now = DateTime.now();
     engine.saveLoan(
       Loan(

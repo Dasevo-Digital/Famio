@@ -408,6 +408,62 @@ void main() {
       );
     });
 
+    testWidgets('another subject does not inherit, a slip put right does '
+        '(#704)', (tester) async {
+      Finder field(String label) => find.widgetWithText(TextField, label);
+      // Letter by letter, as on a keyboard.
+      Future<void> type(String text) async {
+        for (var i = 1; i <= text.length; i++) {
+          await tester.enterText(field('Fach'), text.substring(0, i));
+          await tester.pump();
+        }
+      }
+
+      await run(
+        tester,
+        (e) => e
+          ..saveChild(mia)
+          ..saveTimetable(
+            table
+                .withTeacher('Sport', 'Herr B')
+                .withLesson(3, 0, 'Franzsösisch')
+                .withTeacher('Franzsösisch', 'Frau D'),
+          ),
+        () async {
+          Timetable now() => engine.timetable('c1')!;
+          const sports = {'Sport': 'Sportzeug'};
+          await tap(tester, rail());
+          // By way of "Sport".
+          await tap(tester, grid('Deutsch'));
+          await type('Sportabzeichen');
+          await tap(tester, find.text('Speichern'));
+          expect(now().lesson(2, 0)!.subject, 'Sportabzeichen');
+          expect(now().bring, sports);
+          expect(now().teachers.containsKey('Sportabzeichen'), isFalse);
+
+          // In the place of "Sport".
+          await tap(tester, grid('Sport'));
+          await type('Kunst');
+          await tap(tester, find.text('Speichern'));
+          expect(now().lesson(1, 1)!.subject, 'Kunst');
+          expect(now().bring, sports);
+          expect(now().teachers.containsKey('Kunst'), isFalse);
+
+          // A slip of the pen put right keeps the teacher.
+          await tap(tester, grid('Franzsösisch'));
+          await type('Französisch');
+          await tap(tester, find.text('Speichern'));
+          expect(now().teachers['Französisch'], 'Frau D');
+
+          // Not a second "mathe" beside "Mathe".
+          await tap(tester, grid('Kunst'));
+          await type('mathe');
+          await tap(tester, find.text('Speichern'));
+          expect(now().lesson(1, 1)!.subject, 'Mathe');
+        },
+      );
+    });
+
     testWidgets('what another device changed meanwhile stays (#672)', (
       tester,
     ) async {

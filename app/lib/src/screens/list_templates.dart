@@ -9,6 +9,8 @@ import '../design/components.dart';
 import '../design/palette.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/member_avatar.dart';
+import '../widgets/sheet_messenger.dart';
+import '../widgets/undo_delete.dart';
 import 'shopping_screens.dart';
 import '../l10n.dart';
 
@@ -31,27 +33,25 @@ Future<ListTemplate?> pickListTemplate(BuildContext context, {String? title}) =>
       useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _TemplateSheet(
-        engine: AppScope.engineOf(context),
-        title: title ?? tr.shoppingListTemplate,
+      builder: (_) => SheetMessenger(
+        child: _TemplateSheet(title: title ?? tr.shoppingListTemplate),
       ),
     );
 
-class _TemplateSheet extends StatefulWidget {
-  const _TemplateSheet({required this.engine, required this.title});
+class _TemplateSheet extends StatelessWidget {
+  const _TemplateSheet({required this.title});
 
-  final SyncEngine engine;
   final String title;
 
   @override
-  State<_TemplateSheet> createState() => _TemplateSheetState();
-}
+  Widget build(BuildContext context) => DataBuilder(
+    collections: const {Collections.listTemplates},
+    builder: _sheet,
+  );
 
-class _TemplateSheetState extends State<_TemplateSheet> {
-  @override
-  Widget build(BuildContext context) {
+  Widget _sheet(BuildContext context, SyncEngine engine) {
     final c = FamioColors.of(context);
-    final own = widget.engine.listTemplates;
+    final own = engine.listTemplates;
     final ownNames = {for (final t in own) t.name};
     final builtIn = [
       for (final t in builtInTemplates)
@@ -66,8 +66,14 @@ class _TemplateSheetState extends State<_TemplateSheet> {
           ? IconButton(
               tooltip: tr.templatesDeleteTemplate,
               icon: Icon(AppIcons.trash, color: c.danger),
-              onPressed: () =>
-                  setState(() => widget.engine.deleteListTemplate(t.id)),
+              // Taken back over the sheet: one tap was enough to lose it
+              // (#704).
+              onPressed: () => deleteWithUndo(
+                context,
+                what: t.name,
+                collections: const {Collections.listTemplates},
+                delete: () => engine.deleteListTemplate(t.id),
+              ),
             )
           : null,
     );
@@ -79,7 +85,7 @@ class _TemplateSheetState extends State<_TemplateSheet> {
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
             child: Text(
-              widget.title,
+              title,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
           ),

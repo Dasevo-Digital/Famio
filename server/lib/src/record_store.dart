@@ -604,6 +604,64 @@ class RecordStore {
         (previous == null || previous.isBefore(latest));
   }
 
+  /// A tick from an app before 2.0.78, which does not know
+  /// [Task.monthDay]: it moves a task for the 31st that is due on 28
+  /// February on to 28 March. That is no day of this task, so the tick was
+  /// lost (#704); it is taken for the one the app means.
+  SyncRecord _towardsMonthEnd(SyncRecord incoming, SyncRecord prior) {
+    final before = prior.data, after = incoming.data;
+    final meant = Task.monthDayIn(before);
+    final repeat = TaskRepeat.parse(before['repeat']);
+    final from = _dayOf(before['due']), to = _dayOf(after['due']);
+    if (meant == null ||
+        repeat == null ||
+        from == null ||
+        to == null ||
+        after.containsKey('monthDay') ||
+        !from.isBefore(to)) {
+      return incoming;
+    }
+    final every = (before['repeatEvery'] as num?)?.toInt().clamp(1, 99) ?? 1;
+    var theirs = repeat.after(from, every);
+    for (var i = 0; i < 10000 && theirs.isBefore(to); i++) {
+      theirs = repeat.after(theirs, every);
+    }
+    if (!_sameDay(theirs, to)) return incoming;
+    // The first one from the day it was ticked off on.
+    final today = _today();
+    final ticked = to.isBefore(today) ? to : today;
+    var next = repeat.after(from, every, day: meant);
+    while (next.isBefore(ticked)) {
+      next = repeat.after(next, every, day: meant);
+    }
+    final days = DateTime.utc(
+      next.year,
+      next.month,
+      next.day,
+    ).difference(DateTime.utc(to.year, to.month, to.day)).inDays;
+    final at = DateTime.tryParse(after['remindAt'] as String? ?? '');
+    final zone = assignmentLocation?.call() ?? tz.UTC;
+    final w = at == null ? null : tz.TZDateTime.from(at, zone);
+    return incoming.copyWith(
+      data: {
+        ...after,
+        'due': next.toIso8601String(),
+        if (w != null)
+          'remindAt': tz.TZDateTime(
+            zone,
+            w.year,
+            w.month,
+            w.day + days,
+            w.hour,
+            w.minute,
+            w.second,
+            w.millisecond,
+          ).toUtc().toIso8601String(),
+        if (next.day < meant) 'monthDay': meant,
+      },
+    );
+  }
+
   static DateTime? _dayOf(Object? value) {
     final at = value is String ? DateTime.tryParse(value) : null;
     return at == null ? null : DateTime(at.year, at.month, at.day);
@@ -1157,6 +1215,7 @@ class RecordStore {
           // Someone else's task, also one written again over its deletion:
           // only the guest's ticks count. Their own they change (#365).
           // Who created it is the server's to keep, not part of the ticks.
+          incoming = _towardsMonthEnd(incoming, prior);
           final sent = _withCreator(incoming, prior, userId);
           incoming = _guestTaskChange(incoming, prior);
           merged = identical(prior, existing);

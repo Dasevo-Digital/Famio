@@ -60,4 +60,14 @@ Bar 10,00
     final r = readReceipt('Vielen Dank für Ihren Einkauf');
     expect(r.cents, isNull);
   });
+
+  test('a subtotal is not the sum (#704)', () {
+    for (final word in ['SUBTOTAL', 'Sub-total', 'Sous-total', 'Subtotale']) {
+      expect(
+        readReceipt('Kiosk\n$word 21,50\nTax 1,95\nTOTAL 23,45').cents,
+        2345,
+        reason: word,
+      );
+    }
+  });
 }

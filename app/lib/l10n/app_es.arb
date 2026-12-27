@@ -3361,5 +3361,7 @@
   "weatherWhereIsHome": "El tiempo es el de vuestra casa. ¿Dónde está?",
   "weatherSetHome": "Indicar la casa",
   "weatherChangeHome": "Cambiar el lugar",
-  "placesHomeName": "Casa"
+  "placesHomeName": "Casa",
+  "commonPleaseFillIn": "Rellena este campo",
+  "shoppingNameUpdatedTemplate": "Plantilla «{name}» actualizada"
 }

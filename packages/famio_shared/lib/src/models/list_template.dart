@@ -1,3 +1,4 @@
+import '../catalog/shopping_categories.dart';
 import '../sync_record.dart';
 import '../texts.dart';
 
@@ -30,26 +31,69 @@ class ListTemplate {
     required this.name,
     this.emoji = '🧳',
     this.items = const [],
+    this.packing = false,
   });
 
-  factory ListTemplate.fromRecord(SyncRecord r) => ListTemplate(
-    id: r.id,
-    name: r.data['name'] as String? ?? '',
-    emoji: r.data['emoji'] as String? ?? '🧳',
-    items: [
+  factory ListTemplate.fromRecord(SyncRecord r) {
+    final items = [
       for (final i in r.data['items'] as List? ?? [])
         TemplateItem.fromJson((i as Map).cast()),
-    ],
-  );
+    ];
+    return ListTemplate(
+      id: r.id,
+      name: r.data['name'] as String? ?? '',
+      emoji: r.data['emoji'] as String? ?? '🧳',
+      items: items,
+      // Saved up to 2.0.78 without a word about it: "Dokumente" or
+      // "Kleidung" is no aisle of a shop.
+      packing:
+          r.data['packing'] as bool? ??
+          items.any(
+            (i) =>
+                i.category.isNotEmpty &&
+                !shoppingCategories.any((c) => c.key == i.category),
+          ),
+    );
+  }
 
   final String id;
   final String name;
   final String emoji;
   final List<TemplateItem> items;
 
+  /// For packing, not for the shop (see [ShoppingList.packing]).
+  final bool packing;
+
+  /// What a list made from it is called: "🏖️ Urlaub".
+  String get listName =>
+      splitEmoji(name).$1 == null ? '$emoji $name'.trim() : name;
+
+  /// "🏖️ Urlaub" → 🏖️ and "Urlaub"; null without an emoji at the start.
+  static (String?, String) splitEmoji(String name) {
+    var emoji = <String>[];
+    var rest = name.trim();
+    for (;;) {
+      final m = _emoji.firstMatch(rest);
+      if (m == null) break;
+      emoji.add(m[1]!);
+      rest = m[2]!;
+    }
+    // Several of them, from saving a list again and again: the last one is
+    // the one it had at first.
+    return (emoji.lastOrNull, rest);
+  }
+
+  static final _emoji = RegExp(
+    r'^(\p{Extended_Pictographic}[\p{Emoji_Modifier}\u{FE0F}]*'
+    r'(?:\u{200D}\p{Extended_Pictographic}[\p{Emoji_Modifier}\u{FE0F}]*)*)'
+    r'\s+(\S.*)$',
+    unicode: true,
+  );
+
   Map<String, Object?> toData() => {
     'name': name,
     'emoji': emoji,
+    'packing': packing,
     'items': [for (final i in items) i.toJson()],
   };
 }
@@ -60,6 +104,7 @@ List<ListTemplate> get builtInTemplates => [
     id: 'builtin-urlaub',
     name: sharedText('ListTemplate|Urlaub', 'Urlaub'),
     emoji: '🏖️',
+    packing: true,
     items: [
       TemplateItem(
         sharedText(
@@ -138,6 +183,7 @@ List<ListTemplate> get builtInTemplates => [
     id: 'builtin-kita',
     name: sharedText('ListTemplate|Kita-Tasche', 'Kita-Tasche'),
     emoji: '🎒',
+    packing: true,
     items: [
       TemplateItem(
         sharedText('TemplateItem|Wechselkleidung', 'Wechselkleidung'),
@@ -166,6 +212,7 @@ List<ListTemplate> get builtInTemplates => [
     id: 'builtin-klinik',
     name: sharedText('ListTemplate|Kliniktasche Geburt', 'Kliniktasche Geburt'),
     emoji: '👶',
+    packing: true,
     items: [
       TemplateItem(
         sharedText('TemplateItem|Mutterpass', 'Mutterpass'),
@@ -232,6 +279,7 @@ List<ListTemplate> get builtInTemplates => [
     id: 'builtin-schwimmbad',
     name: sharedText('ListTemplate|Schwimmbad', 'Schwimmbad'),
     emoji: '🏊',
+    packing: true,
     items: [
       TemplateItem(sharedText('TemplateItem|Badesachen', 'Badesachen')),
       TemplateItem(sharedText('TemplateItem|Handtücher', 'Handtücher')),
@@ -250,6 +298,7 @@ List<ListTemplate> get builtInTemplates => [
     id: 'builtin-camping',
     name: sharedText('ListTemplate|Camping', 'Camping'),
     emoji: '⛺',
+    packing: true,
     items: [
       TemplateItem(sharedText('TemplateItem|Zelt & Heringe', 'Zelt & Heringe')),
       TemplateItem(

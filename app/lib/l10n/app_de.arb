@@ -7986,5 +7986,8 @@
   "weatherWhereIsHome": "Das Wetter gilt für euer Zuhause. Wo ist das?",
   "weatherSetHome": "Zuhause festlegen",
   "weatherChangeHome": "Ort ändern",
-  "placesHomeName": "Zuhause"
+  "placesHomeName": "Zuhause",
+  "commonPleaseFillIn": "Bitte ausfüllen",
+  "shoppingNameUpdatedTemplate": "Vorlage „{name}“ aktualisiert",
+  "@shoppingNameUpdatedTemplate": {"placeholders": {"name": {"type": "Object?"}}}
 }
