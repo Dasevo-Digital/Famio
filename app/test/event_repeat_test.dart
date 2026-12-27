@@ -3,6 +3,7 @@
 import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/family_data.dart';
+import 'package:famio/src/l10n.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -70,4 +71,56 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
   }
+
+  testWidgets('repetition switched off for all dates: the one that was open '
+      'stays (#684)', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'tips.off': true});
+    FlutterSecureStorage.setMockInitialValues({});
+    const me = FamilyMember(id: 'm1', username: 'mama', displayName: 'Mama');
+    final state = AppState();
+    await state.init();
+    final engine = SyncEngine(
+      store: LocalStore.open(':memory:'),
+      api: FamioApiClient('localhost:1'),
+      memberId: me.id,
+    );
+    state
+      ..me = me
+      ..engine = engine;
+    await tester.pumpWidget(FamioApp(state: state));
+    await tester.tap(find.text('Kalender').first);
+    await tester.pumpAndSettle();
+    final today = DateUtils.dateOnly(DateTime.now());
+    engine.saveEvent(
+      CalendarEvent(
+        id: 'series',
+        title: 'Chor',
+        start: DateTime(today.year, today.month, today.day - 56, 18),
+        end: DateTime(today.year, today.month, today.day - 56, 19),
+        recurrence: const Recurrence(RecurrenceFrequency.weekly),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.text('Chor').last); // Today's in the agenda.
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr.eventRepeatWeekly).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr.eventRepeatNever).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alle Termine der Serie'));
+    await tester.pumpAndSettle();
+
+    final saved = engine.event('series')!;
+    expect(saved.recurrence, isNull);
+    expect(saved.start, DateTime(today.year, today.month, today.day, 18));
+    expect(saved.end, DateTime(today.year, today.month, today.day, 19));
+    expect(find.text('Chor'), findsWidgets, reason: 'still in the calendar');
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

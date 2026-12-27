@@ -437,6 +437,97 @@ void main() {
       );
     });
 
+    group('with another repetition, the date that was open stays (#684)', () {
+      final open = DateTime(2026, 12, 31, 16);
+      final since2024 = event(
+        start: DateTime(2024, 9, 5, 16),
+        recurrence: const Recurrence(RecurrenceFrequency.weekly),
+        exceptions: {DateTime(2026, 12, 24)},
+      );
+      CalendarEvent changed(Recurrence? rule, {DateTime? to}) =>
+          since2024.movedSeries(
+            since2024.copyWith(
+              start: to ?? open,
+              end: (to ?? open).add(const Duration(hours: 1)),
+              recurrence: rule,
+            ),
+            open,
+          );
+      List<DateTime> around(CalendarEvent e) =>
+          starts(e, DateTime(2026, 12, 14), DateTime(2027, 2, 1));
+
+      test('none: it is a single appointment', () {
+        final single = changed(null);
+        expect(single.start, open);
+        expect(single.end, open.add(const Duration(hours: 1)));
+        expect(single.recurrence, isNull);
+        expect(single.exceptions, isEmpty);
+        // Moved at the same time.
+        final friday = DateTime(2027, 1, 1, 15);
+        expect(changed(null, to: friday).start, friday);
+      });
+
+      test('every other week: counted from it, also back', () {
+        final e = changed(
+          const Recurrence(RecurrenceFrequency.weekly, interval: 2),
+        );
+        expect(around(e), [
+          DateTime(2026, 12, 17, 16),
+          open,
+          DateTime(2027, 1, 14, 16),
+          DateTime(2027, 1, 28, 16),
+        ]);
+        expect(e.start.isBefore(DateTime(2024, 9, 20)), isTrue);
+      });
+
+      test('other weekdays, every other week', () {
+        final e = changed(
+          const Recurrence(
+            RecurrenceFrequency.weekly,
+            interval: 2,
+            weekdays: [DateTime.tuesday, DateTime.thursday],
+          ),
+        );
+        expect(around(e), [
+          DateTime(2026, 12, 15, 16),
+          DateTime(2026, 12, 17, 16),
+          DateTime(2026, 12, 29, 16),
+          open,
+          DateTime(2027, 1, 12, 16),
+          DateTime(2027, 1, 14, 16),
+          DateTime(2027, 1, 26, 16),
+          DateTime(2027, 1, 28, 16),
+        ]);
+        // Without the weekday it was opened on: the rule as it was chosen.
+        final tuesdays = changed(
+          const Recurrence(
+            RecurrenceFrequency.weekly,
+            weekdays: [DateTime.tuesday],
+          ),
+        );
+        expect(tuesdays.start, DateTime(2024, 9, 10, 16));
+      });
+
+      test('monthly, yearly and every third day', () {
+        final monthly = changed(const Recurrence(RecurrenceFrequency.monthly));
+        expect(monthly.start, DateTime(2024, 10, 31, 16));
+        expect(around(monthly), [open, DateTime(2027, 1, 31, 16)]);
+        final yearly = changed(
+          const Recurrence(RecurrenceFrequency.yearly, interval: 2),
+        );
+        expect(yearly.start, DateTime(2024, 12, 31, 16));
+        expect(around(yearly), [open]);
+        final third = changed(
+          const Recurrence(RecurrenceFrequency.daily, interval: 3),
+        );
+        expect(around(third), contains(open));
+        // Christmas Eve is still left out.
+        final daily = changed(const Recurrence(RecurrenceFrequency.daily));
+        expect(around(daily), isNot(contains(DateTime(2026, 12, 24, 16))));
+        expect(daily.start, since2024.start);
+      });
+    });
+
     test('across a clock change the time of day stays', () {
       // In the family's zone, whatever the machine's is.
       tz_data.initializeTimeZones();

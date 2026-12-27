@@ -568,21 +568,28 @@ class CalendarEvent {
   /// (#656); those the moved series still falls on stay (#677): a series
   /// that begins a week later keeps Christmas Eve free. An end date that was
   /// not changed moves with the days, too, or the last date would be lost.
+  ///
+  /// The date that was open always stays: with another repetition the series
+  /// is counted so that it falls on it, without one it is what is left
+  /// (#684), not the first date of the series years ago.
   CalendarEvent movedSeries(CalendarEvent edited, DateTime occurrence) {
     final days = daysBetween(occurrence, edited.start);
     final rule = edited.recurrence;
-    final sameKind = rule?.frequency == recurrence?.frequency;
+    if (rule == null) return edited.copyWith(exceptions: const {});
+    final sameKind = rule.frequency == recurrence?.frequency;
     // Months the occurrence moved by, for series that count in months.
-    final months = switch (rule?.frequency) {
+    final months = switch (rule.frequency) {
       RecurrenceFrequency.monthly || RecurrenceFrequency.yearly =>
         (edited.start.year - occurrence.year) * 12 +
             edited.start.month -
             occurrence.month,
       _ => null,
     };
-    final first = months == null || !sameKind
-        ? DateTime(this.start.year, this.start.month, this.start.day + days)
-        : _firstInMonths(rule!, months, edited.start.day);
+    final first = edited._seriesDayFrom(
+      months == null || !sameKind
+          ? DateTime(this.start.year, this.start.month, this.start.day + days)
+          : _firstInMonths(rule, months, edited.start.day),
+    );
     final start = calendarDate(
       this.start,
       first.year,
@@ -603,7 +610,7 @@ class CalendarEvent {
           : start.add(edited.end.difference(edited.start)),
       exceptions: exceptions,
     );
-    if (days == 0 || rule == null || !sameKind) return moved;
+    if (days == 0 || !sameKind) return moved;
     final until = rule.until;
     final sameUntil = until != null && until == recurrence?.until;
     return moved.copyWith(
@@ -642,6 +649,17 @@ class CalendarEvent {
       if (found != null) return found;
     }
     return DateTime(start.year, start.month + months, day);
+  }
+
+  /// The first day from [from] on that the rule of this series falls on.
+  DateTime _seriesDayFrom(DateTime from) {
+    // Found at [start] at the latest, unless its weekday was not chosen: then
+    // within one more round.
+    for (var day = from; daysBetween(day, start) >= -7 * 999;) {
+      if (_isSeriesDay(day)) return day;
+      day = DateTime(day.year, day.month, day.day + 1);
+    }
+    return from;
   }
 
   /// Null if the month has no such day.
