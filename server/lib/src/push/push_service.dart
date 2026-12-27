@@ -498,10 +498,11 @@ class PushService {
 
   // --- appointments ----------------------------------------------------------
 
-  /// Appointments changed or deleted, by who did it: told together once
+  /// Appointments changed or deleted, by who did it last: told together once
   /// that member leaves them alone for [eventSettle] (#648), so moving one
   /// twice, or deleting it and "Rückgängig", is one notice or none. New ones
-  /// are told right away.
+  /// are told right away. One that two members change is told once, as it is
+  /// in the end (#676).
   final _eventEdits = <String, EventEdits>{};
 
   /// How long changes of appointments rest before they are told, and at the
@@ -532,13 +533,25 @@ class PushService {
   ) {
     final created = <SyncRecord>[];
     var held = false;
-    // [live]: the last version that is no deletion mark.
-    void hold(SyncRecord before, SyncRecord after, SyncRecord live) {
-      final edits = _eventEdits[userId] ??= EventEdits();
-      (edits.byId[after.id] ??= EventEdit(before, after))
-        ..after = after
-        ..live = live;
-      held = true;
+    // [before]: what the others know, unless a change rests already.
+    void hold(SyncRecord before, SyncRecord after) {
+      final holder = _editorOf(after.id);
+      final edit = _eventEdits[holder]?.byId[after.id] ?? EventEdit(before);
+      final news = edit.take(userId, after);
+      if (holder != userId && (holder == null || news)) {
+        final mine = _eventEdits[userId] ??= EventEdits();
+        if (_eventEdits[holder] case final theirs?) {
+          theirs.byId.remove(after.id);
+          // It does not rest longer because it changes hands.
+          if (theirs.since.isBefore(mine.since)) mine.since = theirs.since;
+          if (theirs.byId.isEmpty) {
+            theirs.timer?.cancel();
+            _eventEdits.remove(holder);
+          }
+        }
+        mine.byId[after.id] = edit;
+      }
+      held = _eventEdits.containsKey(userId);
     }
 
     for (final (r, before) in changes) {
@@ -546,7 +559,7 @@ class PushService {
       if (before == null || before.deleted) {
         if (!r.deleted) created.add(r);
       } else if (recordDataIsValid(before)) {
-        hold(before, r, r.deleted ? before : r);
+        hold(before, r);
       }
     }
     if (created.isNotEmpty) {
@@ -559,10 +572,12 @@ class PushService {
         // Back before anyone heard that it was gone ("Rückgängig"), or a
         // date taken out of its series ("nur diesen Termin") together with
         // the appointment that replaces it: one change, not two.
-        final before =
-            _takeDeletion(r.id)?.before ?? notices.detachedFrom(series, r);
+        final resting = _eventEdits[_editorOf(r.id)]?.byId[r.id];
+        final before = resting != null && resting.after.deleted
+            ? resting.before
+            : notices.detachedFrom(series, r);
         if (before != null) {
-          hold(before, r, r);
+          hold(before, r);
           continue;
         }
         for (final n in notices.created(r)) {
@@ -587,14 +602,11 @@ class PushService {
     });
   }
 
-  /// The deletion of appointment [id] nobody has been told of yet, whoever
-  /// deleted it; it is not told any more.
-  EventEdit? _takeDeletion(String id) {
-    for (final edits in _eventEdits.values) {
-      if (edits.byId[id]?.after.deleted ?? false) return edits.byId.remove(id);
-    }
-    return null;
-  }
+  /// Who changed appointment [id] last, if that still rests.
+  String? _editorOf(String id) => _eventEdits.entries
+      .where((e) => e.value.byId.containsKey(id))
+      .firstOrNull
+      ?.key;
 
   /// Tells the changes of appointments that still rest (see [eventSettle]).
   void tellEventChanges({DateTime? now}) {
@@ -636,7 +648,7 @@ class PushService {
         }
         // Theirs to see only since this change: new to them, and the old
         // time and place stay with those who knew them.
-        if (gone) continue;
+        if (gone || edit.changedBy(n.member)) continue;
         for (final fresh in notices.created(current)) {
           if (fresh.member != n.member) continue;
           deliver(fresh.build, current, budget: budget);

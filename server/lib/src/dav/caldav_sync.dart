@@ -236,7 +236,10 @@ class CalDavSync {
             }
           }
         }
-        if (changes.isNotEmpty) records.writeAs(userId, changes);
+        // They go on there: nobody is told that they are cancelled (#675).
+        if (changes.isNotEmpty) {
+          records.writeAs(userId, changes, quiet: true);
+        }
         final removed = records.writeAsServer([
           for (final r in records.all(Collections.externalEvents))
             if ((r.data['sourceId'] as String? ?? '').startsWith(
@@ -478,7 +481,8 @@ class CalDavSync {
       // Shown read-only: Famio would lose details when writing it back.
       var changed = false;
       if (link?.mode == 'sync') {
-        changed |= _removeLocal(accountId, owner, link!);
+        // Not cancelled, only shown in another way from now on (#675).
+        changed |= _removeLocal(accountId, owner, link!, quiet: true);
       }
       changed |= await _importReadOnly(accountId, path, data, audience);
       _saveLink(
@@ -547,13 +551,18 @@ class CalDavSync {
   }
 
   /// The resource was deleted on the other side.
-  bool _removeLocal(String accountId, String owner, _Link link) {
+  bool _removeLocal(
+    String accountId,
+    String owner,
+    _Link link, {
+    bool quiet = false,
+  }) {
     _dropLink(accountId, link.path);
     if (link.mode == 'readonly') return _removeReadOnly(accountId, link.path);
     if (link.mode != 'sync') return false;
     final r = records.get(Collections.events, link.eventId!);
     if (r == null || r.deleted || !RecordStore.canSee(r, owner)) return false;
-    records.writeAs(owner, [_tombstone(r)]);
+    records.writeAs(owner, [_tombstone(r)], quiet: quiet);
     return true;
   }
 

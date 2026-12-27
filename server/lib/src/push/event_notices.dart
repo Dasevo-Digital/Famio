@@ -7,12 +7,13 @@ import 'package:timezone/timezone.dart' as tz;
 import '../i18n.dart';
 import 'push_service.dart';
 
-/// What one member did to an appointment since the others last heard of it
-/// (#648): told as one change once it rests.
+/// What happened to an appointment since the others last heard of it (#648):
+/// told as one change once it rests, also when several members changed it
+/// (#676).
 class EventEdit {
-  EventEdit(this.before, this.after) : live = after;
+  EventEdit(this.before) : after = before, live = before;
 
-  /// The appointment as the others know it.
+  /// The appointment as those know it who did not change it.
   final SyncRecord before;
 
   /// As it is now; its deletion mark when it was deleted.
@@ -21,6 +22,47 @@ class EventEdit {
   /// The last version that was not deleted: who could not see that one is
   /// not told that it is gone.
   SyncRecord live;
+
+  /// The appointment as those know it who changed it themselves: [before]
+  /// with what they changed.
+  final _known = <String, SyncRecord>{};
+
+  /// What belongs together when somebody changes it, the title last: that
+  /// alone is no news.
+  static const _parts = [
+    ['start', 'end', 'allDay', 'recurrence'],
+    ['exceptions'],
+    ['location'],
+    ['bringerId'],
+    ['pickerId'],
+    ['memberIds'],
+    ['title'],
+  ];
+
+  bool changedBy(String member) => _known.containsKey(member);
+
+  /// What [member] last knew of the appointment. Who changed the place only
+  /// is still told that somebody else moved it.
+  SyncRecord knownTo(String member) => _known[member] ?? before;
+
+  /// Takes in what [member] made of it; whether that is news to the others.
+  bool take(String member, SyncRecord next) {
+    after = next;
+    if (next.deleted) return true;
+    final was = CalendarEvent.fromRecord(live).toData();
+    final now = CalendarEvent.fromRecord(next).toData();
+    final changed = [
+      for (final part in _parts)
+        if (part.any((key) => jsonEncode(was[key]) != jsonEncode(now[key])))
+          ...part,
+    ];
+    live = next;
+    final known = knownTo(member);
+    _known[member] = known.copyWith(
+      data: {...known.data, for (final key in changed) key: next.data[key]},
+    );
+    return changed.any((key) => key != 'title');
+  }
 
   /// Dates of the series that became appointments of their own ("nur diesen
   /// Termin"): told with those, not as cancelled.
@@ -36,7 +78,9 @@ class EventEdit {
 /// The changes one member made that are not told yet, by appointment.
 class EventEdits {
   final byId = <String, EventEdit>{};
-  final since = DateTime.now();
+
+  /// When the first of them began to rest.
+  var since = DateTime.now();
   Timer? timer;
 }
 
@@ -88,15 +132,20 @@ class EventNotices {
   List<MemberNotice> changed(EventEdit edit, {bool confidential = false}) {
     final before = read(edit.before);
     if (before.sourceId != null) return const [];
+    // As each of them knows it: not everybody knows the same version when
+    // several members changed it.
+    CalendarEvent known(String member) =>
+        edit.changedBy(member) ? read(edit.knownTo(member)) : before;
     if (edit.after.deleted) {
-      if (_over(before)) return const [];
+      if (_over(before) && _over(read(edit.live))) return const [];
+      final secret = confidential || before.confidential;
       return [
-        for (final m in _named(before).difference({editor}))
-          (
-            member: m,
-            build: () =>
-                _cancelled(before, m, confidential || before.confidential),
-          ),
+        for (final m in {
+          ..._named(before),
+          ..._named(read(edit.live)),
+        }.difference({editor}))
+          if (_named(known(m)).contains(m) && !_over(known(m)))
+            (member: m, build: () => _cancelled(known(m), m, secret)),
       ];
     }
     final after = read(edit.after);
@@ -104,12 +153,11 @@ class EventNotices {
       return const [];
     }
     final secret = confidential || before.confidential || after.confidential;
-    final skipped = _skipped(edit, before, after);
     return [
       for (final m in {..._named(before), ..._named(after)})
-        if (m != editor)
-          if (_change(before, after, m, skipped, secret) case final build?)
-            (member: m, build: build),
+        if (_change(known(m), after, m, _skipped(edit, known(m), after), secret)
+            case final build?)
+          (member: m, build: build),
     ];
   }
 
@@ -117,7 +165,8 @@ class EventNotices {
   /// member, replaces ("nur diesen Termin" ändern): the date as an
   /// appointment of its own, to compare [r] with. Null for any other new
   /// appointment. Nothing says that the two belong together, so they must
-  /// have the title or the time in common.
+  /// have the title in common, or time, people and audience: with other
+  /// people the one is cancelled and the other one new (#676).
   SyncRecord? detachedFrom(Iterable<EventEdit> edits, SyncRecord r) {
     final event = read(r);
     if (event.recurrence != null || event.sourceId != null) return null;
@@ -125,9 +174,14 @@ class EventNotices {
     for (final edit in edits) {
       final before = read(edit.before);
       final sameTitle = before.title.trim() == event.title.trim();
+      final samePeople =
+          _named(before).length == _named(event).length &&
+          _named(before).containsAll(_named(event)) &&
+          before.confidential == event.confidential &&
+          jsonEncode(edit.before.visibleTo) == jsonEncode(r.visibleTo);
       for (final o in _addedDates(edit, before, read(edit.after))) {
         final apart = o.start.difference(event.start).inMinutes.abs();
-        if (!sameTitle && apart != 0) continue;
+        if (!sameTitle && (apart != 0 || !samePeople)) continue;
         if (best == null || apart < best.$1) best = (apart, edit, o);
       }
     }
@@ -245,6 +299,7 @@ class EventNotices {
       );
     }
     final moved =
+        _replaced(before, after) ||
         _times(before, after).isNotEmpty ||
         before.location.trim() != after.location.trim() ||
         _others(before, after, member).isNotEmpty;
@@ -292,12 +347,19 @@ class EventNotices {
 
   /// Everything that changed but what [member] drives.
   List<String> _lines(CalendarEvent b, CalendarEvent a, String member) => [
+    if (_replaced(b, a)) t('statt {title}', {'title': b.title}),
     ..._times(b, a),
     if (b.location.trim() != a.location.trim())
       t('Ort: {place}', {'place': _arrow(b.location, a.location)}),
     ..._others(b, a, member),
     if (a.recurrence != null) t('alle Termine der Serie'),
   ];
+
+  /// Whether [a] is an appointment of its own in place of a date of the
+  /// series [b] was taken from, and something else. A new title alone is no
+  /// news, but this is another appointment.
+  static bool _replaced(CalendarEvent b, CalendarEvent a) =>
+      b.id != a.id && b.title.trim() != a.title.trim();
 
   /// Lifts others take now.
   List<String> _others(CalendarEvent b, CalendarEvent a, String member) => [

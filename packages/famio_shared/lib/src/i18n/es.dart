@@ -1363,6 +1363,7 @@ const sharedEs = <String, String>{
   "Server|Termin geändert": "Un evento ha cambiado",
   "Server|Abgesagt: {title}": "Cancelado: {title}",
   "Server|Termin abgesagt": "Se ha cancelado un evento",
+  "Server|statt {title}": "en lugar de {title}",
   "Server|Nicht mehr dabei": "Ya no participas",
   "Server|Du bist für eine Fahrt eingetragen":
       "Te han apuntado para llevar o recoger",

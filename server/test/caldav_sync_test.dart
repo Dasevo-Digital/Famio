@@ -13,7 +13,21 @@ class Node {
 
   static Future<Node> start(String username) async {
     final app = FamioServerApp.inMemory();
-    final server = await io.serve(app.handler, InternetAddress.loopbackIPv4, 0);
+    Node? node;
+    final server = await io.serve(
+      (request) async {
+        final response = await app.handler(request);
+        final rewrite = node?.rewrite;
+        if (rewrite == null || request.method != 'REPORT') return response;
+        final body = utf8.encode(rewrite(await response.readAsString()));
+        return response.change(
+          headers: {'content-length': '${body.length}'},
+          body: body,
+        );
+      },
+      InternetAddress.loopbackIPv4,
+      0,
+    );
     final base = Uri.parse('http://localhost:${server.port}/');
     final login = await http.post(
       base.resolve('api/auth/setup'),
@@ -25,7 +39,7 @@ class Node {
       }),
     );
     final body = jsonDecode(login.body) as Map;
-    return Node._(
+    return node = Node._(
       app,
       server,
       base,
@@ -36,6 +50,10 @@ class Node {
 
   final FamioServerApp app;
   final HttpServer server;
+
+  /// Changes what it answers a calendar query with: what Famio itself never
+  /// sends, but other calendars do.
+  String Function(String body)? rewrite;
   final Uri base;
   final String token;
   final String memberId;
@@ -228,6 +246,85 @@ void main() {
     expect(remote.events.length, 2);
     final list = await famio.call('GET', 'api/calendar/caldav') as Map;
     expect(list['accounts'], isEmpty);
+  });
+
+  group('only in Famio\'s books (#675)', () {
+    late FamilyMember papa;
+    late int from;
+    List<String> told() {
+      famio.app.push.tellEventChanges();
+      return [
+        for (final n in famio.app.notices.after(papa.id, from)) '${n['title']}',
+      ];
+    }
+
+    setUp(() async {
+      papa = famio.app.accounts.create(username: 'papa', displayName: 'Papa');
+      final party = famio.events.values.firstWhere(
+        (e) => e.title == 'Omas Geburtstag',
+      );
+      famio.save(party.copyWith(memberIds: [papa.id]));
+      await sync();
+      famio.app.push.tellEventChanges();
+      from = famio.app.notices.latest(papa.id);
+    });
+
+    test('removing the connection cancels nothing', () async {
+      await famio.call('DELETE', 'api/calendar/caldav/${account.id}');
+      expect(
+        famio.events.values.map((e) => e.title),
+        isNot(contains('Omas Geburtstag')),
+      );
+      expect(told(), isEmpty);
+    });
+
+    test('neither does showing a series read-only', () async {
+      final party = remote.events['r1']!;
+      remote.save(
+        party.copyWith(
+          recurrence: const Recurrence(RecurrenceFrequency.weekly),
+        ),
+      );
+      // One date of it was moved there, which Famio cannot write back.
+      String utc(DateTime t) {
+        final iso = t.toUtc().toIso8601String().substring(0, 19);
+        return '${iso.replaceAll(RegExp('[-:]'), '')}Z';
+      }
+
+      final date = party.start.add(const Duration(days: 7));
+      remote.rewrite = (body) => body.replaceFirstMapped(
+        RegExp(r'(BEGIN:VEVENT(?:(?!END:VEVENT)[^])*Omas 80\.[^]*?END:VEVENT)'),
+        (m) {
+          final uid = RegExp(r'UID:[^\r\n&]+').firstMatch(m[1]!)![0];
+          return '${m[1]}\r\nBEGIN:VEVENT\r\n$uid\r\n'
+              'RECURRENCE-ID:${utc(date)}\r\n'
+              'DTSTART:${utc(date.add(const Duration(hours: 2)))}\r\n'
+              'DTEND:${utc(date.add(const Duration(hours: 3)))}\r\n'
+              'SUMMARY:Omas 80. später\r\nEND:VEVENT';
+        },
+      );
+      remote.save(remote.events['r1']!.copyWith(title: 'Omas 80.'));
+      final state = await sync();
+      expect(state.error, isNull);
+      expect(
+        famio.events.values.map((e) => e.title),
+        isNot(contains('Omas 80.')),
+      );
+      expect(
+        famio.app.records
+            .all(Collections.externalEvents)
+            .map((r) => r.data['title']),
+        contains('Omas 80. später'),
+        reason: 'shown read-only from now on',
+      );
+      expect(told(), isEmpty);
+    });
+
+    test('deleted there is a cancellation', () async {
+      remote.save(remote.events['r1']!, deleted: true);
+      await sync();
+      expect(told(), ['Abgesagt: Omas Geburtstag']);
+    });
   });
 
   test('a wrong password is reported, not thrown', () async {

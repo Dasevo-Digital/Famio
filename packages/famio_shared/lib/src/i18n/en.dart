@@ -1328,6 +1328,7 @@ const sharedEn = <String, String>{
   "Server|Termin geändert": "An event has changed",
   "Server|Abgesagt: {title}": "Cancelled: {title}",
   "Server|Termin abgesagt": "An event was cancelled",
+  "Server|statt {title}": "instead of {title}",
   "Server|Nicht mehr dabei": "No longer taking part",
   "Server|Du bist für eine Fahrt eingetragen": "You are down for a lift",
   "Server|Du bringst": "You drop off",

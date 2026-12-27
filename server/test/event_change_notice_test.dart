@@ -495,7 +495,58 @@ void main() {
         ),
       ]);
       expect(told(papa, now: before), [
-        'Termin geändert: Schwimmfest | Ort: Freibad',
+        'Termin geändert: Schwimmfest | statt Schwimmen · Ort: Freibad',
+      ]);
+    });
+
+    test('something else at the time of a date taken out (#676)', () {
+      given(swim());
+      // For the same people: one notice that names both.
+      sync(mama, [
+        rec(swim(without: {DateTime(2050, 3, 16)})),
+      ]);
+      sync(mama, [
+        rec(event(id: 'z', who: [papa.id])),
+      ]);
+      expect(told(mama, now: before), isEmpty);
+      expect(told(papa, now: before), [
+        'Termin geändert: Zahnarzt | statt Schwimmen',
+      ]);
+      // For others: the one is cancelled, the other one is theirs.
+      sync(mama, [
+        rec(swim(without: {DateTime(2050, 3, 16), DateTime(2050, 3, 23)})),
+        rec(
+          event(
+            id: 'y',
+            title: 'Friseur',
+            start: at(15, day: 23),
+            who: [oma.id],
+          ),
+        ),
+      ]);
+      expect(told(papa, now: before), [
+        'Abgesagt: Schwimmen | Mi, 23.03. 15:00 Uhr',
+      ]);
+      expect(told(oma, now: before), [
+        'Neuer Termin: Friseur | Mi, 23.03. 15:00 Uhr',
+      ]);
+      // Neither does a private one swallow the cancellation.
+      sync(mama, [
+        rec(
+          swim(
+            without: {
+              DateTime(2050, 3, 16),
+              DateTime(2050, 3, 23),
+              DateTime(2050, 3, 30),
+            },
+          ),
+        ),
+        rec(event(id: 'p', start: at(15, day: 30), who: [papa.id]), {
+          'visibleTo': [mama.id],
+        }),
+      ]);
+      expect(told(papa, now: before), [
+        'Abgesagt: Schwimmen | Mi, 30.03. 15:00 Uhr',
       ]);
     });
 
@@ -617,16 +668,82 @@ void main() {
       nobody();
     });
 
-    test('changes of two members are told for each', () {
-      given(event(who: [papa.id, mama.id]));
-      sync(mama, [
-        rec(event(start: at(14), who: [papa.id, mama.id])),
-      ]);
-      sync(papa, [
-        rec(event(start: at(13), who: [papa.id, mama.id])),
-      ]);
-      expect(told(papa), ['Termin geändert: Zahnarzt | 15:00 → 14:00']);
-      expect(told(mama), ['Termin geändert: Zahnarzt | 14:00 → 13:00']);
+    group('changed by two members (#676)', () {
+      test('told once, as it is in the end', () {
+        given(event(who: [papa.id, mama.id, oma.id]));
+        List<SyncRecord> moved(int hour) => [
+          rec(event(start: at(hour), who: [papa.id, mama.id, oma.id])),
+        ];
+        sync(mama, moved(14));
+        sync(papa, moved(13));
+        // Papa knows, he chose the time. Mama knows hers.
+        expect(told(papa), isEmpty);
+        expect(told(mama), ['Termin geändert: Zahnarzt | 14:00 → 13:00']);
+        expect(told(oma), ['Termin geändert: Zahnarzt | 15:00 → 13:00']);
+        // Back and forth.
+        sync(mama, moved(12));
+        sync(papa, moved(11));
+        sync(mama, moved(10));
+        expect(told(mama), isEmpty);
+        expect(told(papa), ['Termin geändert: Zahnarzt | 11:00 → 10:00']);
+        expect(told(oma), ['Termin geändert: Zahnarzt | 13:00 → 10:00']);
+      });
+
+      test('who only adds to it still hears that it moved', () {
+        given(event(who: [papa.id, oma.id]));
+        sync(mama, [
+          rec(event(start: at(14), who: [papa.id, oma.id])),
+        ]);
+        sync(papa, [
+          rec(event(start: at(14), who: [papa.id, oma.id], notes: 'Karte')),
+        ]);
+        expect(told(papa), ['Termin geändert: Zahnarzt | 15:00 → 14:00']);
+        expect(told(oma), ['Termin geändert: Zahnarzt | 15:00 → 14:00']);
+        sync(mama, [
+          rec(event(start: at(13), who: [papa.id, oma.id])),
+        ]);
+        sync(papa, [
+          rec(event(start: at(13), who: [papa.id, oma.id], place: 'Nord')),
+        ]);
+        expect(told(papa), ['Termin geändert: Zahnarzt | 14:00 → 13:00']);
+        expect(told(oma), [
+          'Termin geändert: Zahnarzt | 14:00 → 13:00 · Ort: Nord',
+        ]);
+        expect(told(mama), isEmpty);
+      });
+
+      test('moved, then cancelled by somebody else', () {
+        given(event(who: [papa.id, mama.id, oma.id]));
+        sync(mama, [
+          rec(event(start: at(14), who: [papa.id, mama.id, oma.id])),
+        ]);
+        sync(papa, [gone('e1')]);
+        expect(told(papa), isEmpty);
+        expect(told(mama), ['Abgesagt: Zahnarzt | Mi, 16.03. 14:00 Uhr']);
+        expect(told(oma), ['Abgesagt: Zahnarzt | Mi, 16.03. 15:00 Uhr']);
+      });
+
+      test('whose turn it is to rest does not matter', () async {
+        app.push.eventSettle = const Duration(milliseconds: 400);
+        given(event(who: [oma.id]));
+        given(event(id: 'e2', who: [mama.id]));
+        final from = app.notices.latest(oma.id);
+        sync(mama, [
+          rec(event(start: at(14), who: [oma.id])),
+        ]);
+        sync(papa, [
+          rec(event(start: at(17), who: [oma.id])),
+        ]);
+        // Mama goes on with something else: hers rest longer than his.
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        sync(mama, [
+          rec(event(id: 'e2', start: at(9), who: [mama.id])),
+        ]);
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        expect(app.notices.after(oma.id, from).map((n) => n['body']), [
+          '15:00 → 17:00',
+        ]);
+      });
     });
 
     test('many at once stay within what one sync may tell (#475)', () {

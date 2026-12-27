@@ -849,7 +849,13 @@ class RecordStore {
   /// Runs synchronously, so concurrent requests cannot interleave.
   /// [session]: the device's session ([DeviceSession.id]), to tell two
   /// devices of the same member apart (#493).
-  SyncResponse sync(SyncRequest request, String userId, {String? session}) {
+  /// With [quiet] nobody is told of the changes (see [onStored]).
+  SyncResponse sync(
+    SyncRequest request,
+    String userId, {
+    String? session,
+    bool quiet = false,
+  }) {
     final now = DateTime.now().millisecondsSinceEpoch;
     final known = _roleOf(userId);
     if (known == null) {
@@ -1433,7 +1439,7 @@ class RecordStore {
     if (stored.any((s) => s.$1.collection == Collections.absences)) {
       refreshSubstitutes();
     }
-    if (stored.isNotEmpty) onStored?.call(userId, stored);
+    if (stored.isNotEmpty && !quiet) onStored?.call(userId, stored);
     return _pull(
       userId,
       since,
@@ -2748,8 +2754,18 @@ class RecordStore {
 
   /// Stores [changes] as if [userId] had synced them (conflict resolution,
   /// visibility rules). Returns the stored versions that won over them.
-  List<SyncRecord> writeAs(String userId, List<SyncRecord> changes) =>
-      sync(SyncRequest(since: currentRev, changes: changes), userId).rejected;
+  ///
+  /// [quiet]: nobody is told, for what only changes in Famio's books (an
+  /// appointment that goes on in the calendar it came from, #675).
+  List<SyncRecord> writeAs(
+    String userId,
+    List<SyncRecord> changes, {
+    bool quiet = false,
+  }) => sync(
+    SyncRequest(since: currentRev, changes: changes),
+    userId,
+    quiet: quiet,
+  ).rejected;
 
   /// Highest revision that changed [collection] for [memberId] (including
   /// deletions and lost access), e.g. as a change tag for calendar apps.
