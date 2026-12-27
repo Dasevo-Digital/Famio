@@ -1,6 +1,7 @@
 import 'package:famio_client/famio_client.dart';
 import 'package:intl/intl.dart';
 
+import 'concerns.dart';
 import '../l10n.dart';
 import '../weather/weather.dart';
 import 'birthdays.dart';
@@ -40,9 +41,7 @@ DayPreview? buildDayPreview(
       if (!o.start.isBefore(engine.calendar.day(day)) &&
           !isBirthdaySource(o.event.sourceId) &&
           !(bins?.isPickup(o.event) ?? false) &&
-          (o.event.involves(me) ||
-              o.event.bringerId == me ||
-              o.event.pickerId == me))
+          engine.eventConcernsMe(o.event))
         o,
   ];
   final tasks = [
@@ -50,7 +49,12 @@ DayPreview? buildDayPreview(
       if (!t.done &&
           t.due != null &&
           t.due!.isBefore(end) &&
-          (t.assigneeIds.isEmpty || engine.taskIsAssignedTo(t, me, on: day)))
+          (t.assigneeIds.isEmpty ||
+              switch (engine.effectiveTaskAssignees(t, day)) {
+                // Away, and nobody stands in.
+                [] => false,
+                final ids => engine.concernsMe(ids),
+              }))
         t,
   ];
   final birthdays = upcomingBirthdays(engine, day, days: 1);
@@ -78,7 +82,7 @@ DayPreview? buildDayPreview(
         else if (o.event.pickerId == me)
           tr.weekPreviewPickUpTitle(engine.wallTitle(o.event))
         else
-          engine.wallTitle(o.event),
+          engine.previewTitle(o.event),
       ].join(' '),
     for (final (b, _) in birthdays) tr.dayPreviewBirthday(b.name),
     for (final p in waste) tr.dayPreviewWaste(p.label),
@@ -87,7 +91,7 @@ DayPreview? buildDayPreview(
       tr.dayPreviewTasks(
         tasks.length,
         [
-          ...tasks.take(3).map((t) => t.title),
+          ...tasks.take(3).map((t) => engine.titleFor(t.title, t.assigneeIds)),
           if (tasks.length > 3) '…',
         ].join(', '),
       ),

@@ -1,5 +1,6 @@
 import 'package:famio_client/famio_client.dart';
 
+import 'concerns.dart';
 import 'family_data.dart';
 import 'family_extras.dart';
 import '../l10n.dart';
@@ -105,9 +106,9 @@ extension DeadlineData on SyncEngine {
   }
 
   /// Whether [d] is the signed-in member's to take care of: theirs, or
-  /// nobody's and they are an adult.
+  /// nobody's and they are an adult (see [Concerns.concernsMe]).
   bool deadlineIsMine(Deadline d) =>
-      d.assigneeId == memberId || (d.assigneeId == null && iAmAdult);
+      d.assigneeId == null ? iAmAdult : concernsMe([d.assigneeId]);
 
   /// Open deadlines due within their reminder lead (at least a week) or
   /// overdue, for the start page.

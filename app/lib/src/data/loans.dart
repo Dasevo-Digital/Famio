@@ -1,5 +1,7 @@
 import 'package:famio_client/famio_client.dart';
 
+import 'concerns.dart';
+
 /// What the family lent to others or borrowed from them.
 extension LoanData on SyncEngine {
   /// Open ones first, the soonest due first (without a date after those
@@ -22,7 +24,7 @@ extension LoanData on SyncEngine {
   void deleteLoan(String id) => delete(Collections.loans, id);
 
   /// Whose reminder a loan is: the member who lent or borrowed it, without
-  /// one every adult.
+  /// one (or when they have left) every adult.
   bool loanIsMine(Loan l, {required bool adult}) =>
-      l.memberId == null ? adult : l.memberId == memberId;
+      l.memberId == null ? adult : concernsMe([l.memberId]);
 }

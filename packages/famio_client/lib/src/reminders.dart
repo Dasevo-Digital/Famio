@@ -11,6 +11,7 @@ class DueReminder {
     this.occurrence,
     this.task,
     this.body,
+    this.forWhom,
   });
 
   /// Stable identity, so rescheduling does not duplicate notifications.
@@ -26,6 +27,10 @@ class DueReminder {
 
   /// Ready-made text for other reminders (check-ups, documents, …).
   final String? body;
+
+  /// Who it is for when that is not the person reminded: "Ben" in front of
+  /// the title. Only on a device that reminds of the others' too.
+  final String? forWhom;
 
   /// Positive 31-bit id derived from [key] (FNV-1a), as notification APIs
   /// want an int.
@@ -52,6 +57,9 @@ String eventOfReminderKey(String rest) =>
 ///
 /// Events remind their participants (everyone if nobody is picked); tasks
 /// remind their assignee (everyone if unassigned) unless already done.
+/// [concerns] decides instead of [memberId] whether what is assigned to
+/// somebody is to be reminded of here, and [forWhom] names them (see
+/// [DueReminder.forWhom]).
 List<DueReminder> upcomingReminders({
   required Iterable<CalendarEvent> events,
   required Iterable<Task> tasks,
@@ -59,10 +67,14 @@ List<DueReminder> upcomingReminders({
   required DateTime from,
   required DateTime to,
   int limit = 64,
+  bool Function(List<String> ids)? concerns,
+  String? Function(List<String> ids)? forWhom,
 }) {
+  bool mine(List<String> ids) =>
+      concerns?.call(ids) ?? (ids.isEmpty || ids.contains(memberId));
   final result = <DueReminder>[];
   for (final event in events) {
-    if (!event.involves(memberId)) continue;
+    if (!mine(event.memberIds)) continue;
     // One notification per reminder (#345); the minutes are part of the
     // key, so taking one reminder away cancels only its notifications.
     for (final minutes in event.reminders) {
@@ -80,6 +92,7 @@ List<DueReminder> upcomingReminders({
             at: at,
             title: event.title,
             occurrence: o,
+            forWhom: forWhom?.call(event.memberIds),
           ),
         );
       }
@@ -105,7 +118,7 @@ List<DueReminder> upcomingReminders({
         true,
       ),
     ]) {
-      if (who != memberId || event.allDay) continue;
+      if (who == null || event.allDay || !mine([who])) continue;
       for (final o in event.occurrencesBetween(
         from.subtract(const Duration(days: 1)),
         to.add(const Duration(days: 1)),
@@ -118,6 +131,7 @@ List<DueReminder> upcomingReminders({
             at: at,
             title: title(event.title),
             occurrence: o,
+            forWhom: forWhom?.call([who]),
           ),
         );
       }
@@ -126,7 +140,7 @@ List<DueReminder> upcomingReminders({
   for (final task in tasks) {
     final at = task.remindAt;
     if (at == null || task.done) continue;
-    if (task.assigneeIds.isNotEmpty && !task.isAssignedTo(memberId)) continue;
+    if (!mine(task.assigneeIds)) continue;
     if (at.isBefore(from) || !at.isBefore(to)) continue;
     result.add(
       DueReminder(
@@ -134,6 +148,7 @@ List<DueReminder> upcomingReminders({
         at: at,
         title: task.title,
         task: task,
+        forWhom: forWhom?.call(task.assigneeIds),
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../data/family_data.dart';
+import '../data/family_extras.dart';
 import '../design/palette.dart';
 import '../security/app_lock.dart';
 import 'calendar_screen.dart';
@@ -179,11 +180,19 @@ Future<void> openNoticeTarget(
       }
     case NoticeTarget.routineKind:
       final navigator = await at(FamioSection.chores);
-      if (navigator != null &&
-          engine.record(Collections.routines, target.id) != null) {
+      final routine = engine.routines
+          .where((r) => r.id == target.id)
+          .firstOrNull;
+      if (navigator != null && routine != null) {
         await push(
           navigator,
-          RoutineRunScreen(routineId: target.id, memberId: engine.memberId),
+          RoutineRunScreen(
+            routineId: target.id,
+            // Without a server this device reminds of the others' too.
+            memberId: engine.local
+                ? routine.memberId ?? engine.memberId
+                : engine.memberId,
+          ),
         );
       }
     case NoticeTarget.listKind:

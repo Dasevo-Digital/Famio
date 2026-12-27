@@ -36,6 +36,9 @@ void main() {
   /// The system does not say what it has planned.
   late bool silent;
 
+  /// The one reminder the system refuses.
+  String? refused;
+
   void use(TargetPlatform os) {
     debugDefaultTargetPlatformOverride = os;
     if (os == TargetPlatform.macOS) {
@@ -52,12 +55,20 @@ void main() {
     system = {};
     calls = [];
     silent = false;
+    refused = null;
     messenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
         case 'zonedSchedule':
           final args = call.arguments as Map<Object?, Object?>;
           calls.add('plan ${args['title']}');
+          if (args['title'] == refused) {
+            throw PlatformException(code: 'refused');
+          }
           if (allowed) system[args['id'] as int] = '${args['title']}';
+          return null;
+        case 'show':
+          final args = call.arguments as Map<Object?, Object?>;
+          calls.add('show ${args['title']}');
           return null;
         case 'cancel':
           calls.add('cancel');
@@ -218,5 +229,63 @@ void main() {
     reminders.refresh();
     await settle();
     expect(system.values, ['Zahnarzt anrufen']);
+  });
+
+  // One reminder ended the planning of all the others, until something
+  // changed or six hours had passed (#379).
+  group('one that cannot be planned', () {
+    SyncEngine withLater(SyncEngine engine) {
+      for (final h in [1, 2, 3]) {
+        engine.saveTask(
+          Task(
+            id: 'later$h',
+            title: 'Später $h',
+            remindAt: DateTime.now().add(Duration(hours: h)),
+          ),
+        );
+      }
+      return engine;
+    }
+
+    test('due while planning: shown at once, the others are planned', () async {
+      allowed = true;
+      final engine = withLater(
+        family(remindIn: const Duration(milliseconds: 300)),
+      );
+      final reminders = (await ReminderService.create(
+        await SharedPreferences.getInstance(),
+      ))!;
+      // Slow enough for the first one to come due in between.
+      reminders.signingKey = () async {
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        return '0f' * 32;
+      };
+      addTearDown(reminders.detach);
+      reminders.attach(engine);
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      expect(calls.where((c) => c.startsWith('show')), [
+        'show Zahnarzt anrufen',
+      ]);
+      expect(
+        system.values,
+        unorderedEquals(['Später 1', 'Später 2', 'Später 3']),
+      );
+    });
+
+    test('refused by the system: tried again the next time', () async {
+      allowed = true;
+      refused = 'Später 1';
+      final reminders = await start(withLater(family()));
+      expect(
+        system.values,
+        unorderedEquals(['Zahnarzt anrufen', 'Später 2', 'Später 3']),
+      );
+      refused = null;
+      calls.clear();
+      reminders.refresh();
+      await settle();
+      expect(calls, ['plan Später 1']);
+      expect(system, hasLength(4));
+    });
   });
 }

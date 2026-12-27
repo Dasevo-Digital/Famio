@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../data/concerns.dart';
 import '../data/birthdays.dart';
 import '../data/country.dart';
 import '../data/family_data.dart';
@@ -529,6 +530,8 @@ class ReminderService {
           from: now,
           to: to,
           limit: _maxScheduled,
+          concerns: engine.concernsMe,
+          forWhom: engine.forWhom,
         ),
       ),
       (
@@ -549,6 +552,8 @@ class ReminderService {
           from: now,
           to: to,
           limit: _maxScheduled,
+          concerns: engine.concernsMe,
+          forWhom: engine.forWhom,
         ),
       ),
       (
@@ -660,26 +665,58 @@ class ReminderService {
         !planned.contains(id) &&
         at.isAfter(DateTime.now().add(const Duration(seconds: 1)));
     for (final MapEntry(key: slot, value: timer) in {..._timers}.entries) {
-      if (lost(_timerId(slot), timer.at)) await _planTimer(slot);
+      if (!lost(_timerId(slot), timer.at)) continue;
+      try {
+        await _planTimer(slot);
+      } catch (e) {
+        debugPrint(tr.remindersPlanningRemindersFailedError('$e'));
+      }
     }
     for (final r in due) {
-      if (previous[r.notificationId] == wanted[r.notificationId] &&
-          !lost(r.notificationId, r.at)) {
-        continue;
+      final id = r.notificationId;
+      if (previous[id] == wanted[id] && !lost(id, r.at)) continue;
+      // Each on its own: one that cannot be planned costs neither the later
+      // ones nor what is remembered of them (#379). Not remembered itself,
+      // it is tried again the next time.
+      try {
+        await _planOrShow(r);
+      } catch (e) {
+        debugPrint(tr.remindersPlanningRemindersFailedError('$e'));
+        wanted.remove(id);
       }
-      await _plan(
-        id: r.notificationId,
-        at: r.at,
-        title: _title(r),
-        body: _text(r),
-        payload: _payload(r),
-      );
     }
     await _prefs.setString(
       _prefsKey,
       jsonEncode({
         for (final e in {...kept, ...wanted}.entries) '${e.key}': e.value,
       }),
+    );
+  }
+
+  /// Plans [r]; what is due by now is shown at once, since the system takes
+  /// only what lies ahead.
+  Future<void> _planOrShow(DueReminder r) async {
+    if (r.at.isAfter(DateTime.now())) {
+      try {
+        return await _plan(
+          id: r.notificationId,
+          at: r.at,
+          title: _title(r),
+          body: _text(r),
+          payload: _payload(r),
+        );
+      } on ArgumentError {
+        // Its time came while it was being planned; anything else is a
+        // fault.
+        if (r.at.isAfter(DateTime.now())) rethrow;
+      }
+    }
+    await _show(
+      id: r.notificationId,
+      title: _title(r),
+      body: _text(r),
+      notificationDetails: _details,
+      payload: _payload(r),
     );
   }
 
@@ -964,7 +1001,9 @@ class ReminderService {
       ? AppEnv.appName
       : r.occurrence?.event.confidential ?? false
       ? tr.commonEvent
-      : r.title;
+      : r.forWhom == null
+      ? r.title
+      : '${r.forWhom}: ${r.title}';
 
   String _text(DueReminder r) =>
       _contents ? _body(r) : tr.remindersOpenFamioDetails;
@@ -1061,10 +1100,7 @@ List<DueReminder> familyReminders(
   }
 
   for (final child in engine.children) {
-    if (child.guardianIds.isNotEmpty &&
-        !child.guardianIds.contains(engine.memberId)) {
-      continue;
-    }
+    if (!engine.concernsMe(child.guardianIds)) continue;
     final entries = engine.childEntries(child.id);
     for (final d in [
       ...checkupPlan(child, entries, from),
@@ -1136,18 +1172,13 @@ List<DueReminder> familyReminders(
     }
   }
   for (final child in engine.children) {
-    if (child.guardianIds.isNotEmpty &&
-        !child.guardianIds.contains(engine.memberId)) {
-      continue;
-    }
+    if (!engine.concernsMe(child.guardianIds)) continue;
     for (final r in logReminders(child, engine.childLogs(child.id))) {
       add(r.key, r.at, r.title, r.body ?? '');
     }
   }
   for (final p in engine.activePregnancies) {
-    if (p.guardianIds.isNotEmpty && !p.guardianIds.contains(engine.memberId)) {
-      continue;
-    }
+    if (!engine.concernsMe(p.guardianIds)) continue;
     final who = p.name.isEmpty ? tr.commonPregnancy : p.name;
     for (final t in localPregnancyTasks) {
       if (p.done.contains(t.id)) continue;
@@ -1183,20 +1214,29 @@ List<DueReminder> familyReminders(
       '',
     );
   }
-  // Routines of the member (children's checklists), until done.
+  // Routines of the member (children's checklists), until done; without a
+  // server those of the others too, one for everybody only once.
   for (var d = 0; d <= daysBetween(from, to); d++) {
     final day = DateTime(from.year, from.month, from.day + d);
-    for (final r in engine.routinesFor(engine.memberId, day)) {
+    for (final (who, r) in [
+      for (final r in engine.routinesFor(engine.memberId, day))
+        (engine.memberId, r),
+      if (engine.local)
+        for (final m in engine.members)
+          if (m.id != engine.memberId)
+            for (final r in engine.routinesFor(m.id, day))
+              if (r.memberId == m.id) (m.id, r),
+    ]) {
       final at = r.reminderOn(day);
       if (at == null) continue;
-      final run = engine.routineRun(r, day, engine.memberId);
+      final run = engine.routineRun(r, day, who);
       if (r.steps.isNotEmpty && r.steps.every((s) => run.done.contains(s.id))) {
         continue;
       }
       add(
         'routine:${r.id}:${dayKey(day)}',
         at,
-        '${r.emoji} ${r.title}',
+        engine.titleFor('${r.emoji} ${r.title}', [who]),
         tr.remindersCountStepsPoints(
           r.steps.length,
           r.points > 0 ? ' · +${r.points} ⭐' : '',
@@ -1205,9 +1245,7 @@ List<DueReminder> familyReminders(
     }
     // Doses for the members caring for them, unless already recorded.
     for (final m in engine.medications) {
-      if (m.careIds.isNotEmpty && !m.careIds.contains(engine.memberId)) {
-        continue;
-      }
+      if (!engine.concernsMe(m.careIds)) continue;
       for (final at in m.dosesOn(day)) {
         if (engine.intakeAt(m, at) != null) continue;
         add(
@@ -1222,9 +1260,7 @@ List<DueReminder> familyReminders(
     }
   }
   for (final m in engine.medications) {
-    if (m.careIds.isNotEmpty && !m.careIds.contains(engine.memberId)) {
-      continue;
-    }
+    if (!engine.concernsMe(m.careIds)) continue;
     final days = m.daysLeft(engine.takenSinceCount(m));
     if (days == null || m.stockAt == null) continue;
     final early = days <= m.refillDays;
@@ -1255,13 +1291,14 @@ List<DueReminder> familyReminders(
     final day = d.actionDay;
     final when = DateFormat.yMd(appLanguage).format(day);
     final cancel = d.cancelBy != null;
+    final label = engine.titleFor(d.label, [d.assigneeId]);
     if (d.leadDays > 0) {
       add(
         'deadline:${d.id}:${dayKey(day)}:lead',
         nineOn(day, -d.leadDays),
         cancel
-            ? tr.remindersContractLead(d.area.emoji, d.label, d.leadDays)
-            : tr.remindersEmojiLabelDaysDays(d.area.emoji, d.label, d.leadDays),
+            ? tr.remindersContractLead(d.area.emoji, label, d.leadDays)
+            : tr.remindersEmojiLabelDaysDays(d.area.emoji, label, d.leadDays),
         cancel
             ? tr.remindersContractLeadBody(when)
             : tr.remindersDueDateMakeAppointment(when),
@@ -1271,8 +1308,8 @@ List<DueReminder> familyReminders(
       'deadline:${d.id}:${dayKey(day)}',
       nineOn(day),
       cancel
-          ? tr.remindersContractToday(d.area.emoji, d.label)
-          : tr.remindersEmojiDueTodayLabel(d.area.emoji, d.label),
+          ? tr.remindersContractToday(d.area.emoji, label)
+          : tr.remindersEmojiDueTodayLabel(d.area.emoji, label),
       d.note.isNotEmpty
           ? d.note
           : cancel
@@ -1294,7 +1331,7 @@ List<DueReminder> familyReminders(
         add(
           'subscription:${a.id}:${dayKey(due)}',
           nineOn(due, -days),
-          tr.remindersSubscription(a.name, days),
+          tr.remindersSubscription(engine.titleFor(a.name, [a.memberId]), days),
           tr.remindersSubscriptionBody(
             formatEuro(a.cents),
             DateFormat.yMd(appLanguage).format(due),
@@ -1317,11 +1354,12 @@ List<DueReminder> familyReminders(
         : l.lentOut
         ? tr.loansLentTo(l.person)
         : tr.loansBorrowedFrom(l.person);
+    final title = engine.titleFor(l.title, [l.memberId]);
     if (!l.lentOut) {
       add(
         'loan:${l.id}:${dayKey(day)}:soon',
         nineOn(day, -2),
-        tr.remindersLoanSoonBorrowed(l.title),
+        tr.remindersLoanSoonBorrowed(title),
         who,
       );
     }
@@ -1329,18 +1367,15 @@ List<DueReminder> familyReminders(
       'loan:${l.id}:${dayKey(day)}',
       nineOn(day),
       l.lentOut
-          ? tr.remindersLoanDueLent(l.title)
-          : tr.remindersLoanDueBorrowed(l.title),
+          ? tr.remindersLoanDueLent(title)
+          : tr.remindersLoanDueBorrowed(title),
       who,
     );
   }
   // The school bag: the evening before each school day, for the child's
   // people.
   for (final child in engine.children) {
-    if (child.guardianIds.isNotEmpty &&
-        !child.guardianIds.contains(engine.memberId)) {
-      continue;
-    }
+    if (!engine.concernsMe(child.guardianIds)) continue;
     final clock = parseClock(engine.timetable(child.id)?.bagCheck);
     if (clock == null) continue;
     for (var d = 0; d <= daysBetween(from, to); d++) {
@@ -1379,8 +1414,9 @@ List<DueReminder> familyReminders(
         .where(
           (i) =>
               !i.checked &&
-              (i.memberId == engine.memberId ||
-                  (i.memberId == null && trip.involves(engine.memberId))),
+              engine.concernsMe(
+                i.memberId == null ? trip.memberIds : [i.memberId],
+              ),
         )
         .length;
     if (left == 0) continue;
@@ -1405,7 +1441,11 @@ List<DueReminder> familyReminders(
       add(
         'waste:${dayKey(p.day)}',
         DateTime(p.day.year, p.day.month, p.day.day - 1, hour),
-        tr.remindersTomorrowBin(p.label),
+        tr.remindersTomorrowBin(
+          engine.titleFor(p.label, [
+            for (final m in engine.wasteResponsible(p)) m.id,
+          ]),
+        ),
         tr.remindersTurnPleasePutOut,
       );
     }

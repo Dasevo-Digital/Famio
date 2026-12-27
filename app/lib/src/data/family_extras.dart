@@ -1,5 +1,6 @@
 import 'package:famio_client/famio_client.dart';
 
+import 'concerns.dart';
 import 'edit_merge.dart';
 import 'family_data.dart';
 import '../l10n.dart';
@@ -18,7 +19,7 @@ extension FamilyExtras on SyncEngine {
   /// Whose reminder a payment is: who pays it, else (also when that account
   /// is gone) every adult who sees it.
   bool subscriptionIsMine(Subscription a) =>
-      member(a.memberId) == null ? iAmAdult : a.memberId == memberId;
+      a.memberId == null ? iAmAdult : concernsMe([a.memberId]);
 
   bool get iAmGuest => myRole == MemberRole.guest;
 

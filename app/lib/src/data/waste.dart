@@ -1,5 +1,6 @@
 import 'package:famio_client/famio_client.dart';
 
+import 'concerns.dart';
 import 'engine_memo.dart';
 import 'family_data.dart';
 import 'family_extras.dart';
@@ -94,9 +95,10 @@ extension WasteData on SyncEngine {
     return [for (final id in ids) ?member(id)];
   }
 
-  bool wasteIsMine(WastePickup pickup) =>
-      wasteResponsible(pickup).any((m) => m.id == memberId) ||
-      (wasteSettings.memberIds.isEmpty && iAmAdult);
+  bool wasteIsMine(WastePickup pickup) {
+    final who = wasteResponsible(pickup);
+    return who.isEmpty ? iAmAdult : concernsMe([for (final m in who) m.id]);
+  }
 }
 
 /// "Morgen: 🟡 Gelbe Tonne" / "Heute: …".

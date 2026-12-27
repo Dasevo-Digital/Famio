@@ -1,6 +1,7 @@
 import 'package:famio_client/famio_client.dart';
 import 'package:intl/intl.dart';
 
+import 'concerns.dart';
 import 'family_data.dart';
 import '../l10n.dart';
 
@@ -29,9 +30,7 @@ WeekPreview? buildWeekPreview(SyncEngine engine, DateTime monday) {
   final items = [
     for (final o in engine.occurrencesForDays(monday, end))
       if (!o.start.isBefore(engine.calendar.day(monday)) &&
-          (o.event.involves(me) ||
-              o.event.bringerId == me ||
-              o.event.pickerId == me))
+          engine.eventConcernsMe(o.event))
         o,
   ];
   if (items.isEmpty) return null;
@@ -45,7 +44,7 @@ WeekPreview? buildWeekPreview(SyncEngine engine, DateTime monday) {
         else if (o.event.pickerId == me)
           tr.weekPreviewPickUpTitle(engine.wallTitle(o.event))
         else
-          engine.wallTitle(o.event),
+          engine.previewTitle(o.event),
       ].join(' '),
   ];
   final lifts = items
