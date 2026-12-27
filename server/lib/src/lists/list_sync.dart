@@ -447,6 +447,13 @@ class ListSync {
     _checkEnabled();
     final account = _account(id, memberId);
     final bring = account['provider'] == 'bring';
+    final linked = {
+      for (final row in db.select(
+        'SELECT famio_list FROM list_links WHERE account_id = ?',
+        [id],
+      ))
+        row['famio_list'] as String,
+    };
     final wanted = <String, (String, String)>{};
     for (final l in links) {
       if (l is! Map) continue;
@@ -465,6 +472,10 @@ class ListSync {
         if (list == null ||
             list.deleted ||
             !records.canAccess(list, memberId)) {
+          // Linked before and gone since: the app sends it along with the
+          // others, which could not be linked any more then (#699). It is
+          // left out, and its link goes.
+          if (linked.contains(famio)) continue;
           throw ApiException.badRequest(
             'invalid_link',
             t('Diese Einkaufsliste gibt es nicht.'),

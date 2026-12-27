@@ -12,7 +12,6 @@ class LocationHistoryScreen extends StatefulWidget {
 class _LocationHistoryScreenState extends State<LocationHistoryScreen> {
   var _day = DateUtils.dateOnly(DateTime.now());
   late Future<List<LocationFix>> _points = _load();
-  final _map = MapController();
 
   Future<List<LocationFix>> _load() =>
       AppScope.read(context).engine!.api.locationHistory(
@@ -72,15 +71,18 @@ class _LocationHistoryScreenState extends State<LocationHistoryScreen> {
             child: FutureBuilder(
               future: _points,
               builder: (context, snapshot) {
+                // The points of the day before stay in the snapshot while
+                // those of another one are loading: the map was fitted to
+                // them, and stayed there (#701).
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
                 if (snapshot.hasError) {
                   return EmptyHint(
                     icon: AppIcons.cloudSlash,
                     color: c.strong(FamioSection.location),
                     text: tr.historyHistoryNotAvailableError(snapshot.error),
                   );
-                }
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
                 }
                 final points = snapshot.data!;
                 if (points.isEmpty) {
@@ -101,9 +103,10 @@ class _LocationHistoryScreenState extends State<LocationHistoryScreen> {
                       Expanded(
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(24),
+                          // Without a controller of its own: one shared by
+                          // the days keeps where the map was.
                           child: FlutterMap(
                             key: ValueKey(_day),
-                            mapController: _map,
                             options: MapOptions(
                               initialCenter: line.last,
                               initialZoom: 14,

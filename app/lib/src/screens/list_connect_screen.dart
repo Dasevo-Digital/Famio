@@ -480,20 +480,32 @@ class _LinksPageState extends State<_LinksPage> with UnsavedInput {
   var _saving = false;
   String? _error;
 
+  /// The Famio lists there are to choose for.
+  List<(String, String)> _famio(SyncEngine engine) => [
+    if (!widget.account.isBring) (ListAccount.tasksList, tr.sectionTasks),
+    for (final l in engine.shoppingLists) (l.id, l.name),
+  ];
+
+  /// The list there that goes with [famio]; null also when it is gone.
+  String? _chosen(String famio, List<RemoteListInfo> remote) =>
+      remote.any((r) => r.id == _choice[famio]) ? _choice[famio] : null;
+
   Future<void> _save(List<RemoteListInfo> remote) async {
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
-      await AppScope.read(context).engine!.api.setListLinks(widget.account.id, [
-        for (final MapEntry(key: famio, value: id) in _choice.entries)
-          if (id != null)
+      final engine = AppScope.read(context).engine!;
+      // What the page shows, not a list deleted since it was linked: the
+      // server would refuse them all (#699).
+      await engine.api.setListLinks(widget.account.id, [
+        for (final (famio, _) in _famio(engine))
+          if (_chosen(famio, remote) case final id?)
             ListLink(
               famioList: famio,
               remoteList: id,
-              remoteName:
-                  remote.where((r) => r.id == id).firstOrNull?.name ?? '',
+              remoteName: remote.firstWhere((r) => r.id == id).name,
             ),
       ]);
       if (mounted) Navigator.pop(context, true);
@@ -510,10 +522,7 @@ class _LinksPageState extends State<_LinksPage> with UnsavedInput {
   @override
   Widget build(BuildContext context) {
     final engine = AppScope.of(context).engine!;
-    final famio = [
-      if (!widget.account.isBring) (ListAccount.tasksList, tr.sectionTasks),
-      for (final l in engine.shoppingLists) (l.id, l.name),
-    ];
+    final famio = _famio(engine);
     return Scaffold(
       appBar: AppBar(title: Text(widget.account.name)),
       body: FutureBuilder(
@@ -548,10 +557,15 @@ class _LinksPageState extends State<_LinksPage> with UnsavedInput {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: DropdownButtonFormField<String?>(
                     isExpanded: true,
-                    initialValue: remote.any((r) => r.id == _choice[id])
-                        ? _choice[id]
-                        : null,
-                    decoration: InputDecoration(labelText: name),
+                    initialValue: _chosen(id, remote),
+                    decoration: InputDecoration(
+                      labelText: name,
+                      helperText:
+                          _choice[id] != null && _chosen(id, remote) == null
+                          ? tr.listsRemoteGone
+                          : null,
+                      helperMaxLines: 3,
+                    ),
                     items: [
                       DropdownMenuItem(
                         value: null,

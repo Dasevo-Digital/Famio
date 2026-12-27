@@ -7981,5 +7981,6 @@
   "mealsAddAnyway": "Trotzdem hinzufügen",
   "mealsWeekInPantry": "Alles, was diese Woche nötig ist, ist im Vorrat.",
   "mealsLeftOutPantry": " · {n} im Vorrat",
-  "@mealsLeftOutPantry": {"placeholders": {"n": {"type": "int"}}}
+  "@mealsLeftOutPantry": {"placeholders": {"n": {"type": "int"}}},
+  "listsRemoteGone": "Die Liste, die bisher verbunden war, gibt es dort nicht mehr."
 }

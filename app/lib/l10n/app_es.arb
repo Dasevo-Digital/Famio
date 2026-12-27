@@ -3356,5 +3356,6 @@
   "mealsWeekOnList": "Los ingredientes de esta semana ya están en la lista.",
   "mealsAddAnyway": "Añadir igualmente",
   "mealsWeekInPantry": "Todo lo necesario para esta semana está en la despensa.",
-  "mealsLeftOutPantry": " · {n} en la despensa"
+  "mealsLeftOutPantry": " · {n} en la despensa",
+  "listsRemoteGone": "La lista que estaba conectada ya no existe allí."
 }

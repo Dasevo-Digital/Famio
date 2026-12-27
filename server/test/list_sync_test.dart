@@ -1306,4 +1306,40 @@ void main() {
       );
     });
   });
+
+  test('a linked list that is gone does not keep the others from being '
+      'linked (#699)', () async {
+    final id = account(provider: 'bring');
+    void list(String key) => write(
+      Collections.shoppingLists,
+      key,
+      ShoppingList(id: key, name: key).toData(),
+    );
+    List<Object?> links() => [
+      for (final l in lists.accounts(mama).single['links'] as List)
+        (l as Map)['famioList'],
+    ];
+    Map<String, Object?> link(String famio) => {
+      'famioList': famio,
+      'remoteList': 'L',
+      'remoteName': 'Liste',
+    };
+
+    list('alt');
+    lists.setLinks(id, mama, [link('alt')]);
+    list('neu');
+    delete(Collections.shoppingLists, 'alt');
+    // As apps send it: the links they were opened with, and the new one.
+    lists.setLinks(id, mama, [link('alt'), link('neu')]);
+    expect(links(), ['neu']);
+
+    // One that never was linked is still refused, and changes nothing.
+    expect(
+      () => lists.setLinks(id, mama, [link('neu'), link('erfunden')]),
+      throwsA(
+        isA<ApiException>().having((e) => e.code, 'code', 'invalid_link'),
+      ),
+    );
+    expect(links(), ['neu']);
+  });
 }
