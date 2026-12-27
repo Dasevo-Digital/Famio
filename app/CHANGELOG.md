@@ -4,6 +4,24 @@ Je Version das Wichtigste in wenigen Zeilen. Die App zeigt den Abschnitt
 ihrer Version nach einem Update einmal an; die ausführlichen Release-Texte
 stehen bei den Releases.
 
+## 2.0.78 – Stundenplan, Termine und Taschengeld stimmen genauer
+
+- Der Stundenplan ist jetzt für alle Sorgeberechtigten sichtbar. Eingaben
+  gehen nicht mehr verloren, auch wenn zwei Geräte gleichzeitig ändern.
+- Terminserien verschieben oder anders wiederholen: Ausgelassene Tage,
+  Monatsende und der geöffnete Termin bleiben richtig.
+- Keine falschen Absagen mehr, wenn eine Kalender-Verbindung entfernt wird.
+  Ändern zwei denselben Termin, kommt eine Mitteilung mit dem letzten Stand.
+- Taschengeld: Ein neuer Auszahltag bucht keine vergangenen Wochen nach.
+  Monatliche Aufgaben vom 31. bleiben am Monatsende.
+- Kontoauszug-Import: Saldozeilen zählen nicht mehr als Einnahme, „Soll“,
+  „Haben“ und Beträge ohne Cent werden richtig gelesen.
+- Kochmodus: Timer auch für „½ Stunde“ und „1 Stunde 30 Minuten“. Beim
+  Rezept-Import stimmen Portionen und Zeiten.
+- Schnelleingabe: „halb vier“ und „Viertel vor 8“ werden verstanden, „um 3“
+  meint den Nachmittag.
+- Müllabfuhr: Der gewählte Kalender bleibt, auch wenn ihn nicht alle sehen.
+
 ## 2.0.77 – Der Stundenplan bekommt einen eigenen Bereich
 
 - Neu im Menü: „Stundenplan“. Er erscheint, sobald ein Kind sechs ist oder

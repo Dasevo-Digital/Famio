@@ -4,6 +4,23 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.78 – Horario, citas y paga, más exactos
+
+- Todos los tutores ven ahora el horario. Lo que anotas ya no se pierde,
+  aunque dos dispositivos lo cambien a la vez.
+- Al mover una serie o cambiar su repetición, los días omitidos, el fin de mes
+  y la cita abierta quedan bien.
+- Se acabaron las cancelaciones falsas al quitar una conexión de calendario. Si
+  dos personas cambian la misma cita, llega un solo aviso con el estado final.
+- Paga: un nuevo día de pago ya no vuelve a anotar semanas pasadas. Las tareas
+  mensuales del día 31 siguen a fin de mes.
+- Importar extractos: las líneas de saldo ya no cuentan como ingreso; el debe,
+  el haber y los importes sin céntimos se leen bien.
+- Modo cocina: temporizadores también para «½ hora» y «1 hora 30 minutos». Al
+  importar recetas, raciones y tiempos son correctos.
+- La entrada rápida entiende «a las 3 y media» y «a las 8 menos cuarto».
+- Residuos: el calendario elegido se mantiene aunque no todos lo vean.
+
 ## 2.0.77 – El horario tiene su propia área
 
 - Nuevo en el menú: «Horario». Aparece cuando un niño tiene seis años o ya

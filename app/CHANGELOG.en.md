@@ -4,6 +4,24 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.78 – Timetable, appointments and pocket money are more accurate
+
+- All guardians now see the timetable. What you enter is no longer lost, even
+  when two devices change it at the same time.
+- Moving a series or changing how it repeats: skipped days, the end of the
+  month and the appointment you opened stay right.
+- No more false cancellations when a calendar connection is removed. If two
+  people change the same appointment, you get one notification with the final
+  state.
+- Pocket money: a new payday no longer books past weeks again. Monthly tasks
+  due on the 31st stay at the end of the month.
+- Bank statement import: balance lines no longer count as income; debit and
+  credit in words and amounts without cents are read correctly.
+- Cooking mode: timers for “½ hour” and “1 hour 30 minutes” as well. Recipe
+  import gets servings and times right.
+- Quick entry understands “half past 3” and “quarter to 8”.
+- Waste collection: the chosen calendar stays, even if not everyone sees it.
+
 ## 2.0.77 – The timetable gets its own area
 
 - New in the menu: “Timetable”. It appears once a child is six or already has
