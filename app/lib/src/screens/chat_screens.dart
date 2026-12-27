@@ -400,9 +400,12 @@ class _ChatScreenState extends State<ChatScreen> with UnsavedInput {
   }
 
   Future<void> _createPoll() async {
+    // Sent to this chat even when a tapped notification has closed it or
+    // shows another one meanwhile (#673).
+    final engine = AppScope.engineOf(context);
+    final chatId = widget.chatId;
     final poll = await showPollEditor(context);
-    if (poll == null || !mounted) return;
-    AppScope.engineOf(context).sendPoll(widget.chatId, poll);
+    if (poll != null) engine.sendPoll(chatId, poll);
   }
 
   Future<void> _deleteMessage(ChatMessage m) async {

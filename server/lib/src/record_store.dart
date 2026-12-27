@@ -1013,6 +1013,9 @@ class RecordStore {
               updatedBy: serverMemberId,
             ),
           );
+          // What was entered there disappears: the app says so (#671).
+          // Something deleted is gone on the device as wanted.
+          if (!change.deleted) refuse(change);
           continue;
         }
         if (!mayWrite(role, userId, incoming, existing, access: access) ||

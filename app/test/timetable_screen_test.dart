@@ -316,6 +316,177 @@ void main() {
     );
   });
 
+  test('the timetable is visible like the child and goes with it (#671)', () {
+    withClock(Clock.fixed(monday), () {
+      Child of(List<String> guardians) => Child(
+        id: 'c1',
+        name: 'Mia',
+        birthDate: DateTime(2018, 5, 4),
+        guardianIds: guardians,
+      );
+      final e = newEngine()
+        ..saveChild(of(['m1']))
+        ..saveTimetable(table);
+      // Fields of a newer app stay.
+      e.put(Collections.timetables, 'c1', {
+        ...e.record(Collections.timetables, 'c1')!.data,
+        'later': 1,
+      });
+      SyncRecord plan() => e.record(Collections.timetables, 'c1')!;
+      expect(plan().visibleTo, ['m1']);
+      e.saveChild(of(['m1', 'm2']));
+      expect(plan().visibleTo, ['m1', 'm2']);
+      expect(plan().data['later'], 1);
+      expect(e.timetable('c1')!.bring, {'Sport': 'Sportzeug'});
+      e.saveChild(of(['m1']));
+      expect(plan().visibleTo, ['m1']);
+
+      // Families from before: put right when the app starts.
+      e.put(Collections.timetables, 'c1', {
+        ...plan().data,
+        SyncRecord.visibilityKey: ['m1', 'm9'],
+      });
+      e.applyChildVisibility();
+      expect(plan().visibleTo, ['m1']);
+
+      e.deleteChild('c1');
+      expect(e.timetable('c1'), isNull);
+    });
+  });
+
+  group('a lesson dialog', () {
+    testWidgets('a known subject typed in keeps teacher and what to bring '
+        '(#672)', (tester) async {
+      await run(
+        tester,
+        (e) => e
+          ..saveChild(mia)
+          ..saveTimetable(table.withTeacher('Sport', 'Herr B')),
+        () async {
+          await tap(tester, rail());
+          await tap(tester, grid('Deutsch'));
+          await tester.enterText(
+            find.widgetWithText(TextField, 'Fach'),
+            'Sport',
+          );
+          await tester.pump();
+          // Shown as well, not only kept.
+          expect(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.text('Herr B'),
+            ),
+            findsOneWidget,
+          );
+          await tap(tester, find.text('Speichern'));
+          final t = engine.timetable('c1')!;
+          expect(t.lesson(2, 0)!.subject, 'Sport');
+          expect(t.bring, {'Sport': 'Sportzeug'});
+          expect(t.teachers, {'Sport': 'Herr B'});
+
+          // Emptied on purpose: gone. What was typed first stays.
+          await tap(tester, grid('Mathe'));
+          await tester.enterText(
+            find.widgetWithText(TextField, 'Lehrkraft (optional)'),
+            'Frau C',
+          );
+          await tester.enterText(
+            find.widgetWithText(TextField, 'Fach'),
+            'Sport',
+          );
+          await tester.enterText(
+            find.widgetWithText(
+              TextField,
+              'Mitbringen (zu jeder Stunde des Fachs)',
+            ),
+            '',
+          );
+          await tap(tester, find.text('Speichern'));
+          expect(engine.timetable('c1')!.bring, isEmpty);
+          expect(engine.timetable('c1')!.teachers, {'Sport': 'Frau C'});
+        },
+      );
+    });
+
+    testWidgets('what another device changed meanwhile stays (#672)', (
+      tester,
+    ) async {
+      await run(
+        tester,
+        (e) => e
+          ..saveChild(mia)
+          ..saveTimetable(table),
+        () async {
+          await tap(tester, rail());
+          await tap(tester, grid('Sport'));
+          engine.saveTimetable(
+            engine
+                .timetable('c1')!
+                .withLesson(3, 0, 'Kunst')
+                .withBring('Sport', 'Hallenschuhe'),
+          );
+          await tester.pump(const Duration(seconds: 1));
+          await tester.enterText(
+            find.widgetWithText(TextField, 'Raum (optional)'),
+            'Halle',
+          );
+          await tap(tester, find.text('Speichern'));
+          final t = engine.timetable('c1')!;
+          expect(t.lesson(1, 1)!.room, 'Halle');
+          expect(t.lesson(3, 0)!.subject, 'Kunst');
+          expect(t.bring, {'Sport': 'Hallenschuhe'});
+        },
+      );
+    });
+
+    testWidgets('a notice about a sibling meanwhile: saved for the right '
+        'child (#673)', (tester) async {
+      await run(
+        tester,
+        (e) => e
+          ..saveChild(mia)
+          ..saveChild(tom)
+          ..saveTimetable(table),
+        () async {
+          await tap(tester, rail());
+          await tap(tester, find.text('Mia').first);
+          await tap(tester, grid('Mathe'));
+          await tester.enterText(
+            find.widgetWithText(TextField, 'Fach'),
+            'Kunst',
+          );
+          state.openRequest.value = const NoticeTarget.timetable('c2');
+          await tester.pumpAndSettle();
+          await tap(tester, find.text('Speichern'));
+          expect(engine.timetable('c1')!.lesson(1, 0)!.subject, 'Kunst');
+          expect(engine.timetable('c2'), isNull);
+        },
+      );
+    });
+  });
+
+  testWidgets('older weeks are shown as far as changes are kept (#672)', (
+    tester,
+  ) async {
+    await run(
+      tester,
+      (e) => e
+        ..saveChild(mia)
+        ..saveTimetable(table),
+      () async {
+        await tap(tester, rail());
+        await tap(tester, find.byTooltip('Vorherige Woche'));
+        await tap(tester, find.byTooltip('Vorherige Woche'));
+        expect(find.byTooltip('Vorherige Woche'), findsNothing);
+        // The very first day shown.
+        await tap(tester, grid('28.12.'));
+        await tap(tester, find.widgetWithText(FilledButton, 'Kein Unterricht'));
+        expect(engine.timetable('c1')!.isOff(DateTime(2026, 12, 28)), isTrue);
+      },
+      now: DateTime(2027, 1, 15, 7),
+    );
+  });
+
   group('school holidays (#421)', () {
     late SyncEngine e;
     setUp(

@@ -595,6 +595,28 @@ void main() {
       expect(unsavedInput(Navigator.of(home)), isNotNull);
     });
   });
+
+  testWidgets('a poll half entered while a notice opens another chat is sent '
+      'to its own (#673)', (tester) async {
+    await run(tester, size: const Size(390, 844));
+    await tapNotice(tester, const NoticeTarget.chat(ChatIds.family));
+    await tester.tap(find.byTooltip('Umfrage'));
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.at(0), 'Pizza?');
+    await tester.enterText(fields.at(1), 'Ja');
+    await tester.enterText(fields.at(2), 'Nein');
+    await tapNotice(tester, NoticeTarget.chat(ChatIds.direct('m1', 'm2')));
+    await tester.tap(find.widgetWithText(FilledButton, 'Senden'));
+    await tester.pumpAndSettle();
+    expect(engine.chatMessages(ChatIds.family), hasLength(1));
+    expect(engine.chatMessages(ChatIds.direct('m1', 'm2')), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
 }
 
 class _Page extends StatefulWidget {

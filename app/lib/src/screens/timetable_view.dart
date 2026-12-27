@@ -83,6 +83,16 @@ class TimetableView extends StatefulWidget {
   State<TimetableView> createState() => _TimetableViewState();
 }
 
+/// A change to a timetable as it is when it is saved, not as it was when a
+/// dialog opened: another device may have changed it meanwhile (#672).
+typedef _Edit = Timetable Function(Timetable t);
+
+/// The first day changes are kept for: Monday two weeks ago.
+DateTime _oldest() {
+  final now = clock.now();
+  return DateTime(now.year, now.month, now.day - now.weekday + 1 - 14);
+}
+
 class _TimetableViewState extends State<TimetableView> {
   /// Weeks from the one shown first.
   var _offset = 0;
@@ -98,12 +108,22 @@ class _TimetableViewState extends State<TimetableView> {
         : monday;
   }
 
-  void _save(Timetable t) {
-    final now = clock.now();
-    AppScope.engineOf(context).saveTimetable(
-      // What was different two weeks ago is of no use any more.
-      t.withoutChangesBefore(DateTime(now.year, now.month, now.day - 14)),
-    );
+  /// Saves an edit of this child's timetable. Taken before a dialog opens:
+  /// what is entered there counts even when a tapped notification has closed
+  /// this page or shows a sibling's timetable meanwhile (#673).
+  void Function(_Edit edit) _saver() {
+    final engine = AppScope.engineOf(context);
+    final id = child.id;
+    return (edit) {
+      // Deleted meanwhile, on another device.
+      if (engine.child(id) == null) return;
+      engine.saveTimetable(
+        // What was different weeks ago is of no use any more.
+        edit(
+          engine.timetable(id) ?? Timetable(childId: id),
+        ).withoutChangesBefore(_oldest()),
+      );
+    };
   }
 
   @override
@@ -143,7 +163,10 @@ class _TimetableViewState extends State<TimetableView> {
         _WeekBar(
           from: week.first,
           to: week.last,
-          onPrevious: () => setState(() => _offset--),
+          // What is entered for older weeks would not be kept.
+          onPrevious: week.first.isAfter(_oldest())
+              ? () => setState(() => _offset--)
+              : null,
           onNext: () => setState(() => _offset++),
           onNow: _offset == 0 ? null : () => setState(() => _offset = 0),
         ),
@@ -259,8 +282,8 @@ class _TimetableViewState extends State<TimetableView> {
                       : tr.timetableBagCheckOn(t.bagCheck!),
                 ),
                 value: t.bagCheck != null,
-                onChanged: (on) => _save(
-                  t.withBagCheck(on ? Timetable.defaultBagCheck : null),
+                onChanged: (on) => _saver()(
+                  (t) => t.withBagCheck(on ? Timetable.defaultBagCheck : null),
                 ),
               ),
               if (t.bagCheck != null)
@@ -309,7 +332,7 @@ class _TimetableViewState extends State<TimetableView> {
             leading: const Icon(AppIcons.calendarBlank),
             title: Text(tr.timetableNewYear),
             subtitle: Text(tr.timetableNewYearHint),
-            onTap: () => _newYear(t),
+            onTap: _newYear,
           ),
       ],
     ),
@@ -337,6 +360,7 @@ class _TimetableViewState extends State<TimetableView> {
       false;
 
   Future<void> _copy(Timetable t, Timetable from, Child other) async {
+    final save = _saver();
     if (t.lessons.isNotEmpty &&
         !await _ask(
           tr.timetableCopyFrom(other.name),
@@ -345,13 +369,10 @@ class _TimetableViewState extends State<TimetableView> {
         )) {
       return;
     }
-    if (!mounted) return;
-    deleteWithUndo(
-      context,
-      collections: {Collections.timetables},
-      message: tr.timetableCopied(other.name),
-      delete: () => _save(
-        t.copyWith(
+    _withUndo(
+      tr.timetableCopied(other.name),
+      () => save(
+        (t) => t.copyWith(
           periods: from.periods,
           lessons: from.lessons,
           bring: from.bring,
@@ -362,24 +383,30 @@ class _TimetableViewState extends State<TimetableView> {
     );
   }
 
-  Future<void> _newYear(Timetable t) async {
+  /// Confirmed, so it happens; without the page there is no undo to offer.
+  void _withUndo(String message, VoidCallback change) => mounted
+      ? deleteWithUndo(
+          context,
+          collections: {Collections.timetables},
+          message: message,
+          delete: change,
+        )
+      : change();
+
+  Future<void> _newYear() async {
+    final save = _saver();
     if (!await _ask(
-          tr.timetableNewYearAsk(child.name),
-          tr.timetableNewYearHint,
-          tr.settingsStorageClear,
-        ) ||
-        !mounted) {
+      tr.timetableNewYearAsk(child.name),
+      tr.timetableNewYearHint,
+      tr.settingsStorageClear,
+    )) {
       return;
     }
-    deleteWithUndo(
-      context,
-      collections: {Collections.timetables},
-      message: tr.timetableCleared,
-      delete: () => _save(t.cleared()),
-    );
+    _withUndo(tr.timetableCleared, () => save((t) => t.cleared()));
   }
 
   Future<void> _editSchool(Timetable t) async {
+    final save = _saver();
     final school = TextEditingController(text: t.school);
     final ok = await showDialog<bool>(
       context: context,
@@ -408,30 +435,31 @@ class _TimetableViewState extends State<TimetableView> {
         ),
       ),
     );
-    if (ok == true && mounted) {
-      _save(t.copyWith(school: school.text.trim()));
-    }
+    if (ok != true) return;
+    final text = school.text.trim();
+    save((t) => t.copyWith(school: text));
   }
 
   /// No lessons on [day], or lessons after all.
   Future<void> _editDay(Timetable t, DateTime day) async {
+    final save = _saver();
     final isOff = t.isOff(day);
     if (!await _ask(
-          _dateLong(day),
-          isOff ? tr.timetableNoSchool : tr.timetableNoSchoolHint,
-          isOff ? tr.timetableSchoolAgain : tr.timetableNoSchool,
-        ) ||
-        !mounted) {
+      _dateLong(day),
+      isOff ? tr.timetableNoSchool : tr.timetableNoSchoolHint,
+      isOff ? tr.timetableSchoolAgain : tr.timetableNoSchool,
+    )) {
       return;
     }
-    _save(
-      isOff
+    save(
+      (t) => isOff
           ? t.withoutChange(day, null)
           : t.withChange(LessonChange(date: Timetable.dateKey(day))),
     );
   }
 
   Future<void> _editBagCheck(Timetable t) async {
+    final save = _saver();
     final (hour, minute) =
         parseClock(t.bagCheck) ?? parseClock(Timetable.defaultBagCheck)!;
     final picked = await showTimePicker(
@@ -439,9 +467,9 @@ class _TimetableViewState extends State<TimetableView> {
       helpText: tr.timetableBagCheck,
       initialTime: TimeOfDay(hour: hour, minute: minute),
     );
-    if (picked == null || !mounted) return;
-    _save(
-      t.withBagCheck(
+    if (picked == null) return;
+    save(
+      (t) => t.withBagCheck(
         '${picked.hour.toString().padLeft(2, '0')}:'
         '${picked.minute.toString().padLeft(2, '0')}',
       ),
@@ -449,14 +477,18 @@ class _TimetableViewState extends State<TimetableView> {
   }
 
   Future<void> _editLesson(Timetable t, DateTime day, int period) async {
-    final next = await showDialog<Timetable>(
+    final save = _saver();
+    final edit = await showDialog<_Edit>(
       context: context,
       builder: (_) => _LessonDialog(timetable: t, day: day, period: period),
     );
-    if (next != null && mounted) _save(next);
+    if (edit != null) save(edit);
   }
 
   Future<void> _editPeriod(Timetable t, int p) async {
+    final save = _saver();
+    // Stays when this page is closed under the first picker.
+    final root = Navigator.of(context, rootNavigator: true).context;
     TimeOfDay parse(String s) => TimeOfDay(
       hour: int.parse(s.split(':')[0]),
       minute: int.parse(s.split(':')[1]),
@@ -468,15 +500,15 @@ class _TimetableViewState extends State<TimetableView> {
       helpText: tr.timetablePeriodPeriodStarts(p + 1),
       initialTime: parse(t.periods[p].start),
     );
-    if (start == null || !mounted) return;
+    if (start == null || !root.mounted) return;
     final end = await showTimePicker(
-      context: context,
+      context: root,
       helpText: tr.timetablePeriodPeriodEnds(p + 1),
       initialTime: parse(t.periods[p].end),
     );
-    if (end == null || !mounted) return;
-    _save(
-      t.copyWith(
+    if (end == null) return;
+    save(
+      (t) => t.copyWith(
         periods: [
           for (final (i, old) in t.periods.indexed)
             i == p ? Period(fmt(start), fmt(end)) : old,
@@ -498,7 +530,9 @@ class _WeekBar extends StatelessWidget {
 
   final DateTime from;
   final DateTime to;
-  final VoidCallback onPrevious;
+
+  /// Null: nothing older is kept.
+  final VoidCallback? onPrevious;
   final VoidCallback onNext;
 
   /// Back to the current week; null while it is shown.
@@ -513,11 +547,13 @@ class _WeekBar extends StatelessWidget {
       children: [
         Padding(
           padding: ring,
-          child: BubbleButton(
-            icon: AppIcons.caretLeft,
-            tooltip: tr.timetablePreviousWeek,
-            onPressed: onPrevious,
-          ),
+          child: onPrevious == null
+              ? const SizedBox.square(dimension: BubbleButton.minTarget)
+              : BubbleButton(
+                  icon: AppIcons.caretLeft,
+                  tooltip: tr.timetablePreviousWeek,
+                  onPressed: onPrevious,
+                ),
         ),
         Expanded(
           child: Column(
@@ -602,7 +638,7 @@ class _DayHead extends StatelessWidget {
 }
 
 /// One lesson: what takes place every week, or on that day only. Returns
-/// the changed timetable.
+/// what is changed as an [_Edit].
 class _LessonDialog extends StatefulWidget {
   const _LessonDialog({
     required this.timetable,
@@ -635,6 +671,11 @@ class _LessonDialogState extends State<_LessonDialog> {
   );
   late final _bring = TextEditingController(text: t.bring[_lesson?.subject]);
 
+  // What the two fields were last filled with: anything else was typed. Set
+  // at the start, a `late` value would only be read after the typing.
+  var _filledTeacher = '';
+  var _filledBring = '';
+
   // Only on this day: what replaces the lesson, at first the lesson itself.
   late final _onceSubject = TextEditingController(
     text: _cancelled ? _lesson?.subject : _change?.subject ?? _lesson?.subject,
@@ -643,6 +684,13 @@ class _LessonDialogState extends State<_LessonDialog> {
     text: _cancelled ? _lesson?.room : _change?.room ?? _lesson?.room,
   );
   late final _note = TextEditingController(text: _change?.note);
+
+  @override
+  void initState() {
+    super.initState();
+    _filledTeacher = _teacher.text;
+    _filledBring = _bring.text;
+  }
 
   @override
   void dispose() {
@@ -660,20 +708,45 @@ class _LessonDialogState extends State<_LessonDialog> {
     super.dispose();
   }
 
+  /// Teacher and what to bring belong to the subject: a known one, chosen or
+  /// typed, brings them along. What was [typed] into the fields stays.
+  void _fill(String subject, {bool typed = false}) {
+    if (!typed || _teacher.text == _filledTeacher) {
+      _teacher.text = _filledTeacher = t.teachers[subject] ?? '';
+    }
+    if (!typed || _bring.text == _filledBring) {
+      _bring.text = _filledBring = t.bring[subject] ?? '';
+    }
+  }
+
+  void _subjectTyped(String text) {
+    final typed = text.trim().toLowerCase();
+    final known = t.lessons
+        .map((l) => l.subject)
+        .where((s) => s.toLowerCase() == typed)
+        .firstOrNull;
+    if (known != null) _fill(known, typed: true);
+  }
+
   void _saveWeekly() {
     final subject = _subject.text.trim();
-    var next = t.withLesson(
-      widget.day.weekday,
-      widget.period,
-      subject,
-      _room.text,
-    );
-    if (subject.isNotEmpty) {
-      next = next
-          .withBring(subject, _bring.text)
-          .withTeacher(subject, _teacher.text);
-    }
-    Navigator.pop(context, next);
+    final room = _room.text;
+    final bring = _bring.text.trim(), teacher = _teacher.text.trim();
+    // Only what is different here: the rest may have changed on another
+    // device since this dialog opened.
+    final setBring = bring != (t.bring[subject] ?? '');
+    final setTeacher = teacher != (t.teachers[subject] ?? '');
+    Navigator.pop<_Edit>(context, (t) {
+      final next = t.withLesson(
+        widget.day.weekday,
+        widget.period,
+        subject,
+        room,
+      );
+      if (subject.isEmpty) return next;
+      final brought = setBring ? next.withBring(subject, bring) : next;
+      return setTeacher ? brought.withTeacher(subject, teacher) : brought;
+    });
   }
 
   void _saveOnce() {
@@ -685,9 +758,10 @@ class _LessonDialogState extends State<_LessonDialog> {
         subject == (_lesson?.subject ?? '') &&
         room == (_lesson?.room ?? '') &&
         note.isEmpty;
-    Navigator.pop(
+    final cancelled = _cancelled || (subject.isEmpty && _lesson != null);
+    Navigator.pop<_Edit>(
       context,
-      _cancelled || (subject.isEmpty && _lesson != null)
+      (t) => cancelled
           ? t.withChange(
               LessonChange(date: date, period: widget.period, note: note),
             )
@@ -756,12 +830,12 @@ class _LessonDialogState extends State<_LessonDialog> {
               controller: _subject,
               autofocus: true,
               textCapitalization: TextCapitalization.words,
+              onChanged: _subjectTyped,
               decoration: InputDecoration(labelText: tr.timetableSubject),
             ),
             chips((s) {
               _subject.text = s;
-              _bring.text = t.bring[s] ?? '';
-              _teacher.text = t.teachers[s] ?? '';
+              _fill(s);
             }),
             const SizedBox(height: 8),
             TextField(
@@ -820,17 +894,17 @@ class _LessonDialogState extends State<_LessonDialog> {
       actions: [
         if (!_once && _lesson != null)
           TextButton(
-            onPressed: () => Navigator.pop(
+            onPressed: () => Navigator.pop<_Edit>(
               context,
-              t.withLesson(widget.day.weekday, widget.period, ''),
+              (t) => t.withLesson(widget.day.weekday, widget.period, ''),
             ),
             child: Text(tr.settingsStorageClear),
           ),
         if (_once && _change != null)
           TextButton(
-            onPressed: () => Navigator.pop(
+            onPressed: () => Navigator.pop<_Edit>(
               context,
-              t.withoutChange(widget.day, widget.period),
+              (t) => t.withoutChange(widget.day, widget.period),
             ),
             child: Text(tr.timetableTakeBack),
           ),

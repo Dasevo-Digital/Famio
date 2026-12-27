@@ -532,6 +532,18 @@ extension FamilyData on SyncEngine {
     for (final l in childLogs(c.id)) {
       _putChildLog(l, audience);
     }
+    _moveTimetable(c.id, audience);
+  }
+
+  /// The timetable is visible like the child (#671): only that changes, its
+  /// content stays as it is.
+  void _moveTimetable(String childId, List<String>? audience) {
+    final r = record(Collections.timetables, childId);
+    if (r == null || _sameAudience(r.visibleTo, audience)) return;
+    put(Collections.timetables, childId, {
+      ...r.data,
+      SyncRecord.visibilityKey: audience,
+    });
   }
 
   /// Applies the guardian-only visibility to records written before it
@@ -559,6 +571,7 @@ extension FamilyData on SyncEngine {
             ),
           );
       if (stale) saveChild(c);
+      _moveTimetable(c.id, audience);
     }
   }
 
@@ -569,7 +582,7 @@ extension FamilyData on SyncEngine {
           a.toSet().containsAll(b) &&
           b.toSet().containsAll(a));
 
-  /// Deletes the child together with all its entries.
+  /// Deletes the child together with all its entries and its timetable.
   void deleteChild(String id) {
     for (final e in childEntries(id)) {
       delete(Collections.childEntries, e.id);
@@ -577,6 +590,7 @@ extension FamilyData on SyncEngine {
     for (final l in childLogs(id)) {
       delete(Collections.childLogs, l.id);
     }
+    if (timetable(id) != null) delete(Collections.timetables, id);
     delete(Collections.children, id);
   }
 
