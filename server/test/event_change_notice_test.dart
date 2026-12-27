@@ -804,4 +804,60 @@ void main() {
     ]);
     expect(told(papa), ['Termin geändert: Zahnarzt | 14:00 → 13:00']);
   });
+
+  group('who takes themselves out hears nothing (#694)', () {
+    test('of an appointment, of a series', () {
+      const weekly = Recurrence(RecurrenceFrequency.weekly);
+      given(event(who: [papa.id, oma.id]));
+      sync(papa, [
+        rec(event(who: [oma.id])),
+      ]);
+      expect(told(papa, now: before), isEmpty);
+
+      given(event(id: 'e2', who: [mama.id, papa.id], every: weekly));
+      sync(mama, [
+        rec(event(id: 'e2', who: [papa.id], every: weekly)),
+      ]);
+      expect(told(mama, now: before), isEmpty);
+    });
+
+    test('as the driver, also when handing the lift on', () {
+      given(event(title: 'Schwimmen', who: [mia.id], bringer: papa.id));
+      sync(papa, [
+        rec(event(title: 'Schwimmen', who: [mia.id], bringer: oma.id)),
+      ]);
+      expect(told(oma, now: before), [
+        'Du bringst: Schwimmen | Mi, 16.03. 15:00 Uhr',
+      ]);
+      expect(told(papa, now: before), isEmpty);
+    });
+
+    test('but put back by somebody else they do', () {
+      given(event(who: [papa.id, oma.id]));
+      sync(papa, [
+        rec(event(who: [oma.id])),
+      ]);
+      sync(mama, [
+        rec(event(who: [papa.id, oma.id])),
+      ]);
+      expect(told(papa, now: before), [
+        'Neuer Termin: Zahnarzt | Mi, 16.03. 15:00 Uhr',
+      ]);
+    });
+  });
+
+  test('confidential and changed by two: the other one is named, not '
+      'oneself (#694)', () {
+    CalendarEvent e({String place = '', DateTime? start}) => event(
+      who: [papa.id, mama.id],
+      confidential: true,
+      place: place,
+      start: start,
+    );
+    given(e());
+    sync(mama, [rec(e(place: 'Nord'))]);
+    sync(papa, [rec(e(place: 'Nord', start: at(14)))]);
+    expect(told(papa, now: before), ['Termin geändert | Mama']);
+    expect(told(mama, now: before), ['Termin geändert | Papa']);
+  });
 }

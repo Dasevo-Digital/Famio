@@ -45,9 +45,19 @@ class EventEdit {
   /// is still told that somebody else moved it.
   SyncRecord knownTo(String member) => _known[member] ?? before;
 
+  /// Who changed it, the last one at the end.
+  final _editors = <String>[];
+
+  /// Who made the last change that is not [member]'s own.
+  String? lastEditorBut(String member) =>
+      _editors.where((e) => e != member).lastOrNull;
+
   /// Takes in what [member] made of it; whether that is news to the others.
   bool take(String member, SyncRecord next) {
     after = next;
+    _editors
+      ..remove(member)
+      ..add(member);
     if (next.deleted) return true;
     final was = CalendarEvent.fromRecord(live).toData();
     final now = CalendarEvent.fromRecord(next).toData();
@@ -155,7 +165,16 @@ class EventNotices {
     final secret = confidential || before.confidential || after.confidential;
     return [
       for (final m in {..._named(before), ..._named(after)})
-        if (_change(known(m), after, m, _skipped(edit, known(m), after), secret)
+        if (_change(
+              known(m),
+              after,
+              m,
+              // Of a confidential one only the name is told: not their own,
+              // when somebody else's change is what is new to them (#694).
+              edit.lastEditorBut(m) ?? editor,
+              _skipped(edit, known(m), after),
+              secret,
+            )
             case final build?)
           (member: m, build: build),
     ];
@@ -202,25 +221,32 @@ class EventNotices {
     required List<String?> lines,
     required NoticeTarget target,
     required bool confidential,
+    String? by,
   }) => PushNotice(
     to: {member},
     // Confidential: neither title nor place nor time leaves the server,
     // also with details on (see [PushService]'s notice about comments).
     title: confidential ? brief : title,
-    body: confidential ? name(editor) : lines.nonNulls.join(' · '),
+    body: confidential ? name(by ?? editor) : lines.nonNulls.join(' · '),
     brief: brief,
     tag: 'calendar',
     target: target,
     category: NoticeCategory.events,
   );
 
-  PushNotice _new(CalendarEvent e, String member, bool confidential) {
+  PushNotice _new(
+    CalendarEvent e,
+    String member,
+    bool confidential, {
+    String? by,
+  }) {
     final lifts = _lifts(e, member);
     if (lifts.isNotEmpty) {
-      return _driver(e, member, lifts, confidential: confidential);
+      return _driver(e, member, lifts, confidential: confidential, by: by);
     }
     return _notice(
       member: member,
+      by: by,
       brief: t('Neuer Termin für dich'),
       title: t('Neuer Termin: {title}', {'title': e.title}),
       lines: [_when(_shown(e))],
@@ -238,8 +264,10 @@ class EventNotices {
     Set<_Lift> lost = const {},
     List<String> changes = const [],
     required bool confidential,
+    String? by,
   }) => _notice(
     member: member,
+    by: by,
     brief: t('Du bist für eine Fahrt eingetragen'),
     title: '${_drives(lifts)}: ${e.title}',
     lines: [
@@ -276,6 +304,7 @@ class EventNotices {
     CalendarEvent before,
     CalendarEvent after,
     String member,
+    String by,
     List<Occurrence> skipped,
     bool confidential,
   ) {
@@ -284,11 +313,15 @@ class EventNotices {
     final lost = _lifts(before, member).difference(now);
     final was = _named(before).contains(member);
     final isIn = _named(after).contains(member);
-    if (!was) return () => _new(after, member, confidential);
+    if (!was) {
+      // They took themselves out, or gave their lift away: no news (#694).
+      return isIn ? () => _new(after, member, confidential, by: by) : null;
+    }
     if (!isIn && after.memberIds.isNotEmpty) {
       // Only told if they still see it (see [PushService]).
       return () => _notice(
         member: member,
+        by: by,
         brief: t('Termin geändert'),
         title:
             '${lost.isEmpty ? t('Nicht mehr dabei') : _drivesNoMore(lost)}'
@@ -309,6 +342,7 @@ class EventNotices {
         member,
         gained,
         lost: lost,
+        by: by,
         changes: moved ? _lines(before, after, member) : const [],
         confidential: confidential,
       );
@@ -317,6 +351,7 @@ class EventNotices {
       if (skipped.isEmpty) return null;
       return () => _notice(
         member: member,
+        by: by,
         brief: t('Termin abgesagt'),
         title: t('Abgesagt: {title}', {'title': after.title}),
         lines: [_dates(skipped)],
@@ -326,6 +361,7 @@ class EventNotices {
     }
     return () => _notice(
       member: member,
+      by: by,
       brief: t('Termin geändert'),
       title: moved
           ? t('Termin geändert: {title}', {'title': after.title})
