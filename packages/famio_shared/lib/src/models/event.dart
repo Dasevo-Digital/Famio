@@ -560,30 +560,38 @@ class CalendarEvent {
 
   /// This series as [edited] by an editor opened at its occurrence that
   /// began at [occurrence]: the series moves by as many calendar days as
-  /// that one did (a duration would be an hour off across a clock change)
-  /// and takes its time of day. Days left out move along, or they would come
-  /// back on the new weekday (#656).
+  /// that one did (a duration would be an hour off across a clock change),
+  /// a monthly or yearly one to the same day of its months, and takes its
+  /// time of day.
+  ///
+  /// Days left out move along, or they would come back on the new weekday
+  /// (#656); those the moved series still falls on stay (#677): a series
+  /// that begins a week later keeps Christmas Eve free. An end date that was
+  /// not changed moves with the days, too, or the last date would be lost.
   CalendarEvent movedSeries(CalendarEvent edited, DateTime occurrence) {
     final days = daysBetween(occurrence, edited.start);
+    final rule = edited.recurrence;
+    final sameKind = rule?.frequency == recurrence?.frequency;
+    // Months the occurrence moved by, for series that count in months.
+    final months = switch (rule?.frequency) {
+      RecurrenceFrequency.monthly || RecurrenceFrequency.yearly =>
+        (edited.start.year - occurrence.year) * 12 +
+            edited.start.month -
+            occurrence.month,
+      _ => null,
+    };
+    final first = months == null || !sameKind
+        ? DateTime(this.start.year, this.start.month, this.start.day + days)
+        : _firstInMonths(rule!, months, edited.start.day);
     final start = calendarDate(
       this.start,
-      this.start.year,
-      this.start.month,
-      this.start.day + days,
+      first.year,
+      first.month,
+      first.day,
       edited.start.hour,
       edited.start.minute,
     );
-    final rule = edited.recurrence;
-    final before = recurrence?.weekdays ?? const <int>[];
-    // Every day, or on chosen weekdays that stay: also the days left out do.
-    final sameDays =
-        days == 0 ||
-        rule == null ||
-        (rule.frequency == RecurrenceFrequency.daily && rule.interval == 1) ||
-        (rule.weekdays.isNotEmpty &&
-            rule.weekdays.length == before.length &&
-            rule.weekdays.every(before.contains));
-    return edited.copyWith(
+    final moved = edited.copyWith(
       start: start,
       end: edited.allDay
           ? calendarDate(
@@ -593,13 +601,75 @@ class CalendarEvent {
               start.day + daysBetween(edited.start, edited.end),
             )
           : start.add(edited.end.difference(edited.start)),
-      exceptions: sameDays
-          ? exceptions
-          : {
-              for (final e in exceptions)
-                DateTime(e.year, e.month, e.day + days),
-            },
+      exceptions: exceptions,
     );
+    if (days == 0 || rule == null || !sameKind) return moved;
+    final until = rule.until;
+    final sameUntil = until != null && until == recurrence?.until;
+    return moved.copyWith(
+      exceptions: {
+        for (final e in exceptions)
+          if (moved._isSeriesDay(e))
+            e
+          else if (months == null)
+            DateTime(e.year, e.month, e.day + days)
+          else
+            ?_dayInMonth(e.year, e.month + months, edited.start.day),
+      },
+      recurrence: !sameUntil || moved._isSeriesDay(this.start)
+          ? rule
+          : Recurrence(
+              rule.frequency,
+              interval: rule.interval,
+              until: DateTime(until.year, until.month, until.day + days),
+              weekdays: rule.weekdays,
+            ),
+    );
+  }
+
+  /// The first [day] of a month this series has [months] later than now.
+  /// From the 30th to the 31st: not every month has one.
+  DateTime _firstInMonths(Recurrence rule, int months, int day) {
+    final step =
+        rule.interval * (rule.frequency == RecurrenceFrequency.yearly ? 12 : 1);
+    // 29 February comes every four, once every eight years.
+    for (var n = 0; n < 100; n++) {
+      final found = _dayInMonth(
+        start.year,
+        start.month + months + n * step,
+        day,
+      );
+      if (found != null) return found;
+    }
+    return DateTime(start.year, start.month + months, day);
+  }
+
+  /// Null if the month has no such day.
+  static DateTime? _dayInMonth(int year, int month, int day) {
+    final date = DateTime(year, month, day);
+    return date.day == day ? date : null;
+  }
+
+  /// Whether the rule of this series falls on [day], also before its start
+  /// and after its end.
+  bool _isSeriesDay(DateTime day) {
+    final rule = recurrence;
+    if (rule == null) return false;
+    final days = daysBetween(start, day);
+    final months = (day.year - start.year) * 12 + day.month - start.month;
+    return switch (rule.frequency) {
+      RecurrenceFrequency.daily => days % rule.interval == 0,
+      RecurrenceFrequency.weekly when rule.weekdays.isEmpty =>
+        days % (7 * rule.interval) == 0,
+      // Weeks run Monday to Sunday.
+      RecurrenceFrequency.weekly =>
+        rule.weekdays.contains(day.weekday) &&
+            (days + start.weekday - day.weekday) % (7 * rule.interval) == 0,
+      RecurrenceFrequency.monthly =>
+        day.day == start.day && months % rule.interval == 0,
+      RecurrenceFrequency.yearly =>
+        day.day == start.day && months % (12 * rule.interval) == 0,
+    };
   }
 
   /// A copy with a new [id], e.g. to detach one occurrence from a series.

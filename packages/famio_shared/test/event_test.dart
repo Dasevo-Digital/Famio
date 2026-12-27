@@ -331,6 +331,112 @@ void main() {
       );
     });
 
+    test('by whole weeks: the days left out stay as they are (#677)', () {
+      final moved = thursdays.movedSeries(
+        at(thursdays, DateTime(2026, 12, 10, 16)),
+        DateTime(2026, 12, 3, 16),
+      );
+      expect(starts(moved, DateTime(2026, 12, 1), DateTime(2027, 1, 2)), [
+        DateTime(2026, 12, 10, 16),
+        DateTime(2026, 12, 17, 16),
+        DateTime(2026, 12, 31, 16),
+      ]);
+      // Every other week, one week later: other days, they move along.
+      const biweekly = Recurrence(RecurrenceFrequency.weekly, interval: 2);
+      final other = event(
+        start: DateTime(2026, 12, 10, 16),
+        recurrence: biweekly,
+        exceptions: {DateTime(2026, 12, 24)},
+      );
+      expect(
+        other
+            .movedSeries(
+              at(other, DateTime(2026, 12, 17, 16)),
+              DateTime(2026, 12, 10, 16),
+            )
+            .exceptions,
+        {DateTime(2026, 12, 31)},
+      );
+    });
+
+    test('an end date moves along unless it was changed (#677)', () {
+      Recurrence until(int day) => Recurrence(
+        RecurrenceFrequency.weekly,
+        until: DateTime(2026, 12, day),
+      );
+      final series = event(
+        start: DateTime(2026, 12, 3, 16),
+        recurrence: until(17),
+      );
+      List<DateTime> to(int day, {Recurrence? rule}) => starts(
+        series.movedSeries(
+          at(series, DateTime(2026, 12, day, 16), rule: rule),
+          DateTime(2026, 12, 3, 16),
+        ),
+        DateTime(2026, 11, 20),
+        DateTime(2027, 2, 1),
+      );
+      // Fridays: still three of them.
+      expect([for (final d in to(4)) d.day], [4, 11, 18]);
+      expect([for (final d in to(1)) d.day], [1, 8, 15]);
+      // Begins a week later, ends as said.
+      expect([for (final d in to(10)) d.day], [10, 17]);
+      expect([for (final d in to(4, rule: until(13))) d.day], [4, 11]);
+    });
+
+    test('monthly: to a day of the month, also the 31st (#677)', () {
+      const monthly = Recurrence(RecurrenceFrequency.monthly);
+      final series = event(
+        start: DateTime(2026, 9, 30, 16),
+        recurrence: monthly,
+        exceptions: {DateTime(2026, 11, 30), DateTime(2027, 1, 30)},
+      );
+      final last = series.movedSeries(
+        at(series, DateTime(2026, 12, 31, 16)),
+        DateTime(2026, 12, 30, 16),
+      );
+      expect(starts(last, DateTime(2026, 9, 1), DateTime(2027, 6, 1)), [
+        DateTime(2026, 10, 31, 16),
+        DateTime(2026, 12, 31, 16),
+        // Not January: that one was left out.
+        DateTime(2027, 3, 31, 16),
+        DateTime(2027, 5, 31, 16),
+      ]);
+      // Into the next month.
+      final second = series.movedSeries(
+        at(series, DateTime(2027, 1, 2, 16)),
+        DateTime(2026, 12, 30, 16),
+      );
+      expect(starts(second, DateTime(2026, 9, 1), DateTime(2027, 4, 1)), [
+        for (final (y, m) in [(2026, 10), (2026, 11), (2027, 1), (2027, 3)])
+          DateTime(y, m, 2, 16),
+      ]);
+      // By a whole month: what was left out stays.
+      expect(
+        series
+            .movedSeries(
+              at(series, DateTime(2026, 10, 30, 16)),
+              DateTime(2026, 9, 30, 16),
+            )
+            .exceptions,
+        series.exceptions,
+      );
+      // 29 February: begins in the next leap year.
+      final yearly = event(
+        start: DateTime(2026, 2, 28, 16),
+        recurrence: const Recurrence(RecurrenceFrequency.yearly),
+      );
+      expect(
+        yearly
+            .movedSeries(
+              at(yearly, DateTime(2028, 2, 29, 16)),
+              DateTime(2028, 2, 28, 16),
+            )
+            .start,
+        DateTime(2028, 2, 29, 16),
+      );
+    });
+
     test('across a clock change the time of day stays', () {
       // In the family's zone, whatever the machine's is.
       tz_data.initializeTimeZones();
