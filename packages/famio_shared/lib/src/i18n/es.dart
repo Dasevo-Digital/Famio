@@ -776,6 +776,8 @@ const sharedEs = <String, String>{
   "Client|Verschlüsselte Verbindung fehlgeschlagen":
       "Error en la conexión cifrada",
   "Client|Das ist kein Famio-Server": "Esto no es un servidor de Famio",
+  "Client|Der Abgleich ist unerwartet abgebrochen. Famio versucht es wieder.":
+      "La sincronización se ha interrumpido. Famio lo intentará de nuevo.",
   "Client|Upload fehlgeschlagen ({error})": "Error al subir ({error})",
   "Client|Server nicht erreichbar ({error})": "Servidor no accesible ({error})",
   "Client|Die Adresse wurde nicht gefunden. Ist sie richtig geschrieben?":

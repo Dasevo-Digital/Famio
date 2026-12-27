@@ -35,6 +35,8 @@ abstract final class ClientTexts {
   static String get tlsFailed => _t('Verschlüsselte Verbindung fehlgeschlagen');
 
   static String get notFamio => _t('Das ist kein Famio-Server');
+  static String get syncFailed =>
+      _t('Der Abgleich ist unerwartet abgebrochen. Famio versucht es wieder.');
   static String get transferTooLarge =>
       _t('Die Datei überschreitet die Größenbegrenzung für diese Übertragung.');
   static String get transferCancelled => _t('Übertragung abgebrochen');
@@ -112,6 +114,7 @@ abstract final class ClientTexts {
     tlsRejected,
     tlsFailed,
     notFamio,
+    syncFailed,
     transferTooLarge,
     transferCancelled,
     fileUnreadable,

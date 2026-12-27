@@ -753,6 +753,8 @@ const sharedEn = <String, String>{
   "Client|Verschlüsselte Verbindung fehlgeschlagen":
       "Encrypted connection failed",
   "Client|Das ist kein Famio-Server": "This is not a Famio server",
+  "Client|Der Abgleich ist unerwartet abgebrochen. Famio versucht es wieder.":
+      "Syncing stopped unexpectedly. Famio will try again.",
   "Client|Upload fehlgeschlagen ({error})": "Upload failed ({error})",
   "Client|Server nicht erreichbar ({error})": "Server not reachable ({error})",
   "Client|Die Adresse wurde nicht gefunden. Ist sie richtig geschrieben?":

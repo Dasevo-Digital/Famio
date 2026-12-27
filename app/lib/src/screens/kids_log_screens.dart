@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
@@ -93,8 +94,10 @@ class ChildLogView extends StatefulWidget {
 class _ChildLogViewState extends State<ChildLogView> {
   var _period = LogPeriod.day;
 
-  /// A day inside the period shown; today at first.
-  DateTime _anchor = DateTime.now();
+  /// A day inside the period shown; null for the current one, which moves on
+  /// at midnight: the page may stay open for days, and showed yesterday in
+  /// the morning (#339).
+  DateTime? _picked;
 
   @override
   Widget build(BuildContext context) {
@@ -106,8 +109,9 @@ class _ChildLogViewState extends State<ChildLogView> {
     return _Ticker(
       interval: const Duration(minutes: 1),
       builder: (context) {
-        final now = DateTime.now();
-        final days = periodDays(_period, _anchor);
+        final now = clock.now();
+        final anchor = _picked ?? now;
+        final days = periodDays(_period, anchor);
         final from = days.first;
         final until = DateTime(
           days.last.year,
@@ -154,10 +158,12 @@ class _ChildLogViewState extends State<ChildLogView> {
               now: now,
               canGoBack: from.isAfter(earliest),
               onPeriod: (p) => setState(() => _period = p),
-              onShift: (steps) => setState(
-                () => _anchor = shiftPeriod(_period, _anchor, steps),
-              ),
-              onToday: () => setState(() => _anchor = now),
+              onShift: (steps) => setState(() {
+                final day = shiftPeriod(_period, anchor, steps);
+                final today = DateTime(now.year, now.month, now.day);
+                _picked = periodDays(_period, day).contains(today) ? null : day;
+              }),
+              onToday: () => setState(() => _picked = null),
             ),
             const SizedBox(height: 8),
             if (average == null)

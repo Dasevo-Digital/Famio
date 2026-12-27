@@ -65,8 +65,10 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   void _reload() {
-    _users = _api.adminUsers();
-    _overview = _api.adminOverview();
+    // Only the tab on screen waits for its one and shows what went wrong;
+    // the other must not count as an error nobody caught (#380).
+    _users = _api.adminUsers()..ignore();
+    _overview = _api.adminOverview()..ignore();
   }
 
   void _refresh() => setState(_reload);

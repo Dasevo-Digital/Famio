@@ -7,6 +7,7 @@ import 'package:famio_shared/famio_shared.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'api_client.dart';
+import 'client_texts.dart';
 import 'local_store.dart';
 import 'platform/net.dart';
 
@@ -695,6 +696,15 @@ class SyncEngine {
         e.isUnauthorized ? SyncState.unauthorized : SyncState.offline,
         e.message,
       );
+    } catch (e) {
+      // Something else than Famio's answer (another service under the
+      // address), a full disk: the state stayed at "gleicht ab", without a
+      // word (#380). Signed out meanwhile, the store is closed: nothing to
+      // say then.
+      if (_changes.isClosed) return;
+      lastError = ApiError(0, 'sync_failed', ClientTexts.syncFailed);
+      _failedSyncs++;
+      _setStatus(SyncState.offline, ClientTexts.syncFailed);
     } finally {
       _announce();
     }
@@ -866,7 +876,7 @@ class SyncEngine {
 
   void _announce() {
     _announcedAt = DateTime.now();
-    if (_unannounced.isEmpty) return;
+    if (_unannounced.isEmpty || _changes.isClosed) return;
     final collections = {..._unannounced};
     _unannounced.clear();
     _changes.add(collections);
