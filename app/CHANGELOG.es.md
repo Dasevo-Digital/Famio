@@ -4,6 +4,24 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.79 – Compra, horas y Famio sin servidor
+
+- Compra: «500 g de harina» pasa a ser harina con la cantidad 500 g. Los
+  ingredientes de una semana van una sola vez a la lista, y Deshacer los quita.
+- Famio sin servidor: los recordatorios llegan también para tu pareja y los
+  niños, indicas tu casa para el tiempo en la propia tarjeta y las recetas
+  traen su foto.
+- Citas a partir de texto y fotos: las horas que pasan de medianoche, como «de
+  22:00 a 6:00», quedan bien. Las series movidas ya no pierden citas.
+- Si te quitas de una cita, ya no recibes un aviso sobre ella.
+- Plantillas de listas: borrar se puede deshacer, las de equipaje crean listas
+  de equipaje y una con el mismo nombre se sustituye.
+- El registro de los niños pasa al nuevo día a medianoche. En el horario, una
+  asignatura nueva ya no hereda el profesor ni la ropa de deporte de la otra.
+- El mapa del historial de ubicación muestra el día elegido, y el modo cocina
+  reconoce más tiempos.
+- Los préstamos y deseos sin nombre avisan en vez de perder lo escrito.
+
 ## 2.0.78 – Horario, citas y paga, más exactos
 
 - Todos los tutores ven ahora el horario. Lo que anotas ya no se pierde,

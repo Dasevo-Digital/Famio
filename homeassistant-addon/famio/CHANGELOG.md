@@ -2,6 +2,26 @@
 
 Was sich je Version ändert. Die ausführlichen Release-Texte stehen bei den Releases.
 
+## 2.0.79 – Einkauf, Uhrzeiten und Famio ohne Server
+
+- Einkauf: „500 g Mehl“ wird Mehl mit der Menge 500 g. Zutaten einer Woche
+  kommen nur einmal auf die Liste, und Rückgängig nimmt sie wieder herunter.
+- Famio ohne Server: Erinnerungen kommen auch für Partner und Kinder, euer
+  Zuhause fürs Wetter legst du direkt in der Kachel fest, und Rezepte bringen
+  ihr Foto mit.
+- Termine aus Text und Fotos: „halb 3 bis 5 Uhr“, Frühschicht und Nachtzeiten
+  stimmen. Verschobene Serien verlieren keine Termine mehr.
+- Wer sich selbst aus einem Termin austrägt, bekommt keine Mitteilung mehr
+  dazu.
+- Listenvorlagen: Löschen lässt sich rückgängig machen, Packvorlagen werden
+  Packlisten, und gleichnamige Vorlagen werden ersetzt.
+- Das Kinder-Protokoll geht um Mitternacht zum neuen Tag über. Im Stundenplan
+  übernimmt ein neues Fach nicht mehr Lehrkraft und Sportzeug des alten.
+- Die Karte im Standortverlauf zeigt den gewählten Tag, und der Kochmodus
+  erkennt mehr Zeitangaben.
+- Leihgaben und Wünsche ohne Namen melden sich, statt alle Eingaben zu
+  verwerfen.
+
 ## 2.0.78 – Stundenplan, Termine und Taschengeld stimmen genauer
 
 - Der Stundenplan ist jetzt für alle Sorgeberechtigten sichtbar. Eingaben

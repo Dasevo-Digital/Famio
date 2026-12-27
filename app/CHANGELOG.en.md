@@ -4,6 +4,25 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.79 – Shopping, times and Famio without a server
+
+- Shopping: “500 g flour” becomes flour with the amount 500 g. A week's
+  ingredients go on the list only once, and Undo takes them off again.
+- Famio without a server: reminders now come for your partner and children as
+  well, you set your home for the weather right in the tile, and recipes bring
+  their photo along.
+- Appointments from text and photos: times past midnight such as “22:00 to
+  6:00” are right. Moved series no longer lose appointments.
+- If you take yourself out of an appointment, you no longer get a notification
+  about it.
+- List templates: deleting can be undone, packing templates become packing
+  lists, and a template of the same name is replaced.
+- The children's log moves on to the new day at midnight. In the timetable a
+  new subject no longer takes over the old one's teacher and sports kit.
+- The map in the location history shows the chosen day, and cooking mode
+  recognises more times.
+- Loans and wishes without a name say so instead of dropping what you typed.
+
 ## 2.0.78 – Timetable, appointments and pocket money are more accurate
 
 - All guardians now see the timetable. What you enter is no longer lost, even
