@@ -24,7 +24,9 @@ void main() {
       (back.name, back.quantity, back.count, back.listId, back.everyDays),
       ('Windeln', '1 Packung', 4, 'l', 14),
     );
-    expect(back.lastBought, DateTime.utc(2026, 10, 6, 17));
+    // The same moment, read in local time (#428).
+    expect(back.lastBought!.isUtc, isFalse);
+    expect(back.lastBought!.toUtc(), DateTime.utc(2026, 10, 6, 17));
     expect(back.nextDue, isNotNull);
     // Put back later than bought: counts from then.
     final added = back.copyWith(lastAdded: DateTime(2026, 10, 25, 9));
