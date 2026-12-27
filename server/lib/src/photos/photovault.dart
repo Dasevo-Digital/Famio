@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../background.dart';
 import '../accounts.dart';
 import '../api_exception.dart';
 import '../files/file_store.dart';
@@ -211,9 +212,11 @@ class PhotoVaultLink {
   static const contributeLimit = 50;
 
   void start() {
-    _timer ??= Timer.periodic(interval, (_) => sync());
-    if (config != null) unawaited(sync());
+    _timer ??= Timer.periodic(interval, (_) => _syncSoon());
+    if (config != null) _syncSoon();
   }
+
+  void _syncSoon() => inBackground('photovault', sync);
 
   void stop() {
     _timer?.cancel();

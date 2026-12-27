@@ -5,6 +5,7 @@ import 'package:famio_shared/famio_shared.dart';
 import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../background.dart';
 import '../accounts.dart';
 import '../api_exception.dart';
 import '../i18n.dart';
@@ -128,9 +129,11 @@ class PaperlessLink {
   }
 
   void start() {
-    _timer ??= Timer.periodic(interval, (_) => sync());
-    if (config != null) unawaited(sync());
+    _timer ??= Timer.periodic(interval, (_) => _syncSoon());
+    if (config != null) _syncSoon();
   }
+
+  void _syncSoon() => inBackground('paperless', sync);
 
   void stop() {
     _timer?.cancel();

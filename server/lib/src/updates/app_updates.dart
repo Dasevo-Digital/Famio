@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../background.dart';
 import '../i18n.dart';
 import '../remote_stream.dart';
 
@@ -114,11 +115,13 @@ class AppUpdates {
   void start() {
     // Retries now and then until every package of the release is there.
     _timer ??= Timer.periodic(retry, (_) {
-      if (enabled && !_complete) unawaited(prepare());
+      if (enabled && !_complete) _prepareSoon();
     });
-    if (enabled && !_complete) unawaited(prepare());
+    if (enabled && !_complete) _prepareSoon();
     if (enabled && _complete) _ready();
   }
+
+  void _prepareSoon() => inBackground('app-updates', prepare, log: onError);
 
   void _ready() => onReady?.call({
     for (final platform in AppPlatform.values)
@@ -251,7 +254,7 @@ class AppUpdates {
       if (++_failures <= _quickRetries) {
         _soon?.cancel();
         _soon = Timer(retrySoon, () {
-          if (enabled && !_complete) unawaited(prepare());
+          if (enabled && !_complete) _prepareSoon();
         });
       }
     }

@@ -18,6 +18,7 @@ import 'auth/passkeys.dart';
 import 'auth/sso.dart';
 import 'calendar/calendar_access.dart';
 import 'calendar/calendar_feeds.dart';
+import 'background.dart';
 import 'calendar/calendar_importer.dart';
 import 'database.dart';
 import 'fallback_fonts.dart';
@@ -593,13 +594,14 @@ class FamioServerApp {
     arrivals.check();
     api.endExpiredCare();
     _assignmentTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      // A care access ends on time (#316).
-      api.endExpiredCare();
-      push.remindAssignments();
+      // Each on its own: one that fails takes neither the others nor the
+      // server with it (#334). A care access ends on time (#316).
+      inBackground('betreuung', api.endExpiredCare);
+      inBackground('zusagen', push.remindAssignments);
       // Time windows close and pauses run out without a report (#576).
-      locations.followClock();
+      inBackground('standort', locations.followClock);
       // Somebody expected at a place has not arrived (#628).
-      arrivals.check();
+      inBackground('ankunft', arrivals.check);
     });
     // Hourly, the first time an hour after the start: after the server was
     // down, devices report again before anybody counts as silent.
@@ -610,23 +612,33 @@ class FamioServerApp {
     );
     _silent = Timer.periodic(const Duration(hours: 1), (_) {
       // iPhones whose Famio stops opening soon.
-      profiles.check();
-      for (final (member, since) in locations.newlySilent()) {
-        sos.deviceSilent(member, since);
-      }
+      inBackground('profile', profiles.check);
+      inBackground('standort', () {
+        for (final (member, since) in locations.newlySilent()) {
+          sos.deviceSilent(member, since);
+        }
+      });
       // Absences begin and end with the day.
-      if (records.refreshSubstitutes()) hub.notifyRev(records.currentRev);
+      inBackground('vertretungen', () {
+        if (records.refreshSubstitutes()) hub.notifyRev(records.currentRev);
+      });
     });
     _gc = Timer.periodic(const Duration(hours: 6), (_) {
-      notices.collectGarbage();
-      records.purgeDeleted();
-      records.expireTrash();
-      if (records.expireConflicts() > 0) hub.notifyRev(records.currentRev);
-      invites.collectGarbage();
-      unawaited(files.collectGarbageAsync());
-      accounts.deleteExpiredSessions();
-      locations.collectGarbage();
-      arrivals.collectGarbage();
+      for (final job in <FutureOr<void> Function()>[
+        notices.collectGarbage,
+        records.purgeDeleted,
+        records.expireTrash,
+        () {
+          if (records.expireConflicts() > 0) hub.notifyRev(records.currentRev);
+        },
+        invites.collectGarbage,
+        files.collectGarbageAsync,
+        accounts.deleteExpiredSessions,
+        locations.collectGarbage,
+        arrivals.collectGarbage,
+      ]) {
+        inBackground('aufräumen', job);
+      }
     });
   }
 

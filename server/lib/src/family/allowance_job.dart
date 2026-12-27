@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:famio_shared/famio_shared.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../background.dart';
 import '../accounts.dart';
 import '../record_store.dart';
 
@@ -27,9 +28,11 @@ class AllowanceJob {
   Timer? _timer;
 
   void start() {
-    run();
-    _timer = Timer.periodic(const Duration(hours: 1), (_) => run());
+    _tick();
+    _timer = Timer.periodic(const Duration(hours: 1), (_) => _tick());
   }
+
+  void _tick() => inBackground('taschengeld', run);
 
   void stop() => _timer?.cancel();
 

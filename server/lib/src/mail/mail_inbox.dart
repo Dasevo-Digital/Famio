@@ -10,6 +10,7 @@ import 'package:famio_shared/famio_shared.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../background.dart';
 import '../accounts.dart';
 import '../api_exception.dart';
 import '../files/file_store.dart';
@@ -370,8 +371,11 @@ class MailInbox {
 
   void start() {
     _stopped = false;
-    _timer ??= Timer.periodic(interval, (_) => _scheduled());
-    if (config?.enabled ?? false) unawaited(check());
+    _timer ??= Timer.periodic(
+      interval,
+      (_) => inBackground('e-mail', _scheduled, log: log),
+    );
+    if (config?.enabled ?? false) inBackground('e-mail', check, log: log);
   }
 
   void stop() {
@@ -398,7 +402,7 @@ class MailInbox {
   void _scheduled() {
     final retry = _retryAt;
     if (retry != null && _clock().isBefore(retry)) return;
-    unawaited(check());
+    inBackground('e-mail', check, log: log);
   }
 
   MailInboxConfig? get config {

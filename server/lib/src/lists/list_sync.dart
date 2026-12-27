@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../background.dart';
 import '../api_exception.dart';
 import '../family/repeating_tasks.dart';
 import '../record_store.dart';
@@ -119,7 +120,7 @@ class ListSync {
   }
 
   void start() {
-    _timer ??= Timer.periodic(interval, (_) => syncAll());
+    _timer ??= Timer.periodic(interval, (_) => _syncSoon());
   }
 
   void stop() {
@@ -132,8 +133,10 @@ class ListSync {
   void poke() {
     if (!enabled()) return;
     _poke?.cancel();
-    _poke = Timer(const Duration(seconds: 5), syncAll);
+    _poke = Timer(const Duration(seconds: 5), _syncSoon);
   }
+
+  void _syncSoon() => inBackground('listen', syncAll, log: log);
 
   Future<void> syncAll() async {
     if (!enabled()) return;

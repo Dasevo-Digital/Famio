@@ -6,6 +6,7 @@ import 'package:famio_shared/famio_shared.dart';
 import 'package:http/http.dart' as http;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../background.dart';
 import '../api_exception.dart';
 import '../record_store.dart';
 import 'school_holidays.dart';
@@ -55,11 +56,11 @@ class CalendarImporter {
   final _lastFull = <String, DateTime>{};
   Timer? _timer;
   Timer? _debounce;
-  Future<void> _running = Future.value();
+  final _runs = SerialQueue();
 
   void start() {
-    _timer = Timer.periodic(interval, (_) => refreshAll());
-    _debounce = Timer(const Duration(seconds: 3), refreshAll);
+    _timer = Timer.periodic(interval, (_) => _refreshSoon());
+    _debounce = Timer(const Duration(seconds: 3), _refreshSoon);
   }
 
   void stop() {
@@ -71,12 +72,14 @@ class CalendarImporter {
   /// A subscription was added, edited or removed by a client.
   void subscriptionsChanged() {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(seconds: 2), refreshAll);
+    _debounce = Timer(const Duration(seconds: 2), _refreshSoon);
   }
+
+  void _refreshSoon() => inBackground('kalender-abos', refreshAll);
 
   /// Imports all subscriptions and removes data of deleted ones. Runs are
   /// serialised; a call during a run waits for it and then runs again.
-  Future<void> refreshAll() => _running = _running.then((_) async {
+  Future<void> refreshAll() => _runs.run(() async {
     final subs = [
       for (final r in records.all(Collections.calendarSubscriptions))
         CalendarSubscription.fromRecord(r),
@@ -93,7 +96,7 @@ class CalendarImporter {
 
   /// Imports one subscription now and returns its new status.
   Future<SubscriptionStatus?> refresh(String id) async {
-    await (_running = _running.then((_) async {
+    await _runs.run(() async {
       final r = records
           .all(Collections.calendarSubscriptions)
           .where((r) => r.id == id)
@@ -101,7 +104,7 @@ class CalendarImporter {
       if (r == null) return;
       _etags.remove(id);
       if (await _import(CalendarSubscription.fromRecord(r))) onChanged();
-    }));
+    });
     final status = records
         .all(Collections.calendarSyncStatus)
         .where((r) => r.id == id)

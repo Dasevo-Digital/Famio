@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../background.dart';
 import '../api_exception.dart';
 import '../calendar/calendar_access.dart';
 import '../calendar/event_ics.dart';
@@ -71,11 +72,11 @@ class CalDavSync {
 
   Timer? _timer;
   Timer? _debounce;
-  Future<void> _running = Future.value();
+  final _runs = SerialQueue();
 
   void start() {
-    _timer = Timer.periodic(interval, (_) => syncAll());
-    _debounce = Timer(const Duration(seconds: 10), syncAll);
+    _timer = Timer.periodic(interval, (_) => _syncSoon());
+    _debounce = Timer(const Duration(seconds: 10), _syncSoon);
   }
 
   void stop() {
@@ -88,8 +89,10 @@ class CalDavSync {
   void eventsChanged() {
     if (_timer == null) return; // Not started (tests call sync directly).
     _debounce?.cancel();
-    _debounce = Timer(const Duration(seconds: 5), syncAll);
+    _debounce = Timer(const Duration(seconds: 5), _syncSoon);
   }
+
+  void _syncSoon() => inBackground('caldav', syncAll);
 
   // --- accounts -------------------------------------------------------------
 
@@ -219,41 +222,40 @@ class CalDavSync {
 
   /// Removes the connection. Events that came from there disappear from
   /// Famio; the other calendar keeps everything.
-  Future<void> delete(String userId, String id) =>
-      _running = _running.then((_) {
-        final rows = db.select(
-          'SELECT 1 FROM caldav_accounts WHERE id = ? AND user_id = ?',
-          [id, userId],
-        );
-        if (rows.isEmpty) return;
-        final links = _links(id);
-        final changes = <SyncRecord>[];
-        for (final link in links.values) {
-          if (link.mode == 'sync' && link.origin == 'remote') {
-            final r = records.get(Collections.events, link.eventId!);
-            if (r != null && !r.deleted) {
-              changes.add(_tombstone(r));
-            }
-          }
+  Future<void> delete(String userId, String id) => _runs.run(() {
+    final rows = db.select(
+      'SELECT 1 FROM caldav_accounts WHERE id = ? AND user_id = ?',
+      [id, userId],
+    );
+    if (rows.isEmpty) return;
+    final links = _links(id);
+    final changes = <SyncRecord>[];
+    for (final link in links.values) {
+      if (link.mode == 'sync' && link.origin == 'remote') {
+        final r = records.get(Collections.events, link.eventId!);
+        if (r != null && !r.deleted) {
+          changes.add(_tombstone(r));
         }
-        // They go on there: nobody is told that they are cancelled (#675).
-        if (changes.isNotEmpty) {
-          records.writeAs(userId, changes, quiet: true);
-        }
-        final removed = records.writeAsServer([
-          for (final r in records.all(Collections.externalEvents))
-            if ((r.data['sourceId'] as String? ?? '').startsWith(
-              '$sourcePrefix$id:',
-            ))
-              _deleted(r),
-        ]);
-        db.execute('DELETE FROM caldav_accounts WHERE id = ?', [id]);
-        if (changes.isNotEmpty || removed) onChanged();
-      });
+      }
+    }
+    // They go on there: nobody is told that they are cancelled (#675).
+    if (changes.isNotEmpty) {
+      records.writeAs(userId, changes, quiet: true);
+    }
+    final removed = records.writeAsServer([
+      for (final r in records.all(Collections.externalEvents))
+        if ((r.data['sourceId'] as String? ?? '').startsWith(
+          '$sourcePrefix$id:',
+        ))
+          _deleted(r),
+    ]);
+    db.execute('DELETE FROM caldav_accounts WHERE id = ?', [id]);
+    if (changes.isNotEmpty || removed) onChanged();
+  });
 
   /// Forgets all connections without touching the other calendars (all
   /// Famio data is about to be deleted; that must not reach them).
-  Future<void> disconnectAll() => _running = _running.then((_) {
+  Future<void> disconnectAll() => _runs.run(() {
     db.execute('DELETE FROM caldav_links');
     db.execute('DELETE FROM caldav_accounts');
   });
@@ -261,19 +263,19 @@ class CalDavSync {
   /// Stops one member's connections before their account is removed. Waiting
   /// for the serialized queue prevents an in-flight sync from recreating
   /// calendar data after deletion.
-  Future<void> disconnectUser(String userId) => _running = _running.then((_) {
+  Future<void> disconnectUser(String userId) => _runs.run(() {
     db.execute('DELETE FROM caldav_accounts WHERE user_id = ?', [userId]);
   });
 
   /// Syncs one account of [userId] now and returns its state.
   Future<CalDavAccount> syncNow(String userId, String id) async {
-    await (_running = _running.then((_) async {
+    await _runs.run(() async {
       final row = db.select(
         'SELECT * FROM caldav_accounts WHERE id = ? AND user_id = ?',
         [id, userId],
       ).firstOrNull;
       if (row != null) await _syncGuarded(row);
-    }));
+    });
     final account = forUser(userId).where((a) => a.id == id).firstOrNull;
     if (account == null) {
       throw ApiException(404, 'not_found', t('Verbindung nicht gefunden'));
@@ -282,7 +284,7 @@ class CalDavSync {
   }
 
   /// Syncs all accounts, one after the other.
-  Future<void> syncAll() => _running = _running.then((_) async {
+  Future<void> syncAll() => _runs.run(() async {
     for (final row in db.select('SELECT * FROM caldav_accounts')) {
       await _syncGuarded(row);
     }
@@ -331,9 +333,13 @@ class CalDavSync {
           if (links[path]?.etag != etag) path,
       ];
       final fetched = await client.fetch(calendar, wanted);
+      // The first time that can be thousands (#703).
+      final uids = _Uids(records);
+      final breather = Breather();
       for (final path in wanted) {
         final item = fetched[path];
         if (item == null) continue;
+        await breather.pause();
         changed |= await _pull(
           accountId,
           owner,
@@ -342,6 +348,7 @@ class CalDavSync {
           item.$2,
           links[path],
           audience: audience,
+          uids: uids,
         );
       }
       // Gone on the other side (links as they are now: a resource that
@@ -449,11 +456,12 @@ class CalDavSync {
     String data,
     _Link? link, {
     required List<String>? audience,
+    required _Uids uids,
   }) async {
     final eventId =
         link?.eventId ??
         _eventIdFor(path) ??
-        _eventIdForUid(accountId, data) ??
+        _eventIdForUid(accountId, data, uids) ??
         _remoteId(accountId, path);
     final stored = records.get(Collections.events, eventId);
     final live = stored != null && !stored.deleted;
@@ -537,7 +545,10 @@ class CalDavSync {
     );
     final unchanged =
         live && jsonEncode(stored.data) == jsonEncode(record.data);
-    if (!unchanged) records.writeAs(owner, [record]);
+    if (!unchanged) {
+      records.writeAs(owner, [record]);
+      uids.add(record);
+    }
     _saveLink(
       accountId,
       path,
@@ -643,7 +654,7 @@ class CalDavSync {
   /// A new resource carrying the UID of a Famio event already linked under
   /// another address (some servers, e.g. Google, rename what they get): it
   /// belongs to that event, and the old link is dropped.
-  String? _eventIdForUid(String accountId, String data) {
+  String? _eventIdForUid(String accountId, String data, _Uids uids) {
     final uid = parseIcs(data)
         .components('VCALENDAR')
         .firstOrNull
@@ -656,11 +667,7 @@ class CalDavSync {
     if (uid.endsWith('@famio')) {
       eventId = uid.substring(0, uid.length - 6);
     } else {
-      eventId = records
-          .all(Collections.events)
-          .where((r) => r.data['icalUid'] == uid)
-          .firstOrNull
-          ?.id;
+      eventId = uids.eventOf(uid);
     }
     if (eventId == null) return null;
     final r = records.get(Collections.events, eventId);
@@ -817,4 +824,29 @@ class _Link {
 
   /// `sync` (two-way), `readonly` (shown as imported) or `ignored`.
   final String mode;
+}
+
+/// The appointments by the UID they came with, read once per sync: looking
+/// through all of them for every entry took seconds (#703).
+class _Uids {
+  _Uids(this._records);
+
+  final RecordStore _records;
+  Map<String, String>? _byUid;
+
+  String? eventOf(String uid) {
+    final known = _byUid ??= {
+      // The first one wins, as when looking through them.
+      for (final r in _records.all(Collections.events).reversed)
+        if (r.data['icalUid'] case final String uid) uid: r.id,
+    };
+    return known[uid];
+  }
+
+  /// An appointment written during the sync.
+  void add(SyncRecord r) {
+    if (r.data['icalUid'] case final String uid) {
+      _byUid?.putIfAbsent(uid, () => r.id);
+    }
+  }
 }

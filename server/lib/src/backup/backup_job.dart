@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../background.dart';
 import '../crypto/encrypted_db.dart';
 import '../files/file_store.dart';
 import 'backup_check.dart';
@@ -125,14 +126,16 @@ class BackupJob {
   var _faultRepeated = false;
 
   void start() {
-    _timer ??= Timer.periodic(const Duration(minutes: 30), (_) => _maybe());
-    _maybe();
+    _timer ??= Timer.periodic(const Duration(minutes: 30), (_) => _tick());
+    _tick();
   }
 
   void stop() {
     _timer?.cancel();
     _timer = null;
   }
+
+  void _tick() => inBackground('sicherung', _maybe, log: onError);
 
   /// Once a day after [hour], if today has none yet.
   void _maybe() {
