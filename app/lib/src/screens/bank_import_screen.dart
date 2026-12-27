@@ -69,10 +69,10 @@ class _BankImportScreenState extends State<BankImportScreen> with UnsavedInput {
     super.didChangeDependencies();
     if (_ready) return;
     _ready = true;
-    final entries = AppScope.engineOf(context).budgetEntries;
+    final history = BudgetHistory(AppScope.engineOf(context).budgetEntries);
     for (final (i, t) in widget.transactions.indexed) {
-      _categories[i] = suggestBudgetCategory(t, entries);
-      final duplicate = bankDuplicate(t, entries);
+      _categories[i] = history.category(t);
+      final duplicate = history.duplicate(t);
       if (duplicate == null) {
         _chosen.add(i);
       } else {

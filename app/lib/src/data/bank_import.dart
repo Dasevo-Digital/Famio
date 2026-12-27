@@ -120,7 +120,11 @@ List<BankTransaction> _camt(String text) {
     );
     if (date == null) continue;
     final reference =
-        _text(entry, ['AcctSvcrRef']) ?? _text(entry, ['NtryRef']) ?? '';
+        [
+          _text(entry, ['AcctSvcrRef']),
+          _text(entry, ['NtryRef']),
+        ].nonNulls.where((r) => !_noReference.hasMatch(r)).firstOrNull ??
+        '';
     final details = [
       for (final d in _children(entry, 'NtryDtls')) ..._children(d, 'TxDtls'),
     ];
@@ -171,10 +175,18 @@ List<BankTransaction> _camt(String text) {
 int? _txAmount(XmlElement tx) =>
     _amount(_text(tx, ['AmtDtls', 'TxAmt', 'Amt']) ?? _text(tx, ['Amt']));
 
-int? _amount(String? text) {
-  final v = text == null ? null : double.tryParse(text.trim());
-  return v == null ? null : (v * 100).round().abs();
-}
+/// What banks write when a booking has no reference: the same for all of
+/// them, so it identifies none.
+final _noReference = RegExp(
+  r'^(?:nonref|noref|notprovided|none|n/?a|0+)$',
+  caseSensitive: false,
+);
+
+int? _amount(String? text) => switch (text?.trim()) {
+  final t? when RegExp(r'^[+-]?\d+(\.\d*)?$').hasMatch(t) =>
+    (double.parse(t) * 100).round().abs(),
+  _ => null,
+};
 
 Iterable<XmlElement> _children(XmlElement e, String name) =>
     e.childElements.where((c) => c.name.local == name);
@@ -254,6 +266,17 @@ const _statusNames = ['status', 'info'];
 
 final _letter = RegExp('[a-zäöüß]');
 
+/// Marks for money out and in, one letter or the word.
+const _outMarks = {'S', 'SOLL', 'D', 'DEBIT', 'BELASTUNG'};
+const _inMarks = {'H', 'HABEN', 'C', 'CREDIT', 'GUTSCHRIFT'};
+
+/// "Anfangssaldo", "Alter Kontostand", "Closing balance": a line of the
+/// statement that is no booking.
+final _balance = RegExp(
+  r'^(?:(?:alter|neuer|anfangs|end|schluss|abschluss|tages|opening|closing|starting|ending)\s?)?'
+  r'(?:saldo|kontostand|balance)(?:vortrag)?(?:\s(?:inicial|final|anterior|vom|per|am|zum|on|as of|del?|al)\b.*)?$',
+);
+
 List<BankTransaction> _csv(String text) {
   final rows = _rows(text);
   // A line above the bookings may look like a header ("Sortierung;Datum
@@ -301,7 +324,8 @@ List<BankTransaction> _csv(String text) {
         for (final row in rows.skip(h + 1))
           if (row.length > amount + 1) row[amount + 1].trim().toUpperCase(),
       }..remove('');
-      if (marks.isNotEmpty && marks.every((m) => m == 'S' || m == 'H')) {
+      if (marks.isNotEmpty &&
+          marks.every((m) => _outMarks.contains(m) || _inMarks.contains(m))) {
         sign = amount + 1;
       }
     }
@@ -325,8 +349,8 @@ List<BankTransaction> _csv(String text) {
       if (amount >= 0) {
         cents = _parseAmount(cell(row, amount));
         final s = cell(row, sign).toUpperCase();
-        if (cents != null && s == 'S') cents = -cents.abs();
-        if (cents != null && s == 'H') cents = cents.abs();
+        if (cents != null && _outMarks.contains(s)) cents = -cents.abs();
+        if (cents != null && _inMarks.contains(s)) cents = cents.abs();
       } else {
         final out = _parseAmount(cell(row, debit));
         final inn = _parseAmount(cell(row, credit));
@@ -337,6 +361,10 @@ List<BankTransaction> _csv(String text) {
       final who = payer >= 0 && cents > 0 && cell(row, payer).isNotEmpty
           ? cell(row, payer)
           : cell(row, party);
+      if (who.isEmpty &&
+          [purpose, kind].any((i) => _balance.hasMatch(_norm(cell(row, i))))) {
+        continue;
+      }
       result.add(
         BankTransaction(
           date: day,
@@ -365,6 +393,18 @@ List<List<String>> _rows(String text) {
     (a, b) =>
         a.allMatches(unquoted).length >= b.allMatches(unquoted).length ? a : b,
   );
+  // Where a quoted cell may end; a mark anywhere else is part of the text
+  // (Firma "Muster" GmbH), or the rows after it would be lost.
+  bool ends(int i) {
+    while (i < text.length && text[i] == ' ') {
+      i++;
+    }
+    return i >= text.length ||
+        text[i] == separator ||
+        text[i] == '\n' ||
+        text[i] == '\r';
+  }
+
   final rows = <List<String>>[];
   var row = <String>[];
   final cell = StringBuffer();
@@ -376,13 +416,16 @@ List<List<String>> _rows(String text) {
         if (i + 1 < text.length && text[i + 1] == '"') {
           cell.write('"');
           i++;
-        } else {
+        } else if (ends(i + 1)) {
           quoted = false;
+        } else {
+          cell.write('"');
         }
       } else {
         cell.write(ch);
       }
-    } else if (ch == '"') {
+    } else if (ch == '"' && cell.toString().trim().isEmpty) {
+      cell.clear();
       quoted = true;
     } else if (ch == separator) {
       row.add(cell.toString());
@@ -402,7 +445,8 @@ List<List<String>> _rows(String text) {
   return rows;
 }
 
-/// "-1.234,56", "1234.56", "12,50 €", "12,50-" (sign last) → cents.
+/// "-1.234,56", "1234.56", "-1.500", "12,50 €", "12,50-" (sign last) →
+/// cents.
 int? _parseAmount(String text) {
   var t = text.replaceAll(RegExp(r'[\s €$£]|EUR', caseSensitive: false), '');
   if (t.isEmpty) return null;
@@ -419,14 +463,16 @@ int? _parseAmount(String text) {
   }
   final comma = t.lastIndexOf(',');
   final dot = t.lastIndexOf('.');
-  if (comma > dot) {
+  if (RegExp(r'^[1-9]\d{0,2}(?:(?:\.\d{3})+|(?:,\d{3})+)$').hasMatch(t)) {
+    // Exactly three digits behind it: thousands, no fraction of a cent.
+    t = t.replaceAll(RegExp('[.,]'), '');
+  } else if (comma > dot) {
     t = t.replaceAll('.', '').replaceAll(',', '.');
   } else {
     t = t.replaceAll(',', '');
   }
-  final v = double.tryParse(t);
-  if (v == null) return null;
-  final cents = (v * 100).round();
+  if (!RegExp(r'^\d*\.?\d+$|^\d+\.$').hasMatch(t)) return null;
+  final cents = (double.parse(t) * 100).round();
   return negative ? -cents : cents;
 }
 
@@ -444,8 +490,10 @@ DateTime? _parseDate(String text) {
   return _day(year, int.parse(m[2]!), int.parse(m[1]!));
 }
 
-DateTime? _day(int y, int m, int d) =>
-    m < 1 || m > 12 || d < 1 || d > 31 ? null : DateTime(y, m, d);
+DateTime? _day(int y, int m, int d) {
+  final day = DateTime(y, m, d);
+  return day.month == m && day.day == d ? day : null; // 31.2.
+}
 
 // --- categories and duplicates -------------------------------------------
 
@@ -628,29 +676,6 @@ const _hints = <(String, List<String>)>[
   ),
 ];
 
-/// The category for [t]: what the family chose for the same payee before
-/// (latest first), else a word in its texts, else "Sonstiges" or
-/// "Sonstige Einnahmen".
-String suggestBudgetCategory(BankTransaction t, List<BudgetEntry> history) {
-  final payee = _firstWord(t.counterparty.isEmpty ? t.purpose : t.counterparty);
-  if (payee.isNotEmpty) {
-    final same = [
-      for (final e in history)
-        if (e.income == t.income && _firstWord(e.note) == payee) e,
-    ]..sort((a, b) => b.date.compareTo(a.date));
-    if (same.isNotEmpty) return same.first.category;
-  }
-  final text = ' ${_norm('${t.counterparty} ${t.purpose}')} ';
-  final allowed = t.income ? incomeCategories : expenseCategories;
-  for (final (category, words) in _hints) {
-    if (!allowed.contains(category)) continue;
-    if (words.any((w) => text.contains(w.endsWith(' ') ? ' $w' : w))) {
-      return category;
-    }
-  }
-  return t.income ? 'Sonstige Einnahmen' : 'Sonstiges';
-}
-
 /// The first word of at least three letters ("rewe" of "REWE Markt
 /// GmbH").
 String _firstWord(String text) =>
@@ -665,23 +690,65 @@ enum BankDuplicate {
   likely,
 }
 
-/// Whether [t] is already in the budget.
-BankDuplicate? bankDuplicate(BankTransaction t, List<BudgetEntry> entries) {
-  if (entries.any((e) => e.importId == t.importId)) {
-    return BankDuplicate.imported;
-  }
-  for (final e in entries) {
-    if (e.importId != null ||
-        e.income != t.income ||
-        e.cents != t.cents.abs()) {
-      continue;
+/// The household budget to compare a statement with. Prepared once for all
+/// its bookings: a year of them against years of entries, each pair on its
+/// own, took half a minute (#359).
+class BudgetHistory {
+  BudgetHistory(Iterable<BudgetEntry> entries) {
+    for (final e in entries) {
+      final payee = _firstWord(e.note);
+      if (payee.isNotEmpty) {
+        final last = _latest[(e.income, payee)];
+        if (last == null || e.date.isAfter(last.date)) {
+          _latest[(e.income, payee)] = e;
+        }
+      }
+      final id = e.importId;
+      // Versions before 2.0.78 took "NONREF" for a reference.
+      if (id != null &&
+          !(id.startsWith('ref:') && _noReference.hasMatch(id.substring(4)))) {
+        _imported.add(id);
+      } else {
+        (_byAmount[(e.income, e.cents)] ??= []).add(e);
+      }
     }
+  }
+
+  /// The latest entry by direction and payee.
+  final _latest = <(bool, String), BudgetEntry>{};
+  final _imported = <String>{};
+  final _byAmount = <(bool, int), List<BudgetEntry>>{};
+
+  /// The category for [t]: what the family chose for the same payee before
+  /// (latest first), else a word in its texts, else "Sonstiges" or
+  /// "Sonstige Einnahmen".
+  String category(BankTransaction t) {
+    final payee = _firstWord(
+      t.counterparty.isEmpty ? t.purpose : t.counterparty,
+    );
+    if (_latest[(t.income, payee)] case final same?) return same.category;
+    final text = ' ${_norm('${t.counterparty} ${t.purpose}')} ';
+    final allowed = t.income ? incomeCategories : expenseCategories;
+    for (final (category, words) in _hints) {
+      if (!allowed.contains(category)) continue;
+      if (words.any((w) => text.contains(w.endsWith(' ') ? ' $w' : w))) {
+        return category;
+      }
+    }
+    return t.income ? 'Sonstige Einnahmen' : 'Sonstiges';
+  }
+
+  /// Whether [t] is already in the budget.
+  BankDuplicate? duplicate(BankTransaction t) {
+    if (_imported.contains(t.importId)) return BankDuplicate.imported;
+    final same = _byAmount[(t.income, t.cents.abs())] ?? const [];
     // The rent entered as monthly counts in every month.
-    if (e.monthly
-        ? e.paidIn(t.date)
-        : e.date.difference(t.date).inDays.abs() <= 3) {
-      return BankDuplicate.likely;
-    }
+    return same.any(
+          (e) => e.monthly
+              ? e.paidIn(t.date)
+              : e.date.difference(t.date).inDays.abs() <= 3,
+        )
+        ? BankDuplicate.likely
+        : null;
   }
-  return null;
 }

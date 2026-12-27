@@ -105,6 +105,9 @@ const _volksbank =
 "03.10.2026";"03.10.2026";"Max Muster";"HUK-Coburg";"";"DE44";"";"";"Kfz-Versicherung";"";"EUR";"112,40";"S"
 ''';
 
+BankDuplicate? duplicate(BankTransaction t, List<BudgetEntry> entries) =>
+    BudgetHistory(entries).duplicate(t);
+
 void main() {
   setUpAll(() => initializeDateFormatting('de'));
 
@@ -170,19 +173,19 @@ void main() {
         note: 'REWE Markt GmbH – Grillfest',
       ),
     ];
-    expect(suggestBudgetCategory(t('REWE Markt', -500), history), 'Freizeit');
+    expect(BudgetHistory(history).category(t('REWE Markt', -500)), 'Freizeit');
     expect(
-      suggestBudgetCategory(t('EDEKA Center', -500), history),
+      BudgetHistory(history).category(t('EDEKA Center', -500)),
       'Lebensmittel',
     );
     expect(
-      suggestBudgetCategory(t('Arbeitgeber AG', 250000, 'Gehalt'), []),
+      BudgetHistory([]).category(t('Arbeitgeber AG', 250000, 'Gehalt')),
       'Gehalt',
     );
-    expect(suggestBudgetCategory(t('Stadtwerke', -6000), []), 'Wohnen');
-    expect(suggestBudgetCategory(t('Irgendwer', -100), []), 'Sonstiges');
+    expect(BudgetHistory([]).category(t('Stadtwerke', -6000)), 'Wohnen');
+    expect(BudgetHistory([]).category(t('Irgendwer', -100)), 'Sonstiges');
     expect(
-      suggestBudgetCategory(t('Irgendwer', 100), []),
+      BudgetHistory([]).category(t('Irgendwer', 100)),
       'Sonstige Einnahmen',
     );
   });
@@ -193,9 +196,9 @@ void main() {
       cents: -4567,
       counterparty: 'REWE',
     );
-    expect(bankDuplicate(t, []), isNull);
+    expect(duplicate(t, []), isNull);
     expect(
-      bankDuplicate(t, [
+      duplicate(t, [
         BudgetEntry(
           id: 'x',
           date: DateTime(2026, 10, 1),
@@ -207,7 +210,7 @@ void main() {
       BankDuplicate.imported,
     );
     expect(
-      bankDuplicate(t, [
+      duplicate(t, [
         BudgetEntry(
           id: 'x',
           date: DateTime(2026, 10, 10),
@@ -220,7 +223,7 @@ void main() {
     // The rent entered once as monthly.
     final rent = BankTransaction(date: DateTime(2026, 10, 1), cents: -85000);
     expect(
-      bankDuplicate(rent, [
+      duplicate(rent, [
         BudgetEntry(
           id: 'm',
           date: DateTime(2026, 1, 3),
@@ -234,7 +237,7 @@ void main() {
     // A monthly salary counts for the next month, but is paid in this one.
     final salary = BankTransaction(date: DateTime(2026, 9, 28), cents: 300000);
     expect(
-      bankDuplicate(salary, [
+      duplicate(salary, [
         BudgetEntry(
           id: 'g',
           date: DateTime(2026, 9, 28),
@@ -247,7 +250,7 @@ void main() {
       BankDuplicate.likely,
     );
     expect(
-      bankDuplicate(t, [
+      duplicate(t, [
         BudgetEntry(
           id: 'x',
           date: DateTime(2026, 10, 20),
@@ -257,6 +260,135 @@ void main() {
       ]),
       isNull,
     );
+  });
+
+  group('what banks write differently (#359)', () {
+    List<(String, int)> read(String csv) => [
+      for (final t in parseBankStatement(utf8.encode(csv))) (t.note, t.cents),
+    ];
+    const head = 'Buchungstag;Auftraggeber/Empfänger;Verwendungszweck;Betrag';
+
+    test('the balance before and after is no income', () {
+      expect(
+        read(
+          '$head\n'
+          '31.12.2026;;Endsaldo;1.224,56\n'
+          '31.12.2026;;Kontostand am 31.12.2026;1.224,56\n'
+          '02.12.2026;Markt;Einkauf;-10,00\n'
+          '02.12.2026;Bank;Saldo Kreditkarte;-50,00\n'
+          '01.12.2026;;Rechnungsabschluss;-4,90\n'
+          '01.12.2026;;Anfangssaldo;1.234,56\n'
+          '01.12.2026;;Alter Kontostand;1.234,56\n',
+        ),
+        [
+          ('Markt – Einkauf', -1000),
+          ('Bank – Saldo Kreditkarte', -5000),
+          ('Rechnungsabschluss', -490),
+        ],
+      );
+    });
+
+    test('Soll and Haben as words', () {
+      const named = 'Buchungstag;Empfänger;Verwendungszweck;Betrag;Soll/Haben';
+      expect(
+        read(
+          '$named\n'
+          '03.12.2026;Firma;Gehalt;2000,00;Haben\n'
+          '02.12.2026;Markt;Einkauf;10,00;Soll\n',
+        ),
+        [('Firma – Gehalt', 200000), ('Markt – Einkauf', -1000)],
+      );
+      expect(read('$head;\n02.12.2026;Markt;Einkauf;10,00;Soll\n'), [
+        ('Markt – Einkauf', -1000),
+      ], reason: 'also in a column without a name');
+    });
+
+    test('thousands without cents, and what is no amount', () {
+      expect(
+        read(
+          '$head\n'
+          '06.12.2026;A;;-1.500\n'
+          '05.12.2026;B;;12.345.678\n'
+          '04.12.2026;C;;1,250\n'
+          '03.12.2026;D;;-12.5\n'
+          '02.12.2026;E;;NaN\n'
+          '02.12.2026;F;;1e9\n'
+          '31.02.2026;G;;-5,00\n',
+        ),
+        [('A', -150000), ('B', 1234567800), ('C', 125000), ('D', -1250)],
+      );
+    });
+
+    test('a quotation mark in a text does not swallow the next rows', () {
+      expect(
+        read(
+          '$head\n'
+          '04.12.2026;Firma "Muster" GmbH;Rechnung;-10,00\n'
+          '03.12.2026;"Firma "Muster" GmbH";"mit; Komma";-11,00\n'
+          '02.12.2026;Kabel 5" lang;"zwei\nZeilen";-12,00\n'
+          '01.12.2026;"Müller ""Söhne""";;-13,00\n',
+        ),
+        [
+          ('Firma "Muster" GmbH – Rechnung', -1000),
+          ('Firma "Muster" GmbH – mit; Komma', -1100),
+          ('Kabel 5" lang – zwei Zeilen', -1200),
+          ('Müller "Söhne"', -1300),
+        ],
+      );
+    });
+
+    test('bookings without a reference are not all the same', () {
+      String entry(String who, String amount) =>
+          '<Ntry><Amt>$amount</Amt><CdtDbtInd>DBIT</CdtDbtInd>'
+          '<Sts>BOOK</Sts><BookgDt><Dt>2026-12-02</Dt></BookgDt>'
+          '<AcctSvcrRef>NONREF</AcctSvcrRef>'
+          '<AddtlNtryInf>$who</AddtlNtryInf></Ntry>';
+      final read = parseBankStatement(
+        utf8.encode(
+          '<Document><BkToCstmrStmt><Stmt>${entry('Markt', '10.00')}'
+          '${entry('Kino', '20.00')}${entry('Falsch', 'NaN')}'
+          '</Stmt></BkToCstmrStmt></Document>',
+        ),
+      );
+      expect(read, hasLength(2));
+      expect({for (final t in read) t.importId}, hasLength(2));
+      // Imported by a version that took it for one: likely, not certain.
+      final before = BudgetEntry(
+        id: 'x',
+        date: DateTime(2026, 12, 2),
+        cents: 1000,
+        category: 'Lebensmittel',
+        importId: 'ref:NONREF',
+      );
+      expect(duplicate(read[0], [before]), BankDuplicate.likely);
+      expect(duplicate(read[1], [before]), isNull);
+    });
+
+    test('a long statement against years of entries', () {
+      final watch = Stopwatch()..start();
+      final history = BudgetHistory([
+        for (var i = 0; i < 5000; i++)
+          BudgetEntry(
+            id: '$i',
+            date: DateTime(2026, 1, 1 + i % 300),
+            cents: 100 + i,
+            category: 'Freizeit',
+            note: 'Händler ${i % 700} – Einkauf',
+          ),
+      ]);
+      for (var i = 0; i < 2000; i++) {
+        final t = BankTransaction(
+          date: DateTime(2026, 1, 1 + i % 300),
+          cents: -100 - i,
+          counterparty: 'Laden $i',
+          purpose: 'Einkauf',
+        );
+        history.category(t);
+        history.duplicate(t);
+      }
+      // 38 seconds before; well below one now.
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
   });
 
   testWidgets('new bookings are ticked, known ones not, then added', (
