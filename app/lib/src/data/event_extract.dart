@@ -202,10 +202,25 @@ final _time = RegExp(
 );
 
 /// "halb vier", "Viertel nach 3", "half past 3", "a las 3 y media": times
-/// as people say them, written as the patterns above expect them.
-String _spokenTimes(String text) {
+/// as people say them, written as the patterns above expect them. [evening]:
+/// what stands around [text] says that it is in the evening.
+String _spokenTimes(String text, {bool evening = false}) {
   int? hour(String word) => int.tryParse(word) ?? _hours[word.toLowerCase()];
+  String said(int minutes, Match m, String after) => _spoken(
+    minutes,
+    text,
+    after,
+    evening: evening,
+    until: _goesUntil.matchAsPrefix(m.input, m.end),
+  );
   return text
+      // "von 3 bis halb 5": then the three is as loosely said.
+      .replaceAllMapped(_untilSpoken, (m) {
+        final h = int.parse(m[1]!);
+        return h < 1 || h > 11
+            ? m[0]!
+            : '${_spoken(h * 60, text, ' Uhr', evening: evening)}${m[2]}';
+      })
       .replaceAllMapped(_spokenGerman, (m) {
         final h = hour(m[2]!);
         if (h == null || h < 1 || h > 24) return m[0]!;
@@ -214,7 +229,7 @@ String _spokenTimes(String text) {
           'dreiviertel' || 'viertelvor' => -15,
           _ => 15,
         };
-        return _spoken(h * 60 + minutes, text, ' Uhr');
+        return said(h * 60 + minutes, m, ' Uhr');
       })
       .replaceAllMapped(_spokenEnglish, (m) {
         final h = hour(m[2]!);
@@ -223,7 +238,7 @@ String _spokenTimes(String text) {
           'half' => 30,
           _ => m[1]!.toLowerCase().endsWith('past') ? 15 : -15,
         };
-        return _spoken(h * 60 + minutes, text, m[3] ?? '');
+        return said(h * 60 + minutes, m, m[3] ?? '');
       })
       .replaceAllMapped(_spokenSpanish, (m) {
         final h = hour(m[1]!);
@@ -232,26 +247,56 @@ String _spokenTimes(String text) {
           'media' => 30,
           _ => m[2]!.toLowerCase().startsWith('y') ? 15 : -15,
         };
-        return 'a las ${_spoken(h * 60 + minutes, text, '')}';
+        return 'a las ${said(h * 60 + minutes, m, '')}';
       });
 }
 
 /// "15:30" for [minutes] after midnight or noon: half past three is in the
-/// afternoon, half past seven in the morning, unless [text] says otherwise.
-/// From six on it can be either; written "6" means the morning.
-String _spoken(int minutes, String text, String after) {
+/// afternoon, half past seven in the morning, unless [text] or [evening] say
+/// otherwise, or the hour it goes on [until] ("halb 5 bis 14 Uhr"). From six
+/// on it can be either; written "6" means the morning.
+String _spoken(
+  int minutes,
+  String text,
+  String after, {
+  bool evening = false,
+  Match? until,
+}) {
   var at = minutes < 0 ? minutes + 24 * 60 : minutes;
   final marked = RegExp(
     r'\s*[ap]\.?\s?m\b',
     caseSensitive: false,
   ).hasMatch(after);
-  if (!marked && at < 12 * 60) {
-    if ((at < 6 * 60 && !_morning.hasMatch(text)) || _evening.hasMatch(text)) {
-      at += 12 * 60;
+  if (!marked && at < _noon) {
+    final later = _night.hasMatch(text)
+        ? at >= 8 * 60
+        : (at < 6 * 60 && !_morning.hasMatch(text)) ||
+              _evening.hasMatch(text) ||
+              (evening && !_morning.hasMatch(text));
+    if (later) at += _noon;
+    if (until != null) {
+      final end = int.parse(until[1]!) * 60 + int.parse(until[2] ?? '0');
+      if (later && end >= _noon && at >= end && at - _noon < end) at -= _noon;
     }
   }
   return '${at ~/ 60}:${(at % 60).toString().padLeft(2, '0')}$after';
 }
+
+const _noon = 12 * 60;
+
+/// What a time said in words goes on until: "bis 14 Uhr", "to 17:00".
+final _goesUntil = RegExp(
+  '(?:\\s*uhr)?\\s*$_to\\s*(?:las?\\s+)?(\\d{1,2})(?:[:.](\\d{2}))?(?!\\d)',
+  caseSensitive: false,
+);
+
+/// "3 bis" before "halb 5": the hour and what follows it.
+final _untilSpoken = RegExp(
+  r'(?<![\d.:/])(?<!(?:halb|viertel|nach|vor)\s+)([1-9]|1[01])(?:\s*uhr)?'
+  r'(\s*(?:bis|-|–|—)\s*)'
+  r'(?=(?:halb|dreiviertel|viertel nach|viertel vor)\s)',
+  caseSensitive: false,
+);
 
 const _hours = {
   'ein': 1, 'eins': 1, 'zwei': 2, 'drei': 3, 'vier': 4, 'fünf': 5, //
@@ -287,8 +332,16 @@ final _spokenSpanish = RegExp(
 
 /// Words that put a time before noon or after it.
 final _morning = RegExp(
-  r'(?<![a-zäöüßñ])(?:früh|frühs|morgens|vormittags?|nachts|heute morgen'
-  r'|in the morning|at night|de la mañana|madrugada)(?![a-zäöüßñ])',
+  r'(?<![a-zäöüßñ])(?:früh(?:s|schicht|dienst)?|morgens|vormittags?'
+  r'|heute morgen|(?:early|morning) shift|in the morning|de la mañana'
+  r'|madrugada)(?![a-zäöüßñ])',
+  caseSensitive: false,
+);
+
+/// Eight to twelve is late then, one to six early.
+final _night = RegExp(
+  r'(?<![a-zäöüßñ])(?:(?:heute|morgen|in der|diese)\s+nacht|nachts'
+  r'|nachtschicht|nachtdienst|at night|night shift)(?![a-zäöüßñ])',
   caseSensitive: false,
 );
 final _evening = RegExp(
@@ -915,15 +968,7 @@ List<EventSuggestion> _extractEvents(
           time.$1,
           time.$2,
         );
-        end = time.$3 == null
-            ? start.add(const Duration(hours: 1))
-            : calendar.date(
-                date.day.year,
-                date.day.month,
-                date.day.day,
-                time.$3!,
-                time.$4!,
-              );
+        end = timeEnd(start, time.$3, time.$4);
         allDay = false;
       } else {
         start = calendar.day(date.day);
@@ -954,18 +999,21 @@ List<EventSuggestion> _extractEvents(
 /// sentences broken before their date made whole.
 List<String> _lines(String text) {
   final lines = <String>[];
-  final repaired = text
-      .split('\n')
-      .map(_spokenTimes)
-      .join('\n')
-      .replaceAllMapped(
-        _spacedDate,
-        (m) => '${m[1] ?? m[4]}.${m[2] ?? m[5]}.${m[3] ?? ''}',
-      )
-      .replaceAllMapped(
-        _bareDate,
-        (m) => int.parse(m[2]!) > 12 ? m[0]! : '${m[1]}.${m[2]}.',
-      );
+  final written = text.split('\n');
+  final repaired =
+      [
+            for (final (i, line) in written.indexed)
+              _spokenTimes(line, evening: _inTheEvening(written, i)),
+          ]
+          .join('\n')
+          .replaceAllMapped(
+            _spacedDate,
+            (m) => '${m[1] ?? m[4]}.${m[2] ?? m[5]}.${m[3] ?? ''}',
+          )
+          .replaceAllMapped(
+            _bareDate,
+            (m) => int.parse(m[2]!) > 12 ? m[0]! : '${m[1]}.${m[2]}.',
+          );
   for (final raw in repaired.split(RegExp(r'\r?\n'))) {
     final line = raw.trim();
     final goesOn =
@@ -980,6 +1028,36 @@ List<String> _lines(String text) {
   }
   return lines;
 }
+
+/// Whether the line at [index] belongs to a "Elternabend" or
+/// "Spielenachmittag" beside it: invitations have one fact per line, "um
+/// halb acht" below the date. Up to the date before the line's own, and to
+/// the next one.
+bool _inTheEvening(List<String> lines, int index) {
+  bool dated(String line) =>
+      _numeric.hasMatch(line) ||
+      _named.hasMatch(line) ||
+      _slashed.hasMatch(line);
+  var ownDate = dated(lines[index]);
+  for (final line in _nextLines(lines, index, -1).take(3)) {
+    if (dated(line)) {
+      if (ownDate) break;
+      ownDate = true;
+    }
+    if (_eveningEvent.hasMatch(line)) return true;
+  }
+  for (final line in _nextLines(lines, index, 1).take(2)) {
+    if (dated(line)) break;
+    if (_eveningEvent.hasMatch(line)) return true;
+  }
+  return false;
+}
+
+final _eveningEvent = RegExp(
+  r'\p{L}(?:abend|nachmittag)(?!\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);
 
 typedef _Date = ({
   DateTime day,
@@ -1186,9 +1264,34 @@ _Time? _firstTime(String text, String lang) {
     if (result.$3 != null && (result.$3! > 23 || (result.$4 ?? 0) > 59)) {
       result = (result.$1, result.$2, null, null);
     }
-    return result;
+    return _sameHalf(result);
   }
   return null;
+}
+
+/// An end before the start is meant after it, twelve hours on: "von halb 3
+/// bis 5 Uhr", "10 bis 2 Uhr" (#695). "20 bis 2 Uhr" stays (see [timeEnd]).
+_Time _sameHalf(_Time time) {
+  final (hour, minute, endHour, endMinute) = time;
+  if (endHour == null || endHour >= 12) return time;
+  final start = hour * 60 + minute;
+  final end = endHour * 60 + (endMinute ?? 0);
+  return end <= start && end + _noon > start
+      ? (hour, minute, endHour + 12, endMinute)
+      : time;
+}
+
+/// When what begins at [start] and goes on until [hour]:[minute] is over:
+/// after midnight on the next day ("20 bis 2 Uhr"); an hour later when no end
+/// is given or it makes no sense.
+DateTime timeEnd(DateTime start, int? hour, int? minute) {
+  final anHour = start.add(const Duration(hours: 1));
+  if (hour == null) return anHour;
+  DateTime on(int day) =>
+      calendarDate(start, start.year, start.month, day, hour, minute ?? 0);
+  final today = on(start.day);
+  if (today.isAfter(start)) return today;
+  return start.hour >= 17 && hour <= 6 ? on(start.day + 1) : anHour;
 }
 
 /// When people come, before it begins.
@@ -1602,13 +1705,33 @@ QuickEntry _parseQuickEntry(
     time = (int.parse(um[1]!), 0, null, null);
     rest = _blank(rest, um);
   }
-  // Typed by hand "um 3" is in the afternoon; "03:00" and "3 am" say more.
-  if (time case (final from && >= 1 && <= 5, final minute, final to, final end)?
-      when pastDays == 0 &&
-          !_morning.hasMatch(line) &&
-          !_meridiem.hasMatch(line) &&
-          !line.contains(RegExp('(?<!\\d)0$from(?!\\d)'))) {
-    time = (from + 12, minute, to != null && to <= 11 ? to + 12 : to, end);
+  // Typed by hand "um 3" is in the afternoon; "03:00" and "3 am" say more,
+  // and so does an end after noon ("5 bis 14 Uhr"). The zero of a date
+  // ("12.03.") is none of the time.
+  bool withZero(int hour) {
+    final undated = dates.fold(
+      line,
+      (text, d) => text.replaceRange(
+        d.startIndex,
+        d.endIndex,
+        ' ' * (d.endIndex - d.startIndex),
+      ),
+    );
+    return undated.contains(RegExp('(?<!\\d)0$hour(?!\\d)'));
+  }
+
+  if (time case (final from, final minute, final to, final end)?
+      when pastDays == 0 && !_meridiem.hasMatch(line)) {
+    final later = _night.hasMatch(line)
+        ? from >= 8 && from <= 11
+        : from >= 1 &&
+              from <= 5 &&
+              (to == null || to < 12) &&
+              !_morning.hasMatch(line) &&
+              !withZero(from);
+    if (later) {
+      time = (from + 12, minute, to != null && to < 12 ? to + 12 : to, end);
+    }
   }
   // Leftover words of the day ("am", "el", "next") go with it.
   final title = _clean(rest)

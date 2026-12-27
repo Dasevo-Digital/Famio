@@ -567,7 +567,10 @@ class CalendarEvent {
   /// Days left out move along, or they would come back on the new weekday
   /// (#656); those the moved series still falls on stay (#677): a series
   /// that begins a week later keeps Christmas Eve free. An end date that was
-  /// not changed moves with the days, too, or the last date would be lost.
+  /// not changed moves with the days, too, or the last date would be lost;
+  /// that of a daily series always (the holiday camp is a week later as a
+  /// whole), and any that would lie before the date that was moved: nothing
+  /// was left of the series then (#696).
   ///
   /// The date that was open always stays: with another repetition the series
   /// is counted so that it falls on it, without one it is what is left
@@ -623,7 +626,11 @@ class CalendarEvent {
           else
             ?_dayInMonth(e.year, e.month + months, edited.start.day),
       },
-      recurrence: !sameUntil || moved._isSeriesDay(this.start)
+      recurrence:
+          !sameUntil ||
+              (moved._isSeriesDay(this.start) &&
+                  rule.frequency != RecurrenceFrequency.daily &&
+                  daysBetween(edited.start, until) >= 0)
           ? rule
           : Recurrence(
               rule.frequency,

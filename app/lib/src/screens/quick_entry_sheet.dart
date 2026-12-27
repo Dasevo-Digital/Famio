@@ -41,10 +41,7 @@ Future<void> openQuickChoice(BuildContext context, QuickChoice choice) {
     if (time != null) {
       final d = day ?? now;
       final start = calendarDate(now, d.year, d.month, d.day, time.$1, time.$2);
-      var end = time.$3 == null
-          ? start.add(const Duration(hours: 1))
-          : calendarDate(now, d.year, d.month, d.day, time.$3!, time.$4 ?? 0);
-      if (!end.isAfter(start)) end = start.add(const Duration(hours: 1));
+      final end = timeEnd(start, time.$3, time.$4);
       return showEventEditor(context, start: start, end: end, title: title);
     }
     if (day != null) {

@@ -384,6 +384,62 @@ void main() {
       expect([for (final d in to(4, rule: until(13))) d.day], [4, 11]);
     });
 
+    test('a series with an end does not vanish when it moves (#696)', () {
+      List<int> days(
+        RecurrenceFrequency every,
+        DateTime from,
+        DateTime until,
+        DateTime opened,
+        DateTime to,
+      ) {
+        final series = event(
+          start: from,
+          recurrence: Recurrence(every, until: until),
+        );
+        return [
+          for (final d in starts(
+            series.movedSeries(at(series, to), opened),
+            DateTime(2027),
+            DateTime(2028),
+          ))
+            d.day,
+        ];
+      }
+
+      const daily = RecurrenceFrequency.daily;
+      const weekly = RecurrenceFrequency.weekly;
+      final monday = DateTime(2027, 3, 29, 8), friday = DateTime(2027, 4, 2);
+      // The holiday camp a week later, a day later, a day earlier.
+      expect(days(daily, monday, friday, monday, DateTime(2027, 4, 5, 8)), [
+        5, 6, 7, 8, 9, //
+      ]);
+      expect(days(daily, monday, friday, monday, DateTime(2027, 3, 30, 8)), [
+        30, 31, 1, 2, 3, //
+      ]);
+      expect(days(daily, monday, friday, monday, DateTime(2027, 3, 28, 8)), [
+        28, 29, 30, 31, 1, //
+      ]);
+      // Three Thursdays, three weeks later; and the last one a week later.
+      final first = DateTime(2027, 1, 7, 16), end = DateTime(2027, 1, 21);
+      expect(days(weekly, first, end, first, DateTime(2027, 1, 28, 16)), [
+        28, 4, 11, //
+      ]);
+      expect(
+        days(
+          weekly,
+          first,
+          end,
+          DateTime(2027, 1, 21, 16),
+          DateTime(2027, 1, 28, 16),
+        ),
+        [14, 21, 28],
+      );
+      // Still before the end: that stays as said (#677).
+      expect(days(weekly, first, end, first, DateTime(2027, 1, 14, 16)), [
+        14, 21, //
+      ]);
+    });
+
     test('monthly: to a day of the month, also the 31st (#677)', () {
       const monthly = Recurrence(RecurrenceFrequency.monthly);
       final series = event(
