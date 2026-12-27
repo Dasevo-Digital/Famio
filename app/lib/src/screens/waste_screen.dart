@@ -37,6 +37,8 @@ class WasteScreen extends StatelessWidget {
             if (!m.isGuest && !m.isService) m,
         ];
         final subs = engine.calendarSubscriptions;
+        // Also when it is not visible here: it is the family's choice.
+        final chosen = engine.wasteSourceId;
         final c = FamioColors.of(context);
         final accent = c.strong(FamioSection.chores);
         void save({
@@ -47,7 +49,7 @@ class WasteScreen extends StatelessWidget {
         }) {
           engine.saveWasteSettings(
             WasteSettings(
-              sourceId: sourceId == _keep ? s.sourceId : sourceId as String?,
+              sourceId: sourceId == _keep ? chosen : sourceId as String?,
               memberIds: memberIds ?? s.memberIds,
               rotate: rotate ?? s.rotate,
               remindHour: remindHour ?? s.remindHour,
@@ -87,9 +89,11 @@ class WasteScreen extends StatelessWidget {
                   ),
                 ),
               RadioGroup<String?>(
-                groupValue: subs.any((x) => x.id == s.sourceId)
-                    ? s.sourceId
-                    : null,
+                // One not listed here: nothing is selected, so that finding
+                // them automatically can be chosen, too.
+                groupValue: subs.any((x) => x.id == chosen) || chosen == null
+                    ? chosen
+                    : '',
                 onChanged: (v) {
                   if (mayEdit) save(sourceId: v);
                 },

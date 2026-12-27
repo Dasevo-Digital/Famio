@@ -17,15 +17,19 @@ extension WasteData on SyncEngine {
     return wasteCalendarGone ? settings.withoutSource() : settings;
   }
 
-  /// Whether the calendar chosen for the pickups was deleted, by an app
-  /// that left the choice.
+  /// The calendar the family chose for the pickups, also when it is not
+  /// here: saving anything else keeps it (#674).
+  String? get wasteSourceId =>
+      record(
+            Collections.wasteSettings,
+            WasteSettings.recordId,
+          )?.data['sourceId']
+          as String?;
+
+  /// Whether the calendar chosen for the pickups is not here: deleted by an
+  /// app that left the choice, or shared with other members only.
   bool get wasteCalendarGone {
-    final id =
-        record(
-              Collections.wasteSettings,
-              WasteSettings.recordId,
-            )?.data['sourceId']
-            as String?;
+    final id = wasteSourceId;
     return id != null &&
         calendarSubscription(id) == null &&
         !FamilyData.isCalDavSource(id);

@@ -3280,7 +3280,7 @@
   "commonNumberNeeded": "Please enter a number only, for example 20 or 0.5.",
   "mealsRecipeMissing": "Recipe missing",
   "rewardsNameWishesOpen": "{available, plural, =0{{name} has no free points.} =1{{name} only has 1 free point.} other{{name} only has {available} free points.}} ⭐ {reserved} are set aside for open wishes. Decide on those wishes first.",
-  "wasteCalendarGone": "The chosen waste calendar is gone. Famio now recognises collections by the titles of all-day events. Choose the new calendar here.",
+  "wasteCalendarGone": "The chosen waste calendar is not visible to you or is gone. For you, Famio now recognises collections by the titles of all-day events. A new choice here applies to the whole family.",
   "sosNotRescueService": "Famio does not call the emergency services. Dial 112 for that, or set the button to it below.",
   "sosCall112": "Call 112",
   "sosLocalHold": "Hold for 3 seconds: Famio calls the saved number.",

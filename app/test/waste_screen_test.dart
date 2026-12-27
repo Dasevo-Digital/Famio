@@ -89,8 +89,17 @@ void main() {
       ).push(MaterialPageRoute<void>(builder: (_) => const WasteScreen()));
       await tester.pumpAndSettle();
       expect(find.text(tr.wasteCalendarGone), findsOneWidget);
-      e.saveWasteSettings(const WasteSettings());
+      // It may only be hidden from her: anything else she changes keeps the
+      // family's choice (#674).
+      await tester.tap(find.widgetWithText(FilterChip, 'Mama'));
       await tester.pumpAndSettle();
+      expect(e.wasteSourceId, 'abo');
+      expect(e.wasteSettings.memberIds, ['m1', 'm2']);
+      expect(find.text(tr.wasteCalendarGone), findsOneWidget);
+      // Chosen on purpose, it is gone for good.
+      await tester.tap(find.text(tr.wasteDetectAutomatically));
+      await tester.pumpAndSettle();
+      expect(e.wasteSourceId, isNull);
       expect(find.text(tr.wasteCalendarGone), findsNothing);
       await tester.pump(const Duration(seconds: 5));
     });

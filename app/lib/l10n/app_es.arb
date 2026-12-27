@@ -3280,7 +3280,7 @@
   "commonNumberNeeded": "Introduce solo un número, por ejemplo 20 o 0,5.",
   "mealsRecipeMissing": "Falta la receta",
   "rewardsNameWishesOpen": "{available, plural, =0{{name} no tiene puntos libres.} =1{{name} solo tiene 1 punto libre.} other{{name} solo tiene {available} puntos libres.}} Hay ⭐ {reserved} reservados para deseos pendientes. Decide primero sobre esos deseos.",
-  "wasteCalendarGone": "El calendario de residuos elegido ya no existe. Famio reconoce ahora las recogidas por el título de los eventos de día completo. Elige aquí el nuevo calendario.",
+  "wasteCalendarGone": "El calendario de residuos elegido no es visible para ti o ya no existe. Para ti, Famio reconoce ahora las recogidas por el título de los eventos de día completo. Una nueva elección aquí se aplica a toda la familia.",
   "sosNotRescueService": "Famio no llama a los servicios de emergencia. Para eso marca el 112 o elígelo abajo para el botón.",
   "sosCall112": "Llamar al 112",
   "sosLocalHold": "Mantén pulsado 3 segundos: Famio llama al número guardado.",

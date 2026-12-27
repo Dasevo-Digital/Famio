@@ -7890,7 +7890,7 @@
   "mealsRecipeMissing": "Rezept fehlt",
   "rewardsNameWishesOpen": "{available, plural, =0{{name} hat keine freien Punkte.} =1{{name} hat nur 1 freien Punkt.} other{{name} hat nur {available} freie Punkte.}} Für offene Wünsche sind ⭐ {reserved} vorgemerkt. Entscheide zuerst über diese Wünsche.",
   "@rewardsNameWishesOpen": {"placeholders": {"available": {"type": "int"}, "name": {"type": "Object?"}, "reserved": {"type": "int"}}},
-  "wasteCalendarGone": "Der gewählte Abfallkalender ist nicht mehr da. Famio erkennt Abholungen jetzt am Titel ganztägiger Termine. Wähle den neuen Kalender hier aus.",
+  "wasteCalendarGone": "Der gewählte Abfallkalender ist für dich nicht sichtbar oder nicht mehr da. Famio erkennt Abholungen bei dir jetzt am Titel ganztägiger Termine. Eine neue Auswahl hier gilt für die ganze Familie.",
   "sosNotRescueService": "Famio ruft nicht den Rettungsdienst. Dafür wähle 112 oder stelle den Knopf unten darauf ein.",
   "sosCall112": "112 anrufen",
   "sosLocalHold": "3 Sekunden gedrückt halten: Famio ruft die hinterlegte Nummer an.",
