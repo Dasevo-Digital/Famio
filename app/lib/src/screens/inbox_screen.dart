@@ -364,7 +364,10 @@ class InboxScreen extends StatelessWidget {
         final list = await _pickShoppingList(context, engine);
         if (list == null) return;
         // Ticked off already: comes back instead of a second entry.
-        engine.putOnList(newShoppingItem(engine, list.id, item.title));
+        engine.putOnList(
+          newShoppingItem(engine, list.id, item.title),
+          amount: true,
+        );
       case _InboxAction.delete:
         // Gone at once, but "Rückgängig" brings it back (GRU-082).
         deleteWithUndo(

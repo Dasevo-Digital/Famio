@@ -3352,5 +3352,9 @@
   "timetablePlaceChanged": "{place}, on this day only",
   "schoolBagMissing": "Cancelled: {subjects}",
   "adminTimetableHint": "Appears in the menu once a child is six or has a timetable.",
-  "timetableAllChildren": "All children"
+  "timetableAllChildren": "All children",
+  "mealsWeekOnList": "This week's ingredients are on the list already.",
+  "mealsAddAnyway": "Add anyway",
+  "mealsWeekInPantry": "Everything needed this week is in the pantry.",
+  "mealsLeftOutPantry": " · {n} in the pantry"
 }

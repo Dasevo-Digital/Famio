@@ -13,6 +13,7 @@ import '../design/app_icons.dart';
 
 import '../app_state.dart';
 import '../data/family_data.dart';
+import '../data/edit_merge.dart';
 import '../data/family_extras.dart';
 import 'list_templates.dart';
 import 'pantry_screens.dart';
@@ -245,7 +246,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   /// One entry per thing: a ticked-off one comes back, an open one is
   /// only pointed out.
   void _put(SyncEngine engine, ShoppingItem item) {
-    if (engine.putOnList(item)) {
+    if (engine.putOnList(item, amount: true)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr.shoppingAlreadyOnList(item.name))),
       );
@@ -680,6 +681,7 @@ class _ItemTile extends StatelessWidget {
     final name = TextEditingController(text: item.name);
     final quantity = TextEditingController(text: item.quantity);
     var category = engine.shoppingCategoryOf(item);
+    var chosen = false;
     final save = await showDialog<bool>(
       context: context,
       builder: (context) => DisposeWith(
@@ -714,7 +716,10 @@ class _ItemTile extends StatelessWidget {
                       DropdownMenuItem(value: c.key, child: Text(c.label)),
                   ],
                   // Remembered: next time this article lands there.
-                  onChanged: (v) => category = v ?? category,
+                  onChanged: (v) {
+                    category = v ?? category;
+                    chosen = true;
+                  },
                 ),
               ],
             ],
@@ -732,24 +737,30 @@ class _ItemTile extends StatelessWidget {
         ),
       ),
     );
-    if (save == true && name.text.trim().isNotEmpty) {
-      if (packing) {
-        engine.saveShoppingItem(
-          item.copyWith(name: name.text.trim(), quantity: quantity.text.trim()),
-        );
-        return;
-      }
-      if (category != engine.shoppingCategoryOf(item)) {
-        engine.rememberShoppingCategory(name.text.trim(), category);
-      }
-      engine.saveShoppingItem(
-        item.copyWith(
-          name: name.text.trim(),
-          quantity: quantity.text.trim(),
-          category: category,
-        ),
+    final called = name.text.trim();
+    if (save != true || called.isEmpty) return;
+    // Corrected from "Mlch": the aisle was guessed for that (#698).
+    if (!packing && !chosen && called != item.name) {
+      category = guessShoppingCategory(
+        called,
+        learned: engine.learnedShoppingCategories,
       );
     }
+    if (!packing && chosen) engine.rememberShoppingCategory(called, category);
+    // Only what was changed here: meanwhile it may have been ticked off in
+    // the shop.
+    engine.putEdited(
+      Collections.shoppingItems,
+      item.id,
+      item
+          .copyWith(
+            name: called,
+            quantity: quantity.text.trim(),
+            category: packing ? null : category,
+          )
+          .toData(),
+      opened: item.toData(),
+    );
   }
 
   @override
@@ -1052,23 +1063,22 @@ class _StaplesSheet extends StatelessWidget {
   }
 }
 
-/// A new item for [listId] from typed or shared text. A leading count
-/// becomes the quantity: "3 Äpfel", "3x Äpfel". [memberId]: whose thing it
-/// is on a packing list.
+/// A new item for [listId] from typed or shared text. An amount in front
+/// becomes the quantity: "3 Äpfel", "500 g Mehl" (see [shoppingEntry]).
+/// [memberId]: whose thing it is on a packing list.
 ShoppingItem newShoppingItem(
   SyncEngine engine,
   String listId,
   String text, {
   String? memberId,
 }) {
-  final match = RegExp(r'^(\d+)\s*[xX]?\s+(.+)$').firstMatch(text);
-  final name = match?.group(2) ?? text;
+  final (:quantity, :name) = shoppingEntry(text);
   final packing = engine.shoppingList(listId)?.packing ?? false;
   return ShoppingItem(
     id: newId(),
     listId: listId,
     name: name,
-    quantity: match?.group(1) ?? '',
+    quantity: quantity,
     // Packing lists have no aisles.
     category: packing
         ? ''

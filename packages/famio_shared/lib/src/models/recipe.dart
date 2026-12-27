@@ -492,6 +492,8 @@ class PlannedMeal {
     this.title = '',
     this.servings,
     this.note = '',
+    this.shoppedRecipeId,
+    this.shoppedServings,
   });
 
   factory PlannedMeal.fromRecord(SyncRecord r) => PlannedMeal(
@@ -504,6 +506,8 @@ class PlannedMeal {
     title: r.data['title'] as String? ?? '',
     servings: (r.data['servings'] as num?)?.toInt(),
     note: r.data['note'] as String? ?? '',
+    shoppedRecipeId: r.data['shoppedRecipeId'] as String?,
+    shoppedServings: (r.data['shoppedServings'] as num?)?.toInt(),
   );
 
   final String id;
@@ -516,6 +520,25 @@ class PlannedMeal {
   final int? servings;
   final String note;
 
+  /// The recipe, and for how many servings, whose ingredients went on a
+  /// shopping list for this meal: they are not put there twice (#685).
+  final String? shoppedRecipeId;
+  final int? shoppedServings;
+
+  /// This meal once the ingredients of [recipeId] for [servings] are on the
+  /// list.
+  PlannedMeal shoppedFor(String recipeId, int servings) => PlannedMeal(
+    id: id,
+    date: date,
+    slot: slot,
+    recipeId: this.recipeId,
+    title: title,
+    servings: this.servings,
+    note: note,
+    shoppedRecipeId: recipeId,
+    shoppedServings: servings,
+  );
+
   Map<String, Object?> toData() => {
     'date': _day(date),
     'slot': slot.name,
@@ -523,6 +546,8 @@ class PlannedMeal {
     'title': title,
     'servings': servings,
     'note': note,
+    'shoppedRecipeId': ?shoppedRecipeId,
+    'shoppedServings': ?shoppedServings,
   };
 }
 

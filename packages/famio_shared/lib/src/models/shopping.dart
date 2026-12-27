@@ -1,3 +1,4 @@
+import '../catalog/shopping_entry.dart';
 import '../sync_record.dart';
 
 /// A shopping list, stored in `Collections.shoppingLists`.
@@ -135,16 +136,28 @@ class BoughtItem {
     this.lastAdded,
   });
 
-  factory BoughtItem.fromRecord(SyncRecord r) => BoughtItem(
-    key: r.id,
-    name: r.data['name'] as String? ?? r.id,
-    quantity: r.data['quantity'] as String? ?? '',
-    count: (r.data['count'] as num?)?.toInt() ?? 0,
-    lastBought: DateTime.tryParse(r.data['lastBought'] as String? ?? ''),
-    listId: r.data['listId'] as String?,
-    everyDays: (r.data['everyDays'] as num?)?.toInt(),
-    lastAdded: DateTime.tryParse(r.data['lastAdded'] as String? ?? ''),
-  );
+  factory BoughtItem.fromRecord(SyncRecord r) {
+    var name = r.data['name'] as String? ?? r.id;
+    var quantity = r.data['quantity'] as String? ?? '';
+    // Famio up to 2.0.78 took "500 g Mehl" for 500 of "g Mehl" (#697).
+    if (int.tryParse(quantity) != null) {
+      (:name, :quantity) = shoppingEntry('$quantity $name');
+    }
+    // In local time: what was bought half an hour after midnight was bought
+    // that day, not the day before (#428).
+    DateTime? time(String key) =>
+        DateTime.tryParse(r.data[key] as String? ?? '')?.toLocal();
+    return BoughtItem(
+      key: r.id,
+      name: name,
+      quantity: quantity,
+      count: (r.data['count'] as num?)?.toInt() ?? 0,
+      lastBought: time('lastBought'),
+      listId: r.data['listId'] as String?,
+      everyDays: (r.data['everyDays'] as num?)?.toInt(),
+      lastAdded: time('lastAdded'),
+    );
+  }
 
   final String key;
   final String name;

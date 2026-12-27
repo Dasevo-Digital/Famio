@@ -8,6 +8,7 @@ import '../data/family_extras.dart';
 import '../data/pantry_match.dart';
 import '../app_state.dart';
 import '../data/family_data.dart';
+import '../data/meal_shopping.dart';
 import '../data/recipe_import.dart';
 import '../data/web_link.dart';
 import '../design/app_icons.dart';
@@ -137,7 +138,11 @@ class _WeekPlan extends StatelessWidget {
     final end = DateTime(week.year, week.month, week.day + 7);
     final meals = engine.plannedMeals(week, end);
     final today = DateUtils.dateOnly(DateTime.now());
-    final withRecipes = meals.where((m) => engine.recipe(m.recipeId) != null);
+    // What there was on Monday needs no shopping on Thursday.
+    final toCook = [
+      for (final m in meals)
+        if (!m.date.isBefore(today) && engine.recipe(m.recipeId) != null) m,
+    ];
     final mayPlan = engine.mayWrite(Collections.mealPlan);
     return ListView(
       padding: EdgeInsets.only(top: 4, bottom: listBottomPadding(context)),
@@ -176,14 +181,11 @@ class _WeekPlan extends StatelessWidget {
                 label: Text(tr.mealsSuggestWeek),
                 onPressed: () => _suggestWeek(context),
               ),
-            if (withRecipes.isNotEmpty)
+            if (toCook.isNotEmpty)
               TextButton.icon(
                 icon: const Icon(AppIcons.basket, size: 18),
                 label: Text(tr.mealsPutWeekSIngredients),
-                onPressed: () => _toShopping(context, engine, [
-                  for (final m in withRecipes)
-                    ..._scaled(engine.recipe(m.recipeId)!, m.servings),
-                ]),
+                onPressed: () => _shopForMeals(context, engine, toCook),
               ),
           ],
         ),
@@ -288,7 +290,7 @@ class _WeekPlan extends StatelessWidget {
   Future<void> _suggestWeek(BuildContext context) async {
     final planned = await showMealSuggestions(context, week);
     if (planned == null || planned.isEmpty || !context.mounted) return;
-    final missing = [for (final c in planned) ...c.stock.missing];
+    final missing = engine.mealNeeds(planned).items;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(tr.mealsSuggestPlanned(planned.length)),
@@ -297,7 +299,7 @@ class _WeekPlan extends StatelessWidget {
             : SnackBarAction(
                 label: tr.mealsSuggestShopMissing,
                 onPressed: () {
-                  if (context.mounted) _toShopping(context, engine, missing);
+                  if (context.mounted) _shopForMeals(context, engine, planned);
                 },
               ),
       ),
@@ -310,13 +312,61 @@ List<Ingredient> _scaled(Recipe r, int? servings) {
   return [for (final i in r.ingredients) i.scaled(factor)];
 }
 
-/// Asks for the shopping list and adds [items].
+/// Puts what [meals] still need on the shopping list (see
+/// [MealShopping.mealNeeds]); says so if that is nothing.
+Future<void> _shopForMeals(
+  BuildContext context,
+  SyncEngine engine,
+  List<PlannedMeal> meals, {
+  bool again = false,
+}) async {
+  final needs = engine.mealNeeds(meals, again: again);
+  if (needs.items.isEmpty) {
+    final done = needs.meals.isEmpty;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        persist: false,
+        content: Text(done ? tr.mealsWeekOnList : tr.mealsWeekInPantry),
+        action: !done
+            ? null
+            : SnackBarAction(
+                label: tr.mealsAddAnyway,
+                onPressed: () {
+                  if (context.mounted) {
+                    _shopForMeals(context, engine, meals, again: true);
+                  }
+                },
+              ),
+      ),
+    );
+    return;
+  }
+  await _toShopping(
+    context,
+    engine,
+    needs.items,
+    inPantry: needs.inPantry,
+    also: () {
+      if (!engine.mayWrite(Collections.mealPlan)) return;
+      needs.meals.forEach(engine.saveMeal);
+    },
+  );
+}
+
+/// Asks for the shopping list and adds [items]; [also] is done, and undone,
+/// with it. [inPantry] were left out.
 Future<void> _toShopping(
   BuildContext context,
   SyncEngine engine,
-  List<Ingredient> items,
-) async {
-  final lists = engine.shoppingLists;
+  List<Ingredient> items, {
+  int inPantry = 0,
+  void Function()? also,
+}) async {
+  // Not on what is packed for a trip.
+  final lists = [
+    for (final l in engine.shoppingLists)
+      if (!l.packing) l,
+  ];
   final messenger = ScaffoldMessenger.of(context);
   ShoppingList? list;
   if (lists.length == 1) {
@@ -345,16 +395,31 @@ Future<void> _toShopping(
     );
   }
   if (list == null) return;
-  final added = engine.addToShoppingList(list.id, items);
+  final target = list;
+  var added = 0;
+  final undo = undoable(
+    engine,
+    const {Collections.shoppingItems, Collections.mealPlan},
+    () {
+      added = engine.addToShoppingList(target.id, items);
+      also?.call();
+    },
+  );
+  final changed = items.length - added;
   messenger.showSnackBar(
     SnackBar(
+      persist: false,
       content: Text(
         tr.mealsCountIngredientsListAdded(
           items.length,
-          list.name,
-          added < items.length ? tr.mealsCountAdded(items.length - added) : '',
+          target.name,
+          [
+            if (changed > 0) tr.mealsCountAdded(changed),
+            if (inPantry > 0) tr.mealsLeftOutPantry(inPantry),
+          ].join(),
         ),
       ),
+      action: SnackBarAction(label: tr.commonUndo, onPressed: undo),
     ),
   );
 }
@@ -785,6 +850,8 @@ class _MealEditorState extends State<_MealEditor> {
         title: _recipeId == null ? _title.text.trim() : '',
         servings: _servings,
         note: widget.existing?.note ?? '',
+        shoppedRecipeId: widget.existing?.shoppedRecipeId,
+        shoppedServings: widget.existing?.shoppedServings,
       ),
     );
     Navigator.pop(context);

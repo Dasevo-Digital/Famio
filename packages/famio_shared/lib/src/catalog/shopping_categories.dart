@@ -5,6 +5,7 @@
 library;
 
 import '../texts.dart';
+import 'shopping_entry.dart';
 
 class ShoppingCategory {
   const ShoppingCategory(this.key, this._label, this.words);
@@ -704,8 +705,7 @@ ShoppingCategory? shoppingCategory(String key) {
 
 /// Lower case, single spaces, no quantities in front: the key the family's
 /// corrections are remembered under.
-String shoppingKey(String name) => name
-    .trim()
+String shoppingKey(String name) => shoppingEntry(name).name
     .toLowerCase()
     .replaceAll(RegExp(r'^\d+\s*[x×]?\s*'), '')
     .replaceAll(RegExp(r'\s+'), ' ')

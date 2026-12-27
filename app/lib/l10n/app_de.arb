@@ -7976,5 +7976,10 @@
   "schoolBagMissing": "Fällt aus: {subjects}",
   "@schoolBagMissing": {"placeholders": {"subjects": {"type": "String"}}},
   "adminTimetableHint": "Erscheint im Menü, sobald ein Kind sechs ist oder einen Stundenplan hat.",
-  "timetableAllChildren": "Alle Kinder"
+  "timetableAllChildren": "Alle Kinder",
+  "mealsWeekOnList": "Die Zutaten dieser Woche stehen schon auf der Liste.",
+  "mealsAddAnyway": "Trotzdem hinzufügen",
+  "mealsWeekInPantry": "Alles, was diese Woche nötig ist, ist im Vorrat.",
+  "mealsLeftOutPantry": " · {n} im Vorrat",
+  "@mealsLeftOutPantry": {"placeholders": {"n": {"type": "int"}}}
 }

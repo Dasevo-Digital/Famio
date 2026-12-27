@@ -14,6 +14,7 @@ export 'src/catalog/development_phases.dart';
 export 'src/catalog/milestones.dart';
 export 'src/catalog/pregnancy.dart';
 export 'src/catalog/shopping_categories.dart';
+export 'src/catalog/shopping_entry.dart';
 export 'src/catalog/vaccinations.dart';
 export 'src/collections.dart';
 export 'src/record_validation.dart';

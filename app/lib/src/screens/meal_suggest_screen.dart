@@ -14,12 +14,12 @@ import '../widgets/unsaved_input.dart';
 
 /// "Woche vorschlagen": fills the free days of [monday]'s week from the
 /// family's recipes; each day can be swapped or left out before it is
-/// planned. Returns the planned recipes (for the shopping list).
-Future<List<MealCandidate>?> showMealSuggestions(
+/// planned. Returns the planned meals (for the shopping list).
+Future<List<PlannedMeal>?> showMealSuggestions(
   BuildContext context,
   DateTime monday,
 ) => Navigator.of(context).push(
-  MaterialPageRoute<List<MealCandidate>>(
+  MaterialPageRoute<List<PlannedMeal>>(
     builder: (_) => MealSuggestScreen(monday: monday),
   ),
 );
@@ -94,20 +94,19 @@ class _MealSuggestScreenState extends State<MealSuggestScreen>
   }
 
   void _apply() {
-    final planned = <MealCandidate>[];
+    final planned = <PlannedMeal>[];
     for (var i = 0; i < _suggestion.days.length; i++) {
       final index = _chosen[i];
       if (index == null) continue;
       final candidate = _suggestion.candidates[index];
-      _engine.saveMeal(
-        PlannedMeal(
-          id: newId(),
-          date: _suggestion.days[i],
-          slot: _slot,
-          recipeId: candidate.recipe.id,
-        ),
+      final meal = PlannedMeal(
+        id: newId(),
+        date: _suggestion.days[i],
+        slot: _slot,
+        recipeId: candidate.recipe.id,
       );
-      planned.add(candidate);
+      _engine.saveMeal(meal);
+      planned.add(meal);
     }
     Navigator.pop(context, planned);
   }

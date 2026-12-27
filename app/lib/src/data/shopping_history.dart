@@ -25,15 +25,24 @@ extension ShoppingHistory on SyncEngine {
   /// Puts [item] on its list the way Bring! does: an entry of the same
   /// name that is ticked off comes back (with the new amount, if any)
   /// instead of a second one, and one still open stays as it is – also so
-  /// a linked Bring! list does not count it twice. Returns whether it was
-  /// open already.
-  bool putOnList(ShoppingItem item) {
+  /// a linked Bring! list does not count it twice; only the [amount] typed
+  /// now is added to one that has none. Returns whether it was open already.
+  bool putOnList(ShoppingItem item, {bool amount = false}) {
     final key = shoppingKey(item.name);
     final same = [
       for (final i in shoppingItems(item.listId))
         if (shoppingKey(i.name) == key && i.memberId == item.memberId) i,
     ];
-    if (same.any((i) => !i.checked)) return true;
+    final open = [
+      for (final i in same)
+        if (!i.checked) i,
+    ];
+    if (open.isNotEmpty) {
+      if (amount && item.quantity.isNotEmpty && open.first.quantity.isEmpty) {
+        saveShoppingItem(open.first.copyWith(quantity: item.quantity));
+      }
+      return true;
+    }
     final done = same.firstOrNull;
     saveShoppingItem(
       done == null
@@ -81,7 +90,8 @@ extension ShoppingHistory on SyncEngine {
       for (final i in shoppingItems(listId))
         if (!i.checked) shoppingKey(i.name),
     };
-    final t = foldForSearch(typed.trim());
+    // "500 g Me" is looking for "Me".
+    final t = foldForSearch(shoppingEntry(typed).name);
     final today = now ?? DateTime.now();
     double score(BoughtItem b) {
       final days = b.lastBought == null
@@ -93,7 +103,7 @@ extension ShoppingHistory on SyncEngine {
     final found = [
       for (final b in boughtItems)
         if (b.count > 0 &&
-            !open.contains(b.key) &&
+            !open.contains(shoppingKey(b.name)) &&
             (t.isEmpty || foldForSearch(b.name).contains(t)))
           b,
     ];
@@ -105,7 +115,12 @@ extension ShoppingHistory on SyncEngine {
       }
       return score(b).compareTo(score(a));
     });
-    return found.take(max).toList();
+    // "Mehl" and what an older Famio remembered as "g Mehl": once (#697).
+    final names = <String>{};
+    return found
+        .where((b) => names.add(shoppingKey(b.name)))
+        .take(max)
+        .toList();
   }
 
   /// Puts the staples that are due back on their list (or the first one),

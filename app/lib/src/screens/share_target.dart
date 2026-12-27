@@ -186,7 +186,10 @@ Future<void> showShareTarget(
         // What is open on the list already stays as it is (see putOnList).
         var added = 0;
         for (final line in lines) {
-          if (!engine.putOnList(newShoppingItem(engine, list.id, line))) {
+          if (!engine.putOnList(
+            newShoppingItem(engine, list.id, line),
+            amount: true,
+          )) {
             added++;
           }
         }

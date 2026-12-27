@@ -1166,6 +1166,30 @@ void main() {
         engine.shoppingItems(list.id).map((i) => i.name),
         containsAll(['Nudeln', 'Tomaten']),
       );
+      await tester.pumpAndSettle();
+      Map<String, String> amounts() => {
+        for (final i in engine.shoppingItems(list.id)) i.name: i.quantity,
+      };
+      expect(amounts(), {'Nudeln': '500 g', 'Tomaten': '4'});
+
+      // Once more: they are on the list (#685) …
+      final week = find.text('Zutaten der Woche auf die Einkaufsliste');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(week);
+      await tester.pumpAndSettle();
+      expect(amounts(), {'Nudeln': '500 g', 'Tomaten': '4'});
+      expect(
+        find.text('Die Zutaten dieser Woche stehen schon auf der Liste.'),
+        findsOneWidget,
+      );
+      // … but may be added all the same, and taken back.
+      await tester.tap(find.text('Trotzdem hinzufügen'));
+      await tester.pumpAndSettle();
+      expect(amounts(), {'Nudeln': '1000 g', 'Tomaten': '8'});
+      await tester.tap(find.text('Rückgängig'));
+      await tester.pumpAndSettle();
+      expect(amounts(), {'Nudeln': '500 g', 'Tomaten': '4'});
       await tester.pump(const Duration(seconds: 5));
     });
 
