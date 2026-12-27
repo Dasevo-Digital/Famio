@@ -8,11 +8,14 @@ import 'dart:io';
 import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/country.dart';
+import 'package:famio/src/data/family_data.dart';
+import 'package:famio/src/data/family_extras.dart';
 import 'package:famio/src/data/waiting_changes.dart';
 import 'package:famio/src/screens/local_mode_screens.dart';
 import 'package:famio/src/screens/settings_screen.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -401,5 +404,119 @@ void main() {
     expect(find.byType(LocalDataScreen), findsOneWidget);
     expect(find.text('Noch keine Sicherung'), findsOneWidget);
     expect(find.text('Alle Daten auf diesem Gerät löschen'), findsOneWidget);
+  });
+
+  // What still asked for a server (#702).
+  group('without a server', () {
+    testWidgets('the weather asks for home on the spot', (tester) async {
+      tester.view.physicalSize = const Size(1400, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        'language': 'de',
+        'tour.offered': true,
+      });
+      final state = (await tester.runAsync(() async {
+        final state = await started();
+        await state.startLocal(displayName: 'Marie');
+        return state;
+      }))!;
+      final engine = state.engine!;
+      await tester.pumpWidget(FamioApp(state: state));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Wetter einschalten'));
+      await tester.pumpAndSettle();
+      // Not the way to an area that is not there.
+      expect(find.textContaining('Standort → Orte'), findsNothing);
+      await tester.tap(find.text('Zuhause festlegen'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Zuhause'), findsOneWidget);
+      // Nobody arrives anywhere without a server.
+      expect(find.text('Meine Position'), findsNothing);
+      expect(find.byType(Slider), findsNothing);
+      expect(find.byType(SwitchListTile), findsNothing);
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+      final home = engine.places.single;
+      expect(home.name, 'Zuhause');
+      expect(home.notifyMemberIds, isEmpty);
+      expect(find.text('Zuhause festlegen'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    test('children keep their own ticks and points in a routine', () async {
+      final state = await started();
+      await state.startLocal(displayName: 'Marie');
+      final e = state.engine!;
+      const mia = FamilyMember(
+        id: 'local-3f2a9c10-1111-4111-8111-111111111111',
+        username: 'mia',
+        displayName: 'Mia',
+        role: MemberRole.child,
+      );
+      const ben = FamilyMember(
+        id: 'local-3fb7d2e4-2222-4222-8222-222222222222',
+        username: 'ben',
+        displayName: 'Ben',
+        role: MemberRole.child,
+      );
+      state
+        ..saveLocalMember(mia)
+        ..saveLocalMember(ben);
+      const routine = Routine(
+        id: 'morgens',
+        title: 'Morgenroutine',
+        points: 2,
+        steps: [RoutineStep(id: 's1', title: 'Zähne putzen')],
+      );
+      e.saveRoutine(routine);
+      final day = DateTime(2026, 12, 27);
+      e.toggleRoutineStep(routine, day, mia.id, 's1');
+      expect(e.routineRun(routine, day, mia.id).done, {'s1'});
+      expect(e.routineRun(routine, day, ben.id).done, isEmpty);
+      e.toggleRoutineStep(routine, day, ben.id, 's1');
+      expect(e.routineRun(routine, day, mia.id).done, {'s1'});
+      expect((e.pointBalance(mia.id), e.pointBalance(ben.id)), (2, 2));
+
+      // Ticked before the update, on the same day: still ticked, taken
+      // back with its points, and nobody else's.
+      final next = DateTime(2026, 12, 28);
+      final old = Routine.idBefore(routine.runId(next, mia.id), mia.id);
+      final oldPoints = Routine.idBefore(
+        routine.pointsId(next, mia.id),
+        mia.id,
+      );
+      expect(old, 'rr-morgens-2026-12-28-local-3f');
+      e
+        ..put(
+          Collections.routineRuns,
+          old,
+          RoutineRun(
+            id: old,
+            routineId: routine.id,
+            memberId: mia.id,
+            day: next,
+            done: const {'s1'},
+          ).toData(),
+        )
+        ..savePointEntry(
+          PointEntry(
+            id: oldPoints,
+            memberId: mia.id,
+            points: 2,
+            title: 'Morgenroutine',
+            kind: PointKind.routine,
+            at: next,
+          ),
+        );
+      expect(e.pointBalance(mia.id), 4);
+      expect(e.routineRun(routine, next, mia.id).done, {'s1'});
+      expect(e.routineRun(routine, next, ben.id).done, isEmpty);
+      e.toggleRoutineStep(routine, next, mia.id, 's1');
+      expect(e.routineRun(routine, next, mia.id).done, isEmpty);
+      expect(e.pointBalance(mia.id), 2);
+    });
   });
 }

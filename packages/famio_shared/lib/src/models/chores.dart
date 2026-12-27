@@ -576,10 +576,28 @@ class Routine {
   }
 
   String runId(DateTime day, String memberId) =>
-      'rr-$id-${dayKey(day)}-${memberId.substring(0, memberId.length.clamp(0, 8))}';
+      'rr-$id-${dayKey(day)}-${_short(memberId)}';
 
   String pointsId(DateTime day, String memberId) =>
-      'r-$id-${dayKey(day)}-${memberId.substring(0, memberId.length.clamp(0, 8))}';
+      'r-$id-${dayKey(day)}-${_short(memberId)}';
+
+  /// Without a server every id begins with "local-": two characters were
+  /// left to tell the children apart, and with some bad luck one child's
+  /// ticks counted for the other (#702).
+  static String _short(String memberId) {
+    final own = memberId.startsWith('local-')
+        ? memberId.substring(6)
+        : memberId;
+    return own.substring(0, own.length.clamp(0, 8));
+  }
+
+  /// What Famio up to 2.0.78 called the entry [id] of [memberId]: today's
+  /// ticks and points are still found on the day of the update.
+  static String idBefore(String id, String memberId) =>
+      !memberId.startsWith('local-')
+      ? id
+      : id.substring(0, id.length - _short(memberId).length) +
+            memberId.substring(0, memberId.length.clamp(0, 8));
 
   Map<String, Object?> toData() => {
     'title': title,

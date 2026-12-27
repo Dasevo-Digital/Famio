@@ -81,16 +81,22 @@ class PlacesScreen extends StatelessWidget {
 }
 
 class PlaceEditor extends StatefulWidget {
-  const PlaceEditor({super.key, this.place});
+  const PlaceEditor({super.key, this.place, this.home = false});
 
   final Place? place;
+
+  /// Only where home is, for the weather: without a server, or with "Wo ist
+  /// wer?" switched off, nobody arrives anywhere (#702).
+  final bool home;
 
   @override
   State<PlaceEditor> createState() => _PlaceEditorState();
 }
 
 class _PlaceEditorState extends State<PlaceEditor> with UnsavedInput {
-  late final _name = TextEditingController(text: widget.place?.name);
+  late final _name = TextEditingController(
+    text: widget.place?.name ?? (widget.home ? tr.placesHomeName : null),
+  );
   LatLng? _center;
   late double _radius = widget.place?.radius ?? Place.defaultRadius;
   late bool _notify;
@@ -106,7 +112,7 @@ class _PlaceEditorState extends State<PlaceEditor> with UnsavedInput {
     final p = widget.place;
     if (p != null) _center = LatLng(p.latitude, p.longitude);
     final me = AppScope.read(context).me!;
-    _notify = p == null || p.notifyMemberIds.contains(me.id);
+    _notify = p == null ? !widget.home : p.notifyMemberIds.contains(me.id);
   }
 
   @override
@@ -201,7 +207,7 @@ class _PlaceEditorState extends State<PlaceEditor> with UnsavedInput {
         children: [
           TextField(
             controller: _name,
-            autofocus: widget.place == null,
+            autofocus: widget.place == null && !widget.home,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
               labelText: tr.commonName,
@@ -242,52 +248,16 @@ class _PlaceEditorState extends State<PlaceEditor> with UnsavedInput {
               ),
             ),
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              icon: const Icon(AppIcons.locate),
-              label: Text(tr.placesMyPosition),
-              onPressed: _useMyPosition,
-            ),
-          ),
-          Text(tr.placesRadiusRadiusM(_radius.round())),
-          Slider(
-            // Logarithmic: fine steps for small, coarse for large places.
-            value: math.log(_radius),
-            min: math.log(Place.minRadius),
-            max: math.log(Place.maxRadius),
-            onChanged: (v) =>
-                setState(() => _radius = (math.exp(v) / 10).round() * 10.0),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: const Icon(AppIcons.bell),
-            title: Text(tr.placesNotifyMe),
-            subtitle: Text(tr.placesWhenSomeoneArrivesLeaves),
-            value: _notify,
-            onChanged: (v) => setState(() => _notify = v),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: const Icon(AppIcons.basket),
-            title: Text(tr.placesShop),
-            subtitle: Text(tr.placesShopHint),
-            isThreeLine: true,
-            value: _shop,
-            onChanged: (v) => setState(() => _shop = v),
-          ),
-          // Who is expected here by when (#628): adults only.
-          if (engine.iAmAdult)
-            if (widget.place case final place?)
-              ArrivalWatchesSection(place: place)
-            else
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  tr.arrivalSaveFirst,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+          if (!widget.home || (mine?.hasPosition ?? false))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(AppIcons.locate),
+                label: Text(tr.placesMyPosition),
+                onPressed: _useMyPosition,
               ),
+            ),
+          if (!widget.home) ..._arrivals(engine),
           if (widget.place != null) ...[
             const SizedBox(height: 16),
             Align(
@@ -304,6 +274,48 @@ class _PlaceEditorState extends State<PlaceEditor> with UnsavedInput {
       ),
     );
   }
+
+  /// What counts as being here and who hears of it.
+  List<Widget> _arrivals(SyncEngine engine) => [
+    Text(tr.placesRadiusRadiusM(_radius.round())),
+    Slider(
+      // Logarithmic: fine steps for small, coarse for large places.
+      value: math.log(_radius),
+      min: math.log(Place.minRadius),
+      max: math.log(Place.maxRadius),
+      onChanged: (v) =>
+          setState(() => _radius = (math.exp(v) / 10).round() * 10.0),
+    ),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      secondary: const Icon(AppIcons.bell),
+      title: Text(tr.placesNotifyMe),
+      subtitle: Text(tr.placesWhenSomeoneArrivesLeaves),
+      value: _notify,
+      onChanged: (v) => setState(() => _notify = v),
+    ),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      secondary: const Icon(AppIcons.basket),
+      title: Text(tr.placesShop),
+      subtitle: Text(tr.placesShopHint),
+      isThreeLine: true,
+      value: _shop,
+      onChanged: (v) => setState(() => _shop = v),
+    ),
+    // Who is expected here by when (#628): adults only.
+    if (engine.iAmAdult)
+      if (widget.place case final place?)
+        ArrivalWatchesSection(place: place)
+      else
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(
+            tr.arrivalSaveFirst,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+  ];
 }
 
 // --- history ------------------------------------------------------------------

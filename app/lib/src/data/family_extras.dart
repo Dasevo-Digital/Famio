@@ -436,7 +436,7 @@ extension FamilyExtras on SyncEngine {
 
   RoutineRun routineRun(Routine routine, DateTime day, String memberId) {
     final id = routine.runId(day, memberId);
-    final r = record(Collections.routineRuns, id);
+    final r = _theirs(Collections.routineRuns, id, memberId);
     return r == null
         ? RoutineRun(
             id: id,
@@ -471,7 +471,7 @@ extension FamilyExtras on SyncEngine {
     if (routine.points <= 0) return;
     final pointsId = routine.pointsId(day, memberId);
     final complete = routine.steps.every((s) => done.contains(s.id));
-    final existing = record(Collections.pointEntries, pointsId);
+    final existing = _theirs(Collections.pointEntries, pointsId, memberId);
     if (complete && existing == null) {
       final byChild = !iAmAdult;
       savePointEntry(
@@ -491,9 +491,18 @@ extension FamilyExtras on SyncEngine {
       final entry = PointEntry.fromRecord(existing);
       // Confirmed points stay; an open request is withdrawn.
       if (entry.status == PointStatus.pending || iAmAdult) {
-        deletePointEntry(pointsId);
+        deletePointEntry(existing.id);
       }
     }
+  }
+
+  /// The routine's entry [id], also under the name it had before; that one
+  /// may be another child's (see [Routine.idBefore]).
+  SyncRecord? _theirs(String collection, String id, String memberId) {
+    final r = record(collection, id);
+    if (r != null) return r;
+    final before = record(collection, Routine.idBefore(id, memberId));
+    return before?.data['memberId'] == memberId ? before : null;
   }
 
   // --- event comments ---------------------------------------------------------

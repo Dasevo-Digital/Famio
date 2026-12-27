@@ -7982,5 +7982,9 @@
   "mealsWeekInPantry": "Alles, was diese Woche nötig ist, ist im Vorrat.",
   "mealsLeftOutPantry": " · {n} im Vorrat",
   "@mealsLeftOutPantry": {"placeholders": {"n": {"type": "int"}}},
-  "listsRemoteGone": "Die Liste, die bisher verbunden war, gibt es dort nicht mehr."
+  "listsRemoteGone": "Die Liste, die bisher verbunden war, gibt es dort nicht mehr.",
+  "weatherWhereIsHome": "Das Wetter gilt für euer Zuhause. Wo ist das?",
+  "weatherSetHome": "Zuhause festlegen",
+  "weatherChangeHome": "Ort ändern",
+  "placesHomeName": "Zuhause"
 }

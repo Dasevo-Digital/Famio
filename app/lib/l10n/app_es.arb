@@ -3357,5 +3357,9 @@
   "mealsAddAnyway": "Añadir igualmente",
   "mealsWeekInPantry": "Todo lo necesario para esta semana está en la despensa.",
   "mealsLeftOutPantry": " · {n} en la despensa",
-  "listsRemoteGone": "La lista que estaba conectada ya no existe allí."
+  "listsRemoteGone": "La lista que estaba conectada ya no existe allí.",
+  "weatherWhereIsHome": "El tiempo es el de vuestra casa. ¿Dónde está?",
+  "weatherSetHome": "Indicar la casa",
+  "weatherChangeHome": "Cambiar el lugar",
+  "placesHomeName": "Casa"
 }

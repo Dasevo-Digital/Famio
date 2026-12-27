@@ -6,12 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app_state.dart';
 import '../data/family_data.dart';
+import '../data/family_extras.dart';
 import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import 'weather.dart';
 import '../l10n.dart';
+import '../screens/deferred_sections.dart';
 
 String _deg(double v) => '${v.round()}°';
 
@@ -168,11 +171,25 @@ class _WeatherTileState extends State<WeatherTile> {
       );
     }
     if (place == null) {
+      // Asked for right here: "Standort → Orte" is not there without a
+      // server, or where the family switched it off (#702).
       return frame(
-        Text(
-          tr.weatherUnderLocationPlacesAdd,
-          style: theme.textTheme.bodySmall,
-        ),
+        !_mayPlace
+            ? Text(
+                tr.weatherUnderLocationPlacesAdd,
+                style: theme.textTheme.bodySmall,
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr.weatherWhereIsHome, style: theme.textTheme.bodySmall),
+                  const SizedBox(height: 10),
+                  FilledButton.tonal(
+                    onPressed: () => _setHome(null),
+                    child: Text(tr.weatherSetHome),
+                  ),
+                ],
+              ),
       );
     }
     final f = _forecast;
@@ -279,6 +296,18 @@ class _WeatherTileState extends State<WeatherTile> {
     );
   }
 
+  /// Not on a wall display with an account of its own.
+  bool get _mayPlace =>
+      widget.engine.myRole != MemberRole.service &&
+      widget.engine.mayWrite(Collections.places);
+
+  Future<void> _setHome(Place? place) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => homePlacePage(place),
+    ),
+  );
+
   /// "08:30", or with the day when it is not today's.
   static String _asOf(DateTime fetched, DateTime now) =>
       DateUtils.isSameDay(fetched, now)
@@ -292,6 +321,9 @@ class _WeatherTileState extends State<WeatherTile> {
     List<Child> kids, {
     bool outdated = false,
   }) {
+    final locationHidden = AppScope.read(
+      context,
+    ).hiddenModules.contains(ServerSettings.locationModule);
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -438,6 +470,16 @@ class _WeatherTileState extends State<WeatherTile> {
                       ),
                     ),
                 ],
+                // Where "Standort → Orte" is not there to do it.
+                if (_mayPlace && locationHidden)
+                  TextButton.icon(
+                    icon: const Icon(AppIcons.mapPin, size: 18),
+                    label: Text(tr.weatherChangeHome),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _setHome(place);
+                    },
+                  ),
                 const SizedBox(height: 16),
                 Text(
                   tr.weatherDuringDayRulesThumb(

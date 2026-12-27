@@ -59,6 +59,13 @@ Widget locationPage() => DeferredPage(
   builder: (_) => location.LocationScreen(),
 );
 
+/// Where home is, for the weather only (the map package comes with it).
+Widget homePlacePage(Place? place) => DeferredPage(
+  id: 'location',
+  load: location.loadLibrary,
+  builder: (_) => location.PlaceEditor(place: place, home: true),
+);
+
 /// Someone's emergency, with the map.
 Widget sosAlertPage(String alertId) => DeferredPage(
   id: 'sos',

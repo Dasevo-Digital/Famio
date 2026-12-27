@@ -3357,5 +3357,9 @@
   "mealsAddAnyway": "Add anyway",
   "mealsWeekInPantry": "Everything needed this week is in the pantry.",
   "mealsLeftOutPantry": " · {n} in the pantry",
-  "listsRemoteGone": "The list that was connected no longer exists there."
+  "listsRemoteGone": "The list that was connected no longer exists there.",
+  "weatherWhereIsHome": "The weather is for your home. Where is that?",
+  "weatherSetHome": "Set home",
+  "weatherChangeHome": "Change place",
+  "placesHomeName": "Home"
 }

@@ -1218,9 +1218,27 @@ class _RecipeEditorState extends State<_RecipeEditor> with UnsavedInput {
     FamioApiClient api,
     ScaffoldMessengerState messenger,
   ) async {
+    final state = AppScope.read(context);
     try {
-      final photo = await api.importWebImage(image);
-      if (mounted) setState(() => _photo = photo);
+      final FileRef? photo;
+      if (api.isLocal) {
+        final loaded = await fetchRecipePhoto(image);
+        photo = loaded == null
+            ? null
+            : await uploadPickedState(
+                state,
+                PickedFile(loaded.bytes, loaded.name, loaded.mime),
+              );
+      } else {
+        photo = await api.importWebImage(image);
+      }
+      if (photo == null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(tr.mealsPhotoNotImported)),
+        );
+      } else if (mounted) {
+        setState(() => _photo = photo);
+      }
     } on ApiError {
       messenger.showSnackBar(SnackBar(content: Text(tr.mealsPhotoNotImported)));
     }

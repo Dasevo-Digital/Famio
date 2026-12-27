@@ -299,4 +299,68 @@ void main() {
     );
     expect(guest.requests, 1);
   });
+
+  // Without a server the device loads the photo itself (#702).
+  group('the photo', () {
+    Future<Object?> load(
+      String url, {
+      int status = 200,
+      String type = 'image/jpeg',
+      int bytes = 4,
+    }) async {
+      var asked = 0;
+      final photo = await fetchRecipePhoto(
+        Uri.parse(url),
+        client: MockClient((_) async {
+          asked++;
+          return http.Response.bytes(
+            List.filled(bytes, 1),
+            status,
+            headers: {'content-type': type},
+          );
+        }),
+      );
+      return photo == null
+          ? 'none, asked $asked'
+          : (photo.bytes.length, photo.name, photo.mime);
+    }
+
+    test('is a picture of the page', () async {
+      expect(await load('https://img.example.org/a.jpg'), (
+        4,
+        'rezept.jpg',
+        'image/jpeg',
+      ));
+      expect(await load('https://img.example.org/a', type: 'image/webp; q=1'), (
+        4,
+        'rezept.webp',
+        'image/webp',
+      ));
+    });
+
+    test('and nothing else', () async {
+      const none = 'none, asked 1';
+      expect(await load('https://img.example.org/a', type: 'text/html'), none);
+      expect(
+        await load('https://img.example.org/a', type: 'image/svg+xml'),
+        none,
+      );
+      expect(await load('https://img.example.org/a', status: 404), none);
+      expect(
+        await load('https://img.example.org/a', bytes: maxRecipePhoto + 1),
+        none,
+      );
+    });
+
+    test('never from the home network', () async {
+      for (final url in [
+        'http://img.example.org/a.jpg',
+        'https://192.168.1.1/a.jpg',
+        'https://[fd00::1]/a.jpg',
+        'https://nas/a.jpg',
+      ]) {
+        expect(await load(url), 'none, asked 0', reason: url);
+      }
+    });
+  });
 }

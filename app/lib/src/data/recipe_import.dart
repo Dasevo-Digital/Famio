@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:famio_client/famio_client.dart';
 import 'package:http/http.dart' as http;
@@ -275,6 +276,61 @@ Future<ImportedRecipe> _fetchDirect(
     throw const RecipeImportError(RecipeImportProblem.noRecipe);
   }
   return recipe;
+}
+
+/// The most of a recipe's photo that is loaded, and what it may be: as the
+/// server's `/api/web/image`.
+const maxRecipePhoto = 20 * 1024 * 1024;
+const _photoTypes = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+
+/// Loads a recipe's photo on the device, for Famio without a server (#702).
+/// Null when there is none to be had. Only over HTTPS and by name: a page
+/// must not point the phone at something in the home network.
+Future<({Uint8List bytes, String name, String mime})?> fetchRecipePhoto(
+  Uri url, {
+  http.Client? client,
+}) async {
+  if (url.scheme != 'https' ||
+      !url.host.contains(RegExp('[a-zA-Z]')) ||
+      !url.host.contains('.') ||
+      url.host.contains(':')) {
+    return null;
+  }
+  final c = client ?? http.Client();
+  try {
+    return await httpTransfer(
+      client: c,
+      method: 'GET',
+      url: url,
+      headers: {'user-agent': _userAgent},
+      timeout: const Duration(seconds: 60),
+      consume: (response, body) async {
+        final mime = (response.headers['content-type'] ?? '')
+            .split(';')
+            .first
+            .trim()
+            .toLowerCase();
+        final ending = _photoTypes[mime];
+        if (response.statusCode != 200 ||
+            ending == null ||
+            (response.contentLength ?? 0) > maxRecipePhoto) {
+          unawaited(body.listen(null).cancel());
+          return null;
+        }
+        final bytes = await readTransferBytes(body, maxBytes: maxRecipePhoto);
+        return (bytes: bytes, name: 'rezept.$ending', mime: mime);
+      },
+    );
+  } on Exception {
+    return null;
+  } finally {
+    if (client == null) c.close();
+  }
 }
 
 /// What the server's answer for a page means (see its `/api/web/page`).
