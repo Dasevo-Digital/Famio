@@ -61,8 +61,11 @@ extension _FileRoutes on FamioApi {
       headers: {
         ..._fileHeaders(file.name, thumb == null ? file.mime : 'image/jpeg'),
         'content-length': '$length',
-        // Files never change; a new upload gets a new id.
-        'cache-control': 'private, max-age=31536000, immutable',
+        // Files never change, a new upload gets a new id; but only previews
+        // of photos may stay with the browser (#460).
+        'cache-control': thumb != null && records.isPlainPhoto(id)
+            ? 'private, max-age=31536000, immutable'
+            : 'private, no-store',
       },
     );
   }

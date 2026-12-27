@@ -54,8 +54,8 @@ extension _PaperlessRoutes on FamioApi {
       headers: {
         ..._fileHeaders(ref.name, ref.mime),
         'content-length': ?file.contentLength?.toString(),
-        // A new version of the document gets a new id.
-        'cache-control': 'private, max-age=31536000, immutable',
+        // Documents do not stay with the browser (#460).
+        'cache-control': 'private, no-store',
       },
     );
   }

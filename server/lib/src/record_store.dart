@@ -2757,6 +2757,25 @@ class RecordStore {
     return false;
   }
 
+  /// Where a photo is only that: its preview may stay in a browser's cache.
+  static const _photoCollections = {
+    Collections.chatMessages,
+    Collections.recipes,
+    Collections.tasks,
+    Collections.children,
+  };
+
+  /// Whether [fileId] is a photo in the chat, a recipe or the like. Not a
+  /// document, health data or something not filed yet: nothing of those is
+  /// left behind on a borrowed computer (#460).
+  bool isPlainPhoto(String fileId) {
+    _refreshFileReferences();
+    final where = _recordsByFile[fileId];
+    return where != null &&
+        where.isNotEmpty &&
+        where.every((key) => _photoCollections.contains(key.$1));
+  }
+
   /// Whether [fileId] is still there in what [memberId] gets of [r].
   bool _showsFile(SyncRecord r, String fileId, String memberId) =>
       recordFileIds(_shown(r, _role(memberId))).contains(fileId);
