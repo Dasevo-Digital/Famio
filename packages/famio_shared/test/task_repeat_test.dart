@@ -58,6 +58,90 @@ void main() {
     );
   });
 
+  group('due on the last days of a month (#358)', () {
+    Task rent(DateTime due, TaskRepeat repeat, {int every = 1}) => Task(
+      id: 't',
+      title: 'Miete',
+      due: due,
+      repeat: repeat,
+      repeatEvery: every,
+    );
+    // As it is stored and read again in between.
+    Task stored(Task t) => Task.fromRecord(
+      SyncRecord(
+        collection: Collections.tasks,
+        id: t.id,
+        data: t.toData(),
+        updatedAt: 0,
+      ),
+    );
+    List<DateTime> ticked(Task t, int times) {
+      final due = <DateTime>[];
+      for (var i = 0; i < times; i++) {
+        t = stored(t.completed(today: t.due));
+        due.add(t.due!);
+      }
+      return due;
+    }
+
+    test('a shorter month in between does not move it', () {
+      expect(ticked(rent(DateTime(2027, 1, 31), TaskRepeat.monthly), 4), [
+        DateTime(2027, 2, 28),
+        DateTime(2027, 3, 31),
+        DateTime(2027, 4, 30),
+        DateTime(2027, 5, 31),
+      ]);
+      expect(ticked(rent(DateTime(2027, 1, 30), TaskRepeat.monthly), 2), [
+        DateTime(2027, 2, 28),
+        DateTime(2027, 3, 30),
+      ]);
+      expect(
+        ticked(rent(DateTime(2028, 2, 29), TaskRepeat.yearly, every: 2), 2),
+        [DateTime(2030, 2, 28), DateTime(2032, 2, 29)],
+      );
+      // Ticked off months late.
+      expect(
+        rent(
+          DateTime(2027, 1, 31),
+          TaskRepeat.monthly,
+        ).completed(today: DateTime(2027, 5, 10)).due,
+        DateTime(2027, 5, 31),
+      );
+    });
+
+    test('another due date is meant as it is', () {
+      final february = stored(
+        rent(
+          DateTime(2027, 1, 31),
+          TaskRepeat.monthly,
+        ).completed(today: DateTime(2027, 1, 31)),
+      );
+      expect(february.monthDay, 31);
+      final moved = february.copyWith(due: DateTime(2027, 4, 30));
+      expect(moved.monthDay, isNull);
+      expect(ticked(moved, 1), [DateTime(2027, 5, 30)]);
+      // The same day again, as an editor or a calendar app sends it.
+      expect(february.copyWith(due: DateTime(2027, 2, 28)).monthDay, 31);
+      // Moved by an app that does not know it.
+      expect(
+        stored(
+          Task.fromRecord(
+            SyncRecord(
+              collection: Collections.tasks,
+              id: 't',
+              data: {
+                ...february.toData(),
+                'due': DateTime(2027, 3, 15).toIso8601String(),
+              },
+              updatedAt: 0,
+            ),
+          ),
+        ).monthDay,
+        isNull,
+      );
+    });
+  });
+
   test('without a due date it starts from today', () {
     final t = const Task(
       id: 't',

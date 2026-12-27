@@ -913,6 +913,45 @@ void main() {
     expect(app.allowances.run(), 0);
   });
 
+  test('another payday, or again after a pause: nothing is paid twice '
+      '(#358)', () async {
+    final today = familyToday();
+    DateTime back(int days) =>
+        DateTime(today.year, today.month, today.day - days);
+    // As apps before 2.0.78 send it: the first day stays as it was.
+    SyncRecord allowance(int cents, DateTime payday) => _record(
+      Collections.allowances,
+      kind.id,
+      Allowance(
+        memberId: kind.id,
+        weeklyCents: cents,
+        payday: payday.weekday,
+        since: back(80),
+      ).toData(),
+    );
+    DateTime since() => Allowance.fromRecord(
+      app.records.get(Collections.allowances, kind.id)!,
+    ).since;
+    await mama.sync([allowance(500, back(2))]);
+    expect(app.allowances.run(), 8);
+    // Another amount: the past stays as it was booked.
+    await mama.sync([allowance(600, back(2))]);
+    expect(since(), back(80));
+    expect(app.allowances.run(), 0);
+    // Another day: from now on.
+    await mama.sync([allowance(600, back(3))]);
+    expect(since(), today);
+    expect(app.allowances.run(), 0);
+    final next = DateTime(today.year, today.month, today.day + 4, 9);
+    expect(app.allowances.run(now: next), 1);
+    // Nothing for a while, then again.
+    await mama.sync([allowance(0, back(3))]);
+    expect(app.allowances.run(), 0);
+    await mama.sync([allowance(500, back(3))]);
+    expect(since(), today);
+    expect(app.allowances.run(), 0);
+  });
+
   test('a holiday with paused pocket money books nothing in it', () async {
     final today = familyToday();
     await mama.sync([

@@ -346,6 +346,12 @@ class Allowance {
   /// Points can be exchanged into money at this rate; 0 = not at all.
   final int centsPerPoint;
 
+  /// Whether this one, set after [before], pays from now on only: on
+  /// another day of the week, or again after nothing was paid. Another
+  /// amount goes on as it was.
+  bool restarts(Allowance before) =>
+      payday != before.payday || (before.weeklyCents <= 0 && weeklyCents > 0);
+
   /// Paydays in `[from, to]` (whole days), not before [since].
   Iterable<DateTime> paydays(DateTime from, DateTime to) sync* {
     var d = _day(from.isBefore(since) ? since : from);

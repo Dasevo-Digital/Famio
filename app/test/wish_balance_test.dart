@@ -251,6 +251,57 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('another payday counts from today, another amount does not '
+      '(#358)', (tester) async {
+    await boot(tester, [points('p1', 4)], cost: 10, me: mama);
+    final saturday = Allowance(
+      memberId: lina.id,
+      weeklyCents: 500,
+      since: DateTime(2026),
+    );
+    engine.saveAllowance(saturday);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr.settingsAccount).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lina').last);
+    await tester.pumpAndSettle();
+    Future<Allowance> change(Future<void> Function() edit) async {
+      final settings = find.widgetWithText(ActionChip, tr.choresSetPocketMoney);
+      await tester.ensureVisible(settings);
+      await tester.tap(settings);
+      await tester.pumpAndSettle();
+      await edit();
+      await tester.tap(find.widgetWithText(FilledButton, tr.commonSave));
+      await tester.pumpAndSettle();
+      return Allowance.fromRecord(
+        engine.record(Collections.allowances, lina.id)!,
+      );
+    }
+
+    final more = await change(
+      () => tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField).first,
+        ),
+        '6',
+      ),
+    );
+    expect((more.weeklyCents, more.since), (600, DateTime(2026)));
+    final friday = await change(
+      () => tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(ChoiceChip).at(4),
+        ),
+      ),
+    );
+    final today = DateTime.now();
+    expect(friday.payday, DateTime.friday);
+    expect(friday.since, DateTime(today.year, today.month, today.day));
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('no pocket money when wishes ask for all points', (tester) async {
     await boot(
       tester,

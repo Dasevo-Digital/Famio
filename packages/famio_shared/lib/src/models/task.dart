@@ -20,6 +20,7 @@ class Task {
     this.remindAt,
     this.repeat,
     this.repeatEvery = 1,
+    this.monthDay,
     this.checklist = const [],
     this.photos = const [],
     this.assignmentConfirmation = const AssignmentSettings(),
@@ -39,6 +40,7 @@ class Task {
     remindAt: _date(r.data['remindAt'])?.toLocal(),
     repeat: TaskRepeat.parse(r.data['repeat']),
     repeatEvery: (r.data['repeatEvery'] as num?)?.toInt().clamp(1, 99) ?? 1,
+    monthDay: monthDayIn(r.data),
     checklist: [
       for (final i in r.data['checklist'] as List? ?? const [])
         if (i is Map) TaskStep.fromJson(i.cast()),
@@ -74,6 +76,28 @@ class Task {
 
   /// Every how many [repeat] periods (2: every other week).
   final int repeatEvery;
+
+  /// The day of the month a monthly or yearly task is meant for while [due]
+  /// is an earlier one: due on 28 February, but on the 31st again in March
+  /// (#358). Null otherwise.
+  final int? monthDay;
+
+  /// [monthDay] of the task stored as [data]. Only on the last day of a
+  /// month shorter than that: an app that does not know it may have moved
+  /// the task since.
+  static int? monthDayIn(Map<String, Object?> data) {
+    final day = (data['monthDay'] as num?)?.toInt();
+    final due = _date(data['due']);
+    final repeat = TaskRepeat.parse(data['repeat']);
+    if (day == null ||
+        day > 31 ||
+        due == null ||
+        (repeat != TaskRepeat.monthly && repeat != TaskRepeat.yearly)) {
+      return null;
+    }
+    final last = DateTime(due.year, due.month + 1, 0).day;
+    return due.day == last && day > last ? day : null;
+  }
 
   /// Steps to tick off (a packing list …); the task itself is ticked off
   /// separately.
@@ -131,6 +155,7 @@ class Task {
     Object? remindAt = _keep,
     Object? repeat = _keep,
     int? repeatEvery,
+    Object? monthDay = _keep,
     List<TaskStep>? checklist,
     List<FileRef>? photos,
     AssignmentSettings? assignmentConfirmation,
@@ -149,6 +174,12 @@ class Task {
     remindAt: remindAt == _keep ? this.remindAt : remindAt as DateTime?,
     repeat: repeat == _keep ? this.repeat : repeat as TaskRepeat?,
     repeatEvery: repeatEvery ?? this.repeatEvery,
+    // Belongs to the due date: another one is meant as it is.
+    monthDay: monthDay != _keep
+        ? monthDay as int?
+        : due == _keep || _onSameDay(due as DateTime?, this.due)
+        ? this.monthDay
+        : null,
     checklist: checklist ?? this.checklist,
     photos: photos ?? this.photos,
     assignmentConfirmation:
@@ -165,9 +196,10 @@ class Task {
     if (r == null) return copyWith(done: true, completedAt: now);
     final day = DateTime(now.year, now.month, now.day);
     final from = due ?? day;
-    var next = r.after(from, repeatEvery);
+    final meant = monthDay ?? from.day;
+    var next = r.after(from, repeatEvery, day: meant);
     while (next.isBefore(day)) {
-      next = r.after(next, repeatEvery);
+      next = r.after(next, repeatEvery, day: meant);
     }
     final days = DateTime.utc(
       next.year,
@@ -204,6 +236,10 @@ class Task {
 
     return copyWith(
       due: next,
+      monthDay: switch (r) {
+        TaskRepeat.monthly || TaskRepeat.yearly when next.day < meant => meant,
+        _ => null,
+      },
       remindAt: later(remindAt),
       done: false,
       completedAt: null,
@@ -228,6 +264,7 @@ class Task {
     'remindAt': remindAt?.toUtc().toIso8601String(),
     'repeat': repeat?.name,
     'repeatEvery': repeat == null ? null : repeatEvery,
+    'monthDay': ?monthDay,
     if (checklist.isNotEmpty)
       'checklist': [for (final i in checklist) i.toJson()],
     if (photos.isNotEmpty) 'photos': [for (final p in photos) p.toJson()],
@@ -265,18 +302,19 @@ enum TaskRepeat {
       values.where((r) => r.name == v).firstOrNull;
 
   /// [every] periods after [from]; month ends stay month ends (31.1. →
-  /// 28.2.).
-  DateTime after(DateTime from, int every) => switch (this) {
+  /// 28.2.). [day]: the day of the month it is meant for, if [from] is an
+  /// earlier one (see [Task.monthDay]).
+  DateTime after(DateTime from, int every, {int? day}) => switch (this) {
     daily => DateTime(from.year, from.month, from.day + every),
     weekly => DateTime(from.year, from.month, from.day + 7 * every),
-    monthly => _addMonths(from, every),
-    yearly => _addMonths(from, 12 * every),
+    monthly => _addMonths(from, every, day ?? from.day),
+    yearly => _addMonths(from, 12 * every, day ?? from.day),
   };
 
-  static DateTime _addMonths(DateTime from, int months) {
+  static DateTime _addMonths(DateTime from, int months, int day) {
     final first = DateTime(from.year, from.month + months);
     final last = DateTime(first.year, first.month + 1, 0).day;
-    return DateTime(first.year, first.month, from.day > last ? last : from.day);
+    return DateTime(first.year, first.month, day > last ? last : day);
   }
 
   /// "täglich", "alle 2 Wochen" …
@@ -293,5 +331,9 @@ enum TaskRepeat {
 }
 
 const _keep = Object();
+
+bool _onSameDay(DateTime? a, DateTime? b) => a == null || b == null
+    ? a == b
+    : a.year == b.year && a.month == b.month && a.day == b.day;
 
 DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;

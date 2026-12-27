@@ -502,7 +502,7 @@ class RecordStore {
     if (existing.data['repeat'] != null &&
         ticks.contains(_dueTick) &&
         (done || _movesOn(existing.data, theirs))) {
-      take(const ['due', 'remindAt']);
+      take(const ['due', 'remindAt', 'monthDay']);
     }
     final steps = _steps(theirs);
     if (existing.data['checklist'] case final List<Object?> list) {
@@ -592,11 +592,12 @@ class RecordStore {
       }
       return false;
     }
+    final meant = Task.monthDayIn(before);
     DateTime? previous;
-    var next = repeat.after(from, every);
+    var next = repeat.after(from, every, day: meant);
     for (var i = 0; i < 10000 && next.isBefore(to); i++) {
       previous = next;
-      next = repeat.after(next, every);
+      next = repeat.after(next, every, day: meant ?? from.day);
     }
     // It goes on past dates only while they lie before that day.
     return _sameDay(next, to) &&
@@ -1192,6 +1193,7 @@ class RecordStore {
             incoming = incoming.copyWith(updatedAt: prior.updatedAt + 1);
           }
         }
+        incoming = _allowanceFromNow(incoming, existing);
         incoming = _keepTimetable(
           _keepEventFiles(incoming, existing),
           existing,
@@ -2278,6 +2280,26 @@ class RecordStore {
           key: previous.data[key],
     };
     return kept.isEmpty ? next : next.copyWith(data: {...next.data, ...kept});
+  }
+
+  /// Pocket money on another day of the week, or again after a pause at 0,
+  /// counts from today: the bookings hang on their dates, so the past eight
+  /// weeks would be paid once more (#358). Apps before 2.0.78 leave the first
+  /// day as it was.
+  SyncRecord _allowanceFromNow(SyncRecord next, SyncRecord? previous) {
+    if (next.collection != Collections.allowances ||
+        next.deleted ||
+        previous == null ||
+        previous.deleted ||
+        !recordDataIsValid(previous)) {
+      return next;
+    }
+    final now = Allowance.fromRecord(next);
+    final before = Allowance.fromRecord(previous);
+    final today = _today();
+    return now.restarts(before) && now.since.isBefore(today)
+        ? next.copyWith(data: {...next.data, 'since': dayKey(today)})
+        : next;
   }
 
   /// Who made an appointment confidential, after what a child may change

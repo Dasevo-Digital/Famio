@@ -487,15 +487,18 @@ class MemberAccountScreen extends StatelessWidget {
       ),
     );
     if (ok == true) {
+      Allowance paid(DateTime since) => Allowance(
+        memberId: memberId,
+        weeklyCents: parseEuro(weekly.text)?.abs() ?? 0,
+        payday: payday,
+        since: since,
+        centsPerPoint: parseEuro(rate.text)?.abs() ?? 0,
+      );
+      final today = DateUtils.dateOnly(clock.now());
+      final next = paid(current?.since ?? today);
+      // Neither another amount nor another day books the past again (#358).
       engine.saveAllowance(
-        Allowance(
-          memberId: memberId,
-          weeklyCents: parseEuro(weekly.text)?.abs() ?? 0,
-          payday: payday,
-          // Changing the amount must not book the past again.
-          since: current?.since ?? DateUtils.dateOnly(DateTime.now()),
-          centsPerPoint: parseEuro(rate.text)?.abs() ?? 0,
-        ),
+        current != null && next.restarts(current) ? paid(today) : next,
       );
     }
   }
