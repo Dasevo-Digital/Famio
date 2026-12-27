@@ -194,7 +194,12 @@ class _DeadlineCard extends StatelessWidget {
                 onSelected: (cancel) {
                   final now = DateTime.now();
                   final next = cancel ? d.cancelled(now) : d.completed(now);
-                  engine.saveDeadlineWithBudget(next);
+                  // Not by saving the old one again: a contract that ended
+                  // months ago would get a second booking (#678).
+                  final undo = undoable(engine, const {
+                    Collections.deadlines,
+                    Collections.budgetEntries,
+                  }, () => engine.saveDeadlineWithBudget(next));
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       persist: false,
@@ -208,7 +213,7 @@ class _DeadlineCard extends StatelessWidget {
                       ),
                       action: SnackBarAction(
                         label: tr.commonUndo,
-                        onPressed: () => engine.saveDeadlineWithBudget(d),
+                        onPressed: undo,
                       ),
                     ),
                   );

@@ -340,6 +340,54 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('cancelled and taken back: the bookings are as before, also of '
+      'a term that ended months ago (#678)', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final state = AppState();
+    await state.init();
+    final engine = _engine('m1');
+    state
+      ..me = const FamilyMember(id: 'm1', username: 'mama', displayName: 'Mama')
+      ..engine = engine;
+    final now = DateTime.now();
+    engine.saveDeadlineWithBudget(
+      Deadline(
+        id: 'c1',
+        title: 'Strom',
+        due: DateTime(now.year, now.month - 2, 0),
+        area: DeadlineArea.contract,
+        monthlyCents: 3990,
+        inBudget: true,
+      ),
+      now: DateTime(now.year - 1, now.month, 10),
+    );
+    Map<String, Object?> bookings() => {
+      for (final r in engine.records(Collections.budgetEntries)) r.id: r.data,
+    };
+    final before = bookings();
+    expect(before.keys, ['contract-c1']);
+    await tester.pumpWidget(FamioApp(state: state));
+    Navigator.of(
+      tester.element(find.byType(Scaffold).first),
+    ).push(MaterialPageRoute<void>(builder: (_) => const DeadlinesScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Chip, 'Erledigt'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gekündigt').last);
+    await tester.pumpAndSettle();
+    expect(engine.deadlines.single.done, isTrue);
+    expect(engine.budgetEntries.single.until, isNotNull);
+    await tester.tap(find.text('Rückgängig'));
+    await tester.pumpAndSettle();
+    expect(engine.deadlines.single.done, isFalse);
+    expect(bookings(), before);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('undo brings back the contract and its budget entry', (
     tester,
   ) async {

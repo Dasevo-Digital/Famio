@@ -47,6 +47,38 @@ void deleteWithUndo(
     );
 }
 
+/// Runs [change] and returns what takes it back: what it changed or removed
+/// in [collections] is as it was, what it added is gone.
+void Function() undoable(
+  SyncEngine engine,
+  Set<String> collections,
+  void Function() change,
+) {
+  Map<(String, String), SyncRecord> now() => {
+    for (final c in collections)
+      for (final r in engine.records(c)) (c, r.id): r,
+  };
+  final before = now();
+  change();
+  final after = now();
+  final changed = [
+    for (final MapEntry(:key, value: r) in before.entries)
+      if (after[key] == null ||
+          jsonEncode(after[key]!.data) != jsonEncode(r.data))
+        r,
+  ];
+  final added = [
+    for (final key in after.keys)
+      if (!before.containsKey(key)) key,
+  ];
+  return () {
+    restoreRecords(engine, changed);
+    for (final (collection, id) in added) {
+      if (engine.record(collection, id) != null) engine.delete(collection, id);
+    }
+  };
+}
+
 /// Writes [records] back as they were before they were deleted.
 void restoreRecords(SyncEngine engine, Iterable<SyncRecord> records) {
   for (final r in records) {
