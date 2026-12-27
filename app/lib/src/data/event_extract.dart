@@ -201,9 +201,104 @@ final _time = RegExp(
   caseSensitive: false,
 );
 
+/// "halb vier", "Viertel nach 3", "half past 3", "a las 3 y media": times
+/// as people say them, written as the patterns above expect them.
+String _spokenTimes(String text) {
+  int? hour(String word) => int.tryParse(word) ?? _hours[word.toLowerCase()];
+  return text
+      .replaceAllMapped(_spokenGerman, (m) {
+        final h = hour(m[2]!);
+        if (h == null || h < 1 || h > 24) return m[0]!;
+        final minutes = switch (m[1]!.toLowerCase().replaceAll(' ', '')) {
+          'halb' => -30,
+          'dreiviertel' || 'viertelvor' => -15,
+          _ => 15,
+        };
+        return _spoken(h * 60 + minutes, text, ' Uhr');
+      })
+      .replaceAllMapped(_spokenEnglish, (m) {
+        final h = hour(m[2]!);
+        if (h == null || h < 1 || h > 12) return m[0]!;
+        final minutes = switch (m[1]!.toLowerCase().split(' ').first) {
+          'half' => 30,
+          _ => m[1]!.toLowerCase().endsWith('past') ? 15 : -15,
+        };
+        return _spoken(h * 60 + minutes, text, m[3] ?? '');
+      })
+      .replaceAllMapped(_spokenSpanish, (m) {
+        final h = hour(m[1]!);
+        if (h == null || h < 1 || h > 24) return m[0]!;
+        final minutes = switch (m[2]!.toLowerCase().split(' ').last) {
+          'media' => 30,
+          _ => m[2]!.toLowerCase().startsWith('y') ? 15 : -15,
+        };
+        return 'a las ${_spoken(h * 60 + minutes, text, '')}';
+      });
+}
+
+/// "15:30" for [minutes] after midnight or noon: half past three is in the
+/// afternoon, half past seven in the morning, unless [text] says otherwise.
+/// From six on it can be either; written "6" means the morning.
+String _spoken(int minutes, String text, String after) {
+  var at = minutes < 0 ? minutes + 24 * 60 : minutes;
+  final marked = RegExp(
+    r'\s*[ap]\.?\s?m\b',
+    caseSensitive: false,
+  ).hasMatch(after);
+  if (!marked && at < 12 * 60) {
+    if ((at < 6 * 60 && !_morning.hasMatch(text)) || _evening.hasMatch(text)) {
+      at += 12 * 60;
+    }
+  }
+  return '${at ~/ 60}:${(at % 60).toString().padLeft(2, '0')}$after';
+}
+
+const _hours = {
+  'ein': 1, 'eins': 1, 'zwei': 2, 'drei': 3, 'vier': 4, 'fünf': 5, //
+  'sechs': 6, 'sieben': 7, 'acht': 8, 'neun': 9, 'zehn': 10, //
+  'elf': 11, 'zwölf': 12, //
+  'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6, //
+  'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10, 'eleven': 11, //
+  'twelve': 12, //
+  'una': 1, 'dos': 2, 'tres': 3, 'cuatro': 4, 'cinco': 5, 'seis': 6, //
+  'siete': 7, 'ocho': 8, 'nueve': 9, 'diez': 10, 'once': 11, 'doce': 12, //
+};
+
+final _spokenGerman = RegExp(
+  r'(?<![a-zäöüß])(halb|dreiviertel|viertel nach|viertel vor)\s+'
+  r'(\d{1,2}(?![\d:.]|\s*(?:stunden?|jahren?|jahre|l|kg)\b)'
+  r'|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)'
+  r'(?:\s*uhr\b)?(?![a-zäöüß])',
+  caseSensitive: false,
+);
+final _spokenEnglish = RegExp(
+  r'\b(half past|(?:a\s+)?quarter past|(?:a\s+)?quarter to)\s+'
+  r'(\d{1,2}(?![\d:.])'
+  r'|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b'
+  r'(\s*[ap]\.?\s?m\b\.?)?',
+  caseSensitive: false,
+);
+final _spokenSpanish = RegExp(
+  r'\ba las? (\d{1,2}'
+  r'|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)'
+  r'\s+(y media|y cuarto|menos cuarto)\b',
+  caseSensitive: false,
+);
+
+/// Words that put a time before noon or after it.
+final _morning = RegExp(
+  r'(?<![a-zäöüßñ])(?:früh|frühs|morgens|vormittags?|nachts|heute morgen'
+  r'|in the morning|at night|de la mañana|madrugada)(?![a-zäöüßñ])',
+  caseSensitive: false,
+);
+final _evening = RegExp(
+  r'abend|nachmittag|in the (?:evening|afternoon)|tonight|de la (?:tarde|noche)',
+  caseSensitive: false,
+);
+
 /// Spanish "a las 6 de la tarde".
 final _aLas = RegExp(
-  '\\ba las (\\d{1,2})(?:[:.](\\d{2}))?(?:\\s*$_unit)?'
+  '\\ba las? (\\d{1,2})(?:[:.](\\d{2}))?(?:\\s*$_unit)?'
   '(?:\\s*(?:de|por) la (mañana|tarde|noche))?',
   caseSensitive: false,
 );
@@ -860,6 +955,9 @@ List<EventSuggestion> _extractEvents(
 List<String> _lines(String text) {
   final lines = <String>[];
   final repaired = text
+      .split('\n')
+      .map(_spokenTimes)
+      .join('\n')
       .replaceAllMapped(
         _spacedDate,
         (m) => '${m[1] ?? m[4]}.${m[2] ?? m[5]}.${m[3] ?? ''}',
@@ -1017,6 +1115,14 @@ _Date? _build(
       year++;
     }
   }
+  // 29 February without a year, entered by hand: in the next leap year.
+  while (yearText == null &&
+      pastDays == 0 &&
+      month == 2 &&
+      day == 29 &&
+      DateTime(year, 2, 29).month != 2) {
+    year++;
+  }
   final last = DateTime(year, month, day);
   if (last.month != month) return null; // 31.2.
   if (fromDay == null) {
@@ -1059,6 +1165,21 @@ _Time? _firstTime(String text, String lang) {
     candidates.add((m.start, t));
   }
   candidates.sort((a, b) => a.$1.compareTo(b.$1));
+  // "Einlass 18 Uhr, Beginn 19 Uhr": it begins with the latter.
+  if (_arrival.hasMatch(text)) {
+    final begins = _begins.allMatches(text).map((m) => m.end);
+    final from = candidates.indexWhere(
+      (c) => begins.any(
+        (end) =>
+            c.$1 >= end &&
+            RegExp(
+              r'^[\s:.]*(?:(?:ist|um|at|a las?)\s*)?$',
+              caseSensitive: false,
+            ).hasMatch(text.substring(end, c.$1)),
+      ),
+    );
+    if (from > 0) candidates.removeRange(0, from);
+  }
   for (final (_, t) in candidates) {
     var result = t;
     if (result.$1 > 23 || result.$2 > 59) continue;
@@ -1069,6 +1190,17 @@ _Time? _firstTime(String text, String lang) {
   }
   return null;
 }
+
+/// When people come, before it begins.
+final _arrival = RegExp(
+  r'\b(?:einlass|treffpunkt|treffen|ankunft|doors(?: open)?|arrival'
+  r'|apertura(?: de puertas)?)\b',
+  caseSensitive: false,
+);
+final _begins = RegExp(
+  r'\b(?:beginn|start|anfang|begins?|starts?|comienzo|inicio)\b',
+  caseSensitive: false,
+);
 
 /// A time with am or pm in 24 hours. A bare lower case "am" only counts
 /// in English text: in German "9 am Freitag" means something else.
@@ -1100,12 +1232,20 @@ _Time? _twelveHour(Match m, String lang) {
 /// line above.
 _Time? _timeNearby(List<String> lines, int index, DateTime today, String lang) {
   var seen = 0;
+  _Time? arrival;
   for (var i = index + 1; i < lines.length && seen < 2; i++) {
     if (lines[i].isEmpty) continue;
     if (_dates(lines[i], today, lang).isNotEmpty) break;
     seen++;
-    if (_timeOfLine(lines[i], today, lang) case final time?) return time;
+    final begins = _begins.hasMatch(lines[i]);
+    if (arrival != null && !begins) continue;
+    if (_timeOfLine(lines[i], today, lang) case final time?) {
+      // "Einlass: 18 Uhr", and below it "Beginn: 19 Uhr".
+      if (begins || !_arrival.hasMatch(lines[i])) return time;
+      arrival = time;
+    }
   }
+  if (arrival != null) return arrival;
   // Above only what no date before it claims.
   final above = _nextLines(lines, index, -1).take(3).toList();
   if (above.isEmpty) return null;
@@ -1249,6 +1389,7 @@ String _clean(String line) {
       .replaceAll(_meridiem, date)
       .replaceAll(_aLas, date)
       .replaceAll(_time, date)
+      .replaceAll(_timeLabel, date)
       .replaceAll(_beforeDate, '')
       .replaceAll(date, ' ')
       .replaceAll(_allDay, ' ')
@@ -1271,6 +1412,13 @@ String _clean(String line) {
 }
 
 const _germanFillers = {'am', 'um', 'vom', 'von', 'bis', 'ab', 'den'};
+
+/// "Einlass: ", "Beginn " directly before a time.
+final _timeLabel = RegExp(
+  r'\b(?:einlass|beginn|uhrzeit|doors(?: open)?|begins?|starts?|comienzo|inicio)'
+  '\\b[\\s:]*(?:(?:ist|um|ab|gegen|von|at|from)\\s+)?(?=\u0000)',
+  caseSensitive: false,
+);
 
 /// "am ", ", den " and the like directly before a date.
 final _beforeDate = RegExp(
@@ -1397,7 +1545,7 @@ QuickEntry _parseQuickEntry(
   String? language,
   required int pastDays,
 }) {
-  final line = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final line = _spokenTimes(text.replaceAll(RegExp(r'\s+'), ' ').trim());
   final lang = language ?? guessLanguage(line, fallback: appLanguage);
   final base = DateTime(today.year, today.month, today.day);
   DateTime plus(int days) => DateTime(base.year, base.month, base.day + days);
@@ -1453,6 +1601,14 @@ QuickEntry _parseQuickEntry(
   if (um != null && int.parse(um[1]!) <= 23) {
     time = (int.parse(um[1]!), 0, null, null);
     rest = _blank(rest, um);
+  }
+  // Typed by hand "um 3" is in the afternoon; "03:00" and "3 am" say more.
+  if (time case (final from && >= 1 && <= 5, final minute, final to, final end)?
+      when pastDays == 0 &&
+          !_morning.hasMatch(line) &&
+          !_meridiem.hasMatch(line) &&
+          !line.contains(RegExp('(?<!\\d)0$from(?!\\d)'))) {
+    time = (from + 12, minute, to != null && to <= 11 ? to + 12 : to, end);
   }
   // Leftover words of the day ("am", "el", "next") go with it.
   final title = _clean(rest)

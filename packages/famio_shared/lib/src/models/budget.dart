@@ -167,7 +167,10 @@ int? parseEuro(String text) {
       .replaceAll(' ', '')
       .replaceAll('\u00a0', '')
       .replaceAll(_euro, '');
-  if (t.isEmpty) return null;
+  // "1e5" and "NaN" are numbers to a computer only.
+  if (t.isEmpty || t.contains(RegExp('[a-z]', caseSensitive: false))) {
+    return null;
+  }
   if (t.contains(',')) {
     t = t.replaceAll('.', '').replaceAll(',', '.');
   } else if (_thousands.hasMatch(t)) {

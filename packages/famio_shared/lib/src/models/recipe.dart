@@ -114,7 +114,18 @@ String formatAmount(double v, {int decimals = 3}) {
   if (text.contains('.')) {
     text = text.replaceFirst(RegExp(r'\.?0+$'), '');
   }
+  // "0,0004", not "0": a little is not nothing.
+  if (text == '0' && v > 0) return _firstDigit(v);
   return text.replaceAll('.', ',');
+}
+
+/// A small [v] down to its first digit that is not zero: "0,04".
+String _firstDigit(double v) {
+  for (var decimals = 1; decimals <= 8; decimals++) {
+    final text = v.toStringAsFixed(decimals);
+    if (text.contains(RegExp('[1-9]'))) return text.replaceAll('.', ',');
+  }
+  return '0';
 }
 
 /// [existing] (the quantity of an item on the shopping list) plus [item],
@@ -157,6 +168,14 @@ const _metric = {
   'dl': ('ml', 100.0),
   'l': ('ml', 1000.0),
 };
+
+/// Units of English and Spanish recipes, with the "of"/"de" after them.
+final _foreignUnit = RegExp(
+  r'^(cups?|tbsps?\.?|tablespoons?|tsps?\.?|teaspoons?|ounces?|oz\.?|pounds?|lbs?\.?|cloves?|slices?|cans?|pinch(?:es)?'
+  r'|tazas?|cucharadas?|cucharaditas?|cdas?\.?|cditas?\.?|dientes?|rebanadas?|latas?|pizcas?)'
+  r'(?:\s+(?:of|de)(?=\s)|(?=\s|$))',
+  caseSensitive: false,
+);
 
 /// One line of a recipe: "200 g Mehl", "2 Eier", "Salz".
 class Ingredient {
@@ -211,6 +230,9 @@ class Ingredient {
         caseSensitive: false,
       ).firstMatch(text);
       if (u != null) {
+        unit = u.group(1)!;
+        text = text.substring(u.group(0)!.length).trim();
+      } else if (_foreignUnit.firstMatch(text) case final u?) {
         unit = u.group(1)!;
         text = text.substring(u.group(0)!.length).trim();
       }
@@ -274,6 +296,13 @@ class Ingredient {
       'dl' => 100.0,
       'el' => 15.0,
       'tl' => 5.0,
+      'tbsp' || 'tbsps' || 'tablespoon' || 'tablespoons' => 15.0,
+      'cda' || 'cdas' || 'cucharada' || 'cucharadas' => 15.0,
+      'tsp' || 'tsps' || 'teaspoon' || 'teaspoons' => 5.0,
+      'cdita' || 'cditas' || 'cucharadita' || 'cucharaditas' => 5.0,
+      'oz' || 'ounce' || 'ounces' => 28.35,
+      'lb' || 'lbs' || 'pound' || 'pounds' => 453.6,
+      'pinch' || 'pinches' || 'pizca' || 'pizcas' => 0.5,
       'msp' || 'prise' || 'prisen' => 0.5,
       'tasse' || 'tassen' => 150.0,
       _ => nutrition?.pieceGrams,
@@ -289,13 +318,19 @@ class Ingredient {
     'dosen',
     'becher',
     'glas',
+    'can',
+    'cans',
+    'lata',
+    'latas',
   }.contains(unit.toLowerCase().replaceAll('.', ''));
 
   /// The amount for [factor] times the servings, as text ("1,5 kg"),
   /// rounded for reading. Ranges read "2–3".
   String quantity([double factor = 1]) {
     if (amount == null) return unit;
-    String round(double v) => v >= 10
+    String round(double v) => v > 0 && v < 0.05
+        ? _firstDigit(v)
+        : v >= 10
         ? v.round().toString()
         : (v * 10).round() % 10 == 0
         ? v.round().toString()

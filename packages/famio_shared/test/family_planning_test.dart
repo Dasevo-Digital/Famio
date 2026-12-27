@@ -89,6 +89,8 @@ void main() {
     expect(formatEuro(123456), '1.234,56 €');
     expect(formatEuro(-5), '−0,05 €');
     expect(parseEuro('12,50'), 1250);
+    expect(parseEuro('1e5'), isNull);
+    expect(parseEuro('NaN'), isNull);
     expect(parseEuro('1.234,5'), 123450);
     expect(parseEuro('12.5'), 1250);
     expect(parseEuro('39,90 EUR'), 3990);

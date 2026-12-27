@@ -2,6 +2,39 @@ import 'package:famio_shared/famio_shared.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('very small amounts are not nothing (#407)', () {
+    expect(formatAmount(0.0004), '0,0004');
+    expect(formatAmount(0.04, decimals: 1), '0,04');
+    expect(formatAmount(0), '0');
+    expect(formatAmount(1000), '1000');
+    String shown(String line, double factor) =>
+        Ingredient.parse(line).scaled(factor).quantity();
+    expect(shown('0,1 kg Butter', 0.25), '0,03 kg');
+    expect(shown('1 TL Salz', 1 / 32), '0,03 TL');
+    expect(shown('200 g Mehl', 0.5), '100 g');
+  });
+
+  test('units of English and Spanish recipes (#435)', () {
+    for (final (line, amount, unit, name) in const [
+      ('1 cup flour', 1, 'cup', 'flour'),
+      ('1½ cups of milk', 1.5, 'cups', 'milk'),
+      ('2 tbsp olive oil', 2, 'tbsp', 'olive oil'),
+      ('1/2 tsp. salt', 0.5, 'tsp.', 'salt'),
+      ('3 cloves garlic', 3, 'cloves', 'garlic'),
+      ('1 lb beef', 1, 'lb', 'beef'),
+      ('2 tazas de harina', 2, 'tazas', 'harina'),
+      ('3 cucharadas de aceite', 3, 'cucharadas', 'aceite'),
+      // Words that only begin like one.
+      ('2 cupcakes', 2, '', 'cupcakes'),
+      ('2 candied lemons', 2, '', 'candied lemons'),
+    ]) {
+      final i = Ingredient.parse(line);
+      expect((i.amount, i.unit, i.name), (amount, unit, name), reason: line);
+    }
+    expect(Ingredient.parse('2 tbsp olive oil').grams, 30);
+    expect(Ingredient.parse('1/2 tsp. salt').grams, 2.5);
+  });
+
   const flour = Nutrition(
     code: '1',
     product: 'Weizenmehl',

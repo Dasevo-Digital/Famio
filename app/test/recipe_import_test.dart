@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:famio/src/data/family_data.dart';
 import 'package:famio/src/data/recipe_import.dart';
 import 'package:famio_client/famio_client.dart';
@@ -39,6 +41,59 @@ void main() {
     ]);
     expect(r.steps, 'Alles verrühren.\nIn der Pfanne ausbacken.');
     expect(recipeFromHtml('<html></html>', id: 'x'), isNull);
+  });
+
+  group('what recipe sites write differently (#435)', () {
+    Recipe read(Map<String, Object?> fields) => recipeFromHtml(
+      '<script type="application/ld+json">'
+      '${jsonEncode({'@type': 'Recipe', 'name': 'Suppe', ...fields})}</script>',
+      id: 'x',
+    )!.recipe;
+
+    test('the number of portions as text, number or list', () {
+      for (final (value, servings) in const <(Object?, int)>[
+        (2, 2),
+        ('2', 2),
+        ('Für 6 Personen', 6),
+        (['8', '8 Portionen'], 8),
+        ([12], 12),
+        ('1 Springform (26 cm)', 1),
+        ('Springform, 26 cm', 4),
+        ('500 g', 4),
+        (null, 4),
+      ]) {
+        expect(
+          read({'recipeYield': value}).servings,
+          servings,
+          reason: '$value',
+        );
+      }
+    });
+
+    test('preparing and cooking add up without a total', () {
+      expect(read({'prepTime': 'PT15M', 'cookTime': 'PT1H'}).minutes, 75);
+      expect(read({'cookTime': 'PT20M'}).minutes, 20);
+      expect(
+        read({
+          'totalTime': 'PT2H',
+          'prepTime': 'PT15M',
+          'cookTime': 'PT20M',
+        }).minutes,
+        120,
+      );
+      expect(read({}).minutes, isNull);
+    });
+
+    test('characters by name or number', () {
+      final r = read({
+        'name': 'K&auml;se&shy;sp&#228;tzle &ndash; Oma&#x27;s',
+        'recipeIngredient': ['&frac12; TL Salz', '&amp;frac14; l Milch'],
+        'recipeInstructions': 'Bei 180&nbsp;&deg;C backen &unbekannt; &#0;.',
+      });
+      expect(r.title, "Käsespätzle – Oma's");
+      expect(r.ingredients.map((i) => i.amount), [0.5, 0.25]);
+      expect(r.steps, 'Bei 180 °C backen &unbekannt; &#0;.');
+    });
   });
 
   test('the photo of a recipe comes in every form schema.org allows', () {

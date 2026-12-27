@@ -904,4 +904,32 @@ Teatro el 15 de enero a las 6 de la tarde
     expect(found('Im Mai 2027 vielleicht'), isEmpty);
     expect(found('half 1/2 cup'), isEmpty);
   });
+
+  test('it begins when it begins, not when the doors open (#435)', () {
+    final concert = (
+      'Konzert',
+      DateTime(2027, 3, 12, 19),
+      DateTime(2027, 3, 12, 20),
+      false,
+    );
+    for (final text in [
+      'Konzert am 12.3.2027\nEinlass 18 Uhr, Beginn 19 Uhr',
+      'Konzert am 12.3.2027, Einlass: 18:00 Uhr, Beginn: 19:00 Uhr',
+      'Konzert am 12.3.2027\nEinlass: 18:00 Uhr\nBeginn: 19:00 Uhr',
+      'Konzert am 12.3.2027, Beginn 19 Uhr, Einlass ab 18 Uhr',
+      'Konzert am 12.3.2027, Einlass 18 Uhr, Beginn um 19 Uhr',
+    ]) {
+      expect(found(text).single, concert, reason: text);
+    }
+  });
+
+  test('half past seven for a parents\' evening is in the evening (#435)', () {
+    expect(found('Elternabend am 12.3.2027 um halb acht').single, (
+      'Elternabend',
+      DateTime(2027, 3, 12, 19, 30),
+      DateTime(2027, 3, 12, 20, 30),
+      false,
+    ));
+    expect(found('Ausflug am 12.3.2027, Abfahrt halb acht').single.$2.hour, 7);
+  });
 }

@@ -371,14 +371,21 @@ Recipe _toRecipe(
   required String id,
   String source = '',
 }) {
-  String text(Object? v) => v is String
+  String text(Object? v) => v is num
+      ? '$v'
+      : v is String
       ? _strip(v)
       : v is List && v.isNotEmpty
       ? text(v.first)
       : '';
+  // "Für eine Springform (26 cm)": the size is no number of portions.
   final servings =
       int.tryParse(
-        RegExp(r'\d+').firstMatch(text(r['recipeYield']))?.group(0) ?? '',
+        RegExp(
+              r'(?<![\d.,])(\d+)(?![\d.,]*\d)(?!\s*(?:cm|mm|ml|cl|l|kg|g|inch|in|")(?![a-zäöüß]))',
+              caseSensitive: false,
+            ).firstMatch(text(r['recipeYield']))?.group(1) ??
+            '',
       ) ??
       4;
   final steps = <String>[];
@@ -408,7 +415,12 @@ Recipe _toRecipe(
         if (i is String && _strip(i).isNotEmpty) Ingredient.parse(_strip(i)),
     ],
     steps: steps.map((s) => s.trim()).join('\n'),
-    minutes: _minutes(text(r['totalTime'])) ?? _minutes(text(r['cookTime'])),
+    minutes:
+        _minutes(text(r['totalTime'])) ??
+        [
+          for (final part in const ['prepTime', 'cookTime', 'performTime'])
+            ?_minutes(text(r[part])),
+        ].fold<int?>(null, (sum, minutes) => (sum ?? 0) + minutes),
     source: source,
   );
 }
@@ -429,10 +441,41 @@ String _strip(String s) => _unescape(
       .replaceAllMapped(RegExp(r' ([.,;:!?])'), (m) => m[1]!),
 ).trim();
 
-String _unescape(String s) => s
-    .replaceAll('&amp;', '&')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&#39;', "'")
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&nbsp;', ' ');
+/// HTML's names for characters, as recipe sites use them.
+const _entities = {
+  'quot': '"', 'apos': "'", 'lt': '<', 'gt': '>', 'nbsp': ' ', //
+  'auml': 'ä', 'ouml': 'ö', 'uuml': 'ü', 'szlig': 'ß', //
+  'Auml': 'Ä', 'Ouml': 'Ö', 'Uuml': 'Ü', //
+  'aacute': 'á', 'eacute': 'é', 'iacute': 'í', 'oacute': 'ó', //
+  'uacute': 'ú', 'ntilde': 'ñ', 'Aacute': 'Á', 'Eacute': 'É', //
+  'Iacute': 'Í', 'Oacute': 'Ó', 'Uacute': 'Ú', 'Ntilde': 'Ñ', //
+  'agrave': 'à', 'egrave': 'è', 'acirc': 'â', 'ecirc': 'ê', //
+  'icirc': 'î', 'ocirc': 'ô', 'ucirc': 'û', 'ccedil': 'ç', //
+  'frac12': '½', 'frac14': '¼', 'frac34': '¾', 'deg': '°', //
+  'ndash': '–', 'mdash': '—', 'hellip': '…', 'times': '×', //
+  'lsquo': '‘', 'rsquo': '’', 'sbquo': '‚', //
+  'ldquo': '“', 'rdquo': '”', 'bdquo': '„', 'shy': '', //
+};
+
+final _entity = RegExp(
+  r'&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z]\w*));',
+);
+
+/// "&auml;", "&#228;" and "&#xe4;" as "ä"; twice written ones, too
+/// ("&amp;frac12;"). What is none stays.
+String _unescape(String s) =>
+    s.replaceAll('&amp;', '&').replaceAllMapped(_entity, (m) {
+      final code = m[1] != null
+          ? int.parse(m[1]!)
+          : m[2] != null
+          ? int.parse(m[2]!, radix: 16)
+          : null;
+      if (code == null) return _entities[m[3]!] ?? m[0]!;
+      final valid =
+          code >= 0x20 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+      return code == 0xa0
+          ? ' '
+          : valid
+          ? String.fromCharCode(code)
+          : m[0]!;
+    });

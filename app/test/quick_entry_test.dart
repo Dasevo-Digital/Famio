@@ -150,6 +150,63 @@ void main() {
     ]);
   });
 
+  test('times as people say them (#435)', () {
+    for (final (text, title, time) in const [
+      ('morgen um 3 Zahnarzt', 'Zahnarzt', (15, 0)),
+      ('morgen 3 Uhr Zahnarzt', 'Zahnarzt', (15, 0)),
+      ('morgen 3:30 Uhr Zahnarzt', 'Zahnarzt', (15, 30)),
+      ('morgen 03:30 Uhr Taxi', 'Taxi', (3, 30)),
+      ('morgen früh um 6 Abfahrt', 'früh Abfahrt', (6, 0)),
+      ('morgen um 8 Zahnarzt', 'Zahnarzt', (8, 0)),
+      // Six can be either: as it is written.
+      ('morgen 6 Uhr Abfahrt', 'Abfahrt', (6, 0)),
+      ('morgen halb sieben Abfahrt', 'Abfahrt', (6, 30)),
+      ('morgen halb vier Zahnarzt', 'Zahnarzt', (15, 30)),
+      ('morgen um halb 4 Zahnarzt', 'Zahnarzt', (15, 30)),
+      ('morgen halb acht Abfahrt', 'Abfahrt', (7, 30)),
+      ('morgen Abend halb acht Kino', 'Abend Kino', (19, 30)),
+      ('morgen Viertel nach 3 Turnen', 'Turnen', (15, 15)),
+      ('morgen Viertel vor 8 Uhr Schule', 'Schule', (7, 45)),
+      ('morgen dreiviertel 4 Turnen', 'Turnen', (15, 45)),
+      ('tomorrow half past 3 dentist', 'dentist', (15, 30)),
+      ('tomorrow at quarter to 9 am dentist', 'dentist', (8, 45)),
+      ('tomorrow 3 a.m. taxi', 'taxi', (3, 0)),
+      ('mañana a las tres y media dentista', 'dentista', (15, 30)),
+    ]) {
+      final q = parseQuickEntry(text, today: DateTime(2026, 12, 27));
+      expect(
+        (q.title, q.time?.$1, q.time?.$2),
+        (title, time.$1, time.$2),
+        reason: text,
+      );
+    }
+    // A range moves as a whole.
+    expect(
+      parseQuickEntry(
+        'morgen 3 bis 5 Uhr Turnen',
+        today: DateTime(2026, 12, 27),
+      ).time,
+      (15, 0, 17, 0),
+    );
+    // No times at all.
+    expect(read('halb so wild'), 'halb so wild | - | -');
+    expect(read('Viertel vor 8 Jahren'), startsWith('Viertel vor 8 Jahren'));
+  });
+
+  test('29 February without a year is in the next leap year (#435)', () {
+    expect(
+      parseQuickEntry(
+        '29.2. Leos Geburtstag',
+        today: DateTime(2026, 12, 27),
+      ).days,
+      [DateTime(2028, 2, 29)],
+    );
+    expect(
+      parseQuickEntry('30.2. nichts', today: DateTime(2026, 12, 27)).days,
+      isEmpty,
+    );
+  });
+
   test('without a day: only a title and maybe a time', () {
     expect(read('Oma anrufen'), 'Oma anrufen | - | -');
     expect(read('16 Uhr Kinderarzt'), 'Kinderarzt | - | 16:00');
