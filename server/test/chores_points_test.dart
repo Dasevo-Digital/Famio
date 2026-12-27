@@ -230,7 +230,13 @@ void main() {
           updatedAt: 0,
         ),
       ]);
-      advanceRepeatingTasks(app.records, ['t1'], location: location);
+      // On that very day: later the next date still to come would count.
+      advanceRepeatingTasks(
+        app.records,
+        ['t1'],
+        location: location,
+        at: remind.add(const Duration(hours: 1)),
+      );
       final t = Task.fromRecord(app.records.get(Collections.tasks, 't1')!);
       expect(t.done, isFalse);
       expect(t.due, after);
