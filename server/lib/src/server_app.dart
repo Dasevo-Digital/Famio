@@ -586,6 +586,7 @@ class FamioServerApp {
     records.purgeDeleted();
     records.expireTrash();
     records.expireConflicts();
+    records.expireBusyTimes();
     invites.collectGarbage();
     backups?.start();
     push.remindAssignments();
@@ -630,6 +631,9 @@ class FamioServerApp {
         records.expireTrash,
         () {
           if (records.expireConflicts() > 0) hub.notifyRev(records.currentRev);
+        },
+        () {
+          if (records.expireBusyTimes() > 0) hub.notifyRev(records.currentRev);
         },
         invites.collectGarbage,
         files.collectGarbageAsync,

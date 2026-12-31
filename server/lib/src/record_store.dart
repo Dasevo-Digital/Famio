@@ -328,6 +328,13 @@ class RecordStore {
     if (collection == Collections.arrivalWatches && role != MemberRole.adult) {
       return false;
     }
+    // The busy times of a phone (#691) are its owner's alone: no adult
+    // changes or removes somebody else's. Guests share none.
+    if (collection == Collections.busyTimes) {
+      return (role == MemberRole.adult || role == MemberRole.child) &&
+          BusyTimes.isOwnId(incoming.id, userId) &&
+          (incoming.deleted || incoming.data['memberId'] == userId);
+    }
     // "Bin unterwegs" and emergency facts: everyone writes only their own.
     if ((collection == Collections.trips ||
             collection == Collections.memberEmergency) &&
@@ -929,6 +936,11 @@ class RecordStore {
         }
       } else if (Collections.all.contains(change.collection)) {
         change = _withoutLargeSnapshot(change);
+        // Before anything is checked, stored or handed on: what else an app
+        // may send along (a title, a place) goes no further.
+        if (change.collection == Collections.busyTimes) {
+          change = _onlyTimes(change, now);
+        }
         if (_deferred(request, change, blocked)) continue;
         accepted.add(change);
       } else {
@@ -1578,6 +1590,43 @@ class RecordStore {
     return old.length;
   }
 
+  /// Removes busy times (#691) that count for nobody any more: no phone has
+  /// confirmed them for [BusyTimes.keptFor], or their member shares none
+  /// (now a guest, or gone). Returns how many went.
+  int expireBusyTimes({DateTime? now}) {
+    final at = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final cutoff = at - BusyTimes.keptFor.inMilliseconds;
+    final old = [
+      for (final r in all(Collections.busyTimes))
+        if (switch (r.data['updatedAt']) {
+              final int read => read < cutoff,
+              _ => true,
+            } ||
+            !const {
+              MemberRole.adult,
+              MemberRole.child,
+            }.contains(_roleOf('${r.data['memberId']}')))
+          r,
+    ];
+    if (old.isEmpty) return 0;
+    _transaction(() {
+      for (final r in old) {
+        _put(
+          SyncRecord(
+            collection: r.collection,
+            id: r.id,
+            data: const {},
+            deleted: true,
+            updatedAt: at > r.updatedAt ? at : r.updatedAt + 1,
+            updatedBy: serverMemberId,
+          ),
+          previous: r,
+        );
+      }
+    });
+    return old.length;
+  }
+
   /// Keeps the version that lost as a conflict when [userId] changed the
   /// record without having seen the server's version (their [base]
   /// revision is older) and that version came from another member, or
@@ -1837,20 +1886,28 @@ class RecordStore {
   }
 
   /// Removes what is [memberId]'s alone before their account goes: their
-  /// emergency facts and every entry only they could see, such as private
-  /// notes, documents and health data (it would stay on the server with no
-  /// one left to read or delete it, files included). Children's records
-  /// stay, they are the family's; what the server keeps for connected
-  /// services is theirs to update. Returns how many went.
+  /// emergency facts, their phones' busy times and every entry only they
+  /// could see, such as private notes, documents and health data (it would
+  /// stay on the server with no one left to read or delete it, files
+  /// included). Children's records stay, they are the family's; what the
+  /// server keeps for connected services is theirs to update. Returns how
+  /// many went.
   int purgeMember(String memberId, {DateTime? now}) {
     final at = (now ?? DateTime.now()).millisecondsSinceEpoch;
     final personal = [
       for (final row in _db.select(
         'SELECT * FROM records WHERE deleted = 0 AND ('
         '(collection = ? AND id = ?) OR '
+        "(collection = ? AND json_extract(data, '\$.memberId') = ?) OR "
         "(json_array_length(visible_to) = 1 "
         "AND json_extract(visible_to, '\$[0]') = ?))",
-        [Collections.memberEmergency, memberId, memberId],
+        [
+          Collections.memberEmergency,
+          memberId,
+          Collections.busyTimes,
+          memberId,
+          memberId,
+        ],
       ))
         if (_isPrivate(_record(row))) _record(row),
     ];
@@ -2588,6 +2645,16 @@ class RecordStore {
           if (e.key != 'deletionSnapshot') e.key: e.value,
       },
     );
+  }
+
+  /// Busy times with nothing but the known fields (#691); one that cannot be
+  /// read is left to [_validate], which refuses it.
+  static SyncRecord _onlyTimes(SyncRecord r, int now) {
+    try {
+      return BusyTimes.clean(r, now: now);
+    } on FormatException {
+      return r;
+    }
   }
 
   /// Whether [r] can be stored at all: neither too large nor malformed.

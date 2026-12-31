@@ -29,6 +29,7 @@ export 'src/models/assignment.dart';
 export 'src/models/trash.dart';
 export 'src/models/budget.dart';
 export 'src/models/subscription.dart';
+export 'src/models/busy_times.dart';
 export 'src/models/calendar_sync.dart';
 export 'src/models/care.dart';
 export 'src/models/chat.dart';

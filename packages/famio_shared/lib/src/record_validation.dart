@@ -6,6 +6,7 @@ import 'models/absence.dart';
 import 'models/arrival_watch.dart';
 import 'models/assignment.dart';
 import 'models/budget.dart';
+import 'models/busy_times.dart';
 import 'models/subscription.dart';
 import 'models/calendar_sync.dart';
 import 'models/chat.dart';
@@ -74,6 +75,7 @@ void validateRecordData(SyncRecord record) {
       Collections.calendarSyncStatus => SubscriptionStatus.fromRecord(
         record,
       ).toData(),
+      Collections.busyTimes => BusyTimes.fromRecord(record).toData(),
       Collections.chatMessages => ChatMessage.fromRecord(record).toData(),
       Collections.chatReads => ChatRead.fromRecord(record).toData(),
       Collections.pollVotes => PollVote.fromRecord(record).toData(),

@@ -577,6 +577,16 @@ class SyncEngine {
     }
   }
 
+  /// How many entries somebody made here that the server does not have yet
+  /// (see [Collections.derived]).
+  int get unsentChanges => store.dirty
+      .where((d) => !Collections.derived.contains(d.record.collection))
+      .length;
+
+  /// Whether the server takes [collection], as far as this device knows: an
+  /// older one does not know a newer collection, its records stay here.
+  bool serverTakes(String collection) => !_unsupported.contains(collection);
+
   /// Where a carer's app keeps its last page (#316): not family data the
   /// sync brings, but no less private (see [keepOnlyUnsent]).
   static const careSheetKey = 'careSheet';
@@ -589,7 +599,8 @@ class SyncEngine {
   void keepOnlyUnsent() {
     store.transaction(() {
       for (final (collection, id) in [...store.keys]) {
-        if (!(store.get(collection, id)?.dirty ?? false)) {
+        if (Collections.derived.contains(collection) ||
+            !(store.get(collection, id)?.dirty ?? false)) {
           store.remove(collection, id);
         }
       }
@@ -850,12 +861,14 @@ class SyncEngine {
     _changed(changed);
     final refused = [
       for (final issue in response.refused)
-        if (pushed.any(
-          (r) =>
-              r.collection == issue.collection &&
-              r.id == issue.id &&
-              r.updatedAt == issue.updatedAt,
-        ))
+        // Nobody entered what the device made itself.
+        if (!Collections.derived.contains(issue.collection) &&
+            pushed.any(
+              (r) =>
+                  r.collection == issue.collection &&
+                  r.id == issue.id &&
+                  r.updatedAt == issue.updatedAt,
+            ))
           issue,
     ];
     if (refused.isNotEmpty) {

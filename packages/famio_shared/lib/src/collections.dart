@@ -30,6 +30,12 @@ abstract final class Collections {
   /// Import status per subscription (same id); written by the server only.
   static const calendarSyncStatus = 'calendar_sync_status';
 
+  /// When members are busy by the calendars of their phones (#691): only
+  /// times (`BusyTimes`), one record per member and device. Everyone writes
+  /// their own; adults and children receive them, guests and service
+  /// accounts do not.
+  static const busyTimes = 'busy_times';
+
   static const chatMessages = 'chat_messages';
   static const chatReads = 'chat_reads';
   static const documents = 'documents';
@@ -261,6 +267,7 @@ abstract final class Collections {
     calendarSubscriptions,
     externalEvents,
     calendarSyncStatus,
+    busyTimes,
     externalDocuments,
     places,
     memberLocations,
@@ -348,7 +355,13 @@ abstract final class Collections {
   /// What a service account (Home Assistant, a wall display) has no use for
   /// and so never gets: scanned letters, insurance cards and contracts are
   /// often health data before anyone files them (#507). Their files follow.
-  static const serviceHidden = {documents, externalDocuments, inbox};
+  /// Nor when members are busy at work (#691).
+  static const serviceHidden = {
+    documents,
+    externalDocuments,
+    inbox,
+    busyTimes,
+  };
 
   /// Health data, whoever it is about. A child's record holds allergies,
   /// illnesses and the pediatrician ([EmergencyInfo]).
@@ -372,6 +385,10 @@ abstract final class Collections {
       health.contains(collection) ||
       ((collection == documents || collection == externalDocuments) &&
           data['category'] == 'health');
+
+  /// What a device makes by itself from something it has: nobody entered it,
+  /// so nothing is lost with it. Signing out does not ask about it.
+  static const derived = {busyTimes};
 
   /// Collections clients may read but never write.
   static const serverOwned = {

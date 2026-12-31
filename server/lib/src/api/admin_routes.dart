@@ -576,7 +576,12 @@ extension _AdminRoutes on FamioApi {
       // unreachable, their next run brings the rest up to date.
       final documents = paperless?.reapply() ?? false;
       final pictures = photoVault?.reapply() ?? false;
-      if ((calendarAccess?.reapply() ?? false) || documents || pictures) {
+      // Guests share no busy times (#691).
+      final busy = records.expireBusyTimes() > 0;
+      if ((calendarAccess?.reapply() ?? false) ||
+          documents ||
+          pictures ||
+          busy) {
         hub.notifyRev(records.currentRev);
       }
       unawaited(paperless?.sync());

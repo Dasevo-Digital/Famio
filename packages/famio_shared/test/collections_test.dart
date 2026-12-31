@@ -14,6 +14,7 @@ void main() {
       ('adultReadable', Collections.adultReadable),
       ('serviceHidden', Collections.serviceHidden),
       ('serverOwned', Collections.serverOwned),
+      ('derived', Collections.derived),
     ]) {
       expect(
         set.difference(Collections.all),
