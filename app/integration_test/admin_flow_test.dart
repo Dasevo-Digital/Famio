@@ -221,7 +221,9 @@ void main() {
     await tap(tester, find.text('Sicherung prüfen'));
     await waitFor(
       tester,
-      find.text('Sicherung geprüft: lässt sich wiederherstellen'),
+      find.text(
+        'Sicherung geprüft und Wiederherstellung geprobt: alles in Ordnung',
+      ),
       timeout: const Duration(seconds: 60),
     );
 
