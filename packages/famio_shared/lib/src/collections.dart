@@ -345,13 +345,18 @@ abstract final class Collections {
   /// ([arrivalWatches], #628).
   static const adultReadable = {memberEmergency, subscriptions, arrivalWatches};
 
+  /// What a service account (Home Assistant, a wall display) has no use for
+  /// and so never gets: scanned letters, insurance cards and contracts are
+  /// often health data before anyone files them (#507). Their files follow.
+  static const serviceHidden = {documents, externalDocuments, inbox};
+
   /// Health data, whoever it is about. A child's record holds allergies,
   /// illnesses and the pediatrician ([EmergencyInfo]).
   ///
   /// The server decides who receives it, not only `visibleTo`: service
   /// accounts never (a token in Home Assistant, a wall display), children
   /// only when they are named, also when nobody was chosen. See
-  /// `RecordStore.canAccess`.
+  /// `RecordVisibility.of`.
   static const health = {
     children,
     childEntries,

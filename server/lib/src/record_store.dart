@@ -109,7 +109,9 @@ class RecordStore {
     return _canAccess(r, userId, role);
   }
 
-  /// [canAccess] for a member whose [role] is known (looked up once).
+  /// [canAccess] for a member whose [role] is known (looked up once): the
+  /// rule the apps know too ([RecordVisibility.of]), with what only other
+  /// records tell.
   bool _canAccess(SyncRecord r, String userId, MemberRole role) {
     if (r.collection == Collections.assignmentResponses && !r.deleted) {
       final parent = _assignmentTarget(r);
@@ -117,84 +119,22 @@ class RecordStore {
         return false;
       }
     }
-    // Comments and packing lists reach as far as their appointment does.
-    // Its tombstone keeps the audience.
-    if (!r.deleted) {
-      final event = _attachedEvent(r);
-      if (event != null && !_canSee(event, userId)) return false;
-    }
-    if (role == MemberRole.service && _serviceHidden.contains(r.collection)) {
-      return false;
-    }
-    if (role != MemberRole.adult &&
-        (Collections.adultReadable.contains(r.collection) ||
-            !_mayReceive(r, userId, role))) {
-      return false;
-    }
-    return _canSee(r, userId) &&
-        (role != MemberRole.guest ||
-            (Collections.guestReadable.contains(r.collection) &&
-                _guestMaySee(r, userId)));
-  }
-
-  /// What a service account (Home Assistant, a wall display) has no use for
-  /// and so never gets: scanned letters, insurance cards and contracts are
-  /// often health data before anyone files them (#507). Their files follow
-  /// ([FileStore] asks [canAccess] of what refers to them).
-  static const _serviceHidden = {
-    Collections.documents,
-    Collections.externalDocuments,
-    Collections.inbox,
-  };
-
-  /// What everyone but adults may not receive although nothing restricts
-  /// it: health data unless they are named (service accounts never), and
-  /// confidential appointments they have no part in. A service account
-  /// keeps those as busy times, without what they are about ([_shown]).
-  bool _mayReceive(SyncRecord r, String userId, MemberRole role) {
-    if (_hiddenFromChildren(r) && role == MemberRole.child) {
-      return (r.data['createdBy'] ?? r.updatedBy) == userId;
-    }
-    if (Collections.isHealth(r.collection, r.data)) {
-      return role != MemberRole.service &&
-          (r.visibleTo?.contains(userId) ?? false);
-    }
     if (role == MemberRole.service && _isConfidentialConflict(r)) return false;
-    if (_isOrphanComment(r)) return false;
-    final event = _confidentialEvent(r);
-    if (event == null) return true;
-    if (role == MemberRole.service) return r.collection == Collections.events;
-    return event.updatedBy == userId ||
-        [
-          ...?(event.data['memberIds'] as List?),
-          event.data['bringerId'],
-          event.data['pickerId'],
-        ].contains(userId);
+    if (role != MemberRole.adult && _isOrphanComment(r)) return false;
+    return RecordVisibility.of(
+      r,
+      userId,
+      role,
+      appointment: _attachedEvent(r),
+    ).visible;
   }
-
-  /// An entry of the family inbox nobody shared with the children: scanned
-  /// letters are often about health or money before anyone files them.
-  /// Children receive only what they filed themselves (GRU-084).
-  static bool _hiddenFromChildren(SyncRecord r) =>
-      r.collection == Collections.inbox &&
-      !r.deleted &&
-      r.data[InboxItem.forChildrenKey] != true;
 
   /// The confidential appointment [r] is, comments on or is packed for.
   SyncRecord? _confidentialEvent(SyncRecord r) {
-    final event = switch (r.collection) {
-      Collections.events => r,
-      Collections.eventComments => _get(
-        Collections.events,
-        '${r.data['eventId']}',
-      ),
-      Collections.shoppingLists => _packedFor(r),
-      Collections.shoppingItems => _packedFor(
-        _get(Collections.shoppingLists, '${r.data['listId']}'),
-      ),
-      _ => null,
-    };
-    return event?.data['confidential'] == true ? event : null;
+    final event = r.collection == Collections.events ? r : _attachedEvent(r);
+    return event != null && RecordVisibility.isConfidential(event)
+        ? event
+        : null;
   }
 
   /// The appointment a packing list was made for.
@@ -243,18 +183,6 @@ class RecordStore {
     return event == null || event.deleted;
   }
 
-  /// [r] as a member with [role] gets it: for a service account a
-  /// confidential appointment is only a busy time.
-  static SyncRecord _shown(SyncRecord r, MemberRole role) =>
-      role == MemberRole.service &&
-          r.collection == Collections.events &&
-          r.data['confidential'] == true
-      ? r.copyWith(
-          data: {...r.data, 'title': '', 'location': '', 'notes': ''}
-            ..remove('files'),
-        )
-      : r;
-
   /// Leaves out [Collections.adultReadable] for everyone but adults (names
   /// are constants, no input). `+collection`: see [pullQuery].
   static String _adultsOnlySql(MemberRole role) => role == MemberRole.adult
@@ -299,14 +227,8 @@ class RecordStore {
       ''';
   }
 
-  /// Guests see a task of the whole family only if it is assigned to them;
-  /// others they see when its audience names them.
-  static bool _guestMaySee(SyncRecord r, String guestId) =>
-      r.collection != Collections.tasks ||
-      r.visibleTo != null ||
-      Task.assigneesIn(r.data).contains(guestId);
-
-  /// [_guestMaySee] in SQL, for a guest's id as `?2`.
+  /// Guests see a task of the whole family only if it is assigned to them
+  /// ([RecordVisibility.of]), in SQL, for a guest's id as `?2`.
   static const _guestTasksSql =
       " AND (collection != '${Collections.tasks}' OR visible_to IS NOT NULL"
       " OR json_extract(data, '\$.assigneeId') = ?2"
@@ -320,7 +242,7 @@ class RecordStore {
     final health = Collections.isHealth(r.collection, r.data);
     final within = r.deleted ? null : _attachedEvent(r)?.visibleTo;
     final confidential = _confidentialEvent(r) != null;
-    final notForChildren = _hiddenFromChildren(r);
+    final notForChildren = RecordVisibility.hiddenFromChildren(r);
     if (r.visibleTo case final ids?) {
       return [
         for (final id in ids)
@@ -360,7 +282,7 @@ class RecordStore {
     // Service accounts neither receive health data nor see what confidential
     // appointments are about, so they cannot sensibly change them.
     if (role == MemberRole.service &&
-        (_serviceHidden.contains(collection) ||
+        (Collections.serviceHidden.contains(collection) ||
             health(incoming) ||
             health(existing) ||
             incoming.data['confidential'] == true ||
@@ -1395,17 +1317,8 @@ class RecordStore {
                 SyncRecord.visibilityKey: existing!.visibleTo,
             },
           );
-        } else if (incoming.visibleTo case final ids?
-            when !ids.contains(userId) &&
-                incoming.collection != Collections.shoppingItems) {
-          // Authors always keep access to what they write (an item: as long
-          // as they see its list).
-          incoming = incoming.copyWith(
-            data: {
-              ...incoming.data,
-              SyncRecord.visibilityKey: [...ids, userId],
-            },
-          );
+        } else {
+          incoming = RecordVisibility.withAuthor(incoming, userId);
         }
         if (change.collection == Collections.wishes && !incoming.deleted) {
           incoming = _ideaAudience(incoming, existing);
@@ -1565,13 +1478,13 @@ class RecordStore {
             (role == MemberRole.adult &&
                 !_followsParent.contains(r.collection)) ||
             canAccess(r, userId))
-          _shown(r, role),
+          RecordVisibility.shown(r, role),
     ];
     return SyncResponse(
       rev: hasMore ? page.last.rev : currentRev,
       serverTime: now,
       changes: changes,
-      rejected: [for (final r in rejected) _shown(r, role)],
+      rejected: [for (final r in rejected) RecordVisibility.shown(r, role)],
       unsupported: unsupported,
       hasMore: hasMore,
       reset: reset,
@@ -2561,47 +2474,21 @@ class RecordStore {
     }
   }
 
-  /// Key of a task's data: who sees it only because they stand in for an
-  /// absent assignee (see [MemberAbsence]); taken out again when the
-  /// absence is over.
-  static const substitutesKey = 'substitutes';
+  /// See [RecordVisibility.substitutesKey].
+  static const substitutesKey = RecordVisibility.substitutesKey;
 
-  /// The substitutes of [assignees] absent on [day]: for overlapping
-  /// absences only the one the apps show too (see [absenceFor]).
-  List<String> _standingIn(List<String> assignees, DateTime day) {
-    final absences = [
-      for (final r in all(Collections.absences)) MemberAbsence.fromRecord(r),
-    ];
-    return {
-      for (final id in assignees) ?absenceFor(absences, id, day)?.substituteId,
-    }.toList();
-  }
-
-  /// A task only some see is also seen by whoever stands in for one of its
-  /// assignees today; who was added for an absence is noted, so they lose
-  /// it again afterwards. Apps do not know the note and send the audience
-  /// with the substitute in it: those added before count as added.
-  SyncRecord _withSubstitutes(SyncRecord task, SyncRecord? previous) {
-    final added = {
-      for (final id in previous?.data[substitutesKey] as List? ?? const [])
-        '$id',
-    };
-    final data = {...task.data}..remove(substitutesKey);
-    final ids = task.visibleTo;
-    if (ids == null) return task.copyWith(data: data);
-    final assignees = Task.assigneesIn(data);
-    final base = {
-      for (final id in ids)
-        if (!added.contains(id) || assignees.contains(id)) id,
-    };
-    final standing = [
-      for (final id in _standingIn(assignees, _today()))
-        if (!base.contains(id)) id,
-    ];
-    data[SyncRecord.visibilityKey] = [...base, ...standing];
-    if (standing.isNotEmpty) data[substitutesKey] = standing;
-    return task.copyWith(data: data);
-  }
+  /// A task only some see, with the substitutes of today's absences (see
+  /// [RecordVisibility.withSubstitutes]).
+  SyncRecord _withSubstitutes(SyncRecord task, SyncRecord? previous) =>
+      RecordVisibility.withSubstitutes(
+        task,
+        previous,
+        absences: () => [
+          for (final r in all(Collections.absences))
+            MemberAbsence.fromRecord(r),
+        ],
+        day: _today(),
+      );
 
   /// Gives the substitutes of today's absences their tasks and takes them
   /// away from those whose absence is over: after absences changed and
@@ -2656,13 +2543,7 @@ class RecordStore {
         existing.visibleTo != null) {
       data[SyncRecord.visibilityKey] = existing.visibleTo;
     }
-    if (data[SyncRecord.visibilityKey] case final List<Object?> ids) {
-      data[SyncRecord.visibilityKey] = {
-        ...ids.whereType<String>(),
-        ...Task.assigneesIn(data),
-      }.toList();
-    }
-    return incoming.copyWith(data: data);
+    return incoming.copyWith(data: RecordVisibility.withAssignees(data));
   }
 
   /// [ServiceAccess.everyday]: shopping lists' items, ticking off existing
@@ -2690,7 +2571,7 @@ class RecordStore {
   }
 
   static bool _canSee(SyncRecord r, String userId) =>
-      r.visibleTo?.contains(userId) ?? true;
+      RecordVisibility.inAudience(r, userId);
 
   /// A deletion's copy for the bin that alone makes it too large: the
   /// deletion goes without it, instead of the whole sync failing (#426).
@@ -2799,7 +2680,7 @@ class RecordStore {
       for (final row in rows)
         if (_record(row) case final r
             when _canAccess(r, visibleToMember, known))
-          _shown(r, known),
+          RecordVisibility.shown(r, known),
     ];
   }
 
@@ -2840,7 +2721,9 @@ class RecordStore {
 
   /// Whether [fileId] is still there in what [memberId] gets of [r].
   bool _showsFile(SyncRecord r, String fileId, String memberId) =>
-      recordFileIds(_shown(r, _role(memberId))).contains(fileId);
+      recordFileIds(
+        RecordVisibility.shown(r, _role(memberId)),
+      ).contains(fileId);
 
   /// Retention includes quarantined data without granting read permission.
   bool referenced(String fileId) {

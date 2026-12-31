@@ -12,6 +12,7 @@ void main() {
       ('guestWritable', Collections.guestWritable),
       ('adultOnly', Collections.adultOnly),
       ('adultReadable', Collections.adultReadable),
+      ('serviceHidden', Collections.serviceHidden),
       ('serverOwned', Collections.serverOwned),
     ]) {
       expect(
