@@ -101,6 +101,24 @@ Future<void> _keepPrivate(String dir) async {
   if (Platform.isLinux) await Process.run('chmod', ['700', dir]);
 }
 
+/// The records in [db] and whether each still has to be pushed.
+Iterable<(SyncRecord, bool)> readRecords(Database db) sync* {
+  for (final row in db.select('SELECT * FROM records')) {
+    yield (
+      SyncRecord(
+        collection: row['collection'] as String,
+        id: row['id'] as String,
+        data: (jsonDecode(row['data'] as String) as Map).cast(),
+        deleted: row['deleted'] == 1,
+        updatedAt: row['updated_at'] as int,
+        updatedBy: row['updated_by'] as String?,
+        rev: row['rev'] as int,
+      ),
+      row['dirty'] == 1,
+    );
+  }
+}
+
 class _SqliteRecords implements RecordBackend {
   _SqliteRecords(this._db) {
     // Every tick or keystroke is a write of its own. With the rollback
@@ -128,22 +146,7 @@ class _SqliteRecords implements RecordBackend {
   final Database _db;
 
   @override
-  Iterable<(SyncRecord, bool)> load() sync* {
-    for (final row in _db.select('SELECT * FROM records')) {
-      yield (
-        SyncRecord(
-          collection: row['collection'] as String,
-          id: row['id'] as String,
-          data: (jsonDecode(row['data'] as String) as Map).cast(),
-          deleted: row['deleted'] == 1,
-          updatedAt: row['updated_at'] as int,
-          updatedBy: row['updated_by'] as String?,
-          rev: row['rev'] as int,
-        ),
-        row['dirty'] == 1,
-      );
-    }
-  }
+  Iterable<(SyncRecord, bool)> load() => readRecords(_db);
 
   @override
   void put(SyncRecord record, {required bool dirty}) => _db.execute(

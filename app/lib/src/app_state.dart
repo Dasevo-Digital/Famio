@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show ThemeMode;
@@ -12,6 +13,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data/auto_backup.dart';
 import 'data/family_data.dart';
 import 'data/waiting_changes.dart';
 import 'design/palette.dart';
@@ -485,13 +487,37 @@ class AppState extends ChangeNotifier {
 
   /// A gentle push towards a backup: without a server the phone holds the
   /// only copy. None yet, or the last one is more than [backupReminder] old.
+  /// With [autoBackup] on only when that does not get on: something is in
+  /// its way, and the last one of either kind is over [autoBackupReminder]
+  /// old.
   bool get localBackupDue {
     if (!localMode) return false;
+    final automatic = autoBackup.active;
+    if (automatic && autoBackup.problem == null) return false;
     final last = lastLocalBackup;
-    return last == null || DateTime.now().difference(last) > backupReminder;
+    return last == null ||
+        clock.now().difference(last) >
+            (automatic ? autoBackupReminder : backupReminder);
   }
 
   static const backupReminder = Duration(days: 30);
+  static const autoBackupReminder = Duration(days: 14);
+
+  /// The weekly backup into a folder of the person's choice (#711).
+  late final autoBackup = AutoBackup(
+    prefs: () => _prefs,
+    vault: () => vault,
+    write: _writeAutoBackup,
+    // Beside the copies for other apps: in the temporary folder, on Linux
+    // in the user's own.
+    scratch: () async =>
+        p.join(p.dirname(await _openedFilesDir()), 'famio_backup'),
+    ready: () => localMode && !_localBusy && !_readingBackup,
+    saved: markLocalBackupSaved,
+  );
+
+  /// [prepareLocalRestore] reads a backup, maybe one of the automatic ones.
+  var _readingBackup = false;
 
   /// Starts Famio without a server, as [displayName].
   Future<void> startLocal({required String displayName}) async {
@@ -504,7 +530,10 @@ class AppState extends ChangeNotifier {
       // it behind.
       final earlier = hasLocalData ? _localProfile : null;
       // Whatever was saved before is of other data.
-      if (earlier == null) await _prefs.remove(localBackupKey);
+      if (earlier == null) {
+        await _prefs.remove(localBackupKey);
+        await _forgetAutoBackup();
+      }
       final member =
           earlier ??
           FamilyMember(
@@ -628,6 +657,18 @@ class AppState extends ChangeNotifier {
     localDataMissing = false;
     await _prefs.remove(localProfileKey);
     await _prefs.remove(localBackupKey);
+    await _forgetAutoBackup();
+  }
+
+  /// The data here is gone, or another one starts: [autoBackup] is off, its
+  /// password forgotten, and the files in its folder stay (#711).
+  Future<void> _forgetAutoBackup() async {
+    try {
+      await autoBackup.forget();
+    } catch (e) {
+      // The keystore did not answer: the rest goes on.
+      debugPrint('Famio: automatic backup not forgotten: $e');
+    }
   }
 
   /// A name for the profile, as a server would make one (`@marco`).
@@ -680,7 +721,11 @@ class AppState extends ChangeNotifier {
       rethrow;
     }
     final setAside = takeSetAsideDatabases().isNotEmpty;
-    if (setAside) localDataSetAside = true;
+    if (setAside) {
+      localDataSetAside = true;
+      await autoBackup.keepEarlier();
+    }
+    unawaited(autoBackup.clean());
     for (final file in [path, cachePath]) {
       for (final suffix in const ['', '-wal', '-shm']) {
         unawaited(excludeFromBackup('$file$suffix'));
@@ -714,6 +759,7 @@ class AppState extends ChangeNotifier {
     HomeWidgetSync.attach(engine);
     live.attach(engine);
     unawaited(phoneCalendars.attach(engine));
+    autoBackup.opened();
   }
 
   /// Every text in the entries of [store] that are not deleted.
@@ -816,10 +862,34 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// The same for [autoBackup], without holding up the screen.
+  Future<void> _writeAutoBackup(
+    String path,
+    String password,
+    TransferCancellation cancellation,
+  ) async {
+    final engine = this.engine;
+    if (engine == null || !engine.local) {
+      throw const LocalBackupError.cancelled();
+    }
+    final settings = _localSettings;
+    final support = await _supportDir();
+    await LocalBackup.writeFromDatabases(
+      path: path,
+      password: password,
+      records: p.join(support, DeviceDatabases.records(engine.memberId)),
+      files: p.join(support, DeviceDatabases.files(engine.memberId)),
+      hexKey: await vault.deviceKey(),
+      settings: settings,
+      cancellation: cancellation,
+    );
+  }
+
   /// The backup written by [writeLocalBackup] is saved where the member
-  /// wanted it (the share sheet was not just closed).
+  /// wanted it (the share sheet was not just closed), or an automatic one
+  /// is in its folder.
   Future<void> markLocalBackupSaved() async {
-    await _prefs.setInt(localBackupKey, DateTime.now().millisecondsSinceEpoch);
+    await _prefs.setInt(localBackupKey, clock.now().millisecondsSinceEpoch);
     notifyListeners();
   }
 
@@ -842,6 +912,18 @@ class AppState extends ChangeNotifier {
     String password,
   ) async {
     if (engine != null && !localMode) throw StateError('Only without a server');
+    _readingBackup = true;
+    try {
+      return await _prepareLocalRestore(path, password);
+    } finally {
+      _readingBackup = false;
+    }
+  }
+
+  Future<PreparedRestore> _prepareLocalRestore(
+    String path,
+    String password,
+  ) async {
     final settings = LocalBackup.check(path, password);
     final meJson = settings['me'];
     if (meJson == null) throw const LocalBackupError.notABackup();
@@ -1158,6 +1240,7 @@ class AppState extends ChangeNotifier {
     onResume: () {
       engine?.resumed();
       unawaited(phoneCalendars.refresh());
+      if (localMode) autoBackup.opened();
       if (engine == null) unawaited(checkSharingWithoutSession());
       // Kinds of notifications switched on another device meanwhile.
       if (engine != null) unawaited(reloadNoticeChoices());
@@ -2020,6 +2103,8 @@ class AppState extends ChangeNotifier {
     this.engine = null;
     notifyListeners();
     await engine.dispose();
+    // An automatic backup reads the databases closed below (#711).
+    if (engine.local) await autoBackup.stop();
     var pruned = false;
     if (keepOnlyUnsent) {
       try {

@@ -15,6 +15,7 @@ import '../widgets/birthday_field.dart';
 import '../widgets/form_dialog.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/password_reveal.dart';
+import 'auto_backup_section.dart';
 
 /// Famio without a server (#635): what it is, the name of whoever uses this
 /// device, and the start; or a backup from another device.
@@ -156,39 +157,10 @@ Future<void> createLocalBackup(BuildContext context) async {
       controllers: [password, repeat],
       fields: [
         Text(tr.localBackupIntro),
-        PasswordReveal(
-          builder: (_, obscure, toggle) => TextField(
-            controller: password,
-            obscureText: obscure,
-            autofocus: true,
-            contextMenuBuilder: PasswordReveal.contextMenu,
-            autofillHints: const [AutofillHints.newPassword],
-            decoration: InputDecoration(
-              labelText: tr.localBackupPassword,
-              helperText: tr.connectLeast8Characters,
-              suffixIcon: toggle,
-            ),
-          ),
-        ),
-        PasswordReveal(
-          builder: (_, obscure, toggle) => TextField(
-            controller: repeat,
-            obscureText: obscure,
-            contextMenuBuilder: PasswordReveal.contextMenu,
-            decoration: InputDecoration(
-              labelText: tr.localBackupPasswordRepeat,
-              suffixIcon: toggle,
-            ),
-          ),
-        ),
+        ...backupPasswordFields(password, repeat, autofocus: true),
       ],
       onSubmit: () async {
-        if (password.text.length < LocalBackup.minPasswordLength) {
-          throw ApiError(0, 'local', tr.connectLeast8Characters);
-        }
-        if (password.text != repeat.text) {
-          throw ApiError(0, 'local', tr.localBackupPasswordMismatch);
-        }
+        checkBackupPassword(password.text, repeat.text);
         final day = DateTime.now().toIso8601String().substring(0, 10);
         try {
           saved = await saveBackupFile(
@@ -315,6 +287,7 @@ class LocalDataScreen extends StatelessWidget {
             ),
             onTap: () => createLocalBackup(context),
           ),
+          const AutoBackupSection(),
           ListTile(
             leading: const Icon(AppIcons.cloudArrowDown),
             title: Text(tr.localRestoreTitle),
@@ -370,7 +343,7 @@ class LocalDataScreen extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(tr.localResetTitle),
-        content: Text(tr.localResetConfirm),
+        content: Text(_withAutoBackup(state, tr.localResetConfirm)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -392,6 +365,10 @@ class LocalDataScreen extends StatelessWidget {
   }
 }
 
+/// Before deleting everything: what becomes of the automatic backup (#711).
+String _withAutoBackup(AppState state, String text) =>
+    state.autoBackup.active ? '$text\n\n${tr.localAutoBackupReset}' : text;
+
 /// Asks whether the data Famio without a server left on this device may go
 /// (#641), and deletes it. A server's account signed in here stays.
 Future<void> deleteLeftLocalData(BuildContext context) async {
@@ -400,7 +377,7 @@ Future<void> deleteLeftLocalData(BuildContext context) async {
     context: context,
     builder: (context) => AlertDialog(
       title: Text(tr.localLeftDeleteTitle),
-      content: Text(tr.localLeftDeleteConfirm),
+      content: Text(_withAutoBackup(state, tr.localLeftDeleteConfirm)),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
@@ -620,20 +597,33 @@ Future<void> editLocalPerson(
   if (sure == true) state.removeLocalMember(member.id);
 }
 
-/// On the start page while no recent backup exists (#635).
+/// On the start page while no recent backup exists (#635); with the
+/// automatic one on, why that is so (#711).
 class LocalBackupBanner extends StatelessWidget {
   const LocalBackupBanner({super.key});
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    if (!state.localBackupDue) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: state.autoBackup,
+      builder: (context, _) =>
+          state.localBackupDue ? _due(context, state) : const SizedBox.shrink(),
+    );
+  }
+
+  Widget _due(BuildContext context, AppState state) {
+    final problem = state.autoBackup.problem;
     final c = FamioColors.of(context);
     final accent = c.strong(FamioSection.settings);
+    final ground = c.tint(FamioSection.settings);
+    final button = TextButton.styleFrom(
+      foregroundColor: c.text(accent, on: ground),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SoftCard(
-        color: c.tint(FamioSection.settings),
+        color: ground,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -650,12 +640,32 @@ class LocalBackupBanner extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(tr.localBackupDueBody),
+            Text(
+              problem == null
+                  ? tr.localBackupDueBody
+                  : tr.localAutoBackupDue(autoBackupProblemText(problem)),
+            ),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => createLocalBackup(context),
-                child: Text(tr.localBackupCreate),
+              child: OverflowBar(
+                overflowAlignment: OverflowBarAlignment.end,
+                children: [
+                  if (problem != null)
+                    TextButton(
+                      style: button,
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LocalDataScreen(),
+                        ),
+                      ),
+                      child: Text(tr.localAutoBackupFix),
+                    ),
+                  TextButton(
+                    style: button,
+                    onPressed: () => createLocalBackup(context),
+                    child: Text(tr.localBackupCreate),
+                  ),
+                ],
               ),
             ),
           ],

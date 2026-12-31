@@ -273,3 +273,69 @@ class DeviceCalendarTests: XCTestCase {
     }
   }
 }
+
+/// The folder for automatic backups (#711): whole copies only, never over an
+/// older one, and nothing outside the folder.
+class BackupFolderTests: XCTestCase {
+  private let manager = FileManager.default
+  private var root: URL!
+  private var files: BackupFolderFiles!
+  private var source: URL!
+
+  override func setUpWithError() throws {
+    root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let folder = root.appendingPathComponent("Sicherungen", isDirectory: true)
+    try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+    files = BackupFolderFiles(folder)
+    source = root.appendingPathComponent("new")
+    try Data(repeating: 7, count: 100_000).write(to: source)
+  }
+
+  override func tearDownWithError() throws {
+    try manager.removeItem(at: root)
+  }
+
+  func testACopyComesBackWhole() throws {
+    XCTAssertTrue(files.isThere)
+    XCTAssertEqual(files.displayName, "Sicherungen")
+    try files.write(source, as: "a.famiobackup")
+    XCTAssertEqual(try files.list(), ["a.famiobackup"])
+    let back = root.appendingPathComponent("back")
+    try files.read("a.famiobackup", to: back)
+    XCTAssertEqual(try Data(contentsOf: back), try Data(contentsOf: source))
+    try files.delete("a.famiobackup")
+    XCTAssertEqual(try files.list(), [])
+  }
+
+  func testNeverOverAnOlderOne() throws {
+    try files.write(source, as: "a.famiobackup")
+    let old = try Data(contentsOf: source)
+    try Data([1]).write(to: source)
+    XCTAssertThrowsError(try files.write(source, as: "a.famiobackup")) {
+      XCTAssertEqual(files.code(of: $0), "failed")
+    }
+    XCTAssertEqual(try files.list(), ["a.famiobackup"])
+    let kept = files.folder.appendingPathComponent("a.famiobackup")
+    XCTAssertEqual(try Data(contentsOf: kept), old)
+  }
+
+  func testOnlyFilesInTheFolder() {
+    for name in ["", ".", "..", "../new", "x/y"] {
+      XCTAssertThrowsError(try files.delete(name))
+    }
+    XCTAssertTrue(manager.fileExists(atPath: source.path))
+  }
+
+  func testAFolderThatIsGoneIsNotMadeAnew() throws {
+    let bin = root.appendingPathComponent(".Trash", isDirectory: true)
+    try manager.createDirectory(at: bin, withIntermediateDirectories: true)
+    let thrown = bin.appendingPathComponent("Sicherungen", isDirectory: true)
+    try manager.moveItem(at: files.folder, to: thrown)
+    XCTAssertFalse(files.isThere)
+    XCTAssertFalse(BackupFolderFiles(thrown).isThere)
+    XCTAssertThrowsError(try files.write(source, as: "a.famiobackup")) {
+      XCTAssertEqual(files.code(of: $0), "gone")
+    }
+    XCTAssertFalse(manager.fileExists(atPath: files.folder.path))
+  }
+}

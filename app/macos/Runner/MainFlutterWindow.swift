@@ -12,6 +12,7 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     OpenedFiles.shared.register(with: flutterViewController.engine.binaryMessenger)
+    BackupFolderBridge.shared.register(with: flutterViewController.engine.binaryMessenger)
 
     // Text in photos (appointments from a letter), on the device.
     let ocr = FlutterMethodChannel(

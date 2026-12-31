@@ -18,6 +18,7 @@ import 'package:famio/src/screens/deferred_sections.dart';
 import 'package:famio/src/screens/documents_screen.dart';
 import 'package:famio/src/screens/event_editor.dart';
 import 'package:famio/src/screens/kiosk_screen.dart';
+import 'package:famio/src/screens/local_mode_screens.dart';
 import 'package:famio/src/widgets/famio_tour.dart';
 import 'package:famio/src/design/app_icons.dart';
 import 'package:famio/src/design/components.dart';
@@ -2302,6 +2303,55 @@ void main() {
     await tester.tap(find.text('Ohne Server starten'));
     await tester.pumpAndSettle();
     await _shot(tester, key, 'phone_0b_ohne_server');
+  });
+
+  // Its automatic backup (#711): set up, on, and when it does not get on.
+  testWidgets('local backup phone', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('famio_render_');
+    // ignore: invalid_use_of_visible_for_testing_member
+    AppState.debugSupportDir = dir.path;
+    addTearDown(() {
+      // ignore: invalid_use_of_visible_for_testing_member
+      AppState.debugSupportDir = null;
+      dir.deleteSync(recursive: true);
+    });
+    final key = await start(tester, phone, signedIn: false);
+    final state = AppScope.read(
+      tester.element(find.text('Ohne Server starten')),
+    );
+    await tester.runAsync(() => state.startLocal(displayName: 'Marie'));
+    // ignore: invalid_use_of_visible_for_testing_member
+    addTearDown(state.debugClose);
+    await tester.pumpAndSettle();
+    Future<void> backupPage() async {
+      Navigator.of(
+        tester.element(find.byType(LocalBackupBanner)),
+      ).push(MaterialPageRoute<void>(builder: (_) => const LocalDataScreen()));
+      await tester.pumpAndSettle();
+    }
+
+    await backupPage();
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_0e_sicherung_einrichten');
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    final last = DateTime.now().subtract(const Duration(days: 16));
+    await prefs.setBool('local.autoBackup.enabled', true);
+    await prefs.setString('local.autoBackup.folderName', 'Sicherungen');
+    await prefs.setInt('local.autoBackup.last', last.millisecondsSinceEpoch);
+    await state.markLocalBackupSaved();
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_0f_sicherung_an');
+    await prefs.setString('local.autoBackup.problem', 'folder');
+    await prefs.setInt(AppState.localBackupKey, last.millisecondsSinceEpoch);
+    await state.setKioskPhotos(true);
+    Navigator.of(tester.element(find.byType(LocalDataScreen))).pop();
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_0g_sicherung_hinweis');
+    await backupPage();
+    await _shot(tester, key, 'phone_0h_sicherung_problem');
   });
 
   // What Famio without a server left on this device, or should have (#641).

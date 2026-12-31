@@ -51,6 +51,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 |---|---|
 | Start-Übersicht (Familien-Dashboard) | ✅ |
 | Ohne Server: Famio nur auf diesem Gerät, verschlüsselt, mit Profilen für die Familie und einer Sicherung mit Passwort (zum Ausprobieren oder allein; ohne Chat, Standort, SOS-Alarm an die Familie, Abgleich mit anderen Geräten und Verbindungen zu anderen Diensten) | ✅ (Apps, nicht im Browser) |
+| Ohne Server automatisch sichern: beim Öffnen von Famio jede Woche eine verschlüsselte Sicherung in einen Ordner eigener Wahl (auch in einer Cloud); die drei neuesten je Gerät bleiben, jede neue wird im Ordner geprüft, bevor eine alte geht (optional, Einstellungen → Famio ohne Server) | ✅ (Apps; Linux nur mit Schlüsselbund) |
 | Suche über alle Bereiche, offline auf dem Gerät | ✅ |
 | Server-Verwaltung → Bereiche: ganze Bereiche und einzelne Kacheln der Startseite für die Familie ein- und ausblenden | ✅ |
 | Schnell eintragen auf der Startseite: aus „Donnerstag 16 Uhr Kinderarzt“, „morgen Müll rausbringen“ oder „in 3 Tagen Paket abholen“ wird ein Termin- oder Aufgaben-Entwurf, der im Editor geprüft wird; kann der Text zwei Tage meinen („nächsten Donnerstag“), fragt Famio nach (Deutsch, Englisch, Spanisch, auf dem Gerät) | ✅ |

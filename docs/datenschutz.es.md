@@ -428,6 +428,17 @@ cifrado. Sin la contraseña no se puede abrir. «Borrar todos los datos de este
 dispositivo» elimina la base de datos y los archivos de este dispositivo; las
 copias guardadas se quedan donde se dejaron.
 
+Si se desea, Famio también hace copias automáticas: al abrir la aplicación, si
+la última copia automática tiene al menos siete días, guarda un archivo nuevo,
+cifrado del mismo modo, en una carpeta que elijas. La carpeta puede estar en una
+nube; entonces se aplican sus condiciones al archivo cifrado. Su nombre contiene
+la fecha y una marca aleatoria del dispositivo. Famio conserva las tres copias
+automáticas más recientes de este dispositivo y solo borra otras suyas más
+antiguas, una vez comprobada la nueva en la carpeta. Para ello la contraseña
+está en el llavero de este dispositivo; sin llavero no existe esta función.
+Al desactivarla o con «Borrar todos los datos de este dispositivo» se elimina de
+allí; los archivos de la carpeta se quedan.
+
 Si más tarde se inicia sesión en un servidor, los datos se quedan cifrados en
 este dispositivo; no se envían al servidor. La página de inicio de sesión lo
 indica y permite volver a abrirlos o borrarlos; con la sesión iniciada, se

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -204,7 +205,25 @@ class SecureVault {
       ? _prefs.getString('vault.$key')
       : _secrets[key];
 
+  /// The write under way: all secrets share one entry, so two at once would
+  /// each store it without the other's (#711).
+  Future<void>? _writing;
+
   Future<void> write(String key, String? value) async {
+    while (_writing != null) {
+      await _writing;
+    }
+    final turn = Completer<void>();
+    _writing = turn.future;
+    try {
+      await _write(key, value);
+    } finally {
+      _writing = null;
+      turn.complete();
+    }
+  }
+
+  Future<void> _write(String key, String? value) async {
     if (_memory case final memory?) {
       value == null ? memory.remove(key) : memory[key] = value;
       return;

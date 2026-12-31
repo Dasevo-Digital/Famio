@@ -1,3 +1,5 @@
+import 'package:famio_shared/famio_shared.dart';
+
 import 'file_cache.dart';
 import 'local_store.dart';
 
@@ -17,6 +19,16 @@ abstract final class LocalBackup {
     required Map<String, String> settings,
   }) => throw UnsupportedError('No backups in the browser');
 
+  static Future<void> writeFromDatabases({
+    required String path,
+    required String password,
+    required String records,
+    required String files,
+    required String hexKey,
+    required Map<String, String> settings,
+    TransferCancellation? cancellation,
+  }) => throw UnsupportedError('No backups in the browser');
+
   static Map<String, String> check(String path, String password) =>
       throw UnsupportedError('No backups in the browser');
 
@@ -34,6 +46,8 @@ class LocalBackupError implements Exception {
   const LocalBackupError.notABackup() : reason = 'not_a_backup';
   const LocalBackupError.newer() : reason = 'newer';
   const LocalBackupError.weakPassword() : reason = 'weak_password';
+  const LocalBackupError.noSpace() : reason = 'no_space';
+  const LocalBackupError.cancelled() : reason = 'cancelled';
 
   final String reason;
 

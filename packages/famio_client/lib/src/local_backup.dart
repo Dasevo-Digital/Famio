@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:famio_shared/famio_shared.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'file_cache.dart';
 import 'local_store.dart';
+import 'platform/storage_io.dart';
 
 /// The backup of Famio without a server (#635): everything of this device
 /// in one file, encrypted with a password the family chooses.
@@ -42,10 +44,109 @@ abstract final class LocalBackup {
     required Map<String, String> settings,
   }) async {
     _checkPassword(password);
+    await _replace(path, password, _OpenContents(store, files), settings);
+  }
+
+  /// Like [write], from the databases of this device at [records] and
+  /// [files] (both encrypted with [hexKey]) on another isolate: deriving the
+  /// key and copying everything never holds up the screen (#711). They are
+  /// read through connections of their own, which their write-ahead logs
+  /// allow while the app goes on writing; nobody may move or delete them
+  /// before this is done ([cancellation] ends it soon).
+  static Future<void> writeFromDatabases({
+    required String path,
+    required String password,
+    required String records,
+    required String files,
+    required String hexKey,
+    required Map<String, String> settings,
+    TransferCancellation? cancellation,
+  }) async {
+    _checkPassword(password);
+    final control = ReceivePort();
+    SendPort? cancel;
+    control.listen((message) {
+      cancel = message as SendPort;
+      if (cancellation?.cancelled ?? false) cancel!.send(null);
+    });
+    final forget = cancellation?.listen(() => cancel?.send(null));
+    try {
+      if (cancellation?.cancelled ?? false) {
+        throw const LocalBackupError.cancelled();
+      }
+      await Isolate.run(
+        _export(
+          control.sendPort,
+          path: path,
+          password: password,
+          records: records,
+          files: files,
+          hexKey: hexKey,
+          settings: settings,
+        ),
+      );
+    } finally {
+      forget?.call();
+      control.close();
+    }
+  }
+
+  /// The work of [writeFromDatabases]: a function of its own, so that it
+  /// takes nothing along that cannot go to another isolate.
+  static Future<void> Function() _export(
+    SendPort control, {
+    required String path,
+    required String password,
+    required String records,
+    required String files,
+    required String hexKey,
+    required Map<String, String> settings,
+  }) => () async {
+    var cancelled = false;
+    final inbox = ReceivePort()..listen((_) => cancelled = true);
+    control.send(inbox.sendPort);
+    final opened = <Database>[];
+    Database open(String path) {
+      final db = sqlite3.open(path, mode: OpenMode.readOnly);
+      opened.add(db);
+      db.execute("PRAGMA hexkey = '$hexKey'");
+      db.execute('PRAGMA busy_timeout = 5000');
+      // One state of it from here on, whatever the app writes meanwhile.
+      db.execute('BEGIN');
+      db.select('SELECT count(*) FROM sqlite_master');
+      return db;
+    }
+
+    try {
+      // The entries first: a file added since is one too many, not one that
+      // an entry misses.
+      final contents = _DatabaseContents(open(records), open(files));
+      await _replace(path, password, contents, settings, () {
+        if (cancelled) throw const LocalBackupError.cancelled();
+      });
+    } on SqliteException catch (e) {
+      // 13: SQLITE_FULL.
+      if (e.resultCode == 13) throw const LocalBackupError.noSpace();
+      rethrow;
+    } finally {
+      for (final db in opened) {
+        db.close();
+      }
+      inbox.close();
+    }
+  };
+
+  static Future<void> _replace(
+    String path,
+    String password,
+    _Contents contents,
+    Map<String, String> settings, [
+    void Function()? check,
+  ]) async {
     final partial = File('$path.partial');
     _deleteDatabase(partial.path);
     try {
-      await _write(partial.path, password, store, files, settings);
+      await _write(partial.path, password, contents, settings, check);
     } catch (_) {
       // Nothing half-written stays (on a computer in the chosen folder).
       _deleteDatabase(partial.path);
@@ -58,9 +159,9 @@ abstract final class LocalBackup {
   static Future<void> _write(
     String path,
     String password,
-    LocalStore store,
-    FileCache files,
+    _Contents contents,
     Map<String, String> settings,
+    void Function()? check,
   ) async {
     final db = _open(path, password);
     try {
@@ -97,35 +198,41 @@ abstract final class LocalBackup {
         'INSERT INTO records (collection, id, record, dirty)'
         ' VALUES (?, ?, ?, ?)',
       );
-      for (final (collection, id) in store.keys) {
-        final local = store.get(collection, id);
-        if (local == null) continue;
+      for (final (record, dirty) in contents.records) {
         records.execute([
-          collection,
-          id,
-          jsonEncode(local.record.toJson()),
-          local.dirty ? 1 : 0,
+          record.collection,
+          record.id,
+          jsonEncode(record.toJson()),
+          dirty ? 1 : 0,
         ]);
       }
       records.close();
       for (final key in metaKeys) {
-        final value = store.getMeta(key);
+        final value = contents.meta(key);
         if (value == null) continue;
         db.execute('INSERT INTO meta (key, value) VALUES (?, ?)', [key, value]);
       }
       db.execute('COMMIT');
-      for (final id in files.keys.toList()) {
-        final stored = files.stored(id);
+      for (final id in contents.files) {
+        check?.call();
+        final stored = contents.file(id);
         if (stored == null) continue;
         db.execute('BEGIN');
         try {
-          var seq = 0;
+          var seq = 0, size = 0;
           await for (final chunk in stored.stream) {
+            check?.call();
+            size += chunk.length;
             db.execute('INSERT INTO blobs (id, seq, data) VALUES (?, ?, ?)', [
               id,
               seq++,
               chunk,
             ]);
+          }
+          if (size != stored.size) {
+            // Not whole on the device either: it counts as missing there.
+            db.execute('ROLLBACK');
+            continue;
           }
           db.execute('INSERT INTO files (id, size) VALUES (?, ?)', [
             id,
@@ -136,9 +243,10 @@ abstract final class LocalBackup {
           db.execute('ROLLBACK');
           rethrow;
         }
-        // Room for the screen between large files.
+        // Room for the screen (or for being cancelled) between files.
         await Future<void>.delayed(Duration.zero);
       }
+      check?.call();
     } finally {
       db.close();
     }
@@ -278,15 +386,96 @@ abstract final class LocalBackup {
   }
 }
 
+/// What a backup takes along.
+abstract interface class _Contents {
+  Iterable<(SyncRecord, bool)> get records;
+  String? meta(String key);
+
+  /// The files' ids (previews as `<id>_t<width>`).
+  List<String> get files;
+  ({int size, Stream<List<int>> stream})? file(String id);
+}
+
+/// Of the store and the files the app has open.
+class _OpenContents implements _Contents {
+  _OpenContents(this._store, this._files);
+
+  final LocalStore _store;
+  final FileCache _files;
+
+  @override
+  Iterable<(SyncRecord, bool)> get records sync* {
+    for (final (collection, id) in _store.keys) {
+      final local = _store.get(collection, id);
+      if (local != null) yield (local.record, local.dirty);
+    }
+  }
+
+  @override
+  String? meta(String key) => _store.getMeta(key);
+
+  @override
+  List<String> get files => _files.keys.toList();
+
+  @override
+  ({int size, Stream<List<int>> stream})? file(String id) => _files.stored(id);
+}
+
+/// Of the databases themselves, only read.
+class _DatabaseContents implements _Contents {
+  _DatabaseContents(this._records, this._files);
+
+  final Database _records;
+  final Database _files;
+
+  @override
+  Iterable<(SyncRecord, bool)> get records => readRecords(_records);
+
+  @override
+  String? meta(String key) =>
+      _records.select('SELECT value FROM meta WHERE key = ?', [
+            key,
+          ]).firstOrNull?['value']
+          as String?;
+
+  @override
+  List<String> get files => [
+    for (final row in _files.select('SELECT key FROM entries ORDER BY key'))
+      row['key'] as String,
+  ];
+
+  @override
+  ({int size, Stream<List<int>> stream})? file(String id) {
+    final entry = _files.select('SELECT size FROM entries WHERE key = ?', [
+      id,
+    ]).firstOrNull;
+    if (entry == null) return null;
+    Stream<List<int>> blocks() async* {
+      for (var seq = 0; ; seq++) {
+        final block = _files.select(
+          'SELECT data FROM blobs WHERE key = ? AND seq = ?',
+          [id, seq],
+        ).firstOrNull;
+        if (block == null) break;
+        yield block['data'] as List<int>;
+      }
+    }
+
+    return (size: entry['size'] as int, stream: blocks());
+  }
+}
+
 /// Why a backup could not be read or written (see [LocalBackup]).
 class LocalBackupError implements Exception {
   const LocalBackupError.wrongPassword() : reason = 'wrong_password';
   const LocalBackupError.notABackup() : reason = 'not_a_backup';
   const LocalBackupError.newer() : reason = 'newer';
   const LocalBackupError.weakPassword() : reason = 'weak_password';
+  const LocalBackupError.noSpace() : reason = 'no_space';
+  const LocalBackupError.cancelled() : reason = 'cancelled';
 
-  /// `wrong_password`, `not_a_backup`, `newer` (made by a newer Famio) or
-  /// `weak_password`.
+  /// `wrong_password`, `not_a_backup`, `newer` (made by a newer Famio),
+  /// `weak_password`, `no_space` or `cancelled`.
   final String reason;
 
   @override

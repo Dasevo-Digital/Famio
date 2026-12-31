@@ -11,7 +11,9 @@ void main() {
       r'FilePicker\.(pickFiles|saveFile|getDirectoryPath|pickDirectory)\(|'
       r'ImagePicker\(\)\.pick\w*\(|'
       r'SharePlus\.instance\.share\(|'
-      r"invokeMethod<Uint8List>\('scan'\)",
+      r"invokeMethod<Uint8List>\('scan'\)|"
+      // The folder for automatic backups (#711).
+      r"invokeMethod<Map<Object\?, Object\?>>\('pick'",
     );
     final found = <String>[];
     final missing = <String>[];
@@ -28,6 +30,7 @@ void main() {
       }
     }
     expect(found, isNotEmpty);
+    expect(found.where((f) => f.contains('backup_folder.dart')), hasLength(2));
     expect(missing, isEmpty);
   });
 }

@@ -393,6 +393,17 @@ that service's terms then apply to the encrypted file. Without the password it
 cannot be opened. "Delete all data on this device" removes the database and
 the files from this device; saved backups stay where they were put.
 
+If wanted, Famio also backs up automatically: when the app is opened and the
+last automatic backup is at least seven days old, it puts a new file, encrypted
+in the same way, into a folder of your choice. The folder may be in a cloud;
+that service's terms then apply to the encrypted file. Its name contains the
+date and a random mark of the device. Famio keeps the three newest automatic
+backups of this device and deletes only older ones of its own, once the new one
+has been checked in the folder. For this the password is in the keychain of
+this device; without a keychain the feature is not available. Switching it off
+or "Delete all data on this device" removes it there; the files in the folder
+stay.
+
 After signing in to a server later, the data stays on this device, encrypted;
 it is not sent to the server. The sign-in page points this out and can open it
 again or delete it; while signed in, it is deleted under Settings → "This

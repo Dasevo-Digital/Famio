@@ -356,12 +356,7 @@ abstract final class Collections {
   /// and so never gets: scanned letters, insurance cards and contracts are
   /// often health data before anyone files them (#507). Their files follow.
   /// Nor when members are busy at work (#691).
-  static const serviceHidden = {
-    documents,
-    externalDocuments,
-    inbox,
-    busyTimes,
-  };
+  static const serviceHidden = {documents, externalDocuments, inbox, busyTimes};
 
   /// Health data, whoever it is about. A child's record holds allergies,
   /// illnesses and the pediatrician ([EmergencyInfo]).

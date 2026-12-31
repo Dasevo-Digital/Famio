@@ -403,6 +403,17 @@ verschlüsselte Datei. Ohne das Passwort lässt sie sich nicht öffnen. „Alle
 Daten auf diesem Gerät löschen“ entfernt Datenbank und Dateien von diesem
 Gerät; gespeicherte Sicherungen bleiben, wo sie abgelegt wurden.
 
+Auf Wunsch sichert Famio dort auch automatisch: Wird die App geöffnet und ist
+die letzte automatische Sicherung mindestens sieben Tage alt, legt sie eine
+neue, ebenso verschlüsselte Datei in einen selbst gewählten Ordner. Der Ordner
+kann in einer Cloud liegen; dann gelten deren Bedingungen für die
+verschlüsselte Datei. Ihr Name enthält das Datum und eine zufällige Kennung
+des Geräts. Famio behält die drei neuesten automatischen Sicherungen dieses
+Geräts und löscht nur eigene ältere, sobald die neue im Ordner geprüft ist. Das
+Passwort liegt dafür im Schlüsselbund dieses Geräts, ohne Schlüsselbund gibt es
+die Funktion nicht. Ausschalten oder „Alle Daten auf diesem Gerät löschen“
+entfernt es dort; die Dateien im Ordner bleiben liegen.
+
 Meldet man sich später an einem Server an, bleiben die Daten verschlüsselt auf
 diesem Gerät liegen; an den Server gehen sie nicht. Die Anmeldeseite weist
 darauf hin und kann sie wieder öffnen oder löschen, bei einer laufenden
