@@ -54,11 +54,6 @@ void main() {
   Future<FamioApiClient> adminApi() async => (await theFamily()).admin;
   Future<String> adminId() async => (await theFamily()).adminMember.id;
 
-  DateTime born({int years = 0, int months = 0, int days = 0}) {
-    final t = today();
-    return DateTime(t.year - years, t.month - months, t.day - days);
-  }
-
   Future<void> seed(
     FamioApiClient api,
     String collection,

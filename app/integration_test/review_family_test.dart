@@ -28,6 +28,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'catalog_kit.dart' show born;
 import 'fresh_start.dart';
 
 const _url = String.fromEnvironment('FAMIO_URL');
@@ -613,14 +614,10 @@ void main() {
     );
     await addChild(
       'E2E Mädchen',
-      DateTime(now.year - 11, now.month - 3, now.day),
+      born(years: 11, months: 3),
       sex: ChildSex.female,
     );
-    await addChild(
-      'E2E Junge',
-      DateTime(now.year - 12, now.month - 2, now.day),
-      sex: ChildSex.male,
-    );
+    await addChild('E2E Junge', born(years: 12, months: 2), sex: ChildSex.male);
     final state = await start(tester);
     Finder tab() => listIn(find.byType(ChildScreen));
 

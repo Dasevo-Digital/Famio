@@ -209,6 +209,19 @@ String uid(String what) =>
 DateTime today() => DateUtils.dateOnly(DateTime.now());
 DateTime inDays(int n) => DateUtils.addDaysToDate(today(), n);
 
+/// The birthday of someone that old today. On the 31st no month of thirty
+/// days has that day: its last one then, not the first of the next.
+DateTime born({int years = 0, int months = 0, int days = 0}) {
+  final t = today();
+  final first = DateTime(t.year - years, t.month - months);
+  final last = DateUtils.getDaysInMonth(first.year, first.month);
+  return DateTime(
+    first.year,
+    first.month,
+    (t.day < last ? t.day : last) - days,
+  );
+}
+
 // --- the app ---------------------------------------------------------------
 
 Future<void> waitFor(

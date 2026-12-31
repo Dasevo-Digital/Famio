@@ -206,11 +206,6 @@ void main() {
   Future<FamioApiClient> adminApi() async => (await theFamily()).admin;
   Future<String> adminId() async => (await theFamily()).adminMember.id;
 
-  DateTime born({int years = 0, int months = 0, int days = 0}) {
-    final t = today();
-    return DateTime(t.year - years, t.month - months, t.day - days);
-  }
-
   DateTime ago(Duration d) => DateTime.now().subtract(d);
 
   Future<void> seed(
@@ -3236,13 +3231,9 @@ void main() {
   testWidgets(
     'KIN-077 KIN-078 KIN-080 KIN-081 babies under three and six months',
     (tester) async {
-      final t = today();
       await seedChild('E2E Säugling', born(days: 42));
-      await seedChild(
-        'E2E Fast drei',
-        DateTime(t.year, t.month - 3, t.day + 1),
-      );
-      await seedChild('E2E Genau drei', DateTime(t.year, t.month - 3, t.day));
+      await seedChild('E2E Fast drei', born(months: 3, days: -1));
+      await seedChild('E2E Genau drei', born(months: 3));
       await seedChild('E2E Vier Monate', born(months: 4));
       final state = await start(tester);
       final warnings = de.healthCall112RightAway;
