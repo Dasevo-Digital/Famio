@@ -675,6 +675,8 @@ class SyncEngine {
         _clockOffset = response.serverTime - (sentAt + receivedAt) ~/ 2;
         if (response.reset) {
           store.setMeta('syncReset', '1');
+          // A server started anew, maybe with an update: it is asked again.
+          _unsupported.clear();
           full = true;
           received = {};
         }

@@ -8,7 +8,11 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../platform/device_calendar.dart';
+import '../secure_vault.dart';
 import 'busy_times.dart';
+
+/// What a calendar is called on this device.
+typedef _Label = ({String name, String account});
 
 /// "Kalender von diesem Handy" (#691): reads the calendars their owner chose
 /// on this device and tells the family when they are busy – only the times
@@ -18,10 +22,21 @@ import 'busy_times.dart';
 /// What was chosen stays on this device and belongs to the account that
 /// chose it: another account on the same device starts with nothing.
 class PhoneCalendars extends ChangeNotifier {
-  PhoneCalendars({this.leaveLimit = const Duration(seconds: 5)});
+  PhoneCalendars({
+    required this._vault,
+    this.leaveLimit = const Duration(seconds: 5),
+  });
+
+  // Asked for when needed: it exists once the app has started.
+  final SecureVault Function() _vault;
 
   /// Prefix of the choice kept per account in the device's preferences.
   static const prefsPrefix = 'phoneCalendars:';
+
+  /// In the vault, per account: this device's code in its record's id. Not
+  /// in the preferences, which an iPhone's backup takes to a new phone: two
+  /// phones with one code would take each other's times back.
+  static const _deviceEntry = 'phoneCalendarsDevice:';
 
   /// Opening Famio reads the calendars at most this often.
   static const every = Duration(minutes: 15);
@@ -35,6 +50,10 @@ class PhoneCalendars extends ChangeNotifier {
   /// The random code of this device in its record's id.
   String? _device;
   var _chosen = const <String>{};
+
+  /// What the chosen ones were called when they were last there.
+  var _labels = const <String, _Label>{};
+  var _missing = const <String>[];
   var _events = const <({CalendarEvent event, bool free})>[];
   DateTime? _readAt;
   var _refused = false;
@@ -56,6 +75,9 @@ class PhoneCalendars extends ChangeNotifier {
 
   /// The last reading failed for another reason.
   bool get failed => on && !_refused && _failed;
+
+  /// The names of the chosen calendars this device no longer has.
+  List<String> get missing => on ? _missing : const [];
 
   bool get reading => _running != null;
 
@@ -112,12 +134,14 @@ class PhoneCalendars extends ChangeNotifier {
       if (key.startsWith(prefsPrefix) &&
           key != '$prefsPrefix${engine.memberId}' &&
           key.startsWith('${prefsPrefix}local-') == engine.local) {
-        await prefs.remove(key);
+        await forget(key.substring(prefsPrefix.length));
       }
     }
     if (!identical(_engine, engine)) return;
     _load(prefs.getString('$prefsPrefix${engine.memberId}'));
     if (!on) return;
+    await _useDevice(engine);
+    if (!identical(_engine, engine)) return;
     _watch();
     notifyListeners();
     await refresh(force: true);
@@ -126,18 +150,52 @@ class PhoneCalendars extends ChangeNotifier {
   void _load(String? kept) {
     if (kept == null) return;
     try {
-      final json = (jsonDecode(kept) as Map).cast<String, Object?>();
-      final device = json['device'];
-      if (device is! String || !BusyTimes.isOwnId('m-$device', 'm')) return;
-      _device = device;
-      _chosen = {
-        for (final id in json['calendars'] as List)
-          if (id is String) id,
-      };
+      final chosen = <String>{};
+      final labels = <String, _Label>{};
+      for (final c in jsonDecode(kept) as List) {
+        final id = (c as Map)['id'] as String;
+        chosen.add(id);
+        if (c case {'name': final String name, 'account': final String of}) {
+          labels[id] = (name: name, account: of);
+        }
+      }
+      _chosen = chosen;
+      _labels = labels;
     } on FormatException {
       // Nothing chosen then.
     } on TypeError {
       // Likewise.
+    }
+  }
+
+  Future<void> _save(SyncEngine engine) async {
+    final kept = jsonEncode([
+      for (final id in _chosen)
+        {
+          'id': id,
+          'name': ?_labels[id]?.name,
+          'account': ?_labels[id]?.account,
+        },
+    ]);
+    final prefs = _prefs ??= await SharedPreferences.getInstance();
+    await prefs.setString('$prefsPrefix${engine.memberId}', kept);
+  }
+
+  /// This device's code, a new one the first time.
+  Future<void> _useDevice(SyncEngine engine) async {
+    final entry = '$_deviceEntry${engine.memberId}';
+    final known = await _vault().read(entry);
+    if (!identical(_engine, engine) || _device != null) return;
+    if (known != null && BusyTimes.isOwnId('m-$known', 'm')) {
+      _device = known;
+      return;
+    }
+    final device = _device = BusyTimes.newDevice();
+    try {
+      await _vault().write(entry, device);
+    } catch (e) {
+      // Another one at the next start then; the times of this one end.
+      debugPrint('Famio: code of this device not kept: $e');
     }
   }
 
@@ -153,6 +211,8 @@ class PhoneCalendars extends ChangeNotifier {
     _engine = null;
     _device = null;
     _chosen = const {};
+    _labels = const {};
+    _missing = const [];
     _events = const [];
     _readAt = null;
     _refused = false;
@@ -207,6 +267,11 @@ class PhoneCalendars extends ChangeNotifier {
   Future<void> forget(String memberId) async {
     final prefs = _prefs ??= await SharedPreferences.getInstance();
     await prefs.remove('$prefsPrefix$memberId');
+    try {
+      await _vault().write('$_deviceEntry$memberId', null);
+    } catch (e) {
+      debugPrint('Famio: code of this device not forgotten: $e');
+    }
   }
 
   /// Chooses [ids]; none turns it off.
@@ -214,19 +279,12 @@ class PhoneCalendars extends ChangeNotifier {
     final engine = _engine;
     if (engine == null) return;
     if (ids.isEmpty) return turnOff();
-    _device ??= BusyTimes.newDevice();
     _chosen = Set.unmodifiable(ids);
     _watch();
     notifyListeners();
-    final prefs = _prefs ??= await SharedPreferences.getInstance();
-    await prefs.setString(
-      '$prefsPrefix${engine.memberId}',
-      jsonEncode({
-        'device': _device,
-        'calendars': [...ids],
-      }),
-    );
-    await refresh(force: true);
+    await _save(engine);
+    await _useDevice(engine);
+    if (identical(_engine, engine)) await refresh(force: true);
   }
 
   /// Takes the times back from everyone and forgets the choice.
@@ -293,7 +351,7 @@ class PhoneCalendars extends ChangeNotifier {
     if (engine == null || !on || !(engine.local || engine.sharesBusyTimes)) {
       return;
     }
-    final chosen = _chosen;
+    var chosen = _chosen;
     // Chosen anew or signed out meanwhile: this reading is no longer true.
     bool over() => !identical(_engine, engine) || !identical(_chosen, chosen);
     try {
@@ -301,11 +359,11 @@ class PhoneCalendars extends ChangeNotifier {
         if (!over()) _refuse(engine);
         return;
       }
-      final ids = [
-        for (final c in await DeviceCalendar.calendars())
-          if (chosen.contains(c.id) && !c.fromFamio) c.id,
-      ];
+      final there = await DeviceCalendar.calendars();
       if (over()) return;
+      final ids = await _recognize(engine, there);
+      if (!identical(_engine, engine) || !on) return;
+      chosen = _chosen;
       final now = clock.now();
       if (engine.local) {
         // The calendar can be turned back and far ahead.
@@ -316,6 +374,9 @@ class PhoneCalendars extends ChangeNotifier {
         );
         if (over()) return;
         _events = List.unmodifiable(events);
+      } else if (ids.isEmpty) {
+        // Not "nothing planned": nobody knows any more.
+        _takeBack(engine);
       } else {
         final from = DateTime(now.year, now.month, now.day);
         final to = DateTime(
@@ -343,10 +404,58 @@ class PhoneCalendars extends ChangeNotifier {
     }
   }
 
+  /// The chosen calendars among those [there]. An account set up again or a
+  /// new iPhone gives them new ids; they are known by name and account
+  /// then. The rest are [missing].
+  Future<List<String>> _recognize(
+    SyncEngine engine,
+    List<PhoneCalendar> there,
+  ) async {
+    final open = {
+      for (final c in there)
+        if (!c.fromFamio) c.id: (name: c.name, account: c.account),
+    };
+    final found = <String, _Label>{
+      for (final id in _chosen) id: ?open.remove(id),
+    };
+    final gone = <String, _Label?>{};
+    for (final id in _chosen) {
+      if (found.containsKey(id)) continue;
+      final label = _labels[id];
+      final same = [
+        for (final MapEntry(:key, :value) in open.entries)
+          if (value == label) key,
+      ];
+      if (same.length == 1) {
+        found[same.single] = open.remove(same.single)!;
+      } else {
+        gone[id] = label;
+      }
+    }
+    final labels = {
+      ...found,
+      for (final MapEntry(:key, :value) in gone.entries) key: ?value,
+    };
+    final chosen = {...found.keys, ...gone.keys};
+    final changed = !setEquals(chosen, _chosen) || !mapEquals(labels, _labels);
+    if (changed) {
+      _chosen = Set.unmodifiable(chosen);
+      _labels = labels;
+    }
+    _missing = [
+      for (final label in gone.values)
+        if (label != null) label.name.isEmpty ? label.account : label.name,
+    ];
+    if (gone.isNotEmpty && _missing.isEmpty) _missing = const ['–'];
+    if (changed) await _save(engine);
+    return [...found.keys];
+  }
+
   /// The permission was taken back: the family sees no times that nobody
   /// keeps up to date. The choice stays for when it is given again.
   void _refuse(SyncEngine engine) {
     _refused = true;
+    _missing = const [];
     _events = const [];
     _takeBack(engine);
   }

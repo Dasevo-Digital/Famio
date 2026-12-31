@@ -3455,5 +3455,7 @@
   "localAutoBackupDue": "La copia automática no funciona en este momento. {reason}",
   "localAutoBackupFix": "Revisar la copia automática",
   "localAutoBackupReset": "La copia automática se desactiva. Las copias de tu carpeta se quedan allí.",
-  "localAutoBackupNotSaved": "No se pudo guardar en este momento. Inténtalo de nuevo."
+  "localAutoBackupNotSaved": "No se pudo guardar en este momento. Inténtalo de nuevo.",
+  "phoneCalendarsAllow": "Permitir el acceso",
+  "phoneCalendarsMissing": "Ya no está en este dispositivo: {names}. Famio no puede leer estas citas. Revisa tu selección."
 }

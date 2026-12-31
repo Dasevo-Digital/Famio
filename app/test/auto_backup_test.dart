@@ -202,12 +202,59 @@ void main() {
 
       // Away for weeks: the next one is about to run, no reason to worry.
       now = now.add(const Duration(days: 40));
+      again.autoBackup.opened();
       expect(again.localBackupDue, isFalse);
       expect(await opened(again), isTrue);
 
       // A clock that was wrong does not stop it for years.
       now = DateTime(2026, 11, 1);
       expect(await opened(again), isTrue);
+    });
+  });
+
+  test('a tablet that always shows Famio makes one too', () {
+    // No start and no coming back in between, only time.
+    return timed(() async {
+      final state = await set();
+      expect(state.localBackupDue, isFalse);
+      final hourly = <void Function(Timer)>[];
+      await state.autoBackup.stop();
+      runZoned(
+        state.autoBackup.opened,
+        zoneSpecification: ZoneSpecification(
+          createPeriodicTimer: (self, parent, zone, period, f) {
+            if (period == const Duration(hours: 1)) hourly.add(f);
+            return parent.createPeriodicTimer(zone, period, f);
+          },
+        ),
+      );
+      final timer = Timer(Duration.zero, () {});
+      final before = folders.writes;
+      hourly.single(timer);
+      expect(state.autoBackup.pending, isFalse, reason: 'not due');
+      now = now.add(const Duration(days: 7));
+      hourly.single(timer);
+      expect(state.autoBackup.pending, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(await state.autoBackup.run(), isTrue);
+      expect(folders.writes, before + 1);
+    });
+  });
+
+  test('without a new one for two weeks it tells, whatever the reason', () {
+    return timed(() async {
+      final state = await set();
+      now = now.add(const Duration(days: 15));
+      // Nothing failed, nothing ran.
+      expect(state.autoBackup.problem, isNull);
+      expect(state.localBackupDue, isTrue);
+      // Opened, it does its work first.
+      state.autoBackup.opened();
+      expect(state.localBackupDue, isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(state.localBackupDue, isFalse);
+      expect(await state.autoBackup.run(), isTrue);
+      expect(state.localBackupDue, isFalse);
     });
   });
 
@@ -556,6 +603,67 @@ void main() {
       expect(state.autoBackup.folderName, 'Sicherungen');
       expect(state.autoBackup.problem, isNull);
       expect(await state.autoBackup.run(), isTrue);
+    });
+  });
+
+  test('an older backup restored does not push out the newer data', () async {
+    await timed(() async {
+      final state = await set();
+      final old = p.join(root.path, 'alt.famiobackup');
+      File(p.join(target.path, files().single)).copySync(old);
+      state.engine!.put(Collections.notes, 'n2', {'title': 'Danach'});
+      now = now.add(const Duration(days: 7));
+      expect(await state.autoBackup.run(), isTrue);
+      final before = files();
+      // By mistake.
+      await state.restoreLocalBackup(old, _password);
+      expect(state.engine!.record(Collections.notes, 'n2'), isNull);
+      for (var i = 0; i < 5; i++) {
+        now = now.add(const Duration(days: 7));
+        expect(await state.autoBackup.run(), isTrue);
+      }
+      expect(files(), containsAll(before));
+      expect(files(), hasLength(before.length + 3));
+      await state.restoreLocalBackup(
+        p.join(target.path, before.last),
+        _password,
+      );
+      expect(state.engine!.record(Collections.notes, 'n2'), isNotNull);
+    });
+  });
+
+  test('the folder is given back once nothing is on its way there', () async {
+    await timed(() async {
+      final state = await set();
+      final reached = Completer<void>();
+      final go = Completer<void>();
+      addTearDown(() {
+        if (!go.isCompleted) go.complete();
+      });
+      folders.onWrite = (_, _, _) {
+        if (!reached.isCompleted) reached.complete();
+        return go.future;
+      };
+      final running = state.autoBackup.run();
+      await reached.future.timeout(const Duration(seconds: 20));
+      final other = Directory(p.join(root.path, 'Neu'))..createSync();
+      await state.autoBackup.changeFolder(chosen(other));
+      expect(folders.released, isEmpty);
+      go.complete();
+      expect(await running, isFalse);
+      folders.onWrite = null;
+      await Future<void>.delayed(Duration.zero);
+      expect(folders.released, [target.path]);
+      expect(files(), hasLength(1));
+      expect(await state.autoBackup.run(), isTrue);
+
+      // Switched off and on again for the same one: it is still needed.
+      final again = state.autoBackup.run();
+      await state.autoBackup.turnOff();
+      await state.autoBackup.turnOn(chosen(other), _password);
+      await again;
+      await state.autoBackup.run();
+      expect(folders.released, [target.path]);
     });
   });
 

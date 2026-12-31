@@ -93,6 +93,25 @@ class _PhoneCalendarsSectionState extends State<PhoneCalendarsSection> {
     if (calendars.failed) _say(tr.phoneCalendarsUnreadable);
   }
 
+  /// Never asked on this phone (its data came from another's backup), the
+  /// system asks now. Else only its settings help.
+  Future<void> _allow() async {
+    final calendars = _calendars;
+    setState(() => _busy = true);
+    var allowed = false;
+    try {
+      allowed = await DeviceCalendar.request();
+    } on PlatformException {
+      // Not allowed then.
+    } on MissingPluginException {
+      // Likewise.
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!allowed) return _showRefused();
+    await calendars.refresh(force: true);
+  }
+
   void _say(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
@@ -161,16 +180,11 @@ class _PhoneCalendarsSectionState extends State<PhoneCalendarsSection> {
                       : tr.phoneCalendarsUpdated(dateTimeLabel(readAt)),
                 ),
               ),
-            if (calendars.refused || calendars.serverTooOld)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                child: _Notice(
-                  calendars.refused
-                      ? _refusedText
-                      : tr.phoneCalendarsServerTooOld,
-                  settings: calendars.refused,
-                ),
-              ),
+            if (calendars.refused)
+              _Notice(_refusedText, onAllow: _busy ? null : _allow)
+            else if (calendars.missing case final names when names.isNotEmpty)
+              _Notice(tr.phoneCalendarsMissing(names.join(', '))),
+            if (calendars.serverTooOld) _Notice(tr.phoneCalendarsServerTooOld),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Wrap(
@@ -206,36 +220,39 @@ class _PhoneCalendarsSectionState extends State<PhoneCalendarsSection> {
   }
 }
 
-/// Something the owner should know about, with the way to the settings.
+/// Something the owner should know about, and may do something about.
 class _Notice extends StatelessWidget {
-  const _Notice(this.text, {required this.settings});
+  const _Notice(this.text, {this.onAllow});
 
   final String text;
-  final bool settings;
+  final VoidCallback? onAllow;
 
   @override
   Widget build(BuildContext context) {
     final c = FamioColors.of(context);
     final ground = c.tint(FamioSection.home);
-    return SoftCard(
-      color: ground,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: Theme.of(context).textTheme.bodyMedium),
-          if (settings)
-            TextButton(
-              onPressed: LocationSharing.openAppSettings,
-              style: TextButton.styleFrom(
-                foregroundColor: c.sectionText(
-                  FamioSection.calendar,
-                  on: ground,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: SoftCard(
+        color: ground,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(text, style: Theme.of(context).textTheme.bodyMedium),
+            if (onAllow != null)
+              TextButton(
+                onPressed: onAllow,
+                style: TextButton.styleFrom(
+                  foregroundColor: c.sectionText(
+                    FamioSection.calendar,
+                    on: ground,
+                  ),
                 ),
+                child: Text(tr.phoneCalendarsAllow),
               ),
-              child: Text(tr.commonOpenSettings),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

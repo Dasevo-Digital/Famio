@@ -270,13 +270,17 @@ extension _AdminRoutes on FamioApi {
               : newest.check?.ok == false
               ? [
                   t('Die Prüfung der letzten Sicherung meldet: {problems}.', {
-                    'problems': newest.check!.problems.join('; '),
+                    'problems': newest.check!.problems
+                        .map(localizeServerText)
+                        .join('; '),
                   }),
-                  ...newest.check!.notes,
+                  ...newest.check!.notes.map(localizeServerText),
                 ].join(' ')
               : !starts
               ? t('Die Probe der Wiederherstellung meldet: {problems}', {
-                  'problems': rehearsal.problems.join('; '),
+                  'problems': rehearsal.problems
+                      .map(localizeServerText)
+                      .join('; '),
                 })
               : t(
                   'Die letzte Sicherung ist noch nicht oder nicht erfolgreich geprüft.',

@@ -109,6 +109,7 @@ class AutoBackup extends ChangeNotifier {
   static const deviceEntry = 'autoBackupDevice';
 
   Timer? _timer;
+  Timer? _regularly;
   Future<bool>? _running;
   Future<void>? _reading;
   TransferCancellation? _cancellation;
@@ -122,6 +123,9 @@ class AutoBackup extends ChangeNotifier {
   bool get active => (_prefs().getBool(_enabledKey) ?? false) && available;
 
   bool get running => _running != null;
+
+  /// One is under way, or starts in a moment.
+  bool get pending => running || _timer != null;
 
   String? get folderName => _prefs().getString(_folderNameKey);
 
@@ -163,12 +167,25 @@ class AutoBackup extends ChangeNotifier {
   /// Famio was opened, or came back: makes a backup in a moment if one is
   /// due.
   void opened() {
-    if (_timer != null || running || !_due) return;
+    _watch();
+    if (pending || !_due) return;
     _timer = Timer(startDelay, () {
       _timer = null;
       // Not while a backup is being restored, say: then the next time.
-      if (_due && _ready()) unawaited(run());
+      if (_due && _ready()) {
+        unawaited(run());
+      } else {
+        notifyListeners();
+      }
     });
+    notifyListeners();
+  }
+
+  /// A tablet on the kitchen wall shows Famio all the time: it never comes
+  /// back to it.
+  void _watch() {
+    if (!active) return;
+    _regularly ??= Timer.periodic(const Duration(hours: 1), (_) => opened());
   }
 
   /// Switches it on for [folder] with [password], and makes the first one.
@@ -232,15 +249,25 @@ class AutoBackup extends ChangeNotifier {
     if (folder != null) await _release(folder);
   }
 
-  /// Famio starts empty, as its data did not open (#490): its next backups
-  /// must not push out those with the data.
-  Future<void> keepEarlier() => _vault().write(deviceEntry, null);
+  /// This device goes on with other data, as its own did not open (#490) or
+  /// a backup replaced it: the next automatic ones must not push out those
+  /// of before, maybe the only ones with everything.
+  Future<void> keepEarlier() async {
+    try {
+      await _vault().write(deviceEntry, null);
+    } catch (e) {
+      // No reason not to start.
+      debugPrint('Famio: earlier backups not set apart: $e');
+    }
+  }
 
   /// Ends one under way. Once this returns, the databases are no longer
   /// read; a copy on its way into the folder is dropped when it is there.
   Future<void> stop() async {
     _timer?.cancel();
+    _regularly?.cancel();
     _timer = null;
+    _regularly = null;
     _cancellation?.cancel();
     await _reading;
   }
@@ -260,6 +287,7 @@ class AutoBackup extends ChangeNotifier {
   }
 
   void _runAnew() {
+    _watch();
     notifyListeners();
     final ended = _running;
     unawaited(ended == null ? run() : ended.then((_) => run()));
@@ -277,6 +305,14 @@ class AutoBackup extends ChangeNotifier {
   }
 
   Future<void> _release(String token) async {
+    // A copy on its way still needs the folder, at least to take itself
+    // back.
+    if (_running case final running?) {
+      unawaited(running.then((_) => _release(token)));
+      return;
+    }
+    // Chosen again meanwhile.
+    if (_prefs().getString(_folderKey) == token) return;
     try {
       await folders.release(token);
     } catch (_) {

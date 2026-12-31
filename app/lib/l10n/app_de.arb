@@ -8095,5 +8095,8 @@
   "@localAutoBackupDue": {"placeholders": {"reason": {"type": "Object?"}}},
   "localAutoBackupFix": "Automatisch sichern prüfen",
   "localAutoBackupReset": "Automatisch sichern wird ausgeschaltet. Die Sicherungen in deinem Ordner bleiben liegen.",
-  "localAutoBackupNotSaved": "Das ließ sich gerade nicht speichern. Bitte noch einmal versuchen."
+  "localAutoBackupNotSaved": "Das ließ sich gerade nicht speichern. Bitte noch einmal versuchen.",
+  "phoneCalendarsAllow": "Zugriff erlauben",
+  "phoneCalendarsMissing": "Nicht mehr auf diesem Gerät: {names}. Famio kann diese Termine nicht lesen. Bitte prüfe deine Auswahl.",
+  "@phoneCalendarsMissing": {"placeholders": {"names": {"type": "Object?"}}}
 }

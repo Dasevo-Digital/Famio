@@ -10,6 +10,7 @@ import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/busy_times.dart';
 import 'package:famio/src/data/phone_calendars.dart';
 import 'package:famio/src/platform/device_calendar.dart';
+import 'package:famio/src/secure_vault.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -33,6 +34,13 @@ class FakePhone {
   var granted = true;
   var broken = false;
 
+  /// What `calendars` answers.
+  var calendars = [
+    {'id': 'work', 'name': 'Arbeit', 'account': 'Firma'},
+    {'id': 'sport', 'name': 'Verein', 'account': 'iCloud'},
+    {'id': 'ours', 'name': 'Familie', 'account': 'Famio'},
+  ];
+
   /// What `busy` and `events` answer.
   List<Map<String, Object?>> times = [];
   final calls = <MethodCall>[];
@@ -50,11 +58,7 @@ class FakePhone {
     if (!granted) throw PlatformException(code: 'denied');
     if (broken) throw PlatformException(code: 'unreadable');
     return switch (call.method) {
-      'calendars' => [
-        {'id': 'work', 'name': 'Arbeit', 'account': 'Firma'},
-        {'id': 'sport', 'name': 'Verein', 'account': 'iCloud'},
-        {'id': 'ours', 'name': 'Familie', 'account': 'Famio'},
-      ],
+      'calendars' => calendars,
       _ => times,
     };
   }
@@ -96,6 +100,7 @@ void main() {
   group('for the family', () {
     late SyncEngine engine;
     late PhoneCalendars calendars;
+    late SecureVault vault;
     final sent = <SyncRecord>[];
     var unsupported = <String>[];
     var hang = false;
@@ -135,12 +140,18 @@ void main() {
       memberId: member,
     );
 
-    setUp(() {
+    PhoneCalendars opened(SecureVault vault) => PhoneCalendars(
+      vault: () => vault,
+      leaveLimit: const Duration(milliseconds: 200),
+    );
+
+    setUp(() async {
+      vault = SecureVault.memory(await SharedPreferences.getInstance());
       sent.clear();
       unsupported = [];
       hang = false;
       engine = open('papa');
-      calendars = PhoneCalendars(leaveLimit: const Duration(milliseconds: 200));
+      calendars = opened(vault);
     });
     tearDown(() async {
       calendars.detach();
@@ -288,6 +299,82 @@ void main() {
       expect(records(), hasLength(1));
     });
 
+    test('a calendar set up again is found by its name', () async {
+      phone.times = [meeting(at(1, 9), at(1, 10))];
+      await calendars.attach(engine);
+      await calendars.choose({'work'});
+      phone.calendars = [
+        {'id': 'neu', 'name': 'Arbeit', 'account': 'Firma'},
+        {'id': 'andere', 'name': 'Arbeit', 'account': 'iCloud'},
+      ];
+      await calendars.refresh(force: true);
+      expect(calendars.chosen, {'neu'});
+      expect(calendars.missing, isEmpty);
+      expect((phone.calls.last.arguments as Map)['calendars'], ['neu']);
+      expect(BusyTimes.fromRecord(records().single).blocks, hasLength(1));
+      // Kept: also after a restart.
+      calendars.detach();
+      await calendars.attach(engine);
+      expect(calendars.chosen, {'neu'});
+    });
+
+    test('a calendar that is gone is told, never "nothing planned"', () async {
+      phone.times = [meeting(at(1, 9), at(1, 10))];
+      await calendars.attach(engine);
+      await calendars.choose({'work', 'sport'});
+      final all = phone.calendars;
+      // One of two: the rest goes on.
+      phone.calendars = [all[1]];
+      await calendars.refresh(force: true);
+      expect(calendars.missing, ['Arbeit']);
+      expect((phone.calls.last.arguments as Map)['calendars'], ['sport']);
+      expect(records(), hasLength(1));
+      // Both, and one with their name twice: no guessing.
+      phone
+        ..calendars = [
+          {'id': 'a', 'name': 'Arbeit', 'account': 'Firma'},
+          {'id': 'b', 'name': 'Arbeit', 'account': 'Firma'},
+        ]
+        ..times = [];
+      await calendars.refresh(force: true);
+      expect(calendars.missing.toSet(), {'Arbeit', 'Verein'});
+      expect(calendars.chosen, {'work', 'sport'});
+      expect(records(), isEmpty, reason: 'nobody takes that for free time');
+      // An account that was only signed out for a while.
+      phone
+        ..calendars = all
+        ..times = [meeting(at(1, 9), at(1, 10))];
+      await calendars.refresh(force: true);
+      expect(calendars.missing, isEmpty);
+      expect(records(), hasLength(1));
+      // Chosen anew without it, nothing is missing.
+      phone.calendars = [all[1]];
+      await calendars.refresh(force: true);
+      await calendars.choose({'sport'});
+      expect(calendars.missing, isEmpty);
+    });
+
+    test('a new phone with the data of the old one leaves its times', () async {
+      phone.times = [meeting(at(1, 9), at(1, 10))];
+      await calendars.attach(engine);
+      await calendars.choose({'work'});
+      final old = records().single.id;
+      calendars.detach();
+      // The preferences came along, the vault did not; nobody has allowed
+      // reading the calendars there yet.
+      final prefs = await SharedPreferences.getInstance();
+      calendars = opened(SecureVault.memory(prefs));
+      phone.granted = false;
+      await calendars.attach(engine);
+      expect(calendars.refused, isTrue);
+      expect(records().single.id, old);
+      phone.granted = true;
+      await calendars.refresh(force: true);
+      expect(records().map((r) => r.id), hasLength(2));
+      await calendars.turnOff();
+      expect(records().single.id, old);
+    });
+
     test('turned off, the times go and the choice is forgotten', () async {
       phone.times = [meeting(at(1, 9), at(1, 10))];
       await calendars.attach(engine);
@@ -382,7 +469,10 @@ void main() {
       final watch = Stopwatch()..start();
       await calendars.leave(engine);
       expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
-      expect(PhoneCalendars().leaveLimit, const Duration(seconds: 5));
+      expect(
+        PhoneCalendars(vault: () => vault).leaveLimit,
+        const Duration(seconds: 5),
+      );
     });
 
     test('offline, signing out does not even try', () async {

@@ -329,7 +329,8 @@ class Accounts {
         );
       }
     }
-    if (displayName != null && displayName.trim().isEmpty) {
+    // Also one of characters that do not show.
+    if (displayName != null && oneLine(displayName).isEmpty) {
       throw ApiException.badRequest('invalid_name', t('Der Name fehlt'));
     }
     // Only a new name must keep the limit: one from before it can still be

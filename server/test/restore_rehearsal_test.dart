@@ -220,6 +220,22 @@ void main() {
     },
   );
 
+  test('a server nobody is set up on yet is no failure', () async {
+    // Its first backup runs at the first start, before the first account.
+    for (final m in app.accounts.members()) {
+      app.db.execute('DELETE FROM users WHERE id = ?', [m.id]);
+    }
+    app.db.execute('DELETE FROM records');
+    final early = (await job.run()).name;
+    expect((await job.rehearse(early)).ok, isFalse, reason: 'asked for, told');
+    expect(job.lastRehearsal, isNull);
+    app.accounts.create(username: 'mama', displayName: 'Mama', isAdmin: true);
+    now = now.add(const Duration(days: 1));
+    expect((await job.rehearse((await job.run()).name)).ok, isTrue);
+    expect((await job.rehearse(early)).noAccounts, isTrue);
+    expect(job.lastRehearsal!.ok, isTrue);
+  });
+
   test('admins only; the setup list warns after a failure', () async {
     final server = FamioServerApp.inMemory();
     addTearDown(server.close);
@@ -236,12 +252,16 @@ void main() {
           method: 'password',
         );
     final (admin, other) = (token('mama', admin: true), token('papa'));
+    var language = 'de';
     Future<(int, Map)> call(String method, String path, String token) async {
       final r = await server.handler(
         Request(
           method,
           Uri.parse('http://famio.test/$path'),
-          headers: {'authorization': 'Bearer $token'},
+          headers: {
+            'authorization': 'Bearer $token',
+            'accept-language': language,
+          },
         ),
       );
       return (r.statusCode, jsonDecode(await r.readAsString()) as Map);
@@ -266,5 +286,11 @@ void main() {
     expect((await call('POST', path, admin)).$2['ok'], isFalse);
     expect((await step())['done'], isFalse);
     expect((await step())['detail'], contains('Probe der Wiederherstellung'));
+
+    // The rehearsal, like the check, keeps its problems in German.
+    language = 'en';
+    final told = (await step())['detail'] as String;
+    expect(told, startsWith('The trial restore reports: '));
+    expect(told, isNot(contains('Der Probestart')));
   });
 }

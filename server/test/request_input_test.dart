@@ -151,5 +151,15 @@ void main() {
           .displayName,
       'Mia [audit] Mama',
     );
+    // Nothing left to show is no name.
+    for (final name in ['\u200B', '\u2060 \u200E', ' ']) {
+      final empty = await send(
+        'api/me',
+        {'displayName': name},
+        token: mia,
+        method: 'PATCH',
+      );
+      expect(empty.statusCode, 400, reason: empty.body);
+    }
   });
 }

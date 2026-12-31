@@ -28,6 +28,7 @@ class RestoreRehearsal {
     this.members = 0,
     this.records = 0,
     this.fileRead = false,
+    this.noAccounts = false,
   });
 
   factory RestoreRehearsal.fromJson(Map<String, Object?> json) =>
@@ -56,6 +57,9 @@ class RestoreRehearsal {
   /// Whether a document or photo was opened; false if there is none (or the
   /// backup keeps none any more).
   final bool fileRead;
+
+  /// The backup is of a server nobody was set up on yet. Not kept.
+  final bool noAccounts;
 
   bool get ok => problems.isEmpty;
 
@@ -155,7 +159,12 @@ Future<RestoreRehearsal> _rehearse(
         members.where((m) => m.isAdmin).firstOrNull ??
         members.where((m) => m.role == MemberRole.adult).firstOrNull;
     if (adult == null) {
-      return failed(t('In der Sicherung gibt es keinen Administrator.'));
+      return RestoreRehearsal(
+        name: name,
+        at: now,
+        problems: [t('In der Sicherung gibt es keinen Administrator.')],
+        noAccounts: members.isEmpty,
+      );
     }
     final token = app.accounts.createSession(adult.id, method: 'totp');
     Future<Response> ask(String method, String path, [Object? body]) =>

@@ -360,7 +360,7 @@ class AppState extends ChangeNotifier {
   ReminderService? _reminders;
 
   /// The calendars chosen on this device: busy times for the family (#691).
-  final phoneCalendars = PhoneCalendars();
+  late final phoneCalendars = PhoneCalendars(vault: () => vault);
 
   /// Whether this device may show notifications, asked where needed
   /// (#503); reminders are planned again once they are allowed.
@@ -487,13 +487,12 @@ class AppState extends ChangeNotifier {
 
   /// A gentle push towards a backup: without a server the phone holds the
   /// only copy. None yet, or the last one is more than [backupReminder] old.
-  /// With [autoBackup] on only when that does not get on: something is in
-  /// its way, and the last one of either kind is over [autoBackupReminder]
-  /// old.
+  /// With [autoBackup] on only when that does not get on: the last one of
+  /// either kind is over [autoBackupReminder] old, and none starts just now.
   bool get localBackupDue {
     if (!localMode) return false;
     final automatic = autoBackup.active;
-    if (automatic && autoBackup.problem == null) return false;
+    if (automatic && autoBackup.pending) return false;
     final last = lastLocalBackup;
     return last == null ||
         clock.now().difference(last) >
@@ -1088,6 +1087,7 @@ class AppState extends ChangeNotifier {
         DateTime.now().millisecondsSinceEpoch,
       );
       await debugRestoreStep?.call('movedIn');
+      await autoBackup.keepEarlier();
       await _startLocalSession(prepared.member, fresh: true);
     } catch (_) {
       if (engine != null) await _closeLocalSession();

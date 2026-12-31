@@ -373,7 +373,9 @@ class BackupJob {
           ],
         );
       }
-      _lastRehearsal = result..save(dir);
+      // Nobody can sign in to a server backed up before its first account
+      // was made: that says nothing about the backups to come.
+      if (!result.noAccounts) _lastRehearsal = result..save(dir);
       onError?.call(
         result.ok
             ? '[backup] Wiederherstellung von $name geprobt: '

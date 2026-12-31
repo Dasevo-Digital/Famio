@@ -2627,7 +2627,8 @@ void main() {
     'KAL-056 KAL-057 KAL-058 KAL-059 KAL-060 the driver answers, also offline',
     (tester) async {
       final f = await setUpFamily(tester);
-      final day = inDays(4);
+      // Not the Monday of the series below, which has a driver as well.
+      final day = inDays(inDays(4).weekday == DateTime.monday ? 5 : 4);
       const need = AssignmentSettings(required: true);
       final lift = await addEvent(
         f.admin,

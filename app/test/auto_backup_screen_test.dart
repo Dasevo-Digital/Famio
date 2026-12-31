@@ -325,6 +325,7 @@ void main() {
       expect(find.byType(LocalDataScreen), findsNothing);
       expect(find.text('Zeit für eine Sicherung'), findsNothing);
       expect(find.byTooltip('Zurück'), findsNothing);
+      await tester.runAsync(state.autoBackup.stop);
     });
   }
 

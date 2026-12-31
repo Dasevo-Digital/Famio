@@ -279,7 +279,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
               day: _selected,
               occurrences: byDay[_selected] ?? const [],
               busy: engine.busyOn(_selected),
-              calendarsRefused: phone.refused,
+              calendarsNote: phone.refused
+                  ? (engine.local
+                        ? tr.phoneCalendarsRefusedText
+                        : tr.phoneCalendarsRefusedFamily)
+                  : phone.missing.isNotEmpty
+                  ? tr.phoneCalendarsMissing(phone.missing.join(', '))
+                  : null,
               engine: engine,
             );
 
@@ -676,7 +682,7 @@ class _DayAgenda extends StatelessWidget {
     required this.day,
     required this.occurrences,
     required this.busy,
-    required this.calendarsRefused,
+    required this.calendarsNote,
     required this.engine,
   });
 
@@ -689,7 +695,7 @@ class _DayAgenda extends StatelessWidget {
   final List<BusyDay> busy;
 
   /// Famio may no longer read this device's calendars.
-  final bool calendarsRefused;
+  final String? calendarsNote;
   final SyncEngine engine;
 
   @override
@@ -716,18 +722,13 @@ class _DayAgenda extends StatelessWidget {
         for (final o in occurrences)
           _OccurrenceTile(o, day: day, engine: engine),
         for (final b in busy) _BusyTile(b, day: day, engine: engine),
-        if (calendarsRefused)
+        if (calendarsNote case final note?)
           ListTile(
             leading: Icon(
               AppIcons.warningCircle,
               color: theme.colorScheme.error,
             ),
-            title: Text(
-              engine.local
-                  ? tr.phoneCalendarsRefusedText
-                  : tr.phoneCalendarsRefusedFamily,
-              style: theme.textTheme.bodySmall,
-            ),
+            title: Text(note, style: theme.textTheme.bodySmall),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const CalendarConnectScreen(),

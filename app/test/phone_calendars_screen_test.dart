@@ -249,6 +249,46 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
+  testWidgets('a new phone asks, and a calendar that is gone is told', (
+    tester,
+  ) async {
+    granted = true;
+    await open(tester);
+    await state.phoneCalendars.choose({'work'});
+    // As on a new iPhone set up from the old one's backup: chosen, but the
+    // system has never asked.
+    granted = false;
+    await state.phoneCalendars.refresh(force: true);
+    await push(tester, const CalendarConnectScreen());
+    await show(tester, find.text('Zugriff erlauben'));
+    calls.clear();
+    await tester.tap(find.text('Zugriff erlauben'));
+    await tester.pumpAndSettle();
+    expect(calls.first, 'request');
+    expect(find.text('Zugriff erlauben'), findsNothing);
+    expect(engine.records(Collections.busyTimes), hasLength(1));
+
+    found.removeWhere((c) => c['id'] == 'work');
+    await state.phoneCalendars.refresh(force: true);
+    await tester.pumpAndSettle();
+    final gone = find.textContaining('Nicht mehr auf diesem Gerät: Arbeit.');
+    expect(gone, findsOneWidget);
+    expect(engine.records(Collections.busyTimes), isEmpty);
+    // Also where the times are looked at.
+    await push(tester, const CalendarScreen());
+    await tester.scrollUntilVisible(
+      gone,
+      100,
+      scrollable: find
+          .descendant(
+            of: find.byType(CalendarScreen),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
+    await end(tester);
+  });
+
   testWidgets('refused: says how to allow it, and nothing is chosen', (
     tester,
   ) async {
@@ -455,10 +495,16 @@ void main() {
     await show(tester, find.text('Jetzt aktualisieren'));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    granted = false;
+    granted = answer = false;
     await tester.tap(find.text('Jetzt aktualisieren'));
     await tester.pumpAndSettle();
-    await show(tester, find.text('Einstellungen öffnen'));
+    // The system may not have asked on this phone yet; else its settings.
+    await show(tester, find.text('Zugriff erlauben'));
+    await tester.tap(find.text('Zugriff erlauben'));
+    await tester.pumpAndSettle();
+    expect(find.text('Einstellungen öffnen'), findsOneWidget);
+    await tester.tap(find.text('Schließen'));
+    await tester.pumpAndSettle();
 
     await push(tester, const CalendarScreen());
     final busy = find.text('Papa: Belegt');
