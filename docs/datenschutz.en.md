@@ -1,6 +1,6 @@
 # Privacy information for Famio
 
-As of: 26 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
+As of: 31 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
 
 This is a translation of the German version. If the two differ, the German
 version applies.
@@ -97,6 +97,18 @@ any member's location history and export the whole family's data (see
 below). Whoever opens Famio for the first time through the Home Assistant
 sidebar is a guest until an administrator sets their role.
 
+Under "Connect calendar", calendars of the device can be chosen on iPhone, iPad
+and Android, such as the one from work. Famio only reads them on the device
+and adds nothing; for this the operating system asks for access to the
+calendars (iOS only knows full access for reading). Only the busy times of the
+next eight weeks and when they were last read go to your own Famio server.
+Times that follow each other are merged. Titles, places, participants, notes
+and the names of the calendars do not leave the device, and the server stores
+nothing else, even if an app sends it. Adults and children's accounts see the
+times as "Busy"; guests, care accesses and service accounts do not get them.
+Only the person who shares them can change them. Which calendars are chosen is
+only kept in the app's settings on this device.
+
 A care access, for a babysitter, grandparents or neighbours, say, is a guest
 account for a care period of at most 31 days, which may begin up to 60 days
 ahead; the account exists from joining until the care ends. It gets no family
@@ -160,6 +172,12 @@ the last overview stays in the encrypted local database.
   damaged), the app sets it aside, encrypted, and loads everything again.
   The copy set aside is deleted when signing out, when another account signs
   in, and after 30 days.
+- The server deletes busy times from a device's calendars when sharing them is
+  switched off, when signing out on the device, when the device's access to the
+  calendars is withdrawn (as soon as Famio runs there again) or when the
+  account is deleted. If the device no longer reports, for example because it
+  was lost, the apps stop showing them after 14 days, and the server deletes
+  them after 30 days.
 - Administrators can delete the family data on the server. The deletion
   reaches the devices with the next sync. Connections to list apps,
   Paperless-ngx, PhotoVault and the email mailbox are disconnected first, so
@@ -361,6 +379,10 @@ to other services are not available in this mode. Connections to the outside
 come only from features the device uses itself (such as maps, weather, pantry
 or recipe import, see above). Whoever uses the app this way is responsible
 for this data.
+
+Calendars of the device can be chosen here as well. Famio then shows their
+appointments with their titles in its own calendar; they only stay in memory
+and go neither into the database nor into a backup.
 
 As the data does not go into the device backup, a backup can be created under
 Settings → "Famio without a server". It contains all entries and files and is

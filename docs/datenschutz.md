@@ -1,6 +1,6 @@
 # Datenschutzinformationen für Famio
 
-Stand: 26. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
+Stand: 31. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
 
 ## Verantwortlichkeit
 
@@ -97,6 +97,19 @@ die Daten der ganzen Familie exportieren (siehe unten). Wer Famio über die
 Seitenleiste von Home Assistant zum ersten Mal öffnet, ist zunächst Gast, bis
 ein Administrator die Rolle festlegt.
 
+Unter „Kalender verbinden“ lassen sich auf iPhone, iPad und Android Kalender
+des Geräts auswählen, etwa der von der Arbeit. Famio liest sie nur auf dem
+Gerät und trägt nichts ein; dafür fragt das Betriebssystem nach dem Zugriff auf
+die Kalender (iOS kennt zum Lesen nur den vollen Zugriff). An den eigenen
+Famio-Server gehen allein die belegten Zeiten der nächsten acht Wochen und wann
+sie zuletzt gelesen wurden. Aufeinanderfolgende Zeiten werden zusammengefasst.
+Titel, Orte, Teilnehmer, Notizen und die Namen der Kalender verlassen das Gerät
+nicht, und der Server speichert nichts anderes, auch wenn eine App es schickt.
+Erwachsene und Kinderkonten sehen die Zeiten als „Belegt“; Gäste,
+Betreuungszugänge und Dienstkonten erhalten sie nicht. Ändern kann sie nur, wer
+sie teilt. Welche Kalender ausgewählt sind, steht nur in den Einstellungen der
+App auf diesem Gerät.
+
 Ein Betreuungszugang, etwa für Babysitter, Großeltern oder Nachbarn, ist ein
 Gastkonto für eine Betreuung von höchstens 31 Tagen, die bis zu 60 Tage im
 Voraus beginnen kann; das Konto besteht vom Beitritt bis zum Ende der
@@ -163,6 +176,11 @@ liegt die letzte Übersicht in der verschlüsselten lokalen Datenbank.
   App sie verschlüsselt beiseite und lädt alles neu. Die beiseitegelegte
   Kopie wird beim Abmelden, bei der Anmeldung eines anderen Kontos und nach
   30 Tagen gelöscht.
+- Belegte Zeiten aus den Kalendern eines Geräts löscht der Server, wenn man das
+  Teilen ausschaltet, sich auf dem Gerät abmeldet, ihm den Zugriff auf die
+  Kalender entzieht (sobald Famio dort wieder läuft) oder das Konto gelöscht
+  wird. Meldet sich das Gerät nicht mehr, etwa weil es verloren ging, zeigen die
+  Apps sie nach 14 Tagen nicht mehr an, und nach 30 Tagen löscht sie der Server.
 - Administratoren können die Familiendaten serverseitig löschen. Diese
   Löschung wird beim nächsten Abgleich auf die Geräte übertragen. Verbindungen
   zu Listen-Apps, Paperless-ngx, PhotoVault und dem E-Mail-Postfach werden
@@ -370,6 +388,10 @@ Diensten gibt es in diesem Modus nicht. Verbindungen nach außen entstehen nur
 durch Funktionen, die das Gerät selbst nutzt (etwa Karten, Wetter, Vorrat oder
 Rezept-Import, siehe oben). Verantwortlich für diese Daten ist, wer die App so
 nutzt.
+
+Auch hier lassen sich Kalender des Geräts auswählen. Ihre Termine zeigt Famio
+dann mit Titel im eigenen Kalender an; sie bleiben nur im Arbeitsspeicher und
+kommen weder in die Datenbank noch in eine Sicherung.
 
 Weil die Daten nicht in der Gerätesicherung landen, lässt sich unter
 Einstellungen → „Famio ohne Server“ eine Sicherung erstellen. Sie enthält alle

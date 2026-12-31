@@ -1,5 +1,7 @@
 import 'package:famio_client/famio_client.dart';
 
+import 'busy_times.dart';
+
 /// A free time for everyone asked.
 typedef FreeSlot = ({DateTime start, DateTime end});
 
@@ -7,10 +9,14 @@ typedef FreeSlot = ({DateTime start, DateTime end});
 /// for [days] days, between [startHour] and [endHour]. Busy are the
 /// appointments that involve any of them (one without people is for the
 /// whole family), also as the one who brings or picks up. All-day entries
-/// (birthdays, holidays, a trip) do not block a time. Each gap yields one
-/// suggestion, at its start rounded up to the quarter hour; at most [max].
+/// (birthdays, holidays, a trip) do not block a time. Nor is anyone free
+/// during their [busy] times from a phone's calendar (#691), all-day ones
+/// included: there, what takes no time is marked as free and not among them.
+/// Each gap yields one suggestion, at its start rounded up to the quarter
+/// hour; at most [max].
 List<FreeSlot> freeSlots({
   required Iterable<Occurrence> occurrences,
+  Iterable<BusySpan> busy = const [],
   required Set<String> memberIds,
   required DateTime from,
   int days = 14,
@@ -25,9 +31,11 @@ List<FreeSlot> freeSlots({
           memberIds.any(
             (m) => e.involves(m) || e.bringerId == m || e.pickerId == m,
           ));
-  final busy = [
+  final taken = [
     for (final o in occurrences)
       if (busyFor(o.event)) (start: o.start, end: o.end),
+    for (final b in busy)
+      if (memberIds.contains(b.memberId)) (start: b.start, end: b.end),
   ]..sort((a, b) => a.start.compareTo(b.start));
 
   final slots = <FreeSlot>[];
@@ -48,7 +56,7 @@ List<FreeSlot> freeSlots({
       endHour,
     );
     if (cursor.isBefore(from)) cursor = _quarter(from);
-    for (final b in busy) {
+    for (final b in taken) {
       if (!b.end.isAfter(cursor) || !b.start.isBefore(close)) continue;
       if (b.start.difference(cursor) >= length) {
         slots.add((start: cursor, end: cursor.add(length)));

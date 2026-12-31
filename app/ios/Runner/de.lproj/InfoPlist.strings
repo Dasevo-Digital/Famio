@@ -6,3 +6,5 @@
 "NSPhotoLibraryAddUsageDescription" = "Damit du Fotos und Bilder aus Famio in deiner Mediathek sichern kannst.";
 "NSLocalNetworkUsageDescription" = "Famio verbindet sich mit dem Famio-Server in deinem Heimnetz.";
 "NSFaceIDUsageDescription" = "Damit du Famio mit Face ID entsperren kannst, wenn du die App-Sperre einschaltest.";
+"NSCalendarsFullAccessUsageDescription" = "Damit deine Familie sieht, wann du belegt bist. Famio liest nur die Kalender, die du auswählst, und trägt nichts ein. An deinen Famio-Server gehen nur die Zeiten: keine Titel, Orte oder Teilnehmer.";
+"NSCalendarsUsageDescription" = "Damit deine Familie sieht, wann du belegt bist. Famio liest nur die Kalender, die du auswählst, und trägt nichts ein. An deinen Famio-Server gehen nur die Zeiten: keine Titel, Orte oder Teilnehmer.";

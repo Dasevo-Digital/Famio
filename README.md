@@ -63,6 +63,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | Abgleich von Aufgaben und Einkaufslisten mit Bring! und Microsoft To Do (optional) | ✅ |
 | Kalender mit Wiederholungen, bis zu fünf Erinnerungen je Termin (z. B. einen Tag und eine Stunde vorher), Google/Apple-Abos, Import von Kalenderdateien (.ics, Serien bleiben Serien; „Öffnen mit Famio“ aus Mail und Dateien auf allen Geräten); „Wann haben alle Zeit?“ findet gemeinsame freie Zeiten | ✅ |
 | CalDAV: Kalender-Apps bearbeiten Famio-Termine, Erinnerungs-Apps Aufgaben und Einkaufslisten; Abgleich mit Google, iCloud & Co. | ✅ |
+| Kalender vom Handy als „Belegt“, etwa von der Arbeit: Übertragen werden nur die Zeiten, nie Titel, Orte oder Teilnehmer; „Wann haben alle Zeit?“ rechnet damit | ✅ (Teilen: Android, iOS) |
 | Standort: Familienkarte, Orte mit Benachrichtigung, Geschäfte (wer ankommt, bekommt die offene Einkaufsliste), „Bin unterwegs“ mit geschätzter Ankunft (ohne fremden Routing-Dienst), „Ankunft erwarten“ (Hinweis, wenn jemand bis zur Uhrzeit nicht angekommen ist), einstellbarer Verlauf | ✅ (Teilen: Android, iOS) |
 | Familienchat + Einzelchats mit Fotos und Dateien | ✅ |
 | Dokumente mit Sichtbarkeit pro Dokument und Ablauf-Erinnerung, optional aus Paperless-ngx; Briefe und Formulare mit der Kamera als PDF scannen (Ränder werden erkannt) | ✅ (Scannen: Android, iOS) |
@@ -267,6 +268,21 @@ Der Abgleich läuft über ICS-Abo-Links, ohne Passwörter oder Google-Cloud-Proj
   ausblenden (`GET/PUT /api/admin/users/<id>/calendars`). Der Server setzt
   daraus `visibleTo` der importierten Termine; ausgeblendete Termine gelangen
   nie auf die Geräte des Mitglieds. Abos von vor 0.12 gehören der Familie.
+- **Kalender vom Handy → Famio (nur „Belegt“):** Für Kalender, die sich weder
+  verbinden noch veröffentlichen lassen. Unter Kalender → ⇄ wählt man auf
+  iPhone, iPad oder Android Kalender des Geräts aus. Die App liest sie dort
+  (EventKit, `READ_CALENDAR`), fasst die belegten Zeiten der nächsten acht
+  Wochen zusammen und überträgt nur diese als `busy_times`, einen Datensatz je
+  Mitglied und Gerät. Abgesagte, abgelehnte und als „frei“ markierte Termine
+  zählen nicht, ganztägige als Kalendertage. Der Server entfernt vor dem
+  Speichern jedes unbekannte Feld; schreiben darf nur das Mitglied selbst,
+  Gäste, Betreuungszugänge und Dienstkonten (auch Home Assistant und die
+  Wandanzeige) erhalten nichts. Zu sehen sind die Zeiten nur im Kalender (eine
+  Zeile je Person unter den Terminen des Tages) und bei „Wann haben alle
+  Zeit?“. Gelesen wird beim Öffnen, höchstens alle 15 Minuten, und wenn sich
+  im Kalender etwas ändert, solange Famio läuft. Ohne Lebenszeichen des Geräts
+  zählen sie nach 14 Tagen nicht mehr, nach 30 löscht sie der Server. Ohne
+  Server zeigt Famio die Termine selbst an, ohne sie zu speichern.
 
 ### CalDAV (Zwei-Wege)
 
@@ -846,6 +862,7 @@ Die folgende technische Übersicht ergänzt die ausführlichen
 | Server | Datenbank und Dateien verschlüsselt (SQLite3MultipleCiphers, ChaCha20-Poly1305), Schlüssel getrennt von den Daten (`FAMIO_KEY_FILE`); nur für den Famio-Benutzer lesbar (umask 077), redigiertes Request-Log, Audit-Log, Größenlimits |
 | Betrieb | Docker read-only ohne Capabilities; systemd-Sandbox (`systemd-analyze security`: 3.0 OK) |
 | Geräte | Lokale Datenbank und Dateicache verschlüsselt, Schlüssel und Anmeldung im Schlüsselbund des Systems (Keychain, Android Keystore, Windows DPAPI, KWallet/GNOME); beim Abmelden gelöscht; Android ohne Cloud-Backup, Sperrbildschirm ohne Inhalt; optionale App-Sperre mit Fingerabdruck, Gesicht oder Geräte-PIN (sofort oder nach 1, 5 oder 15 Minuten im Hintergrund, Kamera, Dateiauswahl und Scanner frühestens nach einer Minute; unter Einstellungen → Dieses Gerät; nicht unter Windows, Linux und im Browser), dazu verdeckt in der App-Übersicht und unter Android ohne Bildschirmfotos; „Inhalte anzeigen“ aus lässt auch Erinnerungen nichts mehr verraten; Kopien für andere Apps werden nach einer Stunde entfernt, unter Linux liegen sie im eigenen Benutzerordner |
+| Kalender vom Handy | Nur belegte Zeiten, zusammengefasst; Titel, Orte, Teilnehmer und Kalendernamen bleiben auf dem Gerät, und der Server verwirft alles andere; nicht für Gäste und Dienstkonten |
 | Kalender-Abos | Termine lassen sich als *vertraulich* markieren (nie im Abo, nie bei iCloud & Co., in Mitteilungen ohne Titel); Abos auf Wunsch nur als „Belegt“ ohne Details |
 | CalDAV | Eigenes App-Passwort pro Kalender-App (80 Bit, einzeln widerrufbar, Drosselung, nur mit dem Kontopasswort anzulegen, endet mit dem Passwortwechsel), Passwörter für iCloud & Co. nur verschlüsselt auf dem Server |
 | Standort | Nur nach Einschalten auf dem eigenen Handy, dauerhaft sichtbare Benachrichtigung; Token des Handys kann nur Positionen melden; Verlauf 1–365 Tage, nur für Administratoren und die Person selbst; Pausieren nur mit Eltern-Code |

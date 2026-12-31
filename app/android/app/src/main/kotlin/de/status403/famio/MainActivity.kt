@@ -22,7 +22,8 @@ import io.flutter.plugin.common.MethodChannel
  * `famio/sos` (emergency button), `famio/live` (what runs right now, #629),
  * `famio/notices` (the bundle of Famio's notifications, #667) and
  * `famio/open_file` (calendar files opened with Famio and text or files
- * shared to Famio from other apps) and `famio/privacy` (the app lock).
+ * shared to Famio from other apps), `famio/privacy` (the app lock) and
+ * `famio/device_calendar` ([DeviceCalendar], #691).
  * A FragmentActivity, as the fingerprint dialog of the app lock needs one.
  */
 class MainActivity : FlutterFragmentActivity() {
@@ -92,6 +93,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var permissionResult: MethodChannel.Result? = null
     private var sos: SosChannel? = null
     private var scan: ScanChannel? = null
+    private var calendar: DeviceCalendar? = null
     private var openFile: MethodChannel? = null
 
     /** A calendar file opened with Famio, until Dart takes it. */
@@ -138,6 +140,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onDestroy() {
         // Nothing new starts; what is still being read is dropped.
         receiver.shutdown()
+        calendar?.dispose()
         super.onDestroy()
     }
 
@@ -351,6 +354,7 @@ class MainActivity : FlutterFragmentActivity() {
             }
         OcrChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         scan = ScanChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        calendar = DeviceCalendar(this, flutterEngine.dartExecutor.binaryMessenger)
         AppUpdateChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "famio/location")
             .setMethodCallHandler { call, result ->
@@ -698,6 +702,7 @@ class MainActivity : FlutterFragmentActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (sos?.onPermissionResult(requestCode) == true) return
+        if (calendar?.onPermissionResult(requestCode) == true) return
         if (requestCode != 4711) return
         permissionResult?.success(status())
         permissionResult = null

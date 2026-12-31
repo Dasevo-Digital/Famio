@@ -6,16 +6,20 @@ import '../design/app_icons.dart';
 
 import '../app_state.dart';
 import '../data/birthdays.dart';
+import '../data/busy_times.dart';
 import '../data/country.dart';
 import '../data/holidays.dart';
 import '../data/family_data.dart';
 import '../data/family_extras.dart';
+import '../data/phone_calendars.dart';
 import '../data/week_plan.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import '../format.dart';
+import '../platform/device_calendar.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/member_avatar.dart';
+import '../widgets/phone_calendars_section.dart';
 import '../widgets/save_file.dart';
 import '../widgets/sync_status_icon.dart';
 import 'calendar_connect_screen.dart';
@@ -196,11 +200,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
           tooltip: tr.weekPlanPrint,
           onPressed: _printing ? null : _printWeekPlan,
         ),
-        // Calendars of other apps go through the server (#635).
-        if (!AppScope.of(context).localMode)
+        // Calendars of other apps go through the server (#635); only this
+        // device's own ones do not need it (#691).
+        if (!AppScope.of(context).localMode || DeviceCalendar.supported)
           BubbleButton(
             icon: AppIcons.arrowsLeftRight,
-            tooltip: tr.calendarConnectGoogleAppleCalendar,
+            tooltip: AppScope.of(context).localMode
+                ? phoneCalendarsTitle(context)
+                : tr.calendarConnectGoogleAppleCalendar,
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const CalendarConnectScreen(),
@@ -232,16 +239,28 @@ class _CalendarScreenState extends State<CalendarScreen> {
           Collections.children,
           Collections.contacts,
           Collections.externalBirthdays,
+          Collections.busyTimes,
           'members',
         },
-        builder: (context, engine) => LayoutBuilder(
-          builder: (context, constraints) {
+        builder: (context, engine) => _WithPhoneCalendars(
+          builder: (context, constraints, phone) {
             final wide = constraints.maxWidth >= 840;
             final gridStart = _gridStart(_month);
-            final occurrences = engine.occurrencesForDays(
-              gridStart,
-              DateTime(gridStart.year, gridStart.month, gridStart.day + 42),
+            final gridEnd = DateTime(
+              gridStart.year,
+              gridStart.month,
+              gridStart.day + 42,
             );
+            final own = engine.occurrencesForDays(gridStart, gridEnd);
+            // Without a server: the device's own calendars, read only.
+            final others = [
+              for (final e in phone.events)
+                ...e.occurrencesBetween(gridStart, gridEnd),
+            ];
+            final occurrences = others.isEmpty
+                ? own
+                : ([...own, ...others]
+                    ..sort((a, b) => a.start.compareTo(b.start)));
             final byDay = _groupByDay(occurrences);
 
             final grid = SoftCard(
@@ -259,6 +278,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
             final agenda = _DayAgenda(
               day: _selected,
               occurrences: byDay[_selected] ?? const [],
+              busy: engine.busyOn(_selected),
+              calendarsRefused: phone.refused,
               engine: engine,
             );
 
@@ -312,7 +333,35 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 }
 
+/// The space for the calendar and what this device's calendars add to it
+/// (#691).
+class _WithPhoneCalendars extends StatelessWidget {
+  const _WithPhoneCalendars({required this.builder});
+
+  final Widget Function(
+    BuildContext context,
+    BoxConstraints constraints,
+    PhoneCalendars phone,
+  )
+  builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = AppScope.of(context).phoneCalendars;
+    return ListenableBuilder(
+      listenable: phone,
+      builder: (context, _) => LayoutBuilder(
+        builder: (context, constraints) => builder(context, constraints, phone),
+      ),
+    );
+  }
+}
+
 Color eventColor(BuildContext context, SyncEngine engine, CalendarEvent e) {
+  // Not Famio's: quieter than the family's own appointments.
+  if (DeviceCalendar.isSource(e.sourceId)) {
+    return Theme.of(context).colorScheme.outline;
+  }
   // Like the school holiday calendars German families subscribe to.
   if (isSchoolHolidaySource(e.sourceId)) return const Color(0xFF5B8DEF);
   if (isHolidaySource(e.sourceId)) return const Color(0xFF7A8796);
@@ -626,11 +675,21 @@ class _DayAgenda extends StatelessWidget {
   const _DayAgenda({
     required this.day,
     required this.occurrences,
+    required this.busy,
+    required this.calendarsRefused,
     required this.engine,
   });
 
   final DateTime day;
   final List<Occurrence> occurrences;
+
+  /// Who is busy by their phone's calendars (#691): one quiet line per
+  /// person below the appointments. The month above shows nothing of it, or
+  /// every working day would look full.
+  final List<BusyDay> busy;
+
+  /// Famio may no longer read this device's calendars.
+  final bool calendarsRefused;
   final SyncEngine engine;
 
   @override
@@ -656,7 +715,112 @@ class _DayAgenda extends StatelessWidget {
           ),
         for (final o in occurrences)
           _OccurrenceTile(o, day: day, engine: engine),
+        for (final b in busy) _BusyTile(b, day: day, engine: engine),
+        if (calendarsRefused)
+          ListTile(
+            leading: Icon(
+              AppIcons.warningCircle,
+              color: theme.colorScheme.error,
+            ),
+            title: Text(
+              engine.local
+                  ? tr.phoneCalendarsRefusedText
+                  : tr.phoneCalendarsRefusedFamily,
+              style: theme.textTheme.bodySmall,
+            ),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const CalendarConnectScreen(),
+              ),
+            ),
+          ),
       ],
+    );
+  }
+}
+
+/// "Papa: Belegt" with the times: known are only these, so a tap explains
+/// instead of opening an appointment.
+class _BusyTile extends StatelessWidget {
+  const _BusyTile(this.busy, {required this.day, required this.engine});
+
+  final BusyDay busy;
+  final DateTime day;
+  final SyncEngine engine;
+
+  bool get _own => busy.memberId == engine.memberId;
+
+  String get _name => engine.member(busy.memberId)?.name ?? '';
+
+  String get _title => _own ? tr.busyTimesYou : tr.busyTimesOf(_name);
+
+  String get _times => busy.allDay
+      ? tr.commonAllDayLower
+      : [
+          for (final t in busy.times)
+            '${timeLabel(t.start)} – ${timeLabel(t.end)}',
+        ].join(', ');
+
+  Future<void> _explain(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    // Above the floating navigation bar.
+    useRootNavigator: true,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text('${dayLabel(day)}, $_times'),
+            const SizedBox(height: 12),
+            Text(_own ? tr.busyTimesExplainYou : tr.busyTimesExplain(_name)),
+            const SizedBox(height: 12),
+            Text(
+              tr.busyTimesAsOf(dateTimeLabel(busy.readAt)),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final member = engine.member(busy.memberId);
+    final quiet = theme.textTheme.bodySmall;
+    return InkWell(
+      onTap: () => _explain(context),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              // Below the times of the appointments, not among them.
+              const SizedBox(width: 64),
+              Icon(AppIcons.clock, size: 16, color: theme.colorScheme.outline),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_title, style: quiet),
+                    Text(_times, style: quiet),
+                  ],
+                ),
+              ),
+              if (member != null) MemberAvatar(member, radius: 11),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -706,6 +870,8 @@ Future<void> showCalendarOccurrence(
                 Icon(
                   isBirthdaySource(e.sourceId)
                       ? AppIcons.cake
+                      : DeviceCalendar.isSource(e.sourceId)
+                      ? AppIcons.smartphone
                       : AppIcons.cloudArrowDown,
                   size: 18,
                   color: eventColor(context, engine, e),
@@ -713,7 +879,9 @@ Future<void> showCalendarOccurrence(
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    isHolidaySource(e.sourceId)
+                    DeviceCalendar.isSource(e.sourceId)
+                        ? tr.phoneCalendarsEventReadOnly
+                        : isHolidaySource(e.sourceId)
                         ? familyCountry == FamilyCountry.ch
                               ? tr.calendarAdminsSetCanton
                               : tr.calendarAdminsSetFederalState
@@ -845,7 +1013,9 @@ class _OccurrenceTile extends StatelessWidget {
             ),
             if (e.sourceId != null)
               Tooltip(
-                message: isSchoolHolidaySource(e.sourceId)
+                message: DeviceCalendar.isSource(e.sourceId)
+                    ? phoneCalendarsTitle(context)
+                    : isSchoolHolidaySource(e.sourceId)
                     ? tr.calendarSchoolHolidays
                     : isHolidaySource(e.sourceId)
                     ? tr.calendarPublicHoliday
@@ -858,6 +1028,8 @@ class _OccurrenceTile extends StatelessWidget {
                 child: Icon(
                   isBirthdaySource(e.sourceId)
                       ? AppIcons.cake
+                      : DeviceCalendar.isSource(e.sourceId)
+                      ? AppIcons.smartphone
                       : AppIcons.cloudArrowDown,
                   color: theme.colorScheme.outline,
                 ),

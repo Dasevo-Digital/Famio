@@ -2,9 +2,11 @@ import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../data/busy_times.dart';
 import '../data/family_data.dart';
 import '../data/family_extras.dart';
 import '../data/free_slots.dart';
+import '../app_state.dart';
 import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
@@ -50,6 +52,7 @@ class _FreeTimeScreenState extends State<FreeTimeScreen> {
       collections: const {
         Collections.events,
         Collections.externalEvents,
+        Collections.busyTimes,
         'members',
       },
       builder: (context, engine) {
@@ -66,13 +69,18 @@ class _FreeTimeScreenState extends State<FreeTimeScreen> {
                 if (m.isAdult) m.id,
             };
         final now = engine.calendar.local(DateTime.now());
+        final from = DateTime(now.year, now.month, now.day);
+        final to = DateTime(now.year, now.month, now.day + 15);
+        final busy = [
+          ...engine.busyForDays(from, to),
+          // Without a server: this device's other calendars (#691).
+          ...AppScope.of(context).phoneCalendars.busyEvents(engine.memberId),
+        ];
         final slots = who.isEmpty
             ? const <FreeSlot>[]
             : freeSlots(
-                occurrences: engine.occurrencesForDays(
-                  DateTime(now.year, now.month, now.day),
-                  DateTime(now.year, now.month, now.day + 15),
-                ),
+                occurrences: engine.occurrencesForDays(from, to),
+                busy: busy,
                 memberIds: who,
                 from: now,
                 length: _length,
@@ -143,6 +151,8 @@ class _FreeTimeScreenState extends State<FreeTimeScreen> {
               ),
               const SizedBox(height: 12),
               Text(tr.freeTimeHint, style: theme.textTheme.bodySmall),
+              if (busy.any((b) => who.contains(b.memberId)))
+                Text(tr.freeTimeBusyCounted, style: theme.textTheme.bodySmall),
               const SizedBox(height: 8),
               if (slots.isEmpty)
                 Padding(

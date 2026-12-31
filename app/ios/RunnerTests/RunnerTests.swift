@@ -243,3 +243,33 @@ class PrivacyCoverTests: XCTestCase {
       PrivacyCover.isPicker(UIActivityViewController(activityItems: [], applicationActivities: nil)))
   }
 }
+
+class DeviceCalendarTests: XCTestCase {
+  private let berlin = TimeZone(identifier: "Europe/Berlin")!
+
+  private func at(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
+
+  /// Only when, never what (#691).
+  func testAMeetingIsItsTimes() {
+    let times = DeviceCalendar.times(
+      start: at("2027-01-04T09:00:00Z"), end: at("2027-01-04T10:00:00Z"), allDay: false,
+      zone: berlin)
+    XCTAssertEqual(Set(times.keys), ["start", "end"])
+    XCTAssertEqual(times["start"] as? Int, 1_799_053_200_000)
+    XCTAssertEqual(times["end"] as? Int, 1_799_056_800_000)
+  }
+
+  /// All-day ones are days of the device's zone, however iOS ends them, also
+  /// over the clock change on 28 March.
+  func testAllDayOnesAreCalendarDays() {
+    for (start, end, first, last) in [
+      ("2027-01-03T23:00:00Z", "2027-01-04T22:59:59Z", "2027-01-04", "2027-01-04"),
+      ("2027-01-03T23:00:00Z", "2027-01-04T23:00:00Z", "2027-01-04", "2027-01-04"),
+      ("2027-01-03T23:00:00Z", "2027-01-03T23:00:00Z", "2027-01-04", "2027-01-04"),
+      ("2027-03-26T23:00:00Z", "2027-03-29T21:59:59Z", "2027-03-27", "2027-03-29"),
+    ] {
+      let times = DeviceCalendar.times(start: at(start), end: at(end), allDay: true, zone: berlin)
+      XCTAssertEqual(times as? [String: String], ["first": first, "last": last])
+    }
+  }
+}

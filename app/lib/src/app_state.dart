@@ -24,6 +24,7 @@ import 'data/app_update.dart';
 import 'data/country.dart';
 import 'data/device_databases.dart';
 import 'data/holidays.dart';
+import 'data/phone_calendars.dart';
 import 'platform/live_activities.dart';
 import 'platform/local_network.dart';
 import 'platform/temporary_copies.dart';
@@ -355,6 +356,9 @@ class AppState extends ChangeNotifier {
   /// or PC did not answer for half an hour (#640).
   bool keychainUnavailable = false;
   ReminderService? _reminders;
+
+  /// The calendars chosen on this device: busy times for the family (#691).
+  final phoneCalendars = PhoneCalendars();
 
   /// Whether this device may show notifications, asked where needed
   /// (#503); reminders are planned again once they are allowed.
@@ -709,6 +713,7 @@ class AppState extends ChangeNotifier {
     _reminders?.attach(engine);
     HomeWidgetSync.attach(engine);
     live.attach(engine);
+    unawaited(phoneCalendars.attach(engine));
   }
 
   /// Every text in the entries of [store] that are not deleted.
@@ -1109,6 +1114,7 @@ class AppState extends ChangeNotifier {
       DeviceDatabases.deleteLocal(await _supportDir());
       if (_localProfile case final profile?) {
         await _prefs.remove('$noticeChoicesPrefix|${profile.id}');
+        await phoneCalendars.forget(profile.id);
       }
       await _forgetLocalProfile();
       // Also when it did not open: `me` is still its profile then.
@@ -1151,6 +1157,7 @@ class AppState extends ChangeNotifier {
   late final _lifecycle = AppLifecycleListener(
     onResume: () {
       engine?.resumed();
+      unawaited(phoneCalendars.refresh());
       if (engine == null) unawaited(checkSharingWithoutSession());
       // Kinds of notifications switched on another device meanwhile.
       if (engine != null) unawaited(reloadNoticeChoices());
@@ -1797,7 +1804,7 @@ class AppState extends ChangeNotifier {
       // Also what the server held back although syncing worked (a file no
       // longer shared, a collection an older server does not know): it
       // would go with the database just as well (#557).
-      final unsent = engine.store.dirty.length;
+      final unsent = engine.unsentChanges;
       if (proceed != null && !await proceed(unsent)) return false;
       if (over()) return true;
     }
@@ -1845,7 +1852,7 @@ class AppState extends ChangeNotifier {
     // account signing in again at this server sends them (#337). Without
     // any, it goes as always.
     final unsent = keepUnsent && !kIsWeb && member != null
-        ? engine.store.dirty.length
+        ? engine.unsentChanges
         : 0;
     final url = serverUrl;
     if (unsent > 0 && url != null) {
@@ -1865,6 +1872,8 @@ class AppState extends ChangeNotifier {
         ? await stopWebPush().catchError((Object _) => null)
         : null;
     if (logout) {
+      // Nobody keeps this device's busy times up to date from now on.
+      await phoneCalendars.leave(engine);
       // Without a connection this would wait for the client's time limit,
       // twice; the session ends here regardless (#498).
       const limit = Duration(seconds: 5);
@@ -1881,6 +1890,9 @@ class AppState extends ChangeNotifier {
     }
     await _reminders?.clear();
     await notificationTaps.clear();
+    // What was chosen here goes on when the same account signs in again
+    // after its session ended elsewhere (#691).
+    if (!keepUnsent) await phoneCalendars.forget(engine.memberId);
     // The member's kinds of notifications go with the session (#344).
     if (_noticeChoicesKey(engine) case final key?) await _prefs.remove(key);
     if (!kIsWeb) await HomeWidgetSync.clear();
@@ -2004,6 +2016,7 @@ class AppState extends ChangeNotifier {
     // once, as a closing animation would build them again without it.
     openRoutes.closeAll();
     chatDrafts.clear();
+    phoneCalendars.detach();
     this.engine = null;
     notifyListeners();
     await engine.dispose();
@@ -2223,6 +2236,7 @@ class AppState extends ChangeNotifier {
     refreshTwoFactor();
     HomeWidgetSync.attach(engine);
     live.attach(engine);
+    unawaited(phoneCalendars.attach(engine));
     // A sharing phone follows the server address (e.g. after "encrypt")
     // and this session (#610); of another account it ends (#611).
     LocationSharing.refresh(

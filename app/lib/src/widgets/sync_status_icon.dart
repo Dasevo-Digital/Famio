@@ -24,7 +24,7 @@ class SyncStatusIcon extends StatelessWidget {
       initialData: engine.status,
       builder: (context, snapshot) {
         final status = snapshot.data!;
-        final pending = engine.store.dirty.length;
+        final pending = engine.unsentChanges;
         final (icon, color, text) = switch (status.state) {
           SyncState.syncing => (
             AppIcons.cloudArrowUp,

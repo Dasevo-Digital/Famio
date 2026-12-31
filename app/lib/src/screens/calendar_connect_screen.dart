@@ -7,11 +7,14 @@ import '../app_state.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import '../data/family_data.dart';
+import '../data/busy_times.dart';
 import '../data/family_extras.dart';
 import '../format.dart';
 import '../widgets/calendar_sharing.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/dispose_with.dart';
+import '../widgets/phone_calendars_section.dart';
+import '../platform/device_calendar.dart';
 import 'caldav_screens.dart';
 import '../widgets/section_header.dart';
 import '../widgets/undo_delete.dart';
@@ -27,6 +30,21 @@ class CalendarConnectScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Guests and carers share no busy times (#691).
+    final phone =
+        DeviceCalendar.supported && AppScope.engineOf(context).sharesBusyTimes;
+    if (AppScope.of(context).localMode) {
+      // The rest goes through the server (#635).
+      return SectionPage(
+        section: FamioSection.calendar,
+        title: phoneCalendarsTitle(context),
+        maxBodyWidth: 720,
+        body: ListView(
+          padding: const EdgeInsets.only(bottom: 120),
+          children: const [PhoneCalendarsSection()],
+        ),
+      );
+    }
     return SectionPage(
       section: FamioSection.calendar,
       title: tr.caldavConnectCalendar,
@@ -51,6 +69,10 @@ class CalendarConnectScreen extends StatelessWidget {
               ),
               CalDavAccountsSection(),
               Divider(height: 40),
+              if (phone) ...[
+                const PhoneCalendarsSection(),
+                const Divider(height: 40),
+              ],
               SectionHeader(
                 tr.calendarShowFamioOtherCalendars,
                 tr.calendarPrivateLinkThatYou,

@@ -1,6 +1,6 @@
 # Información sobre privacidad de Famio
 
-Versión: 26 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
+Versión: 31 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
 
 Esta es una traducción de la versión alemana. Si ambas difieren, prevalece
 la versión alemana.
@@ -107,6 +107,19 @@ historial de ubicación de cualquier miembro y exportar los datos de toda la
 familia (véase más abajo). Quien abre Famio por primera vez desde la barra
 lateral de Home Assistant es invitado hasta que un administrador fija su rol.
 
+En «Conectar calendario» se pueden elegir, en iPhone, iPad y Android,
+calendarios del dispositivo, como el del trabajo. Famio solo los lee en el
+dispositivo y no añade nada; para ello el sistema operativo pide el acceso a los
+calendarios (iOS solo conoce el acceso completo para leer). A tu propio servidor
+de Famio van únicamente las horas ocupadas de las próximas ocho semanas y cuándo
+se leyeron por última vez. Las horas seguidas se unen. Los títulos, los lugares,
+los participantes, las notas y los nombres de los calendarios no salen del
+dispositivo, y el servidor no guarda nada más, aunque una app lo envíe. Los
+adultos y las cuentas infantiles ven las horas como «Ocupado»; los invitados,
+los accesos de cuidado y las cuentas de servicio no las reciben. Solo puede
+cambiarlas quien las comparte. Qué calendarios están elegidos consta únicamente
+en los ajustes de la app en este dispositivo.
+
 Un acceso de cuidado, por ejemplo para una niñera, los abuelos o los vecinos,
 es una cuenta de invitado para un cuidado de 31 días como máximo, que puede
 empezar con hasta 60 días de antelación; la cuenta existe desde que la persona se une
@@ -176,6 +189,12 @@ el uso sin conexión, el último resumen queda en la base de datos local cifrada
   dañada), la app la aparta cifrada y vuelve a cargarlo todo. La copia
   apartada se elimina al cerrar la sesión, cuando inicia sesión otra cuenta y
   al cabo de 30 días.
+- El servidor borra las horas ocupadas de los calendarios de un dispositivo
+  cuando se deja de compartirlas, se cierra sesión en el dispositivo, se le
+  retira el acceso a los calendarios (en cuanto Famio vuelva a abrirse allí) o
+  se elimina la cuenta. Si el dispositivo ya no da señales, por ejemplo porque
+  se ha perdido, las apps dejan de mostrarlas a los 14 días y el servidor las
+  borra a los 30 días.
 - Los administradores pueden eliminar los datos de la familia en el servidor.
   La eliminación llega a los dispositivos con la siguiente sincronización.
   Antes se desconectan las conexiones con apps de listas, Paperless-ngx,
@@ -394,6 +413,10 @@ ni conexiones con otros servicios. Las conexiones al exterior solo surgen de
 funciones que usa el propio dispositivo (como mapas, el tiempo, despensa o
 importar recetas, véase arriba). Quien usa la aplicación así es responsable de
 estos datos.
+
+También aquí se pueden elegir calendarios del dispositivo. Famio muestra
+entonces sus citas con el título en su propio calendario; solo permanecen en la
+memoria y no pasan ni a la base de datos ni a una copia de seguridad.
 
 Como los datos no entran en la copia de seguridad del dispositivo, en Ajustes →
 «Famio sin servidor» se puede crear una copia de seguridad. Contiene todas las

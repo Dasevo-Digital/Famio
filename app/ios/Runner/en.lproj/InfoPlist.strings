@@ -6,3 +6,5 @@
 "NSPhotoLibraryAddUsageDescription" = "So you can save photos and pictures from Famio to your photo library.";
 "NSLocalNetworkUsageDescription" = "Famio connects to the Famio server in your home network.";
 "NSFaceIDUsageDescription" = "So you can unlock Famio with Face ID when you turn on the app lock.";
+"NSCalendarsFullAccessUsageDescription" = "So that your family sees when you are busy. Famio only reads the calendars you choose and adds nothing. Only the times go to your Famio server: no titles, places or participants.";
+"NSCalendarsUsageDescription" = "So that your family sees when you are busy. Famio only reads the calendars you choose and adds nothing. Only the times go to your Famio server: no titles, places or participants.";

@@ -1729,6 +1729,100 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  /// Tom and Sarah are busy today by their phones' calendars (#691).
+  void busyToday(SyncEngine engine) {
+    final now = DateTime.now();
+    int at(int hour, [int minute = 0]) => DateTime(
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    ).millisecondsSinceEpoch;
+    for (final (who, blocks) in [
+      (
+        'papa',
+        [(start: at(8, 30), end: at(12)), (start: at(13), end: at(16, 45))],
+      ),
+      ('mama', [(start: at(9), end: at(11))]),
+    ]) {
+      final times = BusyTimes.of(
+        id: BusyTimes.recordId(who, '0123456789'),
+        memberId: who,
+        from: at(0),
+        to: at(24),
+        blocks: blocks,
+        days: const [],
+        updatedAt: now.millisecondsSinceEpoch,
+      );
+      engine.put(Collections.busyTimes, times.id, times.toData());
+    }
+  }
+
+  testWidgets('busy times desktop', (tester) async {
+    final key = await start(tester, desktop);
+    busyToday(
+      AppScope.read(tester.element(find.byType(Scaffold).first)).engine!,
+    );
+    await go(tester, 'Kalender');
+    await _shot(tester, key, 'desktop_2b_kalender_belegt');
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('phone calendars phone', (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const calendars = MethodChannel('famio/device_calendar');
+    messenger.setMockMethodCallHandler(
+      calendars,
+      (call) async => switch (call.method) {
+        'granted' || 'request' => true,
+        'calendars' => [
+          {'id': 'work', 'name': 'Dienstplan', 'account': 'Arbeit'},
+          {'id': 'home', 'name': 'Verein', 'account': 'iCloud'},
+          {'id': 'famio', 'name': 'Familie', 'account': 'Famio'},
+        ],
+        _ => const <Object?>[],
+      },
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(calendars, null));
+    final key = await start(tester, phone);
+    final state = AppScope.read(tester.element(find.byType(Scaffold).first));
+    busyToday(state.engine!);
+    await go(tester, 'Kalender');
+    final busy = find.text('Tom: Belegt');
+    await tester.dragUntilVisible(
+      busy,
+      find.byType(ListView).last,
+      const Offset(0, -100),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(busy);
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_27_belegt_erklaert');
+    Navigator.of(tester.element(find.textContaining('Stand:'))).pop();
+    await tester.pumpAndSettle();
+    await state.phoneCalendars.attach(state.engine!);
+    await tester.tap(find.byTooltip('Mit Google/Apple Kalender verbinden'));
+    await tester.pumpAndSettle();
+    final choose = find.text('Kalender auswählen');
+    await tester.dragUntilVisible(
+      choose,
+      find.byType(ListView).last,
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(choose);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dienstplan'));
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_28_handykalender_auswahl');
+    await tester.tap(find.text('Übernehmen'));
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_28b_handykalender_an');
+    state.phoneCalendars.detach();
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('kids desktop', (tester) async {
     final key = await start(tester, desktop);
     await go(tester, 'Kinder');

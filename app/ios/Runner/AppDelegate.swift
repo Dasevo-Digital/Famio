@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreLocation
+import EventKit
 import PDFKit
 import PhotosUI
 import Vision
@@ -88,6 +89,9 @@ import VisionKit
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FamioPrivacy") {
       PrivacyCover.shared.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FamioDeviceCalendar") {
+      DeviceCalendar.shared.register(with: registrar)
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FamioProfile") {
       // When iOS stops opening this build (see ProvisioningProfile).
@@ -1868,5 +1872,158 @@ enum ShareInbox {
       try? manager.removeItem(at: target)
       return nil
     }
+  }
+}
+
+/// The calendars of this iPhone or iPad (`famio/device_calendar`, #691),
+/// read only: iOS has no smaller permission that lets an app read (from
+/// iOS 17 on "full access"), Famio enters nothing. For the family's server
+/// Dart gets nothing but times; `events` with their titles is for Famio
+/// without a server, where nothing leaves the device.
+final class DeviceCalendar {
+  static let shared = DeviceCalendar()
+
+  /// Reading a full calendar takes a moment, and one store is not made for
+  /// several threads at once: everything about it happens here.
+  private let queue = DispatchQueue(label: "famio.device_calendar", qos: .userInitiated)
+  private lazy var store = EKEventStore()
+  private var channel: FlutterMethodChannel?
+  private var observer: NSObjectProtocol?
+
+  func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "famio/device_calendar", binaryMessenger: registrar.messenger())
+    self.channel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else { return result(nil) }
+      let arguments = call.arguments as? [String: Any]
+      switch call.method {
+      case "granted":
+        result(Self.granted)
+      case "request":
+        self.request(result)
+      case "calendars":
+        self.read(result) { self.calendars() }
+      case "busy", "events":
+        let ids = arguments?["calendars"] as? [String] ?? []
+        let from = Self.date(arguments?["from"])
+        let to = Self.date(arguments?["to"])
+        let titles = call.method == "events"
+        self.read(result) { self.times(of: ids, from: from, to: to, titles: titles) }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  static var granted: Bool {
+    let status = EKEventStore.authorizationStatus(for: .event)
+    // "Only add events" reads nothing.
+    if #available(iOS 17.0, *) { return status == .fullAccess }
+    return status == .authorized
+  }
+
+  /// Asks once; refused before, iOS answers without asking and Dart points
+  /// to the settings.
+  private func request(_ result: @escaping FlutterResult) {
+    queue.async {
+      let answer: (Bool, Error?) -> Void = { granted, _ in
+        // A store made before knows nothing of the calendars yet.
+        self.queue.async { self.store.reset() }
+        DispatchQueue.main.async { result(granted) }
+      }
+      if #available(iOS 17.0, *) {
+        self.store.requestFullAccessToEvents(completion: answer)
+      } else {
+        self.store.requestAccess(to: .event, completion: answer)
+      }
+    }
+  }
+
+  private func read(_ result: @escaping FlutterResult, _ query: @escaping () -> [[String: Any]]) {
+    guard Self.granted else {
+      return result(FlutterError(code: "denied", message: nil, details: nil))
+    }
+    observe()
+    queue.async {
+      let answer = query()
+      DispatchQueue.main.async { result(answer) }
+    }
+  }
+
+  /// Changes in the calendars, also from another device, while Famio runs.
+  private func observe() {
+    guard observer == nil else { return }
+    observer = NotificationCenter.default.addObserver(
+      forName: .EKEventStoreChanged, object: nil, queue: .main
+    ) { [weak self] _ in self?.channel?.invokeMethod("changed", arguments: nil) }
+  }
+
+  private func calendars() -> [[String: Any]] {
+    store.calendars(for: .event).map { calendar in
+      [
+        "id": calendar.calendarIdentifier,
+        "name": calendar.title,
+        "account": calendar.source?.title ?? "",
+        "birthdays": calendar.type == .birthday,
+      ]
+    }
+  }
+
+  private func times(of ids: [String], from: Date, to: Date, titles: Bool) -> [[String: Any]] {
+    let wanted = Set(ids)
+    let calendars = store.calendars(for: .event).filter {
+      wanted.contains($0.calendarIdentifier)
+    }
+    // With none, iOS would take all of them.
+    guard !calendars.isEmpty, from < to else { return [] }
+    let predicate = store.predicateForEvents(withStart: from, end: to, calendars: calendars)
+    return store.events(matching: predicate).compactMap { event in
+      let declined =
+        event.attendees?.contains {
+          $0.isCurrentUser && $0.participantStatus == .declined
+        } ?? false
+      // Cancelled, declined or marked as free: it keeps nobody busy. Without
+      // a server the owner sees all of it, also what takes no time.
+      if event.status == .canceled || declined || (event.availability == .free && !titles) {
+        return nil
+      }
+      var entry = Self.times(start: event.startDate, end: event.endDate, allDay: event.isAllDay)
+      if titles {
+        entry["title"] = event.title ?? ""
+        entry["free"] = event.availability == .free
+      }
+      return entry
+    }
+  }
+
+  /// When an appointment is, for Dart: `start` and `end` in ms, or `first`
+  /// and `last` day of an all-day one, which iOS keeps as times of the
+  /// device's zone: the end is the last day's last second or the midnight
+  /// after it.
+  static func times(
+    start: Date, end: Date, allDay: Bool, zone: TimeZone = .current
+  ) -> [String: Any] {
+    guard allDay else {
+      return ["start": milliseconds(start), "end": milliseconds(max(start, end))]
+    }
+    let last = end > start ? end.addingTimeInterval(-1) : start
+    return ["first": day(start, in: zone), "last": day(last, in: zone)]
+  }
+
+  private static func day(_ date: Date, in zone: TimeZone) -> String {
+    // Not the device's calendar, which may count other years.
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    let parts = calendar.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+  }
+
+  private static func milliseconds(_ date: Date) -> Int {
+    Int((date.timeIntervalSince1970 * 1000).rounded())
+  }
+
+  private static func date(_ milliseconds: Any?) -> Date {
+    Date(timeIntervalSince1970: ((milliseconds as? NSNumber)?.doubleValue ?? 0) / 1000)
   }
 }

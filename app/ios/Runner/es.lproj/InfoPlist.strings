@@ -6,3 +6,5 @@
 "NSPhotoLibraryAddUsageDescription" = "Para que puedas guardar fotos e imágenes de Famio en tu fototeca.";
 "NSLocalNetworkUsageDescription" = "Famio se conecta con el servidor de Famio de tu red doméstica.";
 "NSFaceIDUsageDescription" = "Para desbloquear Famio con Face ID si activas el bloqueo de la app.";
+"NSCalendarsFullAccessUsageDescription" = "Para que tu familia vea cuándo estás ocupado. Famio solo lee los calendarios que elijas y no añade nada. A tu servidor de Famio solo van las horas: ni títulos, ni lugares, ni participantes.";
+"NSCalendarsUsageDescription" = "Para que tu familia vea cuándo estás ocupado. Famio solo lee los calendarios que elijas y no añade nada. A tu servidor de Famio solo van las horas: ni títulos, ni lugares, ni participantes.";
