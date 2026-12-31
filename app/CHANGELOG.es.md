@@ -4,6 +4,24 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.80 – Ver quién ve qué, y calendarios del móvil
+
+- Citas, notas, documentos y más muestran quién puede verlos antes de guardar.
+  Tócalo para saber el motivo de cada persona.
+- Calendarios del móvil, por ejemplo del trabajo: tu familia ve «Ocupado» con la
+  hora y nada más. «¿Cuándo tienen todos tiempo?» lo tiene en cuenta. En el
+  móvil o la tableta está en Calendario → Conectar calendario.
+- Famio sin servidor hace una copia de seguridad cada semana por sí solo:
+  cifrada y en la carpeta que elijas. Si falla, lo dice la página de inicio.
+- Administración del servidor: una vez al mes Famio prueba si un servidor
+  arranca de verdad con la copia de seguridad. Con «Comprobar copia» lo haces
+  cuando quieras.
+- Una cita suelta de una serie que solo ven algunos sigue visible para las
+  mismas personas al cambiarla.
+- El inicio de sesión y las contraseñas están mejor protegidos contra los
+  intentos masivos.
+- Los botones de texto en tarjetas de color se leen mejor.
+
 ## 2.0.79 – Compra, horas y Famio sin servidor
 
 - Compra: «500 g de harina» pasa a ser harina con la cantidad 500 g. Los

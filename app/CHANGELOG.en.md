@@ -4,6 +4,22 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.80 – See who sees what, and calendars from your phone
+
+- Appointments, notes, documents and more show who can see them before you
+  save. Tap it to get the reason for each person.
+- Calendars from your phone, from work for example: your family sees “Busy”
+  with the time and nothing else. “When is everyone free?” takes it into
+  account. On a phone or tablet it is under Calendar → Connect calendar.
+- Famio without a server now makes a backup every week by itself: encrypted,
+  in a folder you choose. If that fails, the start page tells you.
+- Server administration: once a month Famio tries whether a server really
+  starts with the backup. “Check backup” does it by hand.
+- A single appointment changed in a series that only some people see stays
+  visible to the same people.
+- Signing in and password prompts are better protected against mass guessing.
+- Text buttons on coloured cards are easier to read.
+
 ## 2.0.79 – Shopping, times and Famio without a server
 
 - Shopping: “500 g flour” becomes flour with the amount 500 g. A week's

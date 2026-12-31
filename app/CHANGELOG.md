@@ -4,6 +4,23 @@ Je Version das Wichtigste in wenigen Zeilen. Die App zeigt den Abschnitt
 ihrer Version nach einem Update einmal an; die ausführlichen Release-Texte
 stehen bei den Releases.
 
+## 2.0.80 – Sehen, wer was sieht, und Kalender vom Handy
+
+- Termine, Notizen, Dokumente und mehr zeigen vor dem Speichern, wer sie sehen
+  kann. Ein Tipp darauf nennt für jede Person den Grund.
+- Kalender vom Handy, etwa von der Arbeit: Deine Familie sieht „Belegt“ mit
+  Uhrzeit, sonst nichts. „Wann haben alle Zeit?“ rechnet damit. Du findest es
+  auf Handy und Tablet unter Kalender → Kalender verbinden.
+- Famio ohne Server sichert jede Woche von selbst: verschlüsselt, in einen
+  Ordner deiner Wahl. Klappt das nicht, sagt es die Startseite.
+- Server-Verwaltung: Famio probt einmal im Monat, ob ein Server mit der
+  Sicherung wirklich startet. Von Hand geht es mit „Sicherung prüfen“.
+- Ein einzelner Termin aus einer Serie, die nur einige sehen, bleibt beim
+  Ändern für dieselben Personen sichtbar.
+- Anmeldung und Passwortabfragen sind besser gegen massenhaftes Raten
+  geschützt.
+- Textknöpfe auf farbigen Karten sind besser lesbar.
+
 ## 2.0.79 – Einkauf, Uhrzeiten und Famio ohne Server
 
 - Einkauf: „500 g Mehl“ wird Mehl mit der Menge 500 g. Zutaten einer Woche
