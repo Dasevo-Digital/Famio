@@ -378,6 +378,7 @@ class FamioApi {
       ..get('/api/admin/backups', _backupStatus)
       ..post('/api/admin/backups', _backupNow)
       ..post('/api/admin/backups/check', _backupCheck)
+      ..post('/api/admin/backups/rehearse', _backupRehearse)
       ..get('/api/admin/setup', _setupChecklist)
       ..put('/api/admin/setup/ignored', _ignoreSetupStep)
       ..get('/api/admin/invites', _openInvites)

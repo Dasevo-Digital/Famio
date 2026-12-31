@@ -7989,5 +7989,10 @@
   "placesHomeName": "Zuhause",
   "commonPleaseFillIn": "Bitte ausfüllen",
   "shoppingNameUpdatedTemplate": "Vorlage „{name}“ aktualisiert",
-  "@shoppingNameUpdatedTemplate": {"placeholders": {"name": {"type": "Object?"}}}
+  "@shoppingNameUpdatedTemplate": {"placeholders": {"name": {"type": "Object?"}}},
+  "adminRestoreRehearsed": "Wiederherstellung geprobt{ago}: Ein Server startet mit der Sicherung ({members, plural, one{1 Mitglied} other{{members} Mitglieder}}, {records, plural, one{1 Eintrag} other{{records} Einträge}}{file, select, yes{, eine Datei geöffnet} other{}})",
+  "@adminRestoreRehearsed": {"placeholders": {"ago": {"type": "Object"}, "members": {"type": "int"}, "records": {"type": "int"}, "file": {"type": "String"}}},
+  "adminRehearsalFailed": "Probe der Wiederherstellung fehlgeschlagen{ago}: {problems}",
+  "@adminRehearsalFailed": {"placeholders": {"ago": {"type": "Object"}, "problems": {"type": "Object"}}},
+  "adminBackupCheckedAndRehearsed": "Sicherung geprüft und Wiederherstellung geprobt: alles in Ordnung"
 }

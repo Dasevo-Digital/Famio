@@ -1735,4 +1735,19 @@ const sharedEs = <String, String>{
       "Solo los adultos pueden configurar un acceso de cuidado",
   "Server|Der Beginn der Betreuung liegt zu weit zurück":
       "El acceso de cuidado no puede empezar tan atrás en el tiempo",
+  "Server|Die Sicherung stammt von einer neueren Famio-Version als dieser Server ({version}).":
+      "La copia de seguridad es de una versión de Famio más reciente que este servidor ({version}).",
+  "Server|In der Sicherung gibt es keinen Administrator.":
+      "La copia de seguridad no contiene ningún administrador.",
+  "Server|{what}: Antwort {status}": "{what}: respuesta {status}",
+  "Server|Abgleich": "Sincronización",
+  "Server|Eine Datei aus der Sicherung ließ sich nicht öffnen.":
+      "No se pudo abrir un archivo de la copia de seguridad.",
+  "Server|Kein Eintrag der Sicherung ist lesbar.":
+      "No se puede leer ninguna entrada de la copia de seguridad.",
+  "Server|Der Probestart ist fehlgeschlagen ({error}).":
+      "El arranque de prueba ha fallado ({error}).",
+  "Server|Die Probe läuft bereits": "La prueba ya está en marcha",
+  "Server|Die Probe der Wiederherstellung meldet: {problems}":
+      "La prueba de restauración indica: {problems}",
 };

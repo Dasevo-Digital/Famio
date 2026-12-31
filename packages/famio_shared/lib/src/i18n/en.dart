@@ -1689,4 +1689,19 @@ const sharedEn = <String, String>{
       "Only adults can set up a care access",
   "Server|Der Beginn der Betreuung liegt zu weit zurück":
       "The care access cannot begin that far back",
+  "Server|Die Sicherung stammt von einer neueren Famio-Version als dieser Server ({version}).":
+      "The backup comes from a newer Famio version than this server ({version}).",
+  "Server|In der Sicherung gibt es keinen Administrator.":
+      "The backup contains no administrator.",
+  "Server|{what}: Antwort {status}": "{what}: answer {status}",
+  "Server|Abgleich": "Sync",
+  "Server|Eine Datei aus der Sicherung ließ sich nicht öffnen.":
+      "A file from the backup could not be opened.",
+  "Server|Kein Eintrag der Sicherung ist lesbar.":
+      "No entry in the backup can be read.",
+  "Server|Der Probestart ist fehlgeschlagen ({error}).":
+      "The trial start failed ({error}).",
+  "Server|Die Probe läuft bereits": "The trial is already running",
+  "Server|Die Probe der Wiederherstellung meldet: {problems}":
+      "The trial restore reports: {problems}",
 };

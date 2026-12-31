@@ -243,7 +243,10 @@ extension _AdminRoutes on FamioApi {
       final fresh =
           newest != null &&
           DateTime.now().difference(newest.at) < BackupJob.freshFor;
-      final ok = fresh && newest.fullyVerified;
+      // A backup that is fine by itself but starts no server helps nobody.
+      final rehearsal = job.lastRehearsal;
+      final starts = rehearsal == null || rehearsal.ok;
+      final ok = fresh && newest.fullyVerified && starts;
       steps.add(
         SetupStep(
           id: 'backup',
@@ -271,6 +274,10 @@ extension _AdminRoutes on FamioApi {
                   }),
                   ...newest.check!.notes,
                 ].join(' ')
+              : !starts
+              ? t('Die Probe der Wiederherstellung meldet: {problems}', {
+                  'problems': rehearsal.problems.join('; '),
+                })
               : t(
                   'Die letzte Sicherung ist noch nicht oder nicht erfolgreich geprüft.',
                 ),
@@ -721,9 +728,8 @@ extension _AdminRoutes on FamioApi {
     }
   }
 
-  /// Tries a backup (the newest without a name) and returns the result.
-  Future<Response> _backupCheck(Request request) async {
-    final admin = _admin(request);
+  /// The backup jobs and the backup a request names (the newest without).
+  (BackupJob, String) _namedBackup(Request request) {
     final job = backups;
     if (job == null) {
       throw ApiException.badRequest(
@@ -740,9 +746,29 @@ extension _AdminRoutes on FamioApi {
         t('Keine Sicherung gefunden'),
       );
     }
+    return (job, name);
+  }
+
+  /// Tries a backup (the newest without a name) and returns the result.
+  Future<Response> _backupCheck(Request request) async {
+    final admin = _admin(request);
+    final (job, name) = _namedBackup(request);
     final check = await job.verify(name);
     _audit(admin, 'hat die Sicherung $name geprüft');
     return _json(check.toJson());
+  }
+
+  /// Starts a server with a copy of a backup and returns how it went (#712).
+  Future<Response> _backupRehearse(Request request) async {
+    final admin = _admin(request);
+    final (job, name) = _namedBackup(request);
+    try {
+      final result = await job.rehearse(name);
+      _audit(admin, 'hat die Wiederherstellung von $name geprobt');
+      return _json(result.toJson());
+    } on StateError catch (e) {
+      throw ApiException(409, 'rehearsal_running', e.message);
+    }
   }
 
   Future<Response> _createMember(Request request) async {

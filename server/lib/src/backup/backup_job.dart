@@ -10,6 +10,7 @@ import '../background.dart';
 import '../crypto/encrypted_db.dart';
 import '../files/file_store.dart';
 import 'backup_check.dart';
+import 'restore_rehearsal.dart';
 import '../i18n.dart';
 
 /// One stored backup: a folder with `famio.db` and optional `files.db`.
@@ -104,6 +105,17 @@ class BackupJob {
   /// The latest test of a backup (see [verify]).
   BackupCheck? lastCheck;
 
+  /// The latest rehearsal of a restore (see [rehearse]).
+  RestoreRehearsal? get lastRehearsal =>
+      _lastRehearsal ??= RestoreRehearsal.load(dir);
+  RestoreRehearsal? _lastRehearsal;
+  var _rehearsing = false;
+
+  /// After a nightly backup a restore is rehearsed when the last time is
+  /// this long ago, after a failed one the next night.
+  static const rehearseEvery = Duration(days: 30);
+  static const _workPrefix = '.rehearsal-';
+
   static const _createdAtFile = 'created-at';
   static const _filesDb = 'files.db';
   static const _fileScope = 'file-scope';
@@ -126,6 +138,7 @@ class BackupJob {
   var _faultRepeated = false;
 
   void start() {
+    _removeLeftovers();
     _timer ??= Timer.periodic(const Duration(minutes: 30), (_) => _tick());
     _tick();
   }
@@ -158,7 +171,20 @@ class BackupJob {
         at.difference(_faultAt!) < retryAfterSameFault) {
       return;
     }
-    unawaited(run().then((_) {}, onError: (Object _) {}));
+    unawaited(
+      run()
+          .then((backup) async {
+            if (_rehearsalDue) await rehearse(backup.name);
+          })
+          .then((_) {}, onError: (Object _) {}),
+    );
+  }
+
+  bool get _rehearsalDue {
+    final last = lastRehearsal;
+    return last == null ||
+        !last.ok ||
+        _clock().difference(last.at) >= rehearseEvery;
   }
 
   void _noteFault(String fault) {
@@ -309,6 +335,71 @@ class BackupJob {
     return check;
   }
 
+  /// Rehearses the restore of backup [name] (see [rehearseRestore]): the
+  /// result is kept beside the backups. It changes nothing about whether a
+  /// backup counts as good: that a rehearsal cannot run is no reason to
+  /// drop one.
+  Future<RestoreRehearsal> rehearse(String name) async {
+    final d = folder(name);
+    if (d == null) throw ArgumentError.value(name, 'name', 'unbekannt');
+    if (_rehearsing) throw StateError(t('Die Probe läuft bereits'));
+    _rehearsing = true;
+    Directory? work;
+    try {
+      final now = _clock();
+      RestoreRehearsal result;
+      try {
+        final size = File(p.join(d.path, 'famio.db')).lengthSync();
+        // The copy, and as much again for bringing it up to date.
+        await _needSpace(64 * 1024 * 1024 + 2 * size);
+        work = Directory(dir).createTempSync(_workPrefix);
+        result = await rehearseRestore(
+          d.path,
+          workDir: work.path,
+          name: name,
+          now: now,
+          hexKey: hexKey,
+        );
+      } on StateError catch (e) {
+        result = RestoreRehearsal(name: name, at: now, problems: [e.message]);
+      } on FileSystemException catch (e) {
+        result = RestoreRehearsal(
+          name: name,
+          at: now,
+          problems: [
+            t('Der Probestart ist fehlgeschlagen ({error}).', {
+              'error': e.osError?.message ?? e.message,
+            }),
+          ],
+        );
+      }
+      _lastRehearsal = result..save(dir);
+      onError?.call(
+        result.ok
+            ? '[backup] Wiederherstellung von $name geprobt: '
+                  '${result.members} Mitglieder, ${result.records} Einträge'
+            : '[backup] Wiederherstellung von $name: Probe fehlgeschlagen: '
+                  '${result.problems.join('; ')}',
+      );
+      return result;
+    } finally {
+      _rehearsing = false;
+      if (work != null && work.existsSync()) work.deleteSync(recursive: true);
+    }
+  }
+
+  /// Copies of a rehearsal the server was stopped in.
+  void _removeLeftovers() {
+    final root = Directory(dir);
+    if (!root.existsSync()) return;
+    for (final entry in root.listSync(followLinks: false)) {
+      if (entry is Directory &&
+          p.basename(entry.path).startsWith(_workPrefix)) {
+        entry.deleteSync(recursive: true);
+      }
+    }
+  }
+
   bool _requiresFiles(Directory folder, String name) {
     final scope = File(p.join(folder.path, _fileScope));
     if (scope.existsSync()) {
@@ -424,6 +515,10 @@ class BackupJob {
         if (file.existsSync()) needed += file.lengthSync();
       }
     }
+    await _needSpace(needed);
+  }
+
+  Future<void> _needSpace(int needed) async {
     final free = await freeBytes(dir);
     if (free != null && free < needed) {
       throw StateError(
@@ -625,6 +720,7 @@ class BackupJob {
       'lastAt': (lastAt ?? backups.firstOrNull?.at)?.toUtc().toIso8601String(),
       'lastError': lastError,
       'lastCheck': check?.toJson(),
+      'lastRehearsal': lastRehearsal?.toJson(),
       'backups': [for (final b in backups) b.toJson()],
     };
   }

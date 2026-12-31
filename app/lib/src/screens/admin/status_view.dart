@@ -205,18 +205,20 @@ class _BackupCardState extends State<_BackupCard> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final c = await AppScope.read(context).engine!.api.checkBackup();
+      final api = AppScope.read(context).engine!.api;
+      final c = await api.checkBackup();
+      // Then whether a server really starts with it (#712).
+      final trial = c['ok'] == true ? await api.rehearseRestore() : null;
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            c['ok'] == true
+            c['ok'] != true
+                ? tr.adminBackupFaultyProblems(_problems(c))
+                : trial == null
                 ? tr.adminBackupCheckedCanRestored
-                : tr.adminBackupFaultyProblems(
-                    [
-                      for (final p in c['problems'] as List? ?? const [])
-                        localizeServerText('$p'),
-                    ].join('; '),
-                  ),
+                : trial['ok'] == true
+                ? tr.adminBackupCheckedAndRehearsed
+                : tr.adminRehearsalFailed('', _problems(trial)),
           ),
         ),
       );
@@ -276,6 +278,7 @@ class _BackupCardState extends State<_BackupCard> {
           _ => null,
         };
         final check = (s['lastCheck'] as Map?)?.cast<String, Object?>();
+        final trial = (s['lastRehearsal'] as Map?)?.cast<String, Object?>();
         return SoftCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,6 +311,10 @@ class _BackupCardState extends State<_BackupCard> {
                 const SizedBox(height: 8),
                 _BackupCheckLine(check),
               ],
+              if (trial != null) ...[
+                const SizedBox(height: 8),
+                _RehearsalLine(trial),
+              ],
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -334,25 +341,45 @@ class _BackupCardState extends State<_BackupCard> {
   }
 }
 
-/// The last test of a backup: restorable or what is wrong.
-class _BackupCheckLine extends StatelessWidget {
-  const _BackupCheckLine(this.check);
+String _problems(Map<String, Object?> result) => [
+  for (final p in result['problems'] as List? ?? const [])
+    localizeServerText('$p'),
+].join('; ');
 
-  final Map<String, Object?> check;
+/// The last time a server was started with a backup (#712).
+class _RehearsalLine extends StatelessWidget {
+  const _RehearsalLine(this.trial);
+
+  final Map<String, Object?> trial;
+
+  @override
+  Widget build(BuildContext context) {
+    final at = DateTime.tryParse(trial['at'] as String? ?? '');
+    final ago = at == null ? '' : ' ${_ago(at)}';
+    final ok = trial['ok'] == true;
+    return _ResultLine(
+      ok: ok,
+      text: ok
+          ? tr.adminRestoreRehearsed(
+              ago,
+              (trial['members'] as num?)?.toInt() ?? 0,
+              (trial['records'] as num?)?.toInt() ?? 0,
+              trial['fileRead'] == true ? 'yes' : 'no',
+            )
+          : tr.adminRehearsalFailed(ago, _problems(trial)),
+    );
+  }
+}
+
+class _ResultLine extends StatelessWidget {
+  const _ResultLine({required this.ok, required this.text});
+
+  final bool ok;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ok = check['ok'] == true;
-    final at = DateTime.tryParse(check['at'] as String? ?? '');
-    final problems = [
-      for (final p in check['problems'] as List? ?? const [])
-        localizeServerText('$p'),
-    ];
-    final notes = [
-      for (final n in check['notes'] as List? ?? const [])
-        localizeServerText('$n'),
-    ];
     final color = ok ? FamioColors.of(context).ink : theme.colorScheme.error;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -365,26 +392,44 @@ class _BackupCheckLine extends StatelessWidget {
         const SizedBox(width: 6),
         Expanded(
           child: Text(
-            [
-              ok
-                  ? tr.adminCheckedAgoCanRestored(
-                      at == null ? '' : ' ${_ago(at)}',
-                      (check['records'] as num?)?.toInt() ?? 0,
-                      (check['users'] as num?)?.toInt() ?? 0,
-                      (check['files'] as num?)?.toInt() ?? 0,
-                      check['filesChecked'] == true
-                          ? ''
-                          : tr.adminWithoutFileContents,
-                    )
-                  : tr.adminLastCheckFailedProblems(problems.join('; ')),
-              ...notes,
-            ].join('\n'),
+            text,
             style: theme.textTheme.bodySmall?.copyWith(
               color: FamioColors.of(context).text(color),
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The last test of a backup: restorable or what is wrong.
+class _BackupCheckLine extends StatelessWidget {
+  const _BackupCheckLine(this.check);
+
+  final Map<String, Object?> check;
+
+  @override
+  Widget build(BuildContext context) {
+    final ok = check['ok'] == true;
+    final at = DateTime.tryParse(check['at'] as String? ?? '');
+    return _ResultLine(
+      ok: ok,
+      text: [
+        ok
+            ? tr.adminCheckedAgoCanRestored(
+                at == null ? '' : ' ${_ago(at)}',
+                (check['records'] as num?)?.toInt() ?? 0,
+                (check['users'] as num?)?.toInt() ?? 0,
+                (check['files'] as num?)?.toInt() ?? 0,
+                check['filesChecked'] == true
+                    ? ''
+                    : tr.adminWithoutFileContents,
+              )
+            : tr.adminLastCheckFailedProblems(_problems(check)),
+        for (final n in check['notes'] as List? ?? const [])
+          localizeServerText('$n'),
+      ].join('\n'),
     );
   }
 }

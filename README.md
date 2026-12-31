@@ -1121,6 +1121,16 @@ Einrichtungsliste ist eine aktuelle, vollständig geprüfte Kopie nötig.
 In der Server-Verwaltung unter „Status“ stehen letzte Sicherung, Prüfergebnis,
 Fehler, „Jetzt sichern“ und „Sicherung prüfen“.
 
+Ob ein Server mit der Sicherung auch wirklich startet, probt Famio einmal im
+Monat nach der nächtlichen Sicherung und bei „Sicherung prüfen“: Es kopiert
+`famio.db` in einen eigenen Ordner, bringt sie auf den Stand dieser Version,
+startet damit einen zweiten Server ohne Netz und ohne Hintergrundarbeit,
+meldet dort ein Gerät an, holt alle Einträge und öffnet eine Datei. Danach ist
+alles wieder weg; Sicherung und laufende Daten bleiben unverändert. Das
+Ergebnis steht im Status, ein Fehler auch in der Einrichtungsliste. Ob auf
+einem neuen Rechner der Datenschlüssel vorliegt, kann die Probe nicht wissen:
+Er muss getrennt aufbewahrt sein.
+
 Wiederherstellen (Famio vorher stoppen; die bisherigen Datenbanken werden nur
 beiseitegelegt, von diesen Ordnern bleiben die drei neuesten). Ist die letzte
 Prüfung der Sicherung fehlgeschlagen, warnt das Skript und spielt sie nur nach

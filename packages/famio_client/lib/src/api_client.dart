@@ -424,6 +424,23 @@ class FamioApiClient {
   Future<Map<String, Object?>> checkBackup() =>
       _send('POST', 'api/admin/backups/check');
 
+  /// Admins: starts a server with a copy of the newest backup and reads it
+  /// as a new device would (#712); `ok`, `problems`, counts. Null on a
+  /// server that cannot yet.
+  Future<Map<String, Object?>?> rehearseRestore() async {
+    try {
+      return await _send(
+        'POST',
+        'api/admin/backups/rehearse',
+        null,
+        const Duration(minutes: 5),
+      );
+    } on ApiError catch (e) {
+      if (e.status == 404 && e.code == 'invalid_response') return null;
+      rethrow;
+    }
+  }
+
   Future<void> revokeInvite(String id) =>
       _send('DELETE', 'api/admin/invites/${Uri.encodeComponent(id)}');
 

@@ -528,6 +528,10 @@ const _migrations = [
 
 /// Opens (and migrates) the SQLite database at [path]; `:memory:` for tests.
 /// With [hexKey] the database is encrypted (see [openEncrypted]).
+/// The `user_version` of a database this server has brought up to date; a
+/// higher one was written by a newer Famio.
+int get databaseVersion => _migrations.length;
+
 Database openFamioDatabase(String path, {String? hexKey}) {
   final db = openEncrypted(path, hexKey: hexKey);
   db.execute('PRAGMA journal_mode = WAL;');

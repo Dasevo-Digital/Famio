@@ -3363,5 +3363,8 @@
   "weatherChangeHome": "Change place",
   "placesHomeName": "Home",
   "commonPleaseFillIn": "Please fill in",
-  "shoppingNameUpdatedTemplate": "Template “{name}” updated"
+  "shoppingNameUpdatedTemplate": "Template “{name}” updated",
+  "adminRestoreRehearsed": "Restore tried out{ago}: a server starts with the backup ({members, plural, one{1 member} other{{members} members}}, {records, plural, one{1 entry} other{{records} entries}}{file, select, yes{, one file opened} other{}})",
+  "adminRehearsalFailed": "Trial restore failed{ago}: {problems}",
+  "adminBackupCheckedAndRehearsed": "Backup checked and restore tried out: all good"
 }

@@ -3363,5 +3363,8 @@
   "weatherChangeHome": "Cambiar el lugar",
   "placesHomeName": "Casa",
   "commonPleaseFillIn": "Rellena este campo",
-  "shoppingNameUpdatedTemplate": "Plantilla «{name}» actualizada"
+  "shoppingNameUpdatedTemplate": "Plantilla «{name}» actualizada",
+  "adminRestoreRehearsed": "Restauración probada{ago}: un servidor arranca con la copia ({members, plural, one{1 miembro} other{{members} miembros}}, {records, plural, one{1 entrada} other{{records} entradas}}{file, select, yes{, un archivo abierto} other{}})",
+  "adminRehearsalFailed": "La prueba de restauración ha fallado{ago}: {problems}",
+  "adminBackupCheckedAndRehearsed": "Copia comprobada y restauración probada: todo correcto"
 }
