@@ -43,6 +43,9 @@ BUILD_TOOLS=$(ls -d "$ANDROID_SDK"/build-tools/* | sort -V | tail -1)
 JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home}
 export JAVA_HOME
 export PATH="$JAVA_HOME/bin:$PATH"
+# The certificate every published Android package carries (public: anybody
+# can read it from a package). Android updates Famio only with the same one.
+ANDROID_CERT=5bb7349f9b1aee99d2dab4122e2d4d76b032cca24021272d55f491fc5cb3fc9a
 
 step() { printf '\n== %s\n' "$*"; }
 fail() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
@@ -70,6 +73,10 @@ if [ "$EMULATOR" != none ]; then
     fail "Emulator $EMULATOR läuft nicht – oder FAMIO_ANDROID_EMULATOR=none"
   echo "Startprüfung auf $EMULATOR"
 fi
+# Without its key Gradle signs with the debug key and says nothing (#707).
+ANDROID_KEY=${FAMIO_SIGNING:-$HOME/Famio/keys/android/key.properties}
+grep -qs '^storeFile=' "$ANDROID_KEY" ||
+  fail "Android-Schlüssel fehlt: $ANDROID_KEY (oder ohne storeFile)"
 # Now too: the remote builds below keep running when this script stops, and
 # a second attempt then collides with them (2.0.34).
 docker info > /dev/null 2>&1 || fail "Docker läuft nicht"
@@ -217,7 +224,10 @@ code() {
 }
 A1="$R/Famio-$V-android.apk"
 A2="$R/Famio-$V-android-arm64.apk"
-[ "$(cert "$A1")" = "$(cert "$A2")" ] || fail "Android-Pakete mit verschiedenen Schlüsseln signiert"
+for f in "$A1" "$A2"; do
+  [ "$(cert "$f")" = "$ANDROID_CERT" ] ||
+    fail "$(basename "$f") ist nicht mit dem Release-Schlüssel signiert"
+done
 [ "$(code "$A1")" = "$(code "$A2")" ] || fail "Android-Pakete mit verschiedener Versionsnummer"
 [[ "$(code "$A1")" == *"versionName='$V'"* ]] || fail "Android-Paket hat nicht Version $V"
 for f in "$A1" "$A2"; do

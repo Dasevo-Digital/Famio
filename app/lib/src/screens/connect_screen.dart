@@ -609,9 +609,12 @@ class _WaitingChangesNote extends StatelessWidget {
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: onDiscard,
-              child: Text(tr.connectDiscardWaiting),
+            child: OnTint(
+              color: theme.colorScheme.secondaryContainer,
+              child: TextButton(
+                onPressed: onDiscard,
+                child: Text(tr.connectDiscardWaiting),
+              ),
             ),
           ),
         ],
@@ -661,7 +664,10 @@ class _StillSharingNote extends StatelessWidget {
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton(onPressed: onEnd, child: Text(tr.commonEnd2)),
+            child: OnTint(
+              color: theme.colorScheme.secondaryContainer,
+              child: TextButton(onPressed: onEnd, child: Text(tr.commonEnd2)),
+            ),
           ),
         ],
       ),

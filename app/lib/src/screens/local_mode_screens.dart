@@ -446,23 +446,28 @@ class LocalDataNote extends StatelessWidget {
             missing ? tr.localMissingNote : tr.localLeftNote,
             style: TextStyle(color: scheme.onSecondaryContainer),
           ),
-          OverflowBar(
-            alignment: MainAxisAlignment.end,
-            overflowAlignment: OverflowBarAlignment.end,
-            children: [
-              TextButton(
-                onPressed: busy
-                    ? null
-                    : missing
-                    ? state.forgetMissingLocalData
-                    : () => deleteLeftLocalData(context),
-                child: Text(missing ? tr.commonHide : tr.commonDeleteEllipsis),
-              ),
-              TextButton(
-                onPressed: busy ? null : () => restoreLocalBackup(context),
-                child: Text(tr.localRestoreTitle),
-              ),
-            ],
+          OnTint(
+            color: scheme.secondaryContainer,
+            child: OverflowBar(
+              alignment: MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : missing
+                      ? state.forgetMissingLocalData
+                      : () => deleteLeftLocalData(context),
+                  child: Text(
+                    missing ? tr.commonHide : tr.commonDeleteEllipsis,
+                  ),
+                ),
+                TextButton(
+                  onPressed: busy ? null : () => restoreLocalBackup(context),
+                  child: Text(tr.localRestoreTitle),
+                ),
+              ],
+            ),
           ),
         ],
       ),

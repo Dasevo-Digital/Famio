@@ -419,9 +419,41 @@ class SoftCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(padding: padding, child: child),
+          child: Padding(
+            padding: padding,
+            child: switch (color) {
+              final tint? => OnTint(color: tint, child: child),
+              null => child,
+            },
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Keeps the text buttons in [child] readable on [color], the tint they
+/// stand on: their accent is chosen for white cards and too pale there
+/// (#709). [SoftCard] does it for its own color.
+class OnTint extends StatelessWidget {
+  const OnTint({super.key, required this.color, required this.child});
+
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = FamioColors.of(context);
+    return TextButtonTheme(
+      data: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: c.text(
+            Theme.of(context).colorScheme.primary,
+            on: Color.alphaBlend(color, c.surface),
+          ),
+        ).merge(TextButtonTheme.of(context).style),
+      ),
+      child: child,
     );
   }
 }
