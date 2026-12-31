@@ -68,14 +68,23 @@ void main() {
     expect(tally(all), {401: 5, 429: 25});
   });
 
-  test("the parents' code is not found by trying many at once", () async {
-    await app.locations.setCode('4711');
-    final all = await Future.wait([
-      for (var i = 4690; i < 4720; i++)
-        send('api/location/code', {'code': '$i'}, token: mia),
-    ]);
-    expect(tally(all), {403: 5, 429: 25});
-  });
+  test(
+    "the parents' code: many at once get no more than five answers",
+    () async {
+      // None of them is the right one: which five come first is chance.
+      await app.locations.setCode('4711');
+      final all = await Future.wait([
+        for (var i = 4720; i < 4750; i++)
+          send('api/location/code', {'code': '$i'}, token: mia),
+      ]);
+      expect(tally(all), {403: 5, 429: 25});
+      // Nor is the right one told from the others now.
+      final right = await send('api/location/code', {
+        'code': '4711',
+      }, token: mia);
+      expect(right.statusCode, 429);
+    },
+  );
 
   test('confirming with the password: the same limit', () async {
     final all = await Future.wait([
