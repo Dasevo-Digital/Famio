@@ -88,7 +88,9 @@ class SectionPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = FamioColors.of(context);
-    final canPop = Navigator.of(context).canPop();
+    // Of this page, not of whatever lies over it while it is built anew.
+    final canPop =
+        ModalRoute.canPopOf(context) ?? Navigator.of(context).canPop();
     final titleStyle = Theme.of(context).textTheme.headlineMedium;
     var measured = DefaultTextStyle.of(context).style.merge(titleStyle);
     // Measured as Text draws it: with the system's bold text (iOS), wider.

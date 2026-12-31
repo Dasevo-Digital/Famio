@@ -95,4 +95,41 @@ void main() {
     expect(title.left, back.right);
     expect(paragraph(tester, 'Kalender').didExceedMaxLines, isFalse);
   });
+
+  testWidgets('no way back on a first page built anew underneath (#711)', (
+    tester,
+  ) async {
+    final title = ValueNotifier('Start');
+    addTearDown(title.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: famioTheme(Brightness.light),
+        home: ValueListenableBuilder(
+          valueListenable: title,
+          builder: (_, title, _) => SectionPage(
+            section: FamioSection.home,
+            title: title,
+            body: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    Navigator.of(tester.element(find.text('Start'))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const SectionPage(
+          section: FamioSection.settings,
+          title: 'Darüber',
+          body: SizedBox.expand(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    title.value = 'Neu';
+    await tester.pumpAndSettle();
+    expect(find.byIcon(AppIcons.caretLeft), findsOneWidget);
+    await tester.tap(find.byIcon(AppIcons.caretLeft));
+    await tester.pumpAndSettle();
+    expect(find.text('Neu'), findsOneWidget);
+    expect(find.byIcon(AppIcons.caretLeft), findsNothing);
+  });
 }
