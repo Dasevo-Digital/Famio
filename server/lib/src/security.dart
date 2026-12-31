@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -231,6 +232,10 @@ class LoginThrottle {
   final DateTime Function() _clock;
   final _failures = <String, _Failures>{};
 
+  /// Attempts still being checked, per key (see [attempt]).
+  final _checking = <String, int>{};
+  var _checked = Completer<void>();
+
   /// Last successful login per "address|username".
   final _trusted = <String, DateTime>{};
 
@@ -257,19 +262,83 @@ class LoginThrottle {
     return longest;
   }
 
+  /// Runs [check], which takes its time (a password hash), as one attempt:
+  /// what it returns, or null for a wrong password or code. It holds its
+  /// place among the free attempts from the start, so many at once get no
+  /// further than the same ones after each other (#478): those beyond wait
+  /// for the ones being checked and are refused if these fail. Throws
+  /// [TooManyAttempts] while blocked. An error of [check] counts as neither.
+  Future<T?> attempt<T extends Object>(
+    String address,
+    String username,
+    Future<T?> Function() check, {
+    bool forgive = true,
+  }) async {
+    final keys = _keys(address, username);
+    while (true) {
+      if (blockedFor(address, username) case final wait?) {
+        throw TooManyAttempts(wait);
+      }
+      if (_hasRoom(address, username)) break;
+      await _checked.future;
+    }
+    for (final key in keys) {
+      _checking[key] = (_checking[key] ?? 0) + 1;
+    }
+    final T? result;
+    try {
+      result = await check();
+      if (result == null) {
+        failed(address, username);
+      } else if (forgive) {
+        succeeded(address, username);
+      }
+    } finally {
+      for (final key in keys) {
+        final left = _checking[key]! - 1;
+        left == 0 ? _checking.remove(key) : _checking[key] = left;
+      }
+      final done = _checked;
+      _checked = Completer();
+      done.complete();
+    }
+    return result;
+  }
+
+  /// Whether another attempt may start now: were all being checked to fail,
+  /// it would still be a free one. After a block one at a time.
+  bool _hasRoom(String address, String username) {
+    final now = _clock();
+    final keys = _keys(address, username);
+    final trusted = _isTrusted(address, username, now);
+    for (var i = 0; i < keys.length; i++) {
+      if (trusted && i == 2) continue;
+      final checking = _checking[keys[i]] ?? 0;
+      if (checking > 0 && _count(keys[i], now) + checking >= _limits[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  List<int> get _limits => [freeAttempts, addressAttempts, accountAttempts];
+
+  /// Failures of [key] not forgotten yet.
+  int _count(String key, DateTime now) {
+    final f = _failures[key];
+    return f == null ||
+            now.difference(f.last) > _forgetAfter &&
+                !(f.blockedUntil?.isAfter(now) ?? false)
+        ? 0
+        : f.count;
+  }
+
   void failed(String address, String username) {
     final now = _clock();
     final keys = _keys(address, username);
-    final limits = [freeAttempts, addressAttempts, accountAttempts];
+    final limits = _limits;
     for (var i = 0; i < keys.length; i++) {
-      final previous = _failures[keys[i]];
-      final count =
-          (previous == null ||
-                  now.difference(previous.last) > _forgetAfter &&
-                      !(previous.blockedUntil?.isAfter(now) ?? false)
-              ? 0
-              : previous.count) +
-          1;
+      final count = _count(keys[i], now) + 1;
       DateTime? until;
       if (count >= limits[i]) {
         final seconds = min(
@@ -331,6 +400,13 @@ class LoginThrottle {
     final name = username.trim().toLowerCase();
     return ['$address|$name', 'address|$address', 'account|$name'];
   }
+}
+
+/// [LoginThrottle.attempt] refused: blocked for [wait].
+class TooManyAttempts implements Exception {
+  const TooManyAttempts(this.wait);
+
+  final Duration wait;
 }
 
 class _Failures {

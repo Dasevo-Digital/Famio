@@ -90,21 +90,25 @@ extension _CalendarRoutes on FamioApi {
     final member = _member(request);
     final body = await _body(request);
     final address = clientAddress.of(request);
-    // Password guessing against other servers through Famio is throttled.
-    _checkThrottle(address, '#caldav:${member.id}');
-    try {
-      final calendars = await _caldav.discover(
-        url: body['url'] as String? ?? '',
-        username: body['username'] as String? ?? '',
-        password: body['password'] as String? ?? '',
-      );
-      return _json({
-        'calendars': [for (final c in calendars) c.toJson()],
-      });
-    } on ApiException {
-      throttle.failed(address, '#caldav:${member.id}');
-      rethrow;
-    }
+    // Password guessing against other servers through Famio is throttled;
+    // a success forgives nothing, it may be on a server of one's own.
+    ApiException? refused;
+    final calendars = await _attempt(address, '#caldav:${member.id}', () async {
+      try {
+        return await _caldav.discover(
+          url: body['url'] as String? ?? '',
+          username: body['username'] as String? ?? '',
+          password: body['password'] as String? ?? '',
+        );
+      } on ApiException catch (e) {
+        refused = e;
+        return null;
+      }
+    }, forgive: false);
+    if (calendars == null) throw refused!;
+    return _json({
+      'calendars': [for (final c in calendars) c.toJson()],
+    });
   }
 
   /// Completes a Google login: the app sends the code from Google's page,

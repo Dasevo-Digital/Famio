@@ -561,16 +561,58 @@ class FamioApi {
 
   void _checkThrottle(String address, String key) {
     final wait = throttle.blockedFor(address, key);
-    if (wait != null) {
-      throw ApiException(
-        429,
-        'too_many_attempts',
-        t(
-          'Zu viele Fehlversuche. Bitte in {minutes} Minute(n) erneut versuchen.',
-          {'minutes': (wait.inSeconds / 60).ceil()},
-        ),
-      );
+    if (wait != null) throw _tooManyAttempts(wait);
+  }
+
+  ApiException _tooManyAttempts(Duration wait) => ApiException(
+    429,
+    'too_many_attempts',
+    t('Zu viele Fehlversuche. Bitte in {minutes} Minute(n) erneut versuchen.', {
+      'minutes': (wait.inSeconds / 60).ceil(),
+    }),
+  );
+
+  /// One throttled attempt whose [check] takes its time – a password, a
+  /// code kept as a hash: null if it was wrong (see [LoginThrottle.attempt]).
+  /// Never check first and count afterwards: many at once would all pass
+  /// (#478).
+  Future<T?> _attempt<T extends Object>(
+    String address,
+    String key,
+    Future<T?> Function() check, {
+    bool forgive = true,
+  }) async {
+    try {
+      return await throttle.attempt(address, key, check, forgive: forgive);
+    } on TooManyAttempts catch (e) {
+      throw _tooManyAttempts(e.wait);
     }
+  }
+
+  /// Whether [password] is the member's, as one throttled attempt under
+  /// [key]. Accounts without a password have none to confirm.
+  Future<bool> _passwordRight(
+    String address,
+    String key,
+    FamilyMember member,
+    Object? password,
+  ) async {
+    if (!accounts.hasPassword(member.id)) {
+      _checkThrottle(address, key);
+      return true;
+    }
+    return await _attempt(
+          address,
+          key,
+          () async =>
+              await accounts.checkPassword(
+                member.id,
+                password is String ? password : '',
+              )
+              ? true
+              : null,
+        ) ??
+        false;
   }
 
   void _audit(FamilyMember actor, String action) =>
@@ -1083,8 +1125,18 @@ Future<Map<String, Object?>> _body(Request request) async {
     }
   }
   try {
-    final decoded = jsonDecode(utf8.decode(bytes.takeBytes()));
-    if (decoded is Map) return decoded.cast();
+    // `1e400` reads as infinity, which no JSON can be written from again and
+    // no comparison expects (#479). Seen while parsing: a walk through the
+    // result could be made as deep as the stack.
+    var finite = true;
+    final decoded = jsonDecode(
+      utf8.decode(bytes.takeBytes()),
+      reviver: (_, value) {
+        if (value is double && !value.isFinite) finite = false;
+        return value;
+      },
+    );
+    if (finite && decoded is Map) return decoded.cast();
   } on FormatException {
     // Fall through.
   }

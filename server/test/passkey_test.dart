@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:famio_server/famio_server.dart';
+import 'package:famio_server/src/auth/passkeys.dart';
 import 'package:famio_server/src/auth/webauthn.dart';
 import 'package:http/http.dart' as http;
 import 'package:pointycastle/export.dart';
@@ -299,6 +300,23 @@ void main() {
       body: {'credential': credential},
     );
     expect(replay['_status'], 401);
+  });
+
+  test('asking for many challenges pushes out only those of the same address '
+      '(#478)', () async {
+    final phone = _Authenticator();
+    await addPasskey(phone);
+    final keys = Passkeys(app.db);
+    Map<String, Object?> ask(String address) =>
+        keys.loginOptions(origin: origin, address: address);
+    final waiting = ask('10.0.0.1');
+    for (var i = 0; i < 2000; i++) {
+      ask('10.0.1.${i % 12}');
+    }
+    expect(
+      keys.login(phone.get(waiting, origin)),
+      app.accounts.members().single.id,
+    );
   });
 
   test('refused: wrong site, no fingerprint/PIN, forged signature', () async {

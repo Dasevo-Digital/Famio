@@ -102,4 +102,94 @@ void main() {
     }
     expect(t.blockedFor('192.168.1.5', 'mama'), isNotNull);
   });
+
+  group('attempts at the same time (#478)', () {
+    /// Starts [n] attempts at once; [right] are those that succeed. Returns
+    /// how each ended.
+    Future<List<String>> wave(
+      LoginThrottle t,
+      int n, {
+      Set<int> right = const {},
+      String Function(int i)? address,
+      String Function(int i)? name,
+      void Function()? onCheck,
+    }) => Future.wait([
+      for (var i = 0; i < n; i++)
+        () async {
+          try {
+            final ok = await t.attempt(
+              address?.call(i) ?? '1.2.3.4',
+              name?.call(i) ?? 'mama',
+              () async {
+                onCheck?.call();
+                await Future<void>.delayed(const Duration(milliseconds: 2));
+                return right.contains(i) ? true : null;
+              },
+            );
+            return ok == null ? 'wrong' : 'right';
+          } on TooManyAttempts {
+            return 'refused';
+          }
+        }(),
+    ]);
+    Map<String, int> tally(List<String> r) => {
+      for (final k in r.toSet()) k: r.where((x) => x == k).length,
+    };
+
+    test('get as far as one after the other', () async {
+      var checks = 0;
+      final r = await wave(throttle(), 60, onCheck: () => checks++);
+      expect(tally(r), {'wrong': 5, 'refused': 55});
+      expect(checks, 5);
+    });
+
+    test('a guess beyond the free ones is not even checked', () async {
+      final r = await wave(throttle(), 60, right: {40});
+      expect(r[40], 'refused');
+    });
+
+    test('over many names from one address: twenty', () async {
+      final r = await wave(throttle(), 60, name: (i) => 'user$i');
+      expect(tally(r), {'wrong': 20, 'refused': 40});
+    });
+
+    test('at one account from many addresses: twenty', () async {
+      final r = await wave(throttle(), 60, address: (i) => '10.0.0.$i');
+      expect(tally(r), {'wrong': 20, 'refused': 40});
+    });
+
+    test('that are right all pass, a few at a time', () async {
+      var checking = 0, most = 0;
+      final t = throttle();
+      final r = await Future.wait([
+        for (var i = 0; i < 12; i++)
+          t.attempt('1.2.3.4', 'mama', () async {
+            most = most < ++checking ? checking : most;
+            await Future<void>.delayed(const Duration(milliseconds: 2));
+            checking--;
+            return true;
+          }),
+      ]);
+      expect(r, everyElement(isTrue));
+      expect(most, 5);
+    });
+
+    test('after a block one at a time', () async {
+      final t = throttle();
+      await wave(t, 5);
+      now = now.add(const Duration(seconds: 31));
+      expect(tally(await wave(t, 10)), {'wrong': 1, 'refused': 9});
+    });
+
+    test('an error counts as neither and frees its place', () async {
+      final t = throttle();
+      for (var i = 0; i < 10; i++) {
+        await expectLater(
+          t.attempt<bool>('1.2.3.4', 'mama', () => throw StateError('x')),
+          throwsStateError,
+        );
+      }
+      expect(tally(await wave(t, 1)), {'wrong': 1});
+    });
+  });
 }

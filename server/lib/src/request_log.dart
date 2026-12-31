@@ -144,7 +144,9 @@ class RequestLog {
     }
     if (best != null) return best.shape;
     final kept = segments.take(segments.firstOrNull == 'api' ? 2 : 1);
-    return '/${kept.map((p) => p.length > 40 ? '…' : p).join('/')}'
+    // As in the address, not decoded: a line break or an escape sequence in
+    // it must not reach the log (#708).
+    return '/${kept.map(Uri.encodeComponent).map((p) => p.length > 40 ? '…' : p).join('/')}'
         '${segments.length > kept.length ? '/…' : ''}';
   }
 }

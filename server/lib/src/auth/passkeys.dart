@@ -31,7 +31,12 @@ class PasskeyInfo {
   };
 }
 
-typedef _Challenge = ({String? userId, String origin, DateTime expires});
+typedef _Challenge = ({
+  String? userId,
+  String origin,
+  String owner,
+  DateTime expires,
+});
 
 /// Passkeys (WebAuthn): signing in with the fingerprint, face or PIN of a
 /// device instead of a password. The device keeps the private key; the
@@ -47,7 +52,11 @@ class Passkeys {
   final _challenges = <String, _Challenge>{};
 
   static const _timeout = Duration(minutes: 5);
+
+  /// Challenges kept at a time, and those of one address (signing in) or
+  /// member (adding a passkey).
   static const _maxPending = 500;
+  static const _maxPerOwner = 50;
 
   /// The relying party id for [origin]: its host.
   static String rpId(String origin) => Uri.parse(origin).host;
@@ -173,8 +182,12 @@ class Passkeys {
 
   /// `PublicKeyCredentialRequestOptions` for signing in at [origin]: no
   /// list of keys, the device offers the passkeys it has for this site.
-  Map<String, Object?> loginOptions({required String origin}) => {
-    'challenge': _newChallenge(origin: origin),
+  /// [address] is who asks (see [_makeRoom]).
+  Map<String, Object?> loginOptions({
+    required String origin,
+    required String address,
+  }) => {
+    'challenge': _newChallenge(origin: origin, address: address),
     'rpId': rpId(origin),
     'userVerification': 'required',
     'timeout': _timeout.inMilliseconds,
@@ -233,25 +246,42 @@ class Passkeys {
     }
   }
 
-  String _newChallenge({String? userId, required String origin}) {
+  String _newChallenge({
+    String? userId,
+    required String origin,
+    String? address,
+  }) {
     final now = DateTime.now();
     _challenges.removeWhere((_, c) => c.expires.isBefore(now));
-    if (_challenges.length >= _maxPending) {
-      throw ApiException(
-        429,
-        'too_many_requests',
-        t('Zu viele Versuche. Bitte kurz warten.'),
-      );
-    }
+    // Anybody may ask for one to sign in: whoever asks for many pushes out
+    // their own, not those of others (#478).
+    final owner = userId == null ? 'address:$address' : 'member:$userId';
+    _makeRoom(owner);
     final challenge = b64url(
       List<int>.generate(32, (_) => _random.nextInt(256)),
     );
     _challenges[challenge] = (
       userId: userId,
       origin: origin,
+      owner: owner,
       expires: now.add(_timeout),
     );
     return challenge;
+  }
+
+  /// Drops the oldest challenge of [owner] if they have their share; with
+  /// all places taken, that of the owner with the most.
+  void _makeRoom(String owner) {
+    final held = <String, List<String>>{};
+    for (final MapEntry(:key, :value) in _challenges.entries) {
+      (held[value.owner] ??= []).add(key);
+    }
+    if ((held[owner]?.length ?? 0) >= _maxPerOwner) {
+      _challenges.remove(held[owner]!.first);
+    } else if (_challenges.length >= _maxPending) {
+      final most = held.values.reduce((a, b) => b.length > a.length ? b : a);
+      _challenges.remove(most.first);
+    }
   }
 
   /// The challenge named in [clientData], once: registration ones only

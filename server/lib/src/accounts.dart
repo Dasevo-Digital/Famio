@@ -170,9 +170,10 @@ class Accounts {
   /// notice and audit line.
   static const maxDisplayName = 80;
 
-  /// [name] trimmed; throws if it is longer than [maxDisplayName].
+  /// [name] on one line ([oneLine]: it goes into titles of notices and into
+  /// the log, #479); throws if it is longer than [maxDisplayName].
   static String checkDisplayName(String name) {
-    name = name.trim();
+    name = oneLine(name);
     if (name.runes.length > maxDisplayName) {
       throw ApiException.badRequest(
         'invalid_name',
@@ -184,10 +185,10 @@ class Accounts {
     return name;
   }
 
-  /// [name] trimmed and cut to [maxDisplayName]: for names nobody typed
+  /// [name] on one line and cut to [maxDisplayName]: for names nobody typed
   /// into Famio (Home Assistant, invitations from before the limit).
   static String cutDisplayName(String name) {
-    name = name.trim();
+    name = oneLine(name);
     return name.runes.length > maxDisplayName
         ? String.fromCharCodes(name.runes.take(maxDisplayName)).trim()
         : name;

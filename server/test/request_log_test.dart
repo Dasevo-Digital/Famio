@@ -161,4 +161,21 @@ void main() {
       expect(summary, isNot(contains('mama')));
     },
   );
+
+  test('an address cannot start a line or steer the terminal (#708)', () async {
+    for (final full in [false, true]) {
+      lines.clear();
+      final h = logged((r) => Response(404), full: full);
+      await get(h, 'x%0A2026-10-19%20%5Baudit%5D%20Mama');
+      await get(h, '%1B%5B2Jx');
+      await get(h, 'api/%0Ay');
+      now = now.add(const Duration(hours: 25));
+      await get(h, 'z');
+      expect(lines, isNotEmpty);
+      for (final (line, _) in lines) {
+        expect(line, isNot(matches(RegExp(r'[\x00-\x1F]'))), reason: '$full');
+      }
+      expect(lines.join(), contains('/x%0A2026-10-19'));
+    }
+  });
 }

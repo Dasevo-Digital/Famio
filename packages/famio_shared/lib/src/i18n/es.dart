@@ -1400,8 +1400,6 @@ const sharedEs = <String, String>{
       "No se pudo comprobar la llave de acceso. Inténtalo de nuevo.",
   "Server|Anmeldung mit Passkey fehlgeschlagen":
       "Error al iniciar sesión con la llave de acceso",
-  "Server|Zu viele Versuche. Bitte kurz warten.":
-      "Demasiados intentos. Espera un momento.",
   "Server|Passkeys gehen nur in der Web-App über HTTPS.":
       "Las llaves de acceso solo funcionan en la app web por HTTPS.",
   "Server|Dieser Browser nutzt einen unbekannten Push-Dienst":

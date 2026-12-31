@@ -184,11 +184,14 @@ extension _LocationRoutes on FamioApi {
     if (code.isEmpty && _locations.codeSet) {
       throw ApiException(403, 'wrong_code', t('Der Eltern-Code stimmt nicht'));
     }
-    if (!await _locations.checkCode(code)) {
-      throttle.failed(address, key);
+    final right = await _attempt(
+      address,
+      key,
+      () async => await _locations.checkCode(code) ? true : null,
+    );
+    if (right == null) {
       throw ApiException(403, 'wrong_code', t('Der Eltern-Code stimmt nicht'));
     }
-    throttle.succeeded(address, key);
   }
 
   /// Whether ending sharing on a phone needs the parents' code: only if

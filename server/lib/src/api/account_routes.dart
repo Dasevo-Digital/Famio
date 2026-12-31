@@ -148,29 +148,37 @@ extension _AccountRoutes on FamioApi {
       );
     }
     final body = await _body(request);
-    final address = clientAddress.of(request);
-    _checkThrottle(address, '#delete:${member.id}');
     // An account without a password (SSO, passkey) has none to confirm:
     // like the other confirmations, its session and second factor count
-    // (#500).
-    if (accounts.hasPassword(member.id) &&
-        !await accounts.checkPassword(
-          member.id,
-          body['password'] as String? ?? '',
-        )) {
-      throttle.failed(address, '#delete:${member.id}');
+    // (#500). Both are one attempt: a right password alone must not forgive
+    // wrong codes.
+    var passwordOk = true;
+    final confirmed = await _attempt(
+      clientAddress.of(request),
+      '#delete:${member.id}',
+      () async {
+        passwordOk =
+            !accounts.hasPassword(member.id) ||
+            await accounts.checkPassword(
+              member.id,
+              body['password'] as String? ?? '',
+            );
+        return passwordOk &&
+                (!mfa.hasTotp(member.id) ||
+                    mfa.check(member.id, body['code'] as String? ?? ''))
+            ? true
+            : null;
+      },
+    );
+    if (confirmed == null) {
       throw ApiException(
         403,
         'reauth_required',
-        t('Passwort zur Bestätigung falsch'),
+        passwordOk
+            ? t('Bestätigungscode falsch')
+            : t('Passwort zur Bestätigung falsch'),
       );
     }
-    if (mfa.hasTotp(member.id) &&
-        !mfa.check(member.id, body['code'] as String? ?? '')) {
-      throttle.failed(address, '#delete:${member.id}');
-      throw ApiException(403, 'reauth_required', t('Bestätigungscode falsch'));
-    }
-    throttle.succeeded(address, '#delete:${member.id}');
     if (member.isCarer) {
       // Ends the care access early, and the admins hear of it (#316).
       endCare(member.id, by: member);
@@ -222,22 +230,19 @@ extension _AccountRoutes on FamioApi {
     final member = _auth(request);
     final body = await _body(request);
     // Guessing the current password with a stolen session is throttled too.
-    final address = clientAddress.of(request);
-    _checkThrottle(address, '#pw:${member.id}');
     // Home Assistant users start without a password and may set one freely.
-    if (accounts.hasPassword(member.id) &&
-        !await accounts.checkPassword(
-          member.id,
-          body['currentPassword'] as String? ?? '',
-        )) {
-      throttle.failed(address, '#pw:${member.id}');
+    if (!await _passwordRight(
+      clientAddress.of(request),
+      '#pw:${member.id}',
+      member,
+      body['currentPassword'],
+    )) {
       throw ApiException(
         403,
         'invalid_credentials',
         t('Aktuelles Passwort falsch'),
       );
     }
-    throttle.succeeded(address, '#pw:${member.id}');
     await accounts.setPassword(member.id, body['newPassword'] as String? ?? '');
     // A new password also locks out whoever may know the old one, on the
     // calendar apps and on the phones as well: of the location tokens only

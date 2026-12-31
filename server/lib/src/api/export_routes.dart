@@ -16,17 +16,14 @@ extension _ExportRoutes on FamioApi {
     Map<String, Object?>? body,
   }) async {
     body ??= await _body(request);
-    final address = clientAddress.of(request);
-    _checkThrottle(address, '#pw:${member.id}');
-    if (accounts.hasPassword(member.id) &&
-        !await accounts.checkPassword(
-          member.id,
-          body['password'] as String? ?? '',
-        )) {
-      throttle.failed(address, '#pw:${member.id}');
+    if (!await _passwordRight(
+      clientAddress.of(request),
+      '#pw:${member.id}',
+      member,
+      body['password'],
+    )) {
       throw ApiException(403, 'invalid_credentials', t('Passwort falsch'));
     }
-    throttle.succeeded(address, '#pw:${member.id}');
     return _stillSignedIn(request, member);
   }
 

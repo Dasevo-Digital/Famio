@@ -434,17 +434,14 @@ extension _AdminRoutes on FamioApi {
         }),
       );
     }
-    final address = clientAddress.of(request);
-    _checkThrottle(address, '#pw:${admin.id}');
-    if (accounts.hasPassword(admin.id) &&
-        !await accounts.checkPassword(
-          admin.id,
-          body['password'] as String? ?? '',
-        )) {
-      throttle.failed(address, '#pw:${admin.id}');
+    if (!await _passwordRight(
+      clientAddress.of(request),
+      '#pw:${admin.id}',
+      admin,
+      body['password'],
+    )) {
       throw ApiException(403, 'invalid_credentials', t('Passwort falsch'));
     }
-    throttle.succeeded(address, '#pw:${admin.id}');
     admin = _stillAdmin(request, admin);
     final removeMembers = body['removeMembers'] as bool? ?? false;
     // First, so nothing of the deletion reaches iCloud, Google & Co., nor

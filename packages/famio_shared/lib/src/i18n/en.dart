@@ -1364,8 +1364,6 @@ const sharedEn = <String, String>{
       "The passkey could not be verified. Please try again.",
   "Server|Anmeldung mit Passkey fehlgeschlagen":
       "Signing in with the passkey failed",
-  "Server|Zu viele Versuche. Bitte kurz warten.":
-      "Too many attempts. Please wait a moment.",
   "Server|Passkeys gehen nur in der Web-App über HTTPS.":
       "Passkeys only work in the web app over HTTPS.",
   "Server|Dieser Browser nutzt einen unbekannten Push-Dienst":

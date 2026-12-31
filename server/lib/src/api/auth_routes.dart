@@ -56,21 +56,18 @@ extension _AuthRoutes on FamioApi {
   Future<Response> _login(Request request) async {
     final body = await _body(request);
     final username = body['username'] as String? ?? '';
-    final address = clientAddress.of(request);
-    _checkThrottle(address, username);
-    final member = await accounts.verify(
+    final member = await _attempt(
+      clientAddress.of(request),
       username,
-      body['password'] as String? ?? '',
+      () => accounts.verify(username, body['password'] as String? ?? ''),
     );
     if (member == null) {
-      throttle.failed(address, username);
       throw ApiException(
         401,
         'invalid_credentials',
         t('Benutzername oder Passwort falsch'),
       );
     }
-    throttle.succeeded(address, username);
     final device = body['device'] as String?;
     if (mfa.hasTotp(member.id)) {
       // The password was right; the code from the authenticator app follows.
@@ -242,8 +239,9 @@ extension _AuthRoutes on FamioApi {
 
   Future<Response> _passkeyLoginOptions(Request request) async {
     final origin = _passkeyOrigin(request);
-    _checkThrottle(clientAddress.of(request), '#passkey');
-    return _json(passkeys.loginOptions(origin: origin));
+    final address = clientAddress.of(request);
+    _checkThrottle(address, '#passkey');
+    return _json(passkeys.loginOptions(origin: origin, address: address));
   }
 
   /// Signs in with a passkey: one step, the device already checked the
@@ -288,18 +286,14 @@ extension _AuthRoutes on FamioApi {
     final member = _auth(request);
     final origin = _passkeyOrigin(request);
     final body = await _body(request);
-    final address = clientAddress.of(request);
-    final key = '#password:${member.id}';
-    _checkThrottle(address, key);
-    if (accounts.hasPassword(member.id) &&
-        !await accounts.checkPassword(
-          member.id,
-          body['password'] as String? ?? '',
-        )) {
-      throttle.failed(address, key);
+    if (!await _passwordRight(
+      clientAddress.of(request),
+      '#password:${member.id}',
+      member,
+      body['password'],
+    )) {
       throw ApiException(403, 'invalid_password', t('Passwort falsch'));
     }
-    throttle.succeeded(address, key);
     return _json(passkeys.registrationOptions(member, origin: origin));
   }
 
@@ -432,25 +426,30 @@ extension _AuthRoutes on FamioApi {
     Map<String, Object?> body, {
     bool needPassword = false,
   }) async {
-    final address = clientAddress.of(request);
-    final key = '#2fa:${member.id}';
-    _checkThrottle(address, key);
-    final passwordOk =
-        !needPassword ||
-        !accounts.hasPassword(member.id) ||
-        await accounts.checkPassword(
-          member.id,
-          body['password'] as String? ?? '',
-        );
-    if (!passwordOk || !mfa.check(member.id, body['code'] as String? ?? '')) {
-      throttle.failed(address, key);
+    var passwordOk = true;
+    final right = await _attempt(
+      clientAddress.of(request),
+      '#2fa:${member.id}',
+      () async {
+        passwordOk =
+            !needPassword ||
+            !accounts.hasPassword(member.id) ||
+            await accounts.checkPassword(
+              member.id,
+              body['password'] as String? ?? '',
+            );
+        return passwordOk && mfa.check(member.id, body['code'] as String? ?? '')
+            ? true
+            : null;
+      },
+    );
+    if (right == null) {
       throw ApiException(
         403,
         'invalid_code',
         passwordOk ? t('Der Code stimmt nicht') : t('Passwort falsch'),
       );
     }
-    throttle.succeeded(address, key);
   }
 
   SsoService get _sso =>
