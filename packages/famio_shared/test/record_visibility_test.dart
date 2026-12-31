@@ -93,6 +93,8 @@ void main() {
     // No papers and scanned letters for Home Assistant or a wall display.
     Collections.documents: ('AC', 'AC'),
     Collections.externalDocuments: ('AC', 'AC'),
+    // Nor when somebody is busy at work.
+    Collections.busyTimes: ('AC', 'AC'),
     // Children: only what was shared with them or they filed themselves.
     Collections.inbox: ('A', 'A'),
     Collections.children: health,
