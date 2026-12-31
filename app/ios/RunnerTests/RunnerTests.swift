@@ -1,4 +1,5 @@
 import CryptoKit
+import EventKit
 import PhotosUI
 import QuickLook
 import UIKit
@@ -246,6 +247,65 @@ class PrivacyCoverTests: XCTestCase {
 
 class DeviceCalendarTests: XCTestCase {
   private let berlin = TimeZone(identifier: "Europe/Berlin")!
+
+  /// With a real calendar on the device: `xcrun simctl privacy <id> grant
+  /// calendar <bundle id>` before the run, skipped otherwise.
+  func testReadsTheCalendarsChosen() throws {
+    try XCTSkipUnless(DeviceCalendar.granted, "calendars not allowed")
+    let store = DeviceCalendar.shared.store
+    let source = try XCTUnwrap(store.sources.first { $0.sourceType == .local })
+    func calendar(_ title: String) throws -> EKCalendar {
+      let made = EKCalendar(for: .event, eventStore: store)
+      made.title = title
+      made.source = source
+      try store.saveCalendar(made, commit: true)
+      return made
+    }
+    let work = try calendar("Geheimprojekt")
+    let other = try calendar("Verein")
+    defer {
+      try? store.removeCalendar(work, commit: true)
+      try? store.removeCalendar(other, commit: true)
+    }
+    let day = Calendar.current.startOfDay(for: Date().addingTimeInterval(86_400))
+    func add(
+      _ title: String, _ from: Double, _ to: Double, in calendar: EKCalendar,
+      _ change: (EKEvent) -> Void = { _ in }
+    ) throws {
+      let event = EKEvent(eventStore: store)
+      event.title = title
+      event.calendar = calendar
+      event.startDate = day.addingTimeInterval(from * 3600)
+      event.endDate = day.addingTimeInterval(to * 3600)
+      event.availability = .busy
+      change(event)
+      try store.save(event, span: .thisEvent)
+    }
+    try add("Personalgespräch", 10, 12, in: work)
+    try add("Mittag", 15, 16, in: work) { $0.availability = .free }
+    try add("Messe", 48, 72, in: work) { $0.isAllDay = true }
+    try add("Turnier", 8, 9, in: other)
+
+    let until = day.addingTimeInterval(7 * 86_400)
+    let ids = [work.calendarIdentifier]
+    let times = DeviceCalendar.shared.times(of: ids, from: day, to: until, titles: false)
+    // A simulator's own calendar may not keep "free": then it is busy.
+    let free = work.supportedEventAvailabilities.contains(.free)
+    XCTAssertEqual(times.count, free ? 2 : 3)
+    for entry in times {
+      XCTAssertTrue(Set(entry.keys).isSubset(of: ["start", "end", "first", "last"]))
+    }
+    let start = Int(day.addingTimeInterval(10 * 3600).timeIntervalSince1970 * 1000)
+    XCTAssertTrue(times.contains { $0["start"] as? Int == start })
+    XCTAssertEqual(times.filter { $0["first"] != nil }.count, 1)
+    // Nothing chosen is nothing read, not everything.
+    XCTAssertTrue(
+      DeviceCalendar.shared.times(of: [], from: day, to: until, titles: false).isEmpty)
+    XCTAssertTrue(
+      DeviceCalendar.shared.times(of: ["weg"], from: day, to: until, titles: false).isEmpty)
+    let named = DeviceCalendar.shared.times(of: ids, from: day, to: until, titles: true)
+    XCTAssertTrue(named.contains { $0["title"] as? String == "Personalgespräch" })
+  }
 
   private func at(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
 

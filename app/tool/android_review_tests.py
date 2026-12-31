@@ -225,6 +225,7 @@ class Device:
                 "desc": attr("content-desc"),
                 "id": attr("resource-id"),
                 "pkg": attr("package"),
+                "enabled": attr("enabled") != "false",
                 "centre": ((x1 + x2) // 2, (y1 + y2) // 2),
             })
         return result
@@ -817,7 +818,105 @@ def _cmd_expand_bundle(device, rest, changed):
     return ""
 
 
+CALENDARS = "content://com.android.calendar"
+AS_SYNC = "caller_is_syncadapter=true&account_name=e2e&account_type=LOCAL"
+
+
+def _insert(device, uri, values):
+    binds = " ".join(
+        f"--bind {key}:{'i' if isinstance(v, int) and v < 2**31 else 'l' if isinstance(v, int) else 's'}:"
+        + (str(v) if isinstance(v, int) else "'" + str(v).replace("'", "") + "'")
+        for key, v in values.items())
+    out = device.shell(f"content insert --uri '{uri}' {binds}")
+    if "Error" in out or "Exception" in out:
+        raise RuntimeError(out.strip()[:300])
+
+
+def _cmd_calendar(device, rest, changed):
+    """Appointments in a calendar of the phone, as its calendar app would
+    keep them (#691): {"name", "events": [{title, start, end, …}]}."""
+    wanted = json.loads(_text(rest[0]))
+    changed.add("calendar")
+
+    def id_of():
+        rows = device.shell(
+            f"content query --uri {CALENDARS}/calendars --projection _id:calendar_displayName")
+        for row in rows.splitlines():
+            if f"calendar_displayName={wanted['name']}" in row:
+                return int(re.search(r"_id=(\d+)", row).group(1))
+        return None
+
+    if id_of() is None:
+        _insert(device, f"{CALENDARS}/calendars?{AS_SYNC}", {
+            "account_name": "e2e", "account_type": "LOCAL",
+            "name": wanted["name"], "calendar_displayName": wanted["name"],
+            "calendar_access_level": 700, "ownerAccount": "e2e",
+            "visible": 1, "sync_events": 1,
+        })
+    calendar = id_of()
+    for event in wanted["events"]:
+        _insert(device, f"{CALENDARS}/events?{AS_SYNC}", {
+            "calendar_id": calendar, "title": event["title"],
+            "eventLocation": "Raum 7",
+            "dtstart": event["start"], "dtend": event["end"],
+            "eventTimezone": "UTC" if event.get("allDay") else "Europe/Berlin",
+            "allDay": int(bool(event.get("allDay"))),
+            "availability": int(bool(event.get("free"))),
+            "eventStatus": 2 if event.get("cancelled") else 1,
+            "selfAttendeeStatus": 2 if event.get("declined") else 1,
+        })
+    return str(calendar)
+
+
+FOLDER = "/sdcard/Documents/FamioE2E"
+
+
+def _cmd_folder(device, rest, changed):
+    """The folder for automatic backups (#711): make, pick (in Android's own
+    picker), list, drop."""
+    changed.add("folder")
+    if rest[0] == "make":
+        device.shell(f"rm -rf {FOLDER}; mkdir -p {FOLDER}; echo x > {FOLDER}/fremd.txt")
+        return ""
+    if rest[0] == "drop":
+        device.shell(f"rm -rf {FOLDER}")
+        return ""
+    if rest[0] == "list":
+        return device.shell(f"ls {FOLDER}")
+    model = device.shell("getprop ro.product.model").strip()
+    for _ in range(25):
+        nodes = device.nodes()
+        texts = {n["text"] or n["desc"] for n in nodes}
+
+        def node(*wanted):
+            return next((n for n in nodes if n["enabled"] and
+                         (n["text"] in wanted or n["desc"] in wanted)), None)
+
+        allow = node("Allow", "Zulassen", "ALLOW")
+        use = node("Use this folder", "Diesen Ordner verwenden", "USE THIS FOLDER")
+        # The breadcrumb names where the picker is.
+        inside = "Files in FamioE2E" in texts or "Dateien in FamioE2E" in texts
+        if allow:
+            device.tap(allow["centre"])
+            time.sleep(2)
+            return "erlaubt"
+        if inside and use:
+            device.tap(use["centre"])
+        elif target := node("FamioE2E"):
+            device.tap(target["centre"])
+        elif target := node("Documents", "Dokumente"):
+            device.tap(target["centre"])
+        elif target := node(model):
+            device.tap(target["centre"])
+        elif target := node("Show roots", "Stammverzeichnisse anzeigen"):
+            device.tap(target["centre"])
+        time.sleep(1.5)
+    raise RuntimeError(f"Ordnerauswahl: {sorted(t for t in texts if t)[:25]}")
+
+
 CATALOG_COMMANDS = {
+    "calendar": _cmd_calendar,
+    "folder": _cmd_folder,
     "audio": _cmd_audio,
     "alarm-volume": _cmd_alarm_volume,
     "alarms": _cmd_alarms,
@@ -864,6 +963,10 @@ def _restore_clock(device):
 
 
 RESTORE = {
+    "calendar": lambda d: d.shell(
+        f"content delete --uri '{CALENDARS}/calendars?{AS_SYNC}'"
+        " --where \"account_name='e2e'\""),
+    "folder": lambda d: d.shell(f"rm -rf {FOLDER}"),
     "clock": _restore_clock,
     "font": lambda d: d.shell("settings put system font_scale 1.0"),
     "tile": lambda d: d.shell(f"cmd statusbar remove-tile {TILE}"),

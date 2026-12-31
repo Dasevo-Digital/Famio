@@ -2129,7 +2129,7 @@ final class DeviceCalendar {
   /// Reading a full calendar takes a moment, and one store is not made for
   /// several threads at once: everything about it happens here.
   private let queue = DispatchQueue(label: "famio.device_calendar", qos: .userInitiated)
-  private lazy var store = EKEventStore()
+  private(set) lazy var store = EKEventStore()
   private var channel: FlutterMethodChannel?
   private var observer: NSObjectProtocol?
 
@@ -2213,7 +2213,7 @@ final class DeviceCalendar {
     }
   }
 
-  private func times(of ids: [String], from: Date, to: Date, titles: Bool) -> [[String: Any]] {
+  func times(of ids: [String], from: Date, to: Date, titles: Bool) -> [[String: Any]] {
     let wanted = Set(ids)
     let calendars = store.calendars(for: .event).filter {
       wanted.contains($0.calendarIdentifier)
