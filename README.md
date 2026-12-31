@@ -81,7 +81,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | PhotoVault: „Heute vor einem Jahr“ und Wandanzeige mit Fotos aus PhotoVault, Chat-Fotos als Beiträge an einen Link, Geburtstage aus dem Stammbaum (nur was noch nirgends steht) | ✅ |
 | Ämter mit Punkten und Rotation, Belohnungen, Taschengeld-Konto; Urlaubsmodus für alle sowie persönliche Abwesenheiten mit optionaler Vertretung für Aufgaben und Ämter | ✅ |
 | Routinen für Kinder (Morgen/Abend-Checklisten mit Bildern) | ✅ |
-| Rollen: Erwachsen, Kind, Gast (Großeltern/Babysitter mit eingeschränkter Sicht) | ✅ |
+| Rollen: Erwachsen, Kind, Gast (Großeltern/Babysitter mit eingeschränkter Sicht); vor dem Speichern zeigen Termine, Aufgaben, Notizen, Dokumente und Gesundheitsdaten, wer den Eintrag sehen kann und warum | ✅ |
 | Betreuungszugang für Babysitter, Großeltern oder Nachbarn (eingerichtet von erwachsenen Administratoren): höchstens 31 Tage, per Einladung oder QR-Code; zeigt nur die ausgewählten Kinder, ab Beginn der Betreuung ihre Termine im Zeitraum, ausgewählte Kontakte und Notrufnummern, Notfallinfos und Medikamente nur, wenn ausdrücklich angehakt; endet von selbst, früher beendbar oder verlängerbar, danach ist das Konto weg | ✅ |
 | Ein bestehendes Konto über einen einmaligen, fünf Minuten gültigen QR-Code mit einem neuen Gerät koppeln | ✅ |
 | Eigene Push-Benachrichtigungen ohne ntfy/Google (Android auch bei geschlossener App), Web Push für die Web-App, alternativ über ntfy; Mitteilungen je Art abschaltbar (Notfälle, „Bitte abholen“ und Hinweise zur Sicherheit von Konto und Familie immer an) | ✅ |
@@ -746,7 +746,10 @@ Namen und Inhalte verlassen den Server dann nicht.
 Datensätze können ein Feld `visibleTo` (Mitglieds-IDs) tragen. Der Server
 liefert sie nur an diese Mitglieder aus, lehnt Schreibzugriffe anderer
 stillschweigend ab und schickt Mitgliedern, denen die Sicht entzogen wird,
-eine Löschmarke. Einzelchats und private Dokumente nutzen das. Dateien
+eine Löschmarke. Einzelchats und private Dokumente nutzen das. Was dazu je
+Rolle gilt, steht an einer Stelle (`RecordVisibility` in `famio_shared`): Der
+Server liefert danach aus, und die Apps zeigen damit schon vor dem Speichern,
+wer einen Eintrag sehen wird. Dateien
 (`POST /api/files`) darf laden, wer sie hochgeladen hat oder einen sichtbaren
 Datensatz sieht, der sie referenziert – so schützt die Sichtbarkeit eines
 Dokuments auch seine Datei. Vorschaubilder erzeugt der Server; unbenutzte

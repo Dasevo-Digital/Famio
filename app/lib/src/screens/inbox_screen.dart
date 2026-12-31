@@ -15,6 +15,7 @@ import '../widgets/data_builder.dart';
 import '../widgets/dispose_with.dart';
 import '../widgets/files.dart';
 import '../widgets/undo_delete.dart';
+import '../widgets/who_sees.dart';
 import 'documents_screen.dart' show categoryLook;
 import 'meals_screens.dart' show showRecipeEditor;
 import 'shopping_screens.dart' show newShoppingItem;
@@ -169,6 +170,16 @@ class InboxScreen extends StatelessWidget {
     // entry only when it is shared with them (GRU-084).
     var forChildren = false;
     final engine = AppScope.read(context).engine!;
+    InboxItem entry({String heading = '', List<FileRef> files = const []}) =>
+        InboxItem(
+          id: newId(),
+          title: heading,
+          text: text.text.trim(),
+          files: files,
+          createdAt: DateTime.now(),
+          createdBy: engine.memberId,
+          forChildren: forChildren,
+        );
     final children = engine.members.any(
       (m) => m.isChild && m.id != engine.memberId,
     );
@@ -204,7 +215,7 @@ class InboxScreen extends StatelessWidget {
                     if (file != null) setState(() => picked = file);
                   },
                 ),
-                if (children)
+                if (children) ...[
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(tr.inboxForChildren),
@@ -212,6 +223,13 @@ class InboxScreen extends StatelessWidget {
                     value: forChildren,
                     onChanged: (on) => setState(() => forChildren = on),
                   ),
+                  WhoSees(
+                    collection: Collections.inbox,
+                    id: null,
+                    data: (_) => entry().toData(),
+                    choice: [forChildren],
+                  ),
+                ],
               ],
             ),
             actions: [
@@ -261,17 +279,7 @@ class InboxScreen extends StatelessWidget {
       final heading = title.text.trim().isNotEmpty
           ? title.text.trim()
           : _fallbackTitle(text.text, picked?.name);
-      state.engine!.saveInboxItem(
-        InboxItem(
-          id: newId(),
-          title: heading,
-          text: text.text.trim(),
-          files: files,
-          createdAt: DateTime.now(),
-          createdBy: state.me!.id,
-          forChildren: forChildren,
-        ),
-      );
+      state.engine!.saveInboxItem(entry(heading: heading, files: files));
     }
   }
 
@@ -347,17 +355,7 @@ class InboxScreen extends StatelessWidget {
         );
         if (chosen == null) return;
         for (final file in item.files) {
-          engine.saveDocument(
-            FamilyDocument(
-              id: newId(),
-              title: item.files.length == 1 ? item.title : file.name,
-              category: chosen.category,
-              file: file,
-              notes: item.text,
-              visibleTo: chosen.visibleTo,
-              createdAt: DateTime.now(),
-            ),
-          );
+          engine.saveDocument(_documentOf(item, file, chosen));
         }
       case _InboxAction.shopping:
         if (item.text.trim().isNotEmpty || item.files.isNotEmpty) return;
@@ -393,6 +391,21 @@ typedef _DocumentChoice = ({
   DocumentCategory category,
   List<String>? visibleTo,
 });
+
+/// The document [item]'s [file] becomes.
+FamilyDocument _documentOf(
+  InboxItem item,
+  FileRef file,
+  _DocumentChoice chosen,
+) => FamilyDocument(
+  id: newId(),
+  title: item.files.length == 1 ? item.title : file.name,
+  category: chosen.category,
+  file: file,
+  notes: item.text,
+  visibleTo: chosen.visibleTo,
+  createdAt: DateTime.now(),
+);
 
 enum _Audience { family, adults, me }
 
@@ -430,6 +443,8 @@ class _DocumentDialogState extends State<_DocumentDialog> {
     _Audience.me => [_engine.memberId],
     _Audience.adults => inboxAdults(_engine, widget.item),
   };
+
+  _DocumentChoice get _choice => (category: _category, visibleTo: _visibleTo);
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -498,6 +513,15 @@ class _DocumentDialogState extends State<_DocumentDialog> {
             ],
           ),
         ),
+        // Every file becomes a document of its own, all for the same people.
+        if (widget.item.files.firstOrNull case final file?)
+          WhoSees(
+            collection: Collections.documents,
+            id: null,
+            data: (engine) =>
+                engine.documentData(_documentOf(widget.item, file, _choice)),
+            choice: [_category, _audience],
+          ),
       ],
     ),
     actions: [
@@ -506,10 +530,7 @@ class _DocumentDialogState extends State<_DocumentDialog> {
         child: Text(tr.commonCancel),
       ),
       FilledButton(
-        onPressed: () => Navigator.pop<_DocumentChoice>(context, (
-          category: _category,
-          visibleTo: _visibleTo,
-        )),
+        onPressed: () => Navigator.pop<_DocumentChoice>(context, _choice),
         child: Text(tr.commonSave),
       ),
     ],

@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:famio/src/widgets/section_tips.dart';
+import 'package:famio/src/widgets/who_sees.dart';
 import 'package:famio/src/app.dart';
 import 'package:famio/src/environment.dart';
 import 'package:famio/src/app_state.dart';
@@ -14,6 +15,8 @@ import 'package:famio/src/data/family_data.dart';
 import 'package:famio/src/data/family_extras.dart';
 import 'package:famio/src/push/own_push.dart';
 import 'package:famio/src/screens/deferred_sections.dart';
+import 'package:famio/src/screens/documents_screen.dart';
+import 'package:famio/src/screens/event_editor.dart';
 import 'package:famio/src/screens/kiosk_screen.dart';
 import 'package:famio/src/widgets/famio_tour.dart';
 import 'package:famio/src/design/app_icons.dart';
@@ -1247,6 +1250,7 @@ void main() {
     Brightness? brightness,
     List<String> hiddenModules = const [],
     Map<String, Object> preferences = const {},
+    List<FamilyMember> more = const [],
     double ratio = 2,
   }) async {
     tester.view.physicalSize = size * ratio;
@@ -1284,7 +1288,13 @@ void main() {
     state.highContrast.value = Platform.environment.containsKey('FAMIO_HC');
     if (signedIn) {
       final store = LocalStore.open(':memory:')
-        ..setMeta('members', _membersJson);
+        ..setMeta(
+          'members',
+          jsonEncode([
+            ...jsonDecode(_membersJson) as List,
+            for (final m in more) m.toJson(),
+          ]),
+        );
       final engine = SyncEngine(
         store: store,
         api: FamioApiClient('famio.example.org', httpClient: _adminApi()),
@@ -1380,6 +1390,71 @@ void main() {
       'nächsten ${days[tomorrow.weekday - 1]} 16 Uhr Elternabend',
     );
     await _shot(tester, key, 'phone_25_schnell_eintragen');
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('who sees phone', (tester) async {
+    final key = await start(
+      tester,
+      phone,
+      more: [
+        const FamilyMember(
+          id: 'inge',
+          username: 'inge',
+          displayName: 'Inge',
+          color: 0xFF7A5AF8,
+          role: MemberRole.guest,
+          relation: 'Oma',
+        ),
+        const FamilyMember(
+          id: 'ha',
+          username: 'ha',
+          displayName: 'Home Assistant',
+          role: MemberRole.service,
+        ),
+        _carer,
+      ],
+    );
+    final line = find.byType(WhoSees);
+    final page = tester.element(find.byType(Scaffold).first);
+
+    /// Scrolls the page with [field] until the line is in the middle.
+    Future<void> see(String field) async {
+      FocusManager.instance.primaryFocus?.unfocus();
+      final list = find
+          .ancestor(
+            of: find.widgetWithText(TextField, field),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final state = tester.state<ScrollableState>(list);
+      while (line.evaluate().isEmpty) {
+        state.position.jumpTo(state.position.pixels + 200);
+        await tester.pump();
+      }
+      await Scrollable.ensureVisible(tester.element(line), alignment: 0.6);
+      await tester.pumpAndSettle();
+    }
+
+    showEventEditor(page, title: 'Therapie').ignore();
+    await tester.pumpAndSettle();
+    await see('Therapie');
+    await tester.tap(find.text('Vertraulich'));
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_44_wer_sieht_termin');
+    await tester.tap(line);
+    await tester.pumpAndSettle();
+    await _shot(tester, key, 'phone_45_wer_sieht_grund');
+    Navigator.pop(tester.element(find.text('Wer sieht das?')));
+    await tester.pumpAndSettle();
+    Navigator.of(page)
+        .pushReplacement(
+          MaterialPageRoute<void>(builder: (_) => const DocumentEditor()),
+        )
+        .ignore();
+    await tester.pumpAndSettle();
+    await see('Titel');
+    await _shot(tester, key, 'phone_46_wer_sieht_dokument');
     await tester.pump(const Duration(seconds: 1));
   });
 

@@ -44,10 +44,15 @@ extension FamilyData on SyncEngine {
   ///
   /// Keeps who created the task (see [Task.createdByKey]); the server sets
   /// it anyway, the app knows it before the next sync.
-  void saveTask(Task task, {Task? opened}) {
+  void saveTask(Task task, {Task? opened}) =>
+      put(Collections.tasks, task.id, taskData(task, opened: opened));
+
+  /// What [saveTask] stores; also what the editor shows who will see (see
+  /// `EntryVisibility`, as for the other entries below).
+  Map<String, Object?> taskData(Task task, {Task? opened}) {
     final stored = record(Collections.tasks, task.id);
     final creator = stored == null ? memberId : stored.data[Task.createdByKey];
-    putEdited(Collections.tasks, task.id, {
+    return edited(Collections.tasks, task.id, {
       ...task.toData(),
       Task.createdByKey: ?creator,
     }, opened: opened?.toData());
@@ -166,12 +171,17 @@ extension FamilyData on SyncEngine {
     },
   ).toList();
 
-  void saveNote(FamilyNote note, {FamilyNote? opened}) => putEdited(
-    Collections.notes,
-    note.id,
-    note.toData(),
-    opened: opened?.toData(),
-  );
+  void saveNote(FamilyNote note, {FamilyNote? opened}) =>
+      put(Collections.notes, note.id, noteData(note, opened: opened));
+
+  /// What [saveNote] stores.
+  Map<String, Object?> noteData(FamilyNote note, {FamilyNote? opened}) =>
+      edited(
+        Collections.notes,
+        note.id,
+        note.toData(),
+        opened: opened?.toData(),
+      );
 
   void deleteNote(String id) => delete(Collections.notes, id);
 
@@ -231,12 +241,29 @@ extension FamilyData on SyncEngine {
   /// the server sets it anyway, the app knows it before the next sync.
   ///
   /// [opened]: the appointment as the editor opened it (see [mergeEdit]).
-  void saveEvent(CalendarEvent event, {CalendarEvent? opened}) {
+  ///
+  /// [seriesId]: the series a single date is taken out of. One from a
+  /// calendar only some see is not for the whole family either (#710).
+  void saveEvent(
+    CalendarEvent event, {
+    CalendarEvent? opened,
+    String? seriesId,
+  }) => put(Collections.events, event.id, {
+    ...eventData(event, opened: opened),
+    if (seriesId != null)
+      SyncRecord.visibilityKey: ?record(
+        Collections.events,
+        seriesId,
+      )?.visibleTo,
+  });
+
+  /// What [saveEvent] stores.
+  Map<String, Object?> eventData(CalendarEvent event, {CalendarEvent? opened}) {
     final stored = record(Collections.events, event.id);
     final creator = stored == null
         ? memberId
         : stored.data[CalendarEvent.createdByKey];
-    putEdited(Collections.events, event.id, {
+    return edited(Collections.events, event.id, {
       ...event.toData(),
       CalendarEvent.createdByKey: ?creator,
     }, opened: opened?.toData());
@@ -491,12 +518,15 @@ extension FamilyData on SyncEngine {
     ),
   ).toList();
 
-  void saveDocument(FamilyDocument d, {FamilyDocument? opened}) => putEdited(
-    Collections.documents,
-    d.id,
-    d.toData(),
-    opened: opened?.toData(),
-  );
+  void saveDocument(FamilyDocument d, {FamilyDocument? opened}) =>
+      put(Collections.documents, d.id, documentData(d, opened: opened));
+
+  /// What [saveDocument] stores.
+  Map<String, Object?> documentData(
+    FamilyDocument d, {
+    FamilyDocument? opened,
+  }) =>
+      edited(Collections.documents, d.id, d.toData(), opened: opened?.toData());
 
   void deleteDocument(String id) => delete(Collections.documents, id);
 
@@ -522,10 +552,7 @@ extension FamilyData on SyncEngine {
 
   void saveChild(Child c) {
     final audience = _childAudience(c);
-    put(Collections.children, c.id, {
-      ...c.toData(),
-      SyncRecord.visibilityKey: audience,
-    });
+    put(Collections.children, c.id, childData(c));
     for (final e in childEntries(c.id)) {
       _putChildEntry(e, audience);
     }
@@ -534,6 +561,12 @@ extension FamilyData on SyncEngine {
     }
     _moveTimetable(c.id, audience);
   }
+
+  /// What [saveChild] stores of the child itself; its entries go along.
+  Map<String, Object?> childData(Child c) => {
+    ...c.toData(),
+    SyncRecord.visibilityKey: _childAudience(c),
+  };
 
   /// The timetable is visible like the child (#671): only that changes, its
   /// content stays as it is.
@@ -670,12 +703,16 @@ extension FamilyData on SyncEngine {
   }
 
   /// Health data like the children's: only the chosen members see it.
-  void savePregnancy(Pregnancy p) => put(Collections.pregnancies, p.id, {
+  void savePregnancy(Pregnancy p) =>
+      put(Collections.pregnancies, p.id, pregnancyData(p));
+
+  /// What [savePregnancy] stores.
+  Map<String, Object?> pregnancyData(Pregnancy p) => {
     ...p.toData(),
     SyncRecord.visibilityKey: p.guardianIds.isEmpty
         ? [memberId]
         : p.guardianIds,
-  });
+  };
 
   void deletePregnancy(String id) => delete(Collections.pregnancies, id);
 

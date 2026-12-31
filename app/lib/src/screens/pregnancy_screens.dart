@@ -17,6 +17,7 @@ import '../widgets/data_builder.dart';
 import '../widgets/dispose_with.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/unsaved_input.dart';
+import '../widgets/who_sees.dart';
 import 'contacts_screens.dart';
 import 'kids_screens.dart';
 import '../format.dart';
@@ -767,18 +768,18 @@ class _PregnancyEditorState extends State<_PregnancyEditor> with UnsavedInput {
       ).showSnackBar(SnackBar(content: Text(tr.pregnancyPleaseEnterDueDate)));
       return;
     }
-    final engine = AppScope.engineOf(context);
-    final base = widget.existing ?? Pregnancy(id: newId(), dueDate: _due!);
-    engine.savePregnancy(
-      base.copyWith(
-        dueDate: _due,
+    AppScope.engineOf(context).savePregnancy(_edited(_due!));
+    Navigator.pop(context);
+  }
+
+  /// The pregnancy as entered.
+  Pregnancy _edited(DateTime due) =>
+      (widget.existing ?? Pregnancy(id: newId(), dueDate: due)).copyWith(
+        dueDate: due,
         name: _name.text.trim(),
         motherId: _mother,
         guardianIds: _guardians.toList(),
-      ),
-    );
-    Navigator.pop(context);
-  }
+      );
 
   Future<void> _delete() async {
     final ok = await showDialog<bool>(
@@ -907,6 +908,12 @@ class _PregnancyEditorState extends State<_PregnancyEditor> with UnsavedInput {
                   ),
                 ),
             ],
+          ),
+          WhoSees(
+            collection: Collections.pregnancies,
+            id: widget.existing?.id,
+            data: (engine) => engine.pregnancyData(_edited(_due ?? now)),
+            choice: [_guardians],
           ),
           Padding(
             padding: const EdgeInsets.only(top: 6, left: 4),

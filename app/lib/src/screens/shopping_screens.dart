@@ -28,6 +28,7 @@ import 'list_connect_screen.dart';
 import '../widgets/preppsuite_import.dart';
 import '../widgets/sheet_messenger.dart';
 import '../widgets/undo_delete.dart';
+import '../widgets/who_sees.dart';
 import '../l10n.dart';
 import '../security/app_lock.dart';
 
@@ -280,7 +281,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   Future<void> _audience(SyncEngine engine, ShoppingList list) async {
     final chosen = await showDialog<({List<String>? ids})>(
       context: context,
-      builder: (_) => _AudienceDialog(engine: engine, initial: list.visibleTo),
+      builder: (_) => _AudienceDialog(engine: engine, list: list),
     );
     if (chosen == null) return;
     engine.saveShoppingList(list.copyWith(visibleTo: () => chosen.ids));
@@ -1143,10 +1144,10 @@ enum _Audience { family, me, selected }
 /// Who sees a list – and so its items, on every device and in every
 /// connected app (the server gives each item its list's audience).
 class _AudienceDialog extends StatefulWidget {
-  const _AudienceDialog({required this.engine, required this.initial});
+  const _AudienceDialog({required this.engine, required this.list});
 
   final SyncEngine engine;
-  final List<String>? initial;
+  final ShoppingList list;
 
   @override
   State<_AudienceDialog> createState() => _AudienceDialogState();
@@ -1154,12 +1155,18 @@ class _AudienceDialog extends StatefulWidget {
 
 class _AudienceDialogState extends State<_AudienceDialog> {
   late final _me = widget.engine.memberId;
-  late var _choice = switch (widget.initial) {
+  late var _choice = switch (widget.list.visibleTo) {
     null => _Audience.family,
     final ids when ids.every((id) => id == _me) => _Audience.me,
     _ => _Audience.selected,
   };
-  late final _chosen = {...?widget.initial}..remove(_me);
+  late final _chosen = {...?widget.list.visibleTo}..remove(_me);
+
+  List<String>? get _ids => switch (_choice) {
+    _Audience.family => null,
+    _Audience.me => [_me],
+    _Audience.selected => [_me, ..._chosen],
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -1219,6 +1226,12 @@ class _AudienceDialogState extends State<_AudienceDialog> {
                 ],
               ),
             ],
+            WhoSees(
+              collection: Collections.shoppingLists,
+              id: widget.list.id,
+              data: (_) => widget.list.copyWith(visibleTo: () => _ids).toData(),
+              choice: [_choice, _chosen],
+            ),
             const SizedBox(height: 12),
             Text(
               tr.shoppingWhoSeesHint,
@@ -1233,13 +1246,7 @@ class _AudienceDialogState extends State<_AudienceDialog> {
           child: Text(tr.commonCancel),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(context, (
-            ids: switch (_choice) {
-              _Audience.family => null,
-              _Audience.me => [_me],
-              _Audience.selected => [_me, ..._chosen],
-            },
-          )),
+          onPressed: () => Navigator.pop(context, (ids: _ids)),
           child: Text(tr.commonSave),
         ),
       ],

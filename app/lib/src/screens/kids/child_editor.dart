@@ -68,20 +68,21 @@ class _ChildEditorState extends State<_ChildEditor> with UnsavedInput {
       ).showSnackBar(SnackBar(content: Text(tr.kidsPleaseEnterNameBirthday)));
       return;
     }
-    AppScope.engineOf(context).saveChild(
-      Child(
-        id: widget.existing?.id ?? newId(),
-        name: _name.text.trim(),
-        birthDate: _birth!,
-        color: _color,
-        photo: _photo,
-        guardianIds: _guardians.toList(),
-        sex: _sex,
-        emergency: widget.existing?.emergency ?? const EmergencyInfo(),
-      ),
-    );
+    AppScope.engineOf(context).saveChild(_edited(_birth!));
     Navigator.pop(context);
   }
+
+  /// The child as entered.
+  Child _edited(DateTime birthDate) => Child(
+    id: widget.existing?.id ?? newId(),
+    name: _name.text.trim(),
+    birthDate: birthDate,
+    color: _color,
+    photo: _photo,
+    guardianIds: _guardians.toList(),
+    sex: _sex,
+    emergency: widget.existing?.emergency ?? const EmergencyInfo(),
+  );
 
   Future<void> _delete() async {
     final ok = await showDialog<bool>(
@@ -229,6 +230,13 @@ class _ChildEditorState extends State<_ChildEditor> with UnsavedInput {
                   ),
                 ),
             ],
+          ),
+          WhoSees(
+            collection: Collections.children,
+            id: widget.existing?.id,
+            data: (engine) =>
+                engine.childData(_edited(_birth ?? DateTime.now())),
+            choice: [_guardians],
           ),
           Padding(
             padding: const EdgeInsets.only(top: 6, left: 4),

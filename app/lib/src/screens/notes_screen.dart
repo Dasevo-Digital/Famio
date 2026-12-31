@@ -11,6 +11,7 @@ import '../widgets/too_long.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/undo_delete.dart';
+import '../widgets/who_sees.dart';
 import '../l10n.dart';
 
 /// Paper colours of the pinboard.
@@ -190,24 +191,24 @@ class _NoteEditorState extends State<_NoteEditor> {
       return;
     }
     final engine = AppScope.engineOf(context);
-    engine.saveNote(
-      FamilyNote(
-        id: widget.note?.id ?? newId(),
-        title: title,
-        text: _text.text.trim(),
-        pinned: _pinned,
-        color: _color,
-        visibleTo: switch (_audience) {
-          _Audience.family => null,
-          _Audience.me => [engine.memberId],
-          _Audience.selected => {..._members, engine.memberId}.toList(),
-        },
-      ),
-      // What changed on another device meanwhile stays (#483).
-      opened: widget.note,
-    );
+    // What changed on another device meanwhile stays (#483).
+    engine.saveNote(_edited(engine), opened: widget.note);
     Navigator.pop(context);
   }
+
+  /// The note as entered.
+  FamilyNote _edited(SyncEngine engine) => FamilyNote(
+    id: widget.note?.id ?? newId(),
+    title: _title.text.trim(),
+    text: _text.text.trim(),
+    pinned: _pinned,
+    color: _color,
+    visibleTo: switch (_audience) {
+      _Audience.family => null,
+      _Audience.me => [engine.memberId],
+      _Audience.selected => {..._members, engine.memberId}.toList(),
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -315,6 +316,13 @@ class _NoteEditorState extends State<_NoteEditor> {
                       ),
                   ],
                 ),
+              WhoSees(
+                collection: Collections.notes,
+                id: note?.id,
+                data: (engine) =>
+                    engine.noteData(_edited(engine), opened: note),
+                choice: [_audience, _members],
+              ),
             ],
             const SizedBox(height: 16),
             EditorActions(

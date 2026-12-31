@@ -729,6 +729,23 @@ extension FamilyExtras on SyncEngine {
   /// [opened]: the plan as the editor opened it; what changed on another
   /// device meanwhile stays (see [mergeEdit]).
   void saveMedication(Medication m, {Medication? opened}) {
+    final data = medicationData(m, opened: opened);
+    final careIds = data[SyncRecord.visibilityKey]! as List<String>;
+    final before = medication(m.id);
+    put(Collections.medications, m.id, data);
+    if (before != null) _moveTodaysDoses(before, medication(m.id)!);
+    final audience = careIds.toSet();
+    for (final i in intakes(m.id)) {
+      final now = record(Collections.medicationIntakes, i.id)?.visibleTo;
+      if (now?.toSet().containsAll(audience) != true ||
+          now?.length != audience.length) {
+        put(Collections.medicationIntakes, i.id, i.toData(visibleTo: careIds));
+      }
+    }
+  }
+
+  /// What [saveMedication] stores of the plan itself; its intakes go along.
+  Map<String, Object?> medicationData(Medication m, {Medication? opened}) {
     final saved = m.careIds.isEmpty ? m.withCare([memberId]) : m;
     final data = edited(
       Collections.medications,
@@ -745,17 +762,7 @@ extension FamilyExtras on SyncEngine {
     if (careIds.isEmpty) careIds.add(memberId);
     data['careIds'] = careIds;
     data[SyncRecord.visibilityKey] = careIds;
-    final before = medication(m.id);
-    put(Collections.medications, m.id, data);
-    if (before != null) _moveTodaysDoses(before, medication(m.id)!);
-    final audience = careIds.toSet();
-    for (final i in intakes(m.id)) {
-      final now = record(Collections.medicationIntakes, i.id)?.visibleTo;
-      if (now?.toSet().containsAll(audience) != true ||
-          now?.length != audience.length) {
-        put(Collections.medicationIntakes, i.id, i.toData(visibleTo: careIds));
-      }
-    }
+    return data;
   }
 
   /// A dose ticked off (or skipped) today stays so when its time in the plan

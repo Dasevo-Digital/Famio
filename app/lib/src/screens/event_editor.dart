@@ -20,6 +20,7 @@ import 'list_templates.dart';
 import '../l10n.dart';
 import '../widgets/notification_ask.dart';
 import '../widgets/unsaved_input.dart';
+import '../widgets/who_sees.dart';
 
 /// Opens the editor for a new event on [day], or for an existing
 /// [occurrence] (which may be one appearance of a series).
@@ -506,6 +507,15 @@ class _EventEditorState extends State<_EventEditor> with UnsavedInput {
     icalUid: id == _original?.id ? _original?.icalUid : null,
   );
 
+  /// The whole appointment as edited, all dates of a series.
+  CalendarEvent _whole() => switch ((_original, widget.occurrence)) {
+    (final original?, final occurrence?) =>
+      _isSeries
+          ? original.movedSeries(_edited(original.id), occurrence.start)
+          : _edited(original.id).copyWith(exceptions: original.exceptions),
+    _ => _edited(newId()),
+  };
+
   /// Selected weekdays; only the start's weekday means "none given".
   List<int> _weekdayList() {
     final days = Recurrence.normalizeWeekdays(_weekdays);
@@ -553,24 +563,21 @@ class _EventEditorState extends State<_EventEditor> with UnsavedInput {
     final occurrence = widget.occurrence;
 
     if (original == null || occurrence == null) {
-      engine.saveEvent(_edited(newId()));
+      engine.saveEvent(_whole());
     } else if (!_isSeries) {
-      engine.saveEvent(
-        _edited(original.id).copyWith(exceptions: original.exceptions),
-        opened: original,
-      );
+      engine.saveEvent(_whole(), opened: original);
     } else {
       final scope = await _askScope(tr.eventSaveChange);
       if (scope == null) return;
       if (scope == _Scope.this_) {
         // Detach this occurrence as a standalone event.
         engine.saveEvent(_skip(original, occurrence), opened: original);
-        engine.saveEvent(_edited(newId()).copyWith(recurrence: null));
-      } else {
         engine.saveEvent(
-          original.movedSeries(_edited(original.id), occurrence.start),
-          opened: original,
+          _edited(newId()).copyWith(recurrence: null),
+          seriesId: original.id,
         );
+      } else {
+        engine.saveEvent(_whole(), opened: original);
       }
     }
     if (!mounted) return;
@@ -786,6 +793,20 @@ class _EventEditorState extends State<_EventEditor> with UnsavedInput {
                 onChanged: engine.mayChangeConfidential(_original)
                     ? (v) => setState(() => _confidential = v)
                     : null,
+              ),
+              WhoSees(
+                collection: Collections.events,
+                id: _original?.id,
+                data: (engine) => engine.eventData(_whole(), opened: _original),
+                choice: [
+                  _confidential,
+                  _memberIds,
+                  // A whole day has nobody driving.
+                  _allDay,
+                  _bringerId,
+                  _pickerId,
+                ],
+                padding: EdgeInsets.zero,
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

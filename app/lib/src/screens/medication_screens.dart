@@ -17,6 +17,7 @@ import '../widgets/undo_delete.dart';
 import '../l10n.dart';
 import '../widgets/notification_ask.dart';
 import '../widgets/unsaved_input.dart';
+import '../widgets/who_sees.dart';
 
 const _collections = {
   Collections.medications,
@@ -572,6 +573,16 @@ class _MedicationEditorState extends State<_MedicationEditor>
       return;
     }
     final engine = AppScope.engineOf(context);
+    engine.saveMedication(_edited(engine), opened: _old);
+    // Planned doses remind whoever cares for them (#503).
+    if (!_asNeeded && _careIds.contains(engine.memberId)) {
+      askForNotifications(context);
+    }
+    Navigator.pop(context);
+  }
+
+  /// The plan as entered.
+  Medication _edited(SyncEngine engine) {
     // Only a changed count restarts the stock calculation. The field shows
     // what is left; untouched, the stored count and its day stay, or the
     // doses taken since would be taken off once more (#480). Another number
@@ -585,36 +596,28 @@ class _MedicationEditorState extends State<_MedicationEditor>
         : recount
         ? _old!.left(engine.takenSinceCount(_old))
         : _old?.stock;
-    engine.saveMedication(
-      Medication(
-        id: _old?.id ?? newId(),
-        name: name,
-        personName: _person.text.trim(),
-        childId: _childId,
-        dose: _dose.text.trim(),
-        perDose: perDose,
-        times: _asNeeded ? const [] : (_times..sort()),
-        weekdays: _weekdays,
-        start: _start,
-        end: _end,
-        stock: stock,
-        stockAt: stock == null
-            ? null
-            : recount || _old?.stockAt == null
-            ? DateTime.now()
-            : _old!.stockAt,
-        refillDays: _refillDays,
-        notes: _notes.text.trim(),
-        careIds: _careIds,
-        asNeeded: _asNeeded,
-      ),
-      opened: _old,
+    return Medication(
+      id: _old?.id ?? newId(),
+      name: _name.text.trim(),
+      personName: _person.text.trim(),
+      childId: _childId,
+      dose: _dose.text.trim(),
+      perDose: perDose,
+      times: _asNeeded ? const [] : (_times..sort()),
+      weekdays: _weekdays,
+      start: _start,
+      end: _end,
+      stock: stock,
+      stockAt: stock == null
+          ? null
+          : recount || _old?.stockAt == null
+          ? DateTime.now()
+          : _old!.stockAt,
+      refillDays: _refillDays,
+      notes: _notes.text.trim(),
+      careIds: _careIds,
+      asNeeded: _asNeeded,
     );
-    // Planned doses remind whoever cares for them (#503).
-    if (!_asNeeded && _careIds.contains(engine.memberId)) {
-      askForNotifications(context);
-    }
-    Navigator.pop(context);
   }
 
   Future<void> _addTime() async {
@@ -923,6 +926,13 @@ class _MedicationEditorState extends State<_MedicationEditor>
                         : null,
                   ),
               ],
+            ),
+            WhoSees(
+              collection: Collections.medications,
+              id: _old?.id,
+              data: (engine) =>
+                  engine.medicationData(_edited(engine), opened: _old),
+              choice: [_careIds],
             ),
             const SizedBox(height: 4),
             Text(

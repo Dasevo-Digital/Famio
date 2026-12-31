@@ -16,6 +16,7 @@ import '../widgets/sheet_messenger.dart';
 import '../widgets/sync_status_icon.dart';
 import '../widgets/undo_delete.dart';
 import '../widgets/unsaved_input.dart';
+import '../widgets/who_sees.dart';
 import '../l10n.dart';
 
 (IconData, Color) categoryLook(DocumentCategory c) => switch (c) {
@@ -531,28 +532,8 @@ class _DocumentEditorState extends State<DocumentEditor> with UnsavedInput {
       final file = widget.picked == null
           ? widget.existing?.file
           : await uploadPicked(context, widget.picked!);
-      final visibleTo = switch (_visibility) {
-        _Visibility.family when !_familyAllowed(engine) => [engine.memberId],
-        _Visibility.family => null,
-        _Visibility.me => [engine.memberId],
-        _Visibility.selected => {..._audience, engine.memberId}.toList(),
-      };
-      engine.saveDocument(
-        FamilyDocument(
-          id: widget.existing?.id ?? newId(),
-          title: _title.text.trim(),
-          category: _category,
-          file: file,
-          notes: _notes.text.trim(),
-          memberIds: _about.toList(),
-          expiresAt: _expires,
-          visibleTo: visibleTo,
-          createdAt: widget.existing?.createdAt ?? DateTime.now(),
-          content: _content,
-        ),
-        // What changed on another device meanwhile stays (#483).
-        opened: widget.existing,
-      );
+      // What changed on another device meanwhile stays (#483).
+      engine.saveDocument(_edited(engine, file), opened: widget.existing);
       if (mounted) Navigator.pop(context);
     } on ApiError catch (e) {
       if (mounted) {
@@ -563,6 +544,25 @@ class _DocumentEditorState extends State<DocumentEditor> with UnsavedInput {
       }
     }
   }
+
+  /// The document as entered, with its [file].
+  FamilyDocument _edited(SyncEngine engine, FileRef? file) => FamilyDocument(
+    id: widget.existing?.id ?? newId(),
+    title: _title.text.trim(),
+    category: _category,
+    file: file,
+    notes: _notes.text.trim(),
+    memberIds: _about.toList(),
+    expiresAt: _expires,
+    visibleTo: switch (_visibility) {
+      _Visibility.family when !_familyAllowed(engine) => [engine.memberId],
+      _Visibility.family => null,
+      _Visibility.me => [engine.memberId],
+      _Visibility.selected => {..._audience, engine.memberId}.toList(),
+    },
+    createdAt: widget.existing?.createdAt ?? DateTime.now(),
+    content: _content,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -765,6 +765,15 @@ class _DocumentEditorState extends State<DocumentEditor> with UnsavedInput {
                 ],
               ),
             ],
+            WhoSees(
+              collection: Collections.documents,
+              id: widget.existing?.id,
+              data: (engine) => engine.documentData(
+                _edited(engine, widget.existing?.file),
+                opened: widget.existing,
+              ),
+              choice: [_visibility, _audience, _category],
+            ),
           ],
           ListHeading(tr.commonNotes),
           TextField(

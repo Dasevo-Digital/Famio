@@ -26,6 +26,7 @@ export 'pregnancy_screens.dart' show PregnancyScreen;
 import 'timetable_view.dart';
 import '../widgets/undo_delete.dart';
 import '../widgets/unsaved_input.dart';
+import '../widgets/who_sees.dart';
 import '../l10n.dart';
 import '../format.dart';
 

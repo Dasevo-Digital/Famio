@@ -19,6 +19,7 @@ import '../widgets/undo_delete.dart';
 import '../widgets/assignment_confirmation.dart';
 import '../l10n.dart';
 import '../widgets/notification_ask.dart';
+import '../widgets/who_sees.dart';
 
 enum _Filter {
   open,
@@ -633,45 +634,48 @@ class _TaskEditorState extends State<_TaskEditor> {
     final title = _title.text.trim();
     if (title.isEmpty || _uploading) return;
     final engine = AppScope.engineOf(context);
+    // What changed on another device meanwhile stays (#483).
+    engine.saveTask(_edited(engine), opened: widget.task);
+    if (_remindAt != null) askForNotifications(context);
+    Navigator.pop(context, true);
+  }
+
+  /// The task as entered.
+  Task _edited(SyncEngine engine) {
+    final title = _title.text.trim();
     final base =
         widget.task ??
         Task(id: newId(), title: title, createdAt: DateTime.now());
-    engine.saveTask(
-      base.copyWith(
-        title: title,
-        notes: _notes.text.trim(),
-        // A repeating task needs a day to count from.
-        due: _repeat != null && _due == null
-            ? DateUtils.dateOnly(DateTime.now())
-            : _due,
-        assigneeIds: [..._assignees],
-        assignmentConfirmation: _confirmation,
-        // Whoever takes care of it always sees it (the server adds them too).
-        visibleTo: switch (_audience) {
-          _Audience.family => null,
-          _Audience.me => {engine.memberId, ..._assignees}.toList(),
-          _Audience.selected => {
-            engine.memberId,
-            ..._seers,
-            ..._assignees,
-          }.toList(),
-        },
-        remindAt: _remindAt,
-        repeat: _repeat,
-        repeatEvery: _repeatEvery,
-        checklist: [
-          ..._steps,
-          // Typed but not yet added with Enter: keep it too.
-          if (_newStep.text.trim().isNotEmpty)
-            TaskStep(id: newId(), text: _newStep.text.trim()),
-        ],
-        photos: _photos,
-      ),
-      // What changed on another device meanwhile stays (#483).
-      opened: widget.task,
+    return base.copyWith(
+      title: title,
+      notes: _notes.text.trim(),
+      // A repeating task needs a day to count from.
+      due: _repeat != null && _due == null
+          ? DateUtils.dateOnly(DateTime.now())
+          : _due,
+      assigneeIds: [..._assignees],
+      assignmentConfirmation: _confirmation,
+      // Whoever takes care of it always sees it (the server adds them too).
+      visibleTo: switch (_audience) {
+        _Audience.family => null,
+        _Audience.me => {engine.memberId, ..._assignees}.toList(),
+        _Audience.selected => {
+          engine.memberId,
+          ..._seers,
+          ..._assignees,
+        }.toList(),
+      },
+      remindAt: _remindAt,
+      repeat: _repeat,
+      repeatEvery: _repeatEvery,
+      checklist: [
+        ..._steps,
+        // Typed but not yet added with Enter: keep it too.
+        if (_newStep.text.trim().isNotEmpty)
+          TaskStep(id: newId(), text: _newStep.text.trim()),
+      ],
+      photos: _photos,
     );
-    if (_remindAt != null) askForNotifications(context);
-    Navigator.pop(context, true);
   }
 
   Future<void> _pickDate() async {
@@ -988,6 +992,13 @@ class _TaskEditorState extends State<_TaskEditor> {
                           ),
                     ],
                   ),
+                WhoSees(
+                  collection: Collections.tasks,
+                  id: widget.task?.id,
+                  data: (engine) =>
+                      engine.taskData(_edited(engine), opened: widget.task),
+                  choice: [_audience, _seers, _assignees],
+                ),
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(

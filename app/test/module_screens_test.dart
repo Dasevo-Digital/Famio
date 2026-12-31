@@ -472,8 +472,18 @@ void main() {
       testWidgets('in the form, where it can be taken off', (tester) async {
         await read(tester, 'Basar am ${day(soon)}');
         await tapAndWait(tester, find.byTooltip('Termin bearbeiten'));
-        // Further down since an appointment has several reminders (#345).
-        await tester.ensureVisible(find.byTooltip('Anhang entfernen'));
+        // Further down since an appointment has several reminders (#345) and
+        // says who sees it (#710): not built before it is scrolled there.
+        await tester.scrollUntilVisible(
+          find.byTooltip('Anhang entfernen'),
+          200,
+          scrollable: find
+              .ancestor(
+                of: find.widgetWithText(TextField, 'Titel'),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Anhang entfernen'));
         await tester.pumpAndSettle();
