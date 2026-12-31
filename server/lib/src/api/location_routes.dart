@@ -34,7 +34,7 @@ extension _LocationRoutes on FamioApi {
   Future<Response> _locationReport(Request request) async {
     final token = _bearer(request);
     _reporter(request, token);
-    final body = await _body(request);
+    final body = await _body(request, checksNumbers: true);
     final List<LocationFix> fixes;
     try {
       fixes = [

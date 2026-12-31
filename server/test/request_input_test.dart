@@ -91,19 +91,43 @@ void main() {
   });
 
   test('a number beyond what a double holds is refused', () async {
-    for (final (path, body) in [
-      (
+    String change(String id, String data) =>
+        '{"collection":"notes","id":"$id","updatedAt":5,"data":$data}';
+    final broken = change('n1', '{"title":"a","text":"b","x":[{"y":-1e999}]}');
+    final fine = change('n2', '{"title":"a","text":"b"}');
+    Future<(int, Map)> sync(String more) async {
+      final r = await send(
         'api/sync',
-        '{"since":0,"changes":[{"collection":"notes","id":"n1","updatedAt":5,'
-            '"data":{"title":"a","text":"b","x":[{"y":-1e999}]}}]}',
-      ),
-      ('api/location/report', '{"fixes":[{"lat":1e400,"lon":9,"at":1}]}'),
-    ]) {
-      final r = await send(path, body, token: mia);
-      expect(r.statusCode, 400, reason: '$path ${r.body}');
-      expect((jsonDecode(r.body) as Map)['error'], isNotNull);
+        '{"since":0,"changes":[$broken,$fine]$more}',
+        token: mia,
+      );
+      return (r.statusCode, jsonDecode(r.body) as Map);
     }
+
+    final (old, error) = await sync('');
+    expect((old, error['error']), (400, 'invalid_record'));
+    // Newer apps: only the entry itself, the rest goes on.
+    final (now, answer) = await sync(',"deferInvalidFiles":true');
+    expect(now, 200);
+    expect((answer['blocked'] as List).single['id'], 'n1');
     expect(app.records.get(Collections.notes, 'n1'), isNull);
+    expect(app.records.get(Collections.notes, 'n2'), isNotNull);
+
+    // Where nobody looks at numbers.
+    final other = await send(
+      'api/me',
+      '{"displayName":"Mia","x":1e400}',
+      token: mia,
+      method: 'PATCH',
+    );
+    expect(other.statusCode, 400);
+    // An emergency is raised all the same.
+    final sos = await send(
+      'api/sos',
+      '{"latitude":1e400,"longitude":9.98}',
+      token: mia,
+    );
+    expect(sos.statusCode, 201, reason: sos.body);
     // As deep as a body can be: refused or read, not a crash.
     final deep = await send(
       'api/auth/login',

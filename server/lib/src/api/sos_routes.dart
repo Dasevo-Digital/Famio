@@ -26,7 +26,7 @@ extension _SosRoutes on FamioApi {
 
   Future<Response> _sosRaise(Request request) async {
     final member = _member(request);
-    final body = await _body(request);
+    final body = await _body(request, checksNumbers: true);
     final latitude = _finite(body['latitude']);
     final longitude = _finite(body['longitude']);
     final valid =
@@ -50,7 +50,7 @@ extension _SosRoutes on FamioApi {
   /// member's emergencies, nothing else.
   Future<Response> _sosDeviceToken(Request request) async {
     final member = _member(request);
-    final body = await _body(request);
+    final body = await _body(request, checksNumbers: true);
     final device = (body['device'] as String? ?? 'Telefon').trim();
     final token = accounts.createSession(
       member.id,
@@ -67,7 +67,7 @@ extension _SosRoutes on FamioApi {
     final member = token == null
         ? _member(request)
         : accounts.userForToken(token, scope: _sosScope) ?? _member(request);
-    final body = await _body(request);
+    final body = await _body(request, checksNumbers: true);
     final latitude = _finite(body['latitude']);
     final longitude = _finite(body['longitude']);
     if (latitude == null || longitude == null) {
@@ -93,7 +93,7 @@ extension _SosRoutes on FamioApi {
 
   Future<Response> _checkIn(Request request) async {
     final member = _member(request);
-    final body = await _body(request);
+    final body = await _body(request, checksNumbers: true);
     final alert = _sos.checkIn(
       member,
       note: body['note'] as String? ?? '',

@@ -2760,12 +2760,15 @@ class RecordStore {
     }
     final snapshotEnvelope =
         r.deleted && r.data.length == 1 && r.data['deletionSnapshot'] is Map;
-    if (SyncRecord.dataBytes(r.data) >
-        _maxDataBytes + (snapshotEnvelope ? 32 : 0)) {
-      throw ApiException(413, 'too_large', t('Eintrag ist zu groß'));
-    }
     try {
+      if (SyncRecord.dataBytes(r.data) >
+          _maxDataBytes + (snapshotEnvelope ? 32 : 0)) {
+        throw ApiException(413, 'too_large', t('Eintrag ist zu groß'));
+      }
       validateRecordData(r);
+    } on JsonUnsupportedObjectError {
+      // A number beyond what a double holds (#479).
+      throw ApiException.badRequest('invalid_record', t('Ungültiger Eintrag.'));
     } on FormatException {
       throw ApiException.badRequest('invalid_record', t('Ungültiger Eintrag.'));
     }

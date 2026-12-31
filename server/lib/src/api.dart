@@ -516,7 +516,9 @@ class FamioApi {
 
   Future<Response> _sync(Request request) async {
     final signedIn = _auth(request);
-    final syncRequest = SyncRequest.fromJson(await _body(request));
+    final syncRequest = SyncRequest.fromJson(
+      await _body(request, checksNumbers: true),
+    );
     // The body may take its time; who sent it may be gone by now (#373).
     final member = _stillSignedIn(request, signedIn);
     final before = records.currentRev;
@@ -1100,7 +1102,15 @@ Map<String, String> _fileHeaders(String name, String mime) {
   };
 }
 
-Future<Map<String, Object?>> _body(Request request) async {
+/// The JSON body of [request]. A number no double holds (`1e400`) is refused:
+/// it reads as infinity, which no JSON can be written from again and no
+/// comparison expects (#479). [checksNumbers]: the caller looks at its
+/// numbers itself – an emergency is raised without a broken position, a sync
+/// goes on without the broken entry.
+Future<Map<String, Object?>> _body(
+  Request request, {
+  bool checksNumbers = false,
+}) async {
   // Requiring the JSON type forces a CORS preflight for cross-site
   // requests, which fails: no other website can post to Famio in the name
   // of a member signed in through Home Assistant (CSRF).
@@ -1126,9 +1136,8 @@ Future<Map<String, Object?>> _body(Request request) async {
     }
   }
   try {
-    // `1e400` reads as infinity, which no JSON can be written from again and
-    // no comparison expects (#479). Seen while parsing: a walk through the
-    // result could be made as deep as the stack.
+    // Seen while parsing: a walk through the result could be made as deep as
+    // the stack.
     var finite = true;
     final decoded = jsonDecode(
       utf8.decode(bytes.takeBytes()),
@@ -1137,7 +1146,7 @@ Future<Map<String, Object?>> _body(Request request) async {
         return value;
       },
     );
-    if (finite && decoded is Map) return decoded.cast();
+    if ((finite || checksNumbers) && decoded is Map) return decoded.cast();
   } on FormatException {
     // Fall through.
   }
