@@ -148,7 +148,8 @@ class _DayScopeState extends State<DayScope> with WidgetsBindingObserver {
       final until = midnight.difference(now) + const Duration(seconds: 1);
       if (until < wait) wait = until;
     }
-    _timer = Timer(wait, _look);
+    // Never at once, whatever a clock says: that would go round and round.
+    _timer = Timer(wait > Duration.zero ? wait : _atLatest, _look);
   }
 
   @override
