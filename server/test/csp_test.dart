@@ -16,6 +16,27 @@ void main() {
     ]);
   });
 
+  test('pictures come from this server and the map only (#734)', () {
+    String images(String csp) =>
+        RegExp(r'img-src ([^;]*)').firstMatch(csp)![1]!;
+    expect(images(WebApp.policyFor()).split(' '), [
+      "'self'",
+      'data:',
+      'blob:',
+      'https://tile.openstreetmap.org',
+    ]);
+    expect(
+      images(
+        WebApp.policyFor(
+          tileUrl: 'https://{s}.tiles.example.org/{z}/{x}/{y}.png',
+        ),
+      ),
+      endsWith(' https://*.tiles.example.org'),
+    );
+    // The panel shows a server whose map it does not know.
+    expect(images(WebApp.policy), endsWith(' https:'));
+  });
+
   test('an own tile server is allowed instead, placeholders as wildcard', () {
     expect(
       connect(

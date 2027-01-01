@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../design/app_icons.dart';
 import '../l10n.dart';
+import '../platform/uptime.dart';
 import '../widgets/password_reveal.dart';
 
 /// What the device offers to prove it is its owner: fingerprint, face or
@@ -70,8 +71,11 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     this._prefs, {
     this._device = const SystemUnlock(),
     DateTime Function()? now,
+    Duration? Function()? uptime,
     TargetPlatform? platform,
   }) : _now = now ?? DateTime.now,
+       // A test that sets the time of day means that one.
+       _uptime = uptime ?? (now == null ? deviceUptime : () => null),
        _platform = platform ?? defaultTargetPlatform {
     locked = enabled;
     WidgetsBinding.instance.addObserver(this);
@@ -115,8 +119,12 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   /// Whether a trip of [picking] is under way, and not older than
   /// [pickerLimit].
   static bool get _picking {
-    final since = clock.now().subtract(pickerLimit);
-    return _picks.values.any((began) => began.isAfter(since));
+    final now = clock.now();
+    final since = now.subtract(pickerLimit);
+    return _picks.values.any(
+      // Begun in the future: the clock was set back meanwhile (#734).
+      (began) => began.isAfter(since) && !began.isAfter(now),
+    );
   }
 
   /// Runs [pick], which opens the camera, a file picker, the scanner or the
@@ -156,6 +164,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   final SharedPreferences _prefs;
   final DeviceUnlock _device;
   final DateTime Function() _now;
+  final Duration? Function() _uptime;
   final TargetPlatform _platform;
 
   /// Whether this device can lock at all.
@@ -190,7 +199,26 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   /// The last attempt did not work: signing out is the way out then.
   var failed = false;
 
-  DateTime? _left;
+  /// When Famio went away: by the time of day, and by the device's running
+  /// clock where there is one.
+  (DateTime, Duration?)? _left;
+
+  (DateTime, Duration?) _mark() => (_now(), _uptime());
+
+  /// Whether Famio has been away for [allowed]. The running clock decides:
+  /// nobody can set it back to keep Famio open (#734). Without one (or after
+  /// the device started anew) a time that runs backwards counts as long.
+  bool _awayFor(Duration allowed) {
+    final left = _left;
+    if (left == null) return false;
+    if (allowed == Duration.zero) return true;
+    final (day, running) = left;
+    final runningNow = _uptime();
+    final away = running != null && runningNow != null
+        ? runningNow - running
+        : _now().difference(day);
+    return away.isNegative || away >= allowed;
+  }
 
   /// Whether Famio went to the background for [picking].
   var _leftToPick = false;
@@ -206,16 +234,11 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     if (hide && _previewing > 0) return;
     switch (state) {
       case AppLifecycleState.resumed:
-        final left = _left;
         final allowed = _leftToPick && delay < pickerDelay
             ? pickerDelay
             : delay;
+        locked = locked || _awayFor(allowed);
         _forget();
-        locked =
-            locked ||
-            (left != null &&
-                (allowed == Duration.zero ||
-                    _now().difference(left) >= allowed));
         if (locked) _pickingJudged();
         covered = false;
         if (hide) unawaited(_resumedOnIos());
@@ -227,7 +250,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
         // Decided when leaving: the picker's answer may arrive before
         // Famio is told it is back.
         if (_left == null) {
-          _left = _now();
+          _left = _mark();
           _leftToPick = _picking;
         }
         covered = hide;
@@ -242,7 +265,8 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   bool _cameBack(Duration away) {
     if (!enabled) return false;
     final allowed = _picking && delay < pickerDelay ? pickerDelay : delay;
-    if (!locked && (allowed == Duration.zero || away >= allowed)) {
+    if (!locked &&
+        (allowed == Duration.zero || away.isNegative || away >= allowed)) {
       locked = true;
       _forget();
       notifyListeners();
@@ -292,7 +316,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   void signedIn() {
     locked = failed = false;
     if (_left != null) {
-      _left = _now();
+      _left = _mark();
       _leftToPick = true;
     } else {
       _forget();

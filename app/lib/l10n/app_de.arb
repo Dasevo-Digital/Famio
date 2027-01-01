@@ -8162,5 +8162,6 @@
   "storageFullTitle": "Der Speicher auf diesem Gerät ist voll",
   "storageFullBody": "Famio konnte deine letzte Änderung nicht speichern. Mach auf dem Gerät etwas Platz frei und speichere dann noch einmal.",
   "storageFailedTitle": "Nicht gespeichert",
-  "storageFailedBody": "Famio konnte deine letzte Änderung auf diesem Gerät nicht speichern. Versuche es noch einmal. Hilft das nicht, starte Famio neu."
+  "storageFailedBody": "Famio konnte deine letzte Änderung auf diesem Gerät nicht speichern. Versuche es noch einmal. Hilft das nicht, starte Famio neu.",
+  "phoneCalendarsUnknown": "Famio findet die Kalender, die du ausgewählt hattest, auf diesem Gerät nicht. Bitte wähle sie neu aus."
 }

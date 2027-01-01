@@ -3505,5 +3505,6 @@
   "storageFullTitle": "The storage on this device is full",
   "storageFullBody": "Famio could not save your last change. Free up some space on the device, then save again.",
   "storageFailedTitle": "Not saved",
-  "storageFailedBody": "Famio could not save your last change on this device. Try again. If that does not help, restart Famio."
+  "storageFailedBody": "Famio could not save your last change on this device. Try again. If that does not help, restart Famio.",
+  "phoneCalendarsUnknown": "Famio can't find the calendars you chose on this device. Please choose them again."
 }

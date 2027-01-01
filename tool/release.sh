@@ -228,6 +228,11 @@ for f in "$A1" "$A2"; do
   [ "$(cert "$f")" = "$ANDROID_CERT" ] ||
     fail "$(basename "$f") ist nicht mit dem Release-Schlüssel signiert"
 done
+# What a plugin asks for without anybody having decided it (#734).
+for f in "$A1" "$A2"; do
+  bash tool/android_permissions.sh "$BUILD_TOOLS/aapt2" "$f" ||
+    fail "$(basename "$f") verlangt eine Berechtigung, die nicht auf der Liste steht (tool/android_permissions.sh)"
+done
 [ "$(code "$A1")" = "$(code "$A2")" ] || fail "Android-Pakete mit verschiedener Versionsnummer"
 [[ "$(code "$A1")" == *"versionName='$V'"* ]] || fail "Android-Paket hat nicht Version $V"
 for f in "$A1" "$A2"; do

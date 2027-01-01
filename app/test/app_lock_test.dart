@@ -1,7 +1,9 @@
+import 'dart:io';
 import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:famio/src/design/theme.dart';
+import 'package:famio/src/platform/uptime.dart';
 import 'package:famio/src/security/app_lock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -283,6 +285,75 @@ void main() {
     addTearDown(other.dispose);
     expect(await other.setEnabled(true), isFalse);
     expect(none.enabled, isFalse);
+  });
+
+  test('setting the clock back does not keep it open (#734)', () async {
+    final l = await lock(delaySeconds: 300);
+    expect(await l.unlock(), isTrue);
+    away(l, const Duration(hours: -2));
+    expect(l.locked, isTrue);
+  });
+
+  test('the running clock counts, not the time of day (#734)', () async {
+    now = DateTime(2026, 11, 5, 12);
+    Duration? running = const Duration(days: 3);
+    SharedPreferences.setMockInitialValues({
+      'appLock.enabled': true,
+      'appLock.delay': 300,
+    });
+    final l = AppLock(
+      await SharedPreferences.getInstance(),
+      device: _Device(),
+      now: () => now,
+      uptime: () => running,
+      platform: TargetPlatform.android,
+    );
+    addTearDown(l.dispose);
+    Future<bool> lockedAfter(Duration day, Duration? Function() clock) async {
+      await l.unlock();
+      l.didChangeAppLifecycleState(AppLifecycleState.paused);
+      now = now.add(day);
+      running = clock();
+      l.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      return l.locked;
+    }
+
+    // Six minutes away, the time of day set back by two hours.
+    expect(
+      await lockedAfter(
+        const Duration(hours: -2),
+        () => running! + const Duration(minutes: 6),
+      ),
+      isTrue,
+    );
+    // Ten seconds away, over a change to summer time.
+    expect(
+      await lockedAfter(
+        const Duration(hours: 1),
+        () => running! + const Duration(seconds: 10),
+      ),
+      isFalse,
+    );
+    // The device was started anew.
+    expect(
+      await lockedAfter(
+        const Duration(seconds: 10),
+        () => const Duration(minutes: 1),
+      ),
+      isTrue,
+    );
+    // No running clock any more: the time of day decides.
+    expect(await lockedAfter(const Duration(minutes: 6), () => null), isTrue);
+  });
+
+  test('the device tells how long it has been running', () async {
+    final before = deviceUptime();
+    if (Platform.isWindows) return expect(before, isNull);
+    expect(before, greaterThan(Duration.zero));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    final later = deviceUptime()! - before!;
+    expect(later, greaterThanOrEqualTo(const Duration(milliseconds: 19)));
+    expect(later, lessThan(const Duration(seconds: 20)));
   });
 
   test('only the iPhone covers itself in the background', () async {

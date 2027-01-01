@@ -35,19 +35,23 @@ class WebApp {
   /// weather (Open-Meteo), Open Food Facts, GitHub's release list (version
   /// check) and the map tiles: [tileUrl], the admins' tile server, or
   /// OpenStreetMap. Should a flaw ever let foreign script run, it could not
-  /// send data anywhere else.
-  static String policyFor({String? tileUrl}) =>
-      "default-src 'self'; "
-      "script-src 'self' 'wasm-unsafe-eval'; "
-      "style-src 'self' 'unsafe-inline'; "
-      "img-src 'self' data: blob: https:; "
-      "font-src 'self' data:; "
-      "connect-src 'self' https://api.open-meteo.com "
-      'https://world.openfoodfacts.org https://api.github.com '
-      '${_origin(tileUrl ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png')}; '
-      "worker-src 'self' blob:; "
-      "object-src 'none'; base-uri 'self'; "
-      "frame-ancestors 'self'";
+  /// send data anywhere else, also not in the address of a picture (#734):
+  /// every other picture comes from this server or from the app's memory.
+  static String policyFor({String? tileUrl}) {
+    final tiles = _origin(
+      tileUrl ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    );
+    return "default-src 'self'; "
+        "script-src 'self' 'wasm-unsafe-eval'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob: $tiles; "
+        "font-src 'self' data:; "
+        "connect-src 'self' https://api.open-meteo.com "
+        'https://world.openfoodfacts.org https://api.github.com $tiles; '
+        "worker-src 'self' blob:; "
+        "object-src 'none'; base-uri 'self'; "
+        "frame-ancestors 'self'";
+  }
 
   /// The origin of a tile address template; a placeholder in the host
   /// (`https://{s}.tile.example.org/…`) becomes a wildcard.

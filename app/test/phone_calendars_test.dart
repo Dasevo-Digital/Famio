@@ -375,6 +375,84 @@ void main() {
       expect(records().single.id, old);
     });
 
+    test('names and accounts are kept in the vault only (#734)', () async {
+      await calendars.attach(engine);
+      await calendars.choose({'work', 'sport'});
+      await calendars.refresh(force: true);
+      final prefs = await SharedPreferences.getInstance();
+      String inClear() => [
+        for (final key in prefs.getKeys()) '$key=${prefs.get(key)}',
+      ].join('\n');
+      expect(inClear(), contains('work'));
+      for (final word in ['Arbeit', 'Firma', 'Verein', 'iCloud']) {
+        expect(inClear(), isNot(contains(word)), reason: word);
+      }
+      const entry = 'phoneCalendarsNames:papa';
+      expect(await vault.read(entry), contains('Firma'));
+      // One that is no longer chosen is forgotten there as well.
+      await calendars.choose({'sport'});
+      expect(await vault.read(entry), isNot(contains('Firma')));
+      await calendars.turnOff();
+      expect(await vault.read(entry), isNull);
+      expect(inClear(), isNot(contains('sport')));
+    });
+
+    test('the names of an earlier version move to the vault (#734)', () async {
+      SharedPreferences.setMockInitialValues({
+        '${PhoneCalendars.prefsPrefix}papa':
+            '[{"id":"work","name":"Arbeit","account":"Firma"},{"id":"sport"}]',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      vault = SecureVault.memory(prefs);
+      calendars = opened(vault);
+      // The account was set up again meanwhile: the name still finds it.
+      phone.calendars = [
+        {'id': 'neu', 'name': 'Arbeit', 'account': 'Firma'},
+        phone.calendars[1],
+      ];
+      await calendars.attach(engine);
+      expect(calendars.chosen, {'neu', 'sport'});
+      expect(calendars.missing, isEmpty);
+      expect(
+        prefs.getString('${PhoneCalendars.prefsPrefix}papa'),
+        '[{"id":"sport"},{"id":"neu"}]',
+      );
+      calendars.detach();
+
+      // Also where the calendars may not be read just now.
+      await prefs.setString(
+        '${PhoneCalendars.prefsPrefix}papa',
+        '[{"id":"neu","name":"Arbeit","account":"Firma"}]',
+      );
+      phone.granted = false;
+      await calendars.attach(engine);
+      expect(
+        prefs.getString('${PhoneCalendars.prefsPrefix}papa'),
+        '[{"id":"neu"}]',
+      );
+      expect(await vault.read('phoneCalendarsNames:papa'), contains('Firma'));
+    });
+
+    test('a new phone without the names asks to choose anew (#734)', () async {
+      await calendars.attach(engine);
+      await calendars.choose({'work'});
+      calendars.detach();
+      final prefs = await SharedPreferences.getInstance();
+      calendars = opened(SecureVault.memory(prefs));
+      phone.calendars = [
+        {'id': 'neu', 'name': 'Arbeit', 'account': 'Firma'},
+      ];
+      final before = phone.count('busy');
+      await calendars.attach(engine);
+      expect(calendars.unknown, isTrue);
+      expect(calendars.missing, isEmpty);
+      expect(calendars.on, isTrue, reason: 'not silently off');
+      expect(phone.count('busy'), before, reason: 'no guessing');
+      await calendars.choose({'neu'});
+      expect(calendars.unknown, isFalse);
+      expect(phone.count('busy'), before + 1);
+    });
+
     test('turned off, the times go and the choice is forgotten', () async {
       phone.times = [meeting(at(1, 9), at(1, 10))];
       await calendars.attach(engine);

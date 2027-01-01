@@ -30,8 +30,14 @@ class PhoneCalendars extends ChangeNotifier {
   // Asked for when needed: it exists once the app has started.
   final SecureVault Function() _vault;
 
-  /// Prefix of the choice kept per account in the device's preferences.
+  /// Prefix of the choice kept per account in the device's preferences:
+  /// only the calendars' ids.
   static const prefsPrefix = 'phoneCalendars:';
+
+  /// In the vault, per account: what the chosen calendars are called and
+  /// whose they are, often a mail address. They stood in the preferences
+  /// before, in the clear and in an iPhone's backup (#734).
+  static const _namesEntry = 'phoneCalendarsNames:';
 
   /// In the vault, per account: this device's code in its record's id. Not
   /// in the preferences, which an iPhone's backup takes to a new phone: two
@@ -54,6 +60,7 @@ class PhoneCalendars extends ChangeNotifier {
   /// What the chosen ones were called when they were last there.
   var _labels = const <String, _Label>{};
   var _missing = const <String>[];
+  var _unknown = false;
   var _events = const <({CalendarEvent event, bool free})>[];
   DateTime? _readAt;
   var _refused = false;
@@ -78,6 +85,10 @@ class PhoneCalendars extends ChangeNotifier {
 
   /// The names of the chosen calendars this device no longer has.
   List<String> get missing => on ? _missing : const [];
+
+  /// Chosen calendars are not on this device, and it cannot say which: on a
+  /// new iPhone set up from a backup, where the names do not come along.
+  bool get unknown => on && _unknown;
 
   bool get reading => _running != null;
 
@@ -138,8 +149,21 @@ class PhoneCalendars extends ChangeNotifier {
       }
     }
     if (!identical(_engine, engine)) return;
-    _load(prefs.getString('$prefsPrefix${engine.memberId}'));
-    if (!on) return;
+    final kept = prefs.getString('$prefsPrefix${engine.memberId}');
+    final inClear = _load(kept);
+    if (on) {
+      try {
+        final names = await _vault().read('$_namesEntry${engine.memberId}');
+        if (!identical(_engine, engine)) return;
+        _load(names, namesOnly: true);
+      } catch (e) {
+        debugPrint('Famio: names of the chosen calendars not read: $e');
+      }
+    }
+    // Names of a version before #734: into the vault, out of the
+    // preferences.
+    if (inClear) await _save(engine);
+    if (!identical(_engine, engine) || !on) return;
     await _useDevice(engine);
     if (!identical(_engine, engine)) return;
     _watch();
@@ -147,8 +171,10 @@ class PhoneCalendars extends ChangeNotifier {
     await refresh(force: true);
   }
 
-  void _load(String? kept) {
-    if (kept == null) return;
+  /// Takes over the choice or, [namesOnly], what the vault knows about it.
+  /// Returns whether there were names.
+  bool _load(String? kept, {bool namesOnly = false}) {
+    if (kept == null) return false;
     try {
       final chosen = <String>{};
       final labels = <String, _Label>{};
@@ -159,26 +185,37 @@ class PhoneCalendars extends ChangeNotifier {
           labels[id] = (name: name, account: of);
         }
       }
-      _chosen = chosen;
-      _labels = labels;
+      if (!namesOnly) _chosen = chosen;
+      _labels = {...labels, ..._labels};
+      return labels.isNotEmpty;
     } on FormatException {
       // Nothing chosen then.
     } on TypeError {
       // Likewise.
     }
+    return false;
   }
 
   Future<void> _save(SyncEngine engine) async {
-    final kept = jsonEncode([
+    final chosen = jsonEncode([
+      for (final id in _chosen) {'id': id},
+    ]);
+    final names = jsonEncode([
       for (final id in _chosen)
-        {
-          'id': id,
-          'name': ?_labels[id]?.name,
-          'account': ?_labels[id]?.account,
-        },
+        if (_labels[id] case final label?)
+          {'id': id, 'name': label.name, 'account': label.account},
     ]);
     final prefs = _prefs ??= await SharedPreferences.getInstance();
-    await prefs.setString('$prefsPrefix${engine.memberId}', kept);
+    // Both begin at once: whoever signs out meanwhile ([forget]) comes after.
+    final kept = prefs.setString('$prefsPrefix${engine.memberId}', chosen);
+    try {
+      await _vault().write('$_namesEntry${engine.memberId}', names);
+    } catch (e) {
+      // Kept after the next reading that finds the calendars; no reason to
+      // leave them in the clear until then.
+      debugPrint('Famio: names of the chosen calendars not kept: $e');
+    }
+    await kept;
   }
 
   /// This device's code, a new one the first time.
@@ -213,6 +250,7 @@ class PhoneCalendars extends ChangeNotifier {
     _chosen = const {};
     _labels = const {};
     _missing = const [];
+    _unknown = false;
     _events = const [];
     _readAt = null;
     _refused = false;
@@ -267,10 +305,12 @@ class PhoneCalendars extends ChangeNotifier {
   Future<void> forget(String memberId) async {
     final prefs = _prefs ??= await SharedPreferences.getInstance();
     await prefs.remove('$prefsPrefix$memberId');
-    try {
-      await _vault().write('$_deviceEntry$memberId', null);
-    } catch (e) {
-      debugPrint('Famio: code of this device not forgotten: $e');
+    for (final entry in [_deviceEntry, _namesEntry]) {
+      try {
+        await _vault().write('$entry$memberId', null);
+      } catch (e) {
+        debugPrint('Famio: $entry not forgotten: $e');
+      }
     }
   }
 
@@ -404,9 +444,9 @@ class PhoneCalendars extends ChangeNotifier {
     }
   }
 
-  /// The chosen calendars among those [there]. An account set up again or a
-  /// new iPhone gives them new ids; they are known by name and account
-  /// then. The rest are [missing].
+  /// The chosen calendars among those [there]. An account set up again
+  /// gives them new ids; they are known by name and account then. The rest
+  /// are [missing], or [unknown] without a name.
   Future<List<String>> _recognize(
     SyncEngine engine,
     List<PhoneCalendar> there,
@@ -446,7 +486,7 @@ class PhoneCalendars extends ChangeNotifier {
       for (final label in gone.values)
         if (label != null) label.name.isEmpty ? label.account : label.name,
     ];
-    if (gone.isNotEmpty && _missing.isEmpty) _missing = const ['–'];
+    _unknown = gone.isNotEmpty && _missing.isEmpty;
     if (changed) await _save(engine);
     return [...found.keys];
   }
@@ -456,6 +496,7 @@ class PhoneCalendars extends ChangeNotifier {
   void _refuse(SyncEngine engine) {
     _refused = true;
     _missing = const [];
+    _unknown = false;
     _events = const [];
     _takeBack(engine);
   }

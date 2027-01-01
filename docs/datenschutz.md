@@ -119,8 +119,10 @@ Titel, Orte, Teilnehmer, Notizen und die Namen der Kalender verlassen das Gerät
 nicht, und der Server speichert nichts anderes, auch wenn eine App es schickt.
 Erwachsene und Kinderkonten sehen die Zeiten als „Belegt“; Gäste,
 Betreuungszugänge und Dienstkonten erhalten sie nicht. Ändern kann sie nur, wer
-sie teilt. Welche Kalender ausgewählt sind, steht nur in den Einstellungen der
-App auf diesem Gerät.
+sie teilt. Welche Kalender ausgewählt sind, merkt sich Famio nur auf diesem
+Gerät: ihre Kennungen in den Einstellungen der App, Namen und Konten im
+Schlüsselspeicher des Betriebssystems. Auf einem neuen Gerät wählt man sie neu
+aus.
 
 Ein Betreuungszugang, etwa für Babysitter, Großeltern oder Nachbarn, ist ein
 Gastkonto für eine Betreuung von höchstens 31 Tagen, die bis zu 60 Tage im

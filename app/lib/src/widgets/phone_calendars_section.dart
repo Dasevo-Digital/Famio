@@ -22,6 +22,15 @@ String phoneCalendarsTitle(BuildContext context) {
       : tr.phoneCalendarsTitlePhone;
 }
 
+/// What to say about chosen calendars this device does not have; null when
+/// all are there.
+String? phoneCalendarsLost(PhoneCalendars calendars) =>
+    calendars.missing.isNotEmpty
+    ? tr.phoneCalendarsMissing(calendars.missing.join(', '))
+    : calendars.unknown
+    ? tr.phoneCalendarsUnknown
+    : null;
+
 /// The device's calendars as busy times for the family (#691), or without
 /// a server as read-only appointments on this device.
 class PhoneCalendarsSection extends StatefulWidget {
@@ -182,8 +191,8 @@ class _PhoneCalendarsSectionState extends State<PhoneCalendarsSection> {
               ),
             if (calendars.refused)
               _Notice(_refusedText, onAllow: _busy ? null : _allow)
-            else if (calendars.missing case final names when names.isNotEmpty)
-              _Notice(tr.phoneCalendarsMissing(names.join(', '))),
+            else if (phoneCalendarsLost(calendars) case final text?)
+              _Notice(text),
             if (calendars.serverTooOld) _Notice(tr.phoneCalendarsServerTooOld),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

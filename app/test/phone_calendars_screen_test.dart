@@ -286,6 +286,16 @@ void main() {
           )
           .last,
     );
+
+    // Set up from a backup, which knows the calendars but not their names
+    // (#734): then it does not say which.
+    found.add({'id': 'neu', 'name': 'Arbeit', 'account': 'Firma'});
+    state.phoneCalendars.detach();
+    await state.vault.write('phoneCalendarsNames:${engine.memberId}', null);
+    await state.phoneCalendars.attach(engine);
+    await tester.pumpAndSettle();
+    expect(gone, findsNothing);
+    expect(find.textContaining('die du ausgewählt hattest'), findsOneWidget);
     await end(tester);
   });
 

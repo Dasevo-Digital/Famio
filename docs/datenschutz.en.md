@@ -117,8 +117,10 @@ Times that follow each other are merged. Titles, places, participants, notes
 and the names of the calendars do not leave the device, and the server stores
 nothing else, even if an app sends it. Adults and children's accounts see the
 times as "Busy"; guests, care accesses and service accounts do not get them.
-Only the person who shares them can change them. Which calendars are chosen is
-only kept in the app's settings on this device.
+Only the person who shares them can change them. Famio only remembers on this
+device which calendars are chosen: their identifiers in the app's settings,
+names and accounts in the operating system's key store. On a new device you
+choose them again.
 
 A care access, for a babysitter, grandparents or neighbours, say, is a guest
 account for a care period of at most 31 days, which may begin up to 60 days

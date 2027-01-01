@@ -1846,8 +1846,12 @@ final class PrivacyCover: NSObject {
   private var covers: [UIView] = []
   private var fallback: DispatchWorkItem?
   private var channel: FlutterMethodChannel?
-  /// When Famio went to the background (for the app lock's delay).
-  private var leftAt: Date?
+  /// When Famio went to the background (for the app lock's delay), on the
+  /// clock that runs on while the iPhone sleeps and that nobody can set,
+  /// unlike the time of day (#734).
+  private var leftAt: UInt64?
+
+  private static func runningClock() -> UInt64 { clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) }
 
   func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
@@ -1884,7 +1888,7 @@ final class PrivacyCover: NSObject {
     NotificationCenter.default.addObserver(
       forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
     ) { [weak self] _ in
-      if self?.leftAt == nil { self?.leftAt = Date() }
+      if self?.leftAt == nil { self?.leftAt = PrivacyCover.runningClock() }
     }
     NotificationCenter.default.addObserver(
       forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
@@ -1895,7 +1899,9 @@ final class PrivacyCover: NSObject {
       self.fallback?.cancel()
       self.fallback = item
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: item)
-      let away = self.leftAt.map { Date().timeIntervalSince($0) }
+      let away = self.leftAt.map {
+        TimeInterval(PrivacyCover.runningClock() &- $0) / TimeInterval(NSEC_PER_SEC)
+      }
       self.leftAt = nil
       if let away, self.enabled, self.flutterHidden { self.cameBack(after: away) }
     }

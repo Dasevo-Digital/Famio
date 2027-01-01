@@ -249,9 +249,7 @@ class _CalendarScreenState extends State<CalendarScreen> with FollowsToday {
                   ? (engine.local
                         ? tr.phoneCalendarsRefusedText
                         : tr.phoneCalendarsRefusedFamily)
-                  : phone.missing.isNotEmpty
-                  ? tr.phoneCalendarsMissing(phone.missing.join(', '))
-                  : null,
+                  : phoneCalendarsLost(phone),
               engine: engine,
             );
 

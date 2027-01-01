@@ -128,8 +128,10 @@ los participantes, las notas y los nombres de los calendarios no salen del
 dispositivo, y el servidor no guarda nada más, aunque una app lo envíe. Los
 adultos y las cuentas infantiles ven las horas como «Ocupado»; los invitados,
 los accesos de cuidado y las cuentas de servicio no las reciben. Solo puede
-cambiarlas quien las comparte. Qué calendarios están elegidos consta únicamente
-en los ajustes de la app en este dispositivo.
+cambiarlas quien las comparte. Famio solo recuerda en este dispositivo qué
+calendarios están elegidos: sus identificadores en los ajustes de la app, los
+nombres y las cuentas en el almacén de claves del sistema operativo. En un
+dispositivo nuevo se eligen otra vez.
 
 Un acceso de cuidado, por ejemplo para una niñera, los abuelos o los vecinos,
 es una cuenta de invitado para un cuidado de 31 días como máximo, que puede
