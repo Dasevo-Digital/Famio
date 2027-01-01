@@ -204,7 +204,12 @@ void main() {
     expect(sees(papa), {'family', 'own', 'two'});
     final had = app.records.get(Collections.tasks, 'own')!;
 
-    expect(app.records.refreshSubstitutes(), isTrue);
+    // At the first start of the newer server, not only with the next hour.
+    app = FamioServerApp(
+      db: app.db,
+      location: app.location,
+      dataDir: app.dataDir,
+    );
     expect(sees(papa), {'family'});
     // The device that has them gets their deletion.
     final page = app.records.sync(
