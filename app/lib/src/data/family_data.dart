@@ -551,15 +551,8 @@ extension FamilyData on SyncEngine {
       c == null || c.guardianIds.isEmpty ? null : c.guardianIds;
 
   void saveChild(Child c) {
-    final audience = _childAudience(c);
     put(Collections.children, c.id, childData(c));
-    for (final e in childEntries(c.id)) {
-      _putChildEntry(e, audience);
-    }
-    for (final l in childLogs(c.id)) {
-      _putChildLog(l, audience);
-    }
-    _moveTimetable(c.id, audience);
+    _entriesFollow(c.id, _childAudience(c));
   }
 
   /// What [saveChild] stores of the child itself; its entries go along.
@@ -568,15 +561,31 @@ extension FamilyData on SyncEngine {
     SyncRecord.visibilityKey: _childAudience(c),
   };
 
-  /// The timetable is visible like the child (#671): only that changes, its
-  /// content stays as it is.
-  void _moveTimetable(String childId, List<String>? audience) {
-    final r = record(Collections.timetables, childId);
+  /// Entries, logs and the timetable (#671) are visible like the child.
+  void _entriesFollow(String childId, List<String>? audience) {
+    for (final e in childEntries(childId)) {
+      _makeVisible(Collections.childEntries, e.id, audience);
+    }
+    for (final l in childLogs(childId)) {
+      _makeVisible(Collections.childLogs, l.id, audience);
+    }
+    _makeVisible(Collections.timetables, childId, audience);
+  }
+
+  /// Only who sees it changes, and only where that differs (#424): the
+  /// content stays as stored, with what a newer app keeps in it, and what
+  /// stays unwritten still belongs to who entered it.
+  void _makeVisible(String collection, String id, List<String>? audience) {
+    final r = record(collection, id);
     if (r == null || _sameAudience(r.visibleTo, audience)) return;
-    put(Collections.timetables, childId, {
-      ...r.data,
-      SyncRecord.visibilityKey: audience,
-    });
+    // The server adds who writes it: once there, writing it again would
+    // change nothing.
+    if (audience != null &&
+        !audience.contains(memberId) &&
+        _sameAudience(r.visibleTo, [...audience, memberId])) {
+      return;
+    }
+    put(collection, id, {...r.data, SyncRecord.visibilityKey: audience});
   }
 
   /// Applies the guardian-only visibility to records written before it
@@ -586,25 +595,8 @@ extension FamilyData on SyncEngine {
     for (final c in children) {
       final audience = _childAudience(c);
       if (audience == null || !audience.contains(memberId)) continue;
-      final stale =
-          !_sameAudience(
-            record(Collections.children, c.id)?.visibleTo,
-            audience,
-          ) ||
-          childEntries(c.id).any(
-            (e) => !_sameAudience(
-              record(Collections.childEntries, e.id)?.visibleTo,
-              audience,
-            ),
-          ) ||
-          childLogs(c.id).any(
-            (l) => !_sameAudience(
-              record(Collections.childLogs, l.id)?.visibleTo,
-              audience,
-            ),
-          );
-      if (stale) saveChild(c);
-      _moveTimetable(c.id, audience);
+      _makeVisible(Collections.children, c.id, audience);
+      _entriesFollow(c.id, audience);
     }
   }
 
