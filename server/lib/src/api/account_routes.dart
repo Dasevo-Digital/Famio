@@ -55,6 +55,7 @@ extension _AccountRoutes on FamioApi {
       );
     }
     if (own && !tls!.covers(base.host)) {
+      _mayAddName(member, tls, base.host);
       // The listener switches to the new certificate after this request.
       tls.addName(base.host);
       _audit(member, 'hat „${base.host}“ ins HTTPS-Zertifikat aufgenommen');
@@ -83,6 +84,33 @@ extension _AccountRoutes on FamioApi {
         rootCertificate: own ? derOf(tls!.identity.caPem!) : null,
       ),
     }, status: 201);
+  }
+
+  /// Whether [member] may have [host] added to the HTTPS certificate (#714):
+  /// adults only, for everybody else it has to be in there already.
+  void _mayAddName(FamilyMember member, ServerTls tls, String host) {
+    if (!ServerTls.validName(host)) {
+      throw ApiException(400, 'invalid_url', t('Ungültige Serveradresse'));
+    }
+    if (!member.isAdult) {
+      throw ApiException(
+        403,
+        'name_not_covered',
+        t(
+          'Unter dieser Adresse kennt der Server sich noch nicht. Bitte zuerst einen Erwachsenen, hier sein eigenes Kalender-Profil zu erstellen.',
+        ),
+      );
+    }
+    if (tls.full) {
+      throw ApiException(
+        400,
+        'too_many_names',
+        t(
+          'Der Server hat schon {count} Adressen gelernt, mehr nimmt er nicht auf. Bitte eine davon verwenden.',
+          {'count': ServerTls.maxLearned},
+        ),
+      );
+    }
   }
 
   Response _deleteAppPassword(Request request, String id) {

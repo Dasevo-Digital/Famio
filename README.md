@@ -507,7 +507,8 @@ nicht als eigene Zeile, damit dasselbe Wasser nicht doppelt gekauft wird.
   über HTTPS und verlangt ein Zertifikat, das den Hostnamen nennt und
   höchstens 825 Tage gilt. Der Server erneuert sein Zertifikat deshalb
   selbst (gleicher Schlüssel) und nimmt die im Profil verwendete Adresse
-  auf; weitere Namen über `FAMIO_TLS_NAMES`.
+  auf, sobald ein Erwachsener es erstellt (höchstens 20); weitere Namen
+  über `FAMIO_TLS_NAMES`.
 - **Famio ↔ iCloud, Nextcloud & Co. (CalDAV-Client):** Der Server gleicht
   alle 15 Minuten und nach jeder Änderung mit einem Kalender dort ab (ETag,
   CTag). Famio-Termine gehen hin (ohne vertrauliche), Termine von dort

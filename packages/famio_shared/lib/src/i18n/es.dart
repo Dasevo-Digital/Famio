@@ -975,6 +975,10 @@ const sharedEs = <String, String>{
   "Server|Das Passwort darf höchstens 256 Zeichen haben":
       "La contraseña puede tener como máximo 256 caracteres",
   "Server|Ungültige Serveradresse": "Dirección del servidor no válida",
+  "Server|Unter dieser Adresse kennt der Server sich noch nicht. Bitte zuerst einen Erwachsenen, hier sein eigenes Kalender-Profil zu erstellen.":
+      "El servidor aún no se reconoce con esta dirección. Pide primero a un adulto que cree aquí su propio perfil de calendario.",
+  "Server|Der Server hat schon {count} Adressen gelernt, mehr nimmt er nicht auf. Bitte eine davon verwenden.":
+      "El servidor ya ha aprendido {count} direcciones y no admite más. Usa una de ellas.",
   "Server|Apple Kalender braucht HTTPS: den HTTPS-Port des Servers (FAMIO_TLS_PORT) einschalten oder die Adresse über den Reverse-Proxy verwenden.":
       "Calendario de Apple necesita HTTPS: activa el puerto HTTPS del servidor (FAMIO_TLS_PORT) o usa la dirección a través del proxy inverso.",
   "Server|Apple Kalender": "Calendario de Apple",

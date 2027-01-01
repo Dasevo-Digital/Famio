@@ -209,4 +209,156 @@ void main() {
       }
     },
   );
+
+  group('names in the certificate (#714)', () {
+    late Directory dir;
+    final log = <String>[];
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('famio_tls_');
+      log.clear();
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+    File names() => File('${dir.path}/tls-names.json');
+    ServerTls start([List<String> configured = const []]) =>
+        ServerTls(dir.path, names: configured, log: log.add);
+    List<String> certified(ServerTls tls) => X509Utils.x509CertificateFromPem(
+      tls.identity.certPem,
+    ).tbsCertificate!.extensions!.subjectAlternativNames!;
+
+    test('are host names and addresses', () {
+      for (final good in [
+        'famio',
+        'Famio.Home.arpa',
+        'famio.local.',
+        'xn--fmio-5qa.example',
+        '192.168.1.9',
+        'fd00::9',
+        '[fd00::9]',
+        '${'a' * 63}.${'b' * 63}.${'c' * 63}.${'d' * 61}',
+      ]) {
+        expect(ServerTls.validName(good), isTrue, reason: good);
+      }
+      for (final bad in [
+        '',
+        '.',
+        'a..b',
+        '-a',
+        'a-',
+        'fämio',
+        'f%C3%A4mio',
+        'a b',
+        'a_b',
+        'fe80::1%en0',
+        'a' * 64,
+        '${'a' * 63}.${'b' * 63}.${'c' * 63}.${'d' * 62}',
+      ]) {
+        expect(ServerTls.validName(bad), isFalse, reason: bad);
+      }
+    });
+
+    test('another one is kept only once the certificate has it', () {
+      final tls = start();
+      final cert = tls.identity.certPem;
+      expect(() => tls.addName('fämio'), throwsArgumentError);
+      expect(names().existsSync(), isFalse);
+      expect(tls.identity.certPem, cert);
+
+      tls.addName('famio.home.arpa');
+      expect(certified(tls), contains('famio.home.arpa'));
+      expect(start().identity.certPem, tls.identity.certPem);
+      expect(log, isEmpty);
+    });
+
+    test('at most twenty are learned', () {
+      final tls = start();
+      for (var i = 1; i <= ServerTls.maxLearned; i++) {
+        expect(tls.full, isFalse);
+        tls.addName('10.0.0.$i');
+      }
+      expect(tls.full, isTrue);
+      expect(() => tls.addName('10.0.0.99'), throwsStateError);
+      tls.addName('10.0.0.7'); // Known already.
+      expect(jsonDecode(names().readAsStringSync()), hasLength(20));
+    });
+
+    test('what cannot be used does not keep the server from starting', () {
+      start().addName('192.168.1.9');
+      names().writeAsStringSync(
+        jsonEncode(['192.168.1.9', 'a' * 70000, 'fämio', 7, 'mein_server']),
+      );
+      final tls = start(['Küche.local', '*.home.arpa', '10.0.0.5']);
+      expect(
+        certified(tls),
+        allOf(
+          containsAll(['mein_server', '*.home.arpa']),
+          isNot(contains('fämio')),
+        ),
+      );
+      expect(tls.covers('192.168.1.9'), isTrue);
+      expect(tls.covers('10.0.0.5'), isTrue);
+      expect(log, hasLength(4));
+      expect(log.every((l) => l.length < 160), isTrue);
+      expect(jsonDecode(names().readAsStringSync()), [
+        '192.168.1.9',
+        'mein_server',
+      ]);
+
+      log.clear();
+      start();
+      expect(log, isEmpty, reason: 'put right');
+
+      names().writeAsStringSync('{"nicht": fertig');
+      expect(start().covers('localhost'), isTrue);
+      expect(log.single, contains('tls-names.json'));
+    });
+  });
+
+  test('only adults add a name to the certificate (#714)', () async {
+    final dir = Directory.systemTemp.createTempSync('famio_tls_');
+    FamioServerApp.initTimeZones();
+    final tls = ServerTls(dir.path);
+    final app = FamioServerApp(
+      db: openFamioDatabase(':memory:'),
+      location: tz.getLocation('Europe/Berlin'),
+      dataDir: dir.path,
+      tls: tls,
+      tlsPort: 8766,
+    );
+    addTearDown(app.close);
+    final mama = app.accounts.create(username: 'mama', displayName: 'Mama');
+    final kid = app.accounts.create(
+      username: 'kid',
+      displayName: 'Kid',
+      role: MemberRole.child,
+    );
+    Future<(int, String)> profile(FamilyMember who, String host) async {
+      final r = await app.handler(
+        Request(
+          'POST',
+          Uri.parse('http://localhost/api/me/apple-profile'),
+          headers: {
+            'content-type': 'application/json',
+            'authorization': 'Bearer ${app.accounts.createSession(who.id)}',
+          },
+          body: jsonEncode({'url': 'http://$host:8765/'}),
+        ),
+      );
+      final answer = jsonDecode(await r.readAsString()) as Map;
+      return (r.statusCode, '${answer['error']}');
+    }
+
+    expect(await profile(kid, '192.168.1.9'), (403, 'name_not_covered'));
+    expect(tls.covers('192.168.1.9'), isFalse);
+    expect((await profile(mama, '192.168.1.9')).$1, 201);
+    expect((await profile(kid, '192.168.1.9')).$1, 201);
+
+    // Too long a name is refused, and the next start goes well.
+    expect(await profile(mama, 'a' * 300), (400, 'invalid_url'));
+    expect(app.accounts.appPasswords(mama.id), hasLength(1));
+    expect(ServerTls(dir.path).covers('192.168.1.9'), isTrue);
+    for (var i = 1; i < ServerTls.maxLearned; i++) {
+      tls.addName('10.0.0.$i');
+    }
+    expect(await profile(mama, '10.0.0.99'), (400, 'too_many_names'));
+  });
 }

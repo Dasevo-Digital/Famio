@@ -50,7 +50,7 @@ class TlsIdentity {
     '127.0.0.1',
     '::1',
     'homeassistant.local',
-    if (Platform.localHostname.isNotEmpty) ...[
+    if (ServerTls._usable(Platform.localHostname)) ...[
       Platform.localHostname.toLowerCase(),
       if (!Platform.localHostname.contains('.'))
         '${Platform.localHostname.toLowerCase()}.local',
@@ -138,6 +138,13 @@ class TlsIdentity {
         names: wanted,
       ),
     );
+    final identity = TlsIdentity(
+      certPem: certPem,
+      keyPem: keyFile.readAsStringSync(),
+      caPem: caPem,
+    );
+    // Only one that works replaces the one in use (#714).
+    identity.context;
     certFile.writeAsStringSync(certPem, flush: true);
     infoFile.writeAsStringSync(
       jsonEncode({
@@ -146,11 +153,7 @@ class TlsIdentity {
       }),
       flush: true,
     );
-    return TlsIdentity(
-      certPem: certPem,
-      keyPem: keyFile.readAsStringSync(),
-      caPem: caPem,
-    );
+    return identity;
   }
 
   // Only readable by the server: it runs with umask 077.
@@ -187,7 +190,9 @@ List<int> _tlv(int tag, List<int> content) {
       ? [n]
       : n < 0x100
       ? [0x81, n]
-      : [0x82, n >> 8, n & 0xff];
+      : n < 0x10000
+      ? [0x82, n >> 8, n & 0xff]
+      : [0x83, n >> 16, (n >> 8) & 0xff, n & 0xff];
   return [tag, ...length, ...content];
 }
 
@@ -344,12 +349,22 @@ List<int> _certificate({
 /// address an iPhone uses in the home network) and renews the certificate
 /// in time. Listeners follow [renewed] to switch to the new certificate.
 class ServerTls {
-  ServerTls(this.dir, {List<String> names = const []}) : _configured = names {
+  /// What cannot be used of [names] (`FAMIO_TLS_NAMES`) and of the names
+  /// learned before is left out and told to [log]: the server starts in any
+  /// case (#714).
+  ServerTls(this.dir, {List<String> names = const [], this.log = _toStderr}) {
+    _configured = [
+      for (final n in names)
+        if (_usable(n)) n else ?_skipped('FAMIO_TLS_NAMES', n),
+    ];
+    _learned = _readLearned();
     identity = TlsIdentity.loadOrCreate(dir, names: _names);
   }
 
   final String dir;
-  final List<String> _configured;
+  final void Function(String line) log;
+  late final List<String> _configured;
+  late List<String> _learned;
   late TlsIdentity identity;
   final _renewed = StreamController<TlsIdentity>.broadcast();
 
@@ -358,17 +373,48 @@ class ServerTls {
 
   String get fingerprint => identity.fingerprint;
 
+  /// At most this many names are learned: each is an address somebody in the
+  /// family reached the server under.
+  static const maxLearned = 20;
+
+  /// Whether the certificate takes no further name.
+  bool get full => _learned.length >= maxLearned;
+
   File get _learnedFile => File('$dir/tls-names.json');
 
-  List<String> get _learned {
+  /// The names learned so far; the file is put right if it holds anything
+  /// else.
+  List<String> _readLearned() {
+    if (!_learnedFile.existsSync()) return [];
+    var clean = true;
+    final found = <String>{};
     try {
-      return [
-        for (final n in jsonDecode(_learnedFile.readAsStringSync()) as List)
-          n as String,
-      ];
+      for (final n in jsonDecode(_learnedFile.readAsStringSync()) as List) {
+        if (n is String && _usable(n) && found.length < maxLearned) {
+          found.add(_normalize(n));
+        } else {
+          clean = false;
+          _skipped('tls-names.json', n);
+        }
+      }
     } catch (_) {
-      return const [];
+      clean = false;
+      log('[https] tls-names.json ist nicht lesbar und wird neu angelegt');
     }
+    final learned = found.toList()..sort();
+    if (!clean) _writeLearned(learned);
+    return learned;
+  }
+
+  void _writeLearned(List<String> names) =>
+      _learnedFile.writeAsStringSync(jsonEncode(names), flush: true);
+
+  Null _skipped(String where, Object? name) {
+    final text = '$name'.replaceAll(RegExp('[^ -~]'), '?');
+    log(
+      '[https] $where: Name übersprungen, gehört nicht ins Zertifikat: '
+      '${text.length > 60 ? '${text.substring(0, 60)}…' : text}',
+    );
   }
 
   List<String> get _names => [..._configured, ..._learned];
@@ -382,25 +428,54 @@ class ServerTls {
     }.map(_normalize).contains(wanted);
   }
 
-  /// Adds [host] to the certificate (kept across restarts).
+  /// Whether [host] can be learned: an IP address, or a name of letters,
+  /// digits, hyphens and dots, as long as a name may be.
+  static bool validName(String host) {
+    final name = _normalize(host);
+    if (InternetAddress.tryParse(name) != null) return !name.contains('%');
+    return name.length <= 253 && name.split('.').every(_label.hasMatch);
+  }
+
+  static final _label = RegExp(r'^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$');
+
+  /// What the administrator set, or an older version learned, may also be a
+  /// wildcard or have an underscore, as some home networks do.
+  static bool _usable(String name) => validName(
+    name.toLowerCase().replaceFirst(RegExp(r'^\*\.'), '').replaceAll('_', '-'),
+  );
+
+  /// Adds [host] to the certificate (kept across restarts). Kept only once
+  /// there is a certificate with it.
   void addName(String host) {
     if (covers(host)) return;
-    final learned = {..._learned, _normalize(host)}.toList()..sort();
-    _learnedFile.writeAsStringSync(jsonEncode(learned), flush: true);
-    _reload();
+    if (!validName(host)) throw ArgumentError('not a host name');
+    if (full) throw StateError('too many names');
+    final learned = [..._learned, _normalize(host)]..sort();
+    final next = TlsIdentity.loadOrCreate(
+      dir,
+      names: [..._configured, ...learned],
+    );
+    _writeLearned(learned);
+    _learned = learned;
+    _use(next);
   }
 
   /// Renews the certificate when it expires soon (called daily).
-  void renewIfDue() => _reload();
+  void renewIfDue() => _use(TlsIdentity.loadOrCreate(dir, names: _names));
 
-  void _reload() {
-    final before = identity.certPem;
-    identity = TlsIdentity.loadOrCreate(dir, names: _names);
-    if (identity.certPem != before) _renewed.add(identity);
+  void _use(TlsIdentity next) {
+    final changed = next.certPem != identity.certPem;
+    identity = next;
+    if (changed) _renewed.add(next);
   }
 
   static String _normalize(String host) {
-    final h = host.toLowerCase().replaceAll(RegExp(r'^\[|\]$'), '');
+    final h = host
+        .toLowerCase()
+        .replaceAll(RegExp(r'^\[|\]$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
     return InternetAddress.tryParse(h)?.address ?? h;
   }
+
+  static void _toStderr(String line) => stderr.writeln(line);
 }
