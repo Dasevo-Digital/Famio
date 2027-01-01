@@ -2,10 +2,15 @@ import 'collections.dart';
 import 'notice_target.dart';
 import 'sync_record.dart';
 
+/// The first year of an appointment: Apple writes birthdays without a year as
+/// those of 1604, one on 31 December ends in 1605, and a memorial day may be
+/// older than anybody in the family.
+const firstAppointmentYear = 1600;
+
 /// Whether the dates of an appointment or a task are in years a calendar
-/// knows, [NoticeTarget.firstYear] to [NoticeTarget.lastYear] (#717): one
-/// at the edge of what a date can hold broke the calendar for everybody who
-/// saw it. Dates that cannot be read count as none, as in the models.
+/// knows (#717): one at the edge of what a date can hold broke the calendar
+/// for everybody who saw it. Dates that cannot be read count as none, as in
+/// the models.
 bool datesInRange(SyncRecord record) {
   final data = record.data;
   switch (record.collection) {
@@ -14,7 +19,8 @@ bool datesInRange(SyncRecord record) {
       return _appointment(data['start']) &&
           _appointment(data['end']) &&
           // Calendar apps write 9999 for a series without an end.
-          (rule is! Map || _year(rule['until'], to: 9999)) &&
+          (rule is! Map ||
+              _year(rule['until'], from: firstAppointmentYear, to: 9999)) &&
           switch (data['exceptions']) {
             final List<Object?> days => days.every(_appointment),
             _ => true,
@@ -35,9 +41,7 @@ bool datesInRange(SyncRecord record) {
   }
 }
 
-/// Apple writes birthdays without a year as those of 1604.
-bool _appointment(Object? value) =>
-    _year(value) || _year(value, from: 1604, to: 1604);
+bool _appointment(Object? value) => _year(value, from: firstAppointmentYear);
 
 bool _year(
   Object? value, {

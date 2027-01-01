@@ -81,9 +81,9 @@ void main() {
     }
 
     final answer = await sync([
-      record(Collections.events, 'first', event('x', start: '1900-01-01')),
+      record(Collections.events, 'first', event('x', start: '1600-01-01')),
       record(Collections.events, 'last', event('x', end: '2200-12-31')),
-      record(Collections.events, 'before', event('x', start: '1899-12-31')),
+      record(Collections.events, 'before', event('x', start: '1599-12-31')),
       record(Collections.events, 'after', event('x', end: '2201-01-01')),
       record(Collections.tasks, 'task', {'title': 'x', 'due': '0001-01-01'}),
       record(Collections.tasks, 'fine', {'title': 'x', 'due': '2027-01-05'}),
@@ -96,6 +96,39 @@ void main() {
       expect(app.records.get(Collections.events, id), isNotNull, reason: id);
     }
     expect(app.records.get(Collections.tasks, 'fine'), isNotNull);
+  });
+
+  test('birthdays without a year and old memorial days stay', () async {
+    // Apple's year for them is 1604; the one of 31 December ends in 1605.
+    app.records.writeAsServer([
+      for (final (id, start, end) in [
+        ('silvester', '1604-12-31', '1605-01-01'),
+        ('april', '1604-04-12', '1604-04-13'),
+        ('uroma', '1889-04-12', '1889-04-13'),
+      ])
+        record(Collections.events, id, {
+          'title': id,
+          'start': start,
+          'end': end,
+          'allDay': true,
+          'recurrence': {'frequency': 'yearly', 'interval': 1},
+        }),
+    ]);
+    for (final id in ['silvester', 'april', 'uroma']) {
+      expect(
+        recordDataIsValid(app.records.get(Collections.events, id)!),
+        isTrue,
+        reason: id,
+      );
+    }
+    final answer = await send(
+      'GET',
+      '/api/calendar/occurrences?from=2026-12-01&to=2027-12-31',
+    );
+    final text = await answer.readAsString();
+    for (final id in ['silvester', 'april', 'uroma']) {
+      expect(text, contains(id));
+    }
   });
 
   group('with some from before', () {

@@ -293,7 +293,7 @@ String get dateOutOfRange =>
 
 /// A date left out of a series centuries away leaves out nothing.
 bool _near(DateTime date) =>
-    date.year >= NoticeTarget.firstYear && date.year <= NoticeTarget.lastYear;
+    date.year >= firstAppointmentYear && date.year <= NoticeTarget.lastYear;
 
 /// Converts one VEVENT; returns the event or why it is not supported.
 (CalendarEvent?, String?) _single(

@@ -19,9 +19,9 @@ void main() {
     'recurrence': {'frequency': 'weekly', 'interval': 1, 'until': v},
   });
 
-  test('an appointment from 1900 to 2200', () {
-    expect(start('1900-01-01'), isTrue);
-    expect(start('1899-12-31'), isFalse);
+  test('an appointment from 1600 to 2200', () {
+    expect(start('1600-01-01'), isTrue);
+    expect(start('1599-12-31'), isFalse);
     expect(start('-271821-04-21T00:00:00.000Z'), isFalse);
     expect(end('2200-12-31T23:59:59.000Z'), isTrue);
     expect(end('2201-01-01T00:00:00.000Z'), isFalse);
@@ -30,14 +30,16 @@ void main() {
 
   test('a birthday without a year, as Apple writes it', () {
     expect(start('1604-02-29'), isTrue);
-    expect(start('1605-02-28'), isFalse);
+    // The one of 31 December ends in the year after.
+    expect(start('1604-12-31'), isTrue);
+    expect(end('1605-01-01'), isTrue);
   });
 
   test('a series may be meant to go on forever', () {
     expect(until('2030-06-30'), isTrue);
     expect(until('9999-12-31'), isTrue);
     expect(until('+10000-01-01'), isFalse);
-    expect(until('1899-12-31'), isFalse);
+    expect(until('1599-12-31'), isFalse);
     expect(
       valid(Collections.events, {
         ...event,
