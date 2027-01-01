@@ -1,4 +1,5 @@
 import '../sync_record.dart';
+import 'chores.dart' show daysBetween;
 
 /// A medication plan (`Collections.medications`): what, when, for whom and
 /// how much is left. Famio never suggests doses – [dose] is whatever the
@@ -124,16 +125,59 @@ class Medication {
   /// Units left after [taken] intakes since [stockAt]; null if untracked.
   double? left(int taken) => stock == null ? null : stock! - taken * perDose;
 
-  /// Units used per week by the plan.
-  double get weeklyUse => asNeeded
-      ? 0
-      : times.length * perDose * (weekdays.isEmpty ? 7 : weekdays.length);
-
-  /// Days the rest lasts; null if untracked or not scheduled.
-  int? daysLeft(int taken) {
+  /// How long the rest after [taken] intakes lasts from [now] on; null if
+  /// untracked. [open]: whether a planned dose is still to be taken. Those
+  /// planned before the stock was counted are not waited for.
+  MedicationSupply? supply({
+    required int taken,
+    required DateTime now,
+    required bool Function(DateTime dose) open,
+  }) {
     final rest = left(taken);
-    if (rest == null || weeklyUse == 0) return null;
-    return (rest / (weeklyUse / 7)).floor().clamp(0, 99999);
+    if (rest == null) return null;
+    final today = DateTime(now.year, now.month, now.day);
+    final ended = end != null && end!.isBefore(today);
+    final planned = !asNeeded && times.any((t) => _time(today, t) != null);
+    if (!planned) {
+      // No plan says how long it lasts: until there is no dose left.
+      return MedicationSupply._(
+        left: rest,
+        low: !ended && (rest <= 0 || rest < perDose),
+      );
+    }
+    DateTime? missing;
+    var openToday = false;
+    var covered = rest;
+    // Three years are as good as for ever.
+    for (var d = 0; missing == null && d < 3 * 366; d++) {
+      final day = DateTime(today.year, today.month, today.day + d);
+      if (end != null && day.isAfter(end!)) break;
+      for (final dose in dosesOn(day)) {
+        if (d == 0) {
+          if (!open(dose) || (stockAt?.isAfter(dose) ?? false)) continue;
+          openToday = true;
+        }
+        covered -= perDose;
+        // Not for the rounding of 0.1 + 0.2.
+        if (covered < -1e-6) {
+          missing = day;
+          break;
+        }
+      }
+    }
+    final lowFrom = missing == null
+        ? null
+        : DateTime(missing.year, missing.month, missing.day - refillDays - 1);
+    return MedicationSupply._(
+      left: rest,
+      missingOn: missing,
+      lowFrom: lowFrom,
+      low: lowFrom != null && !today.isBefore(lowFrom),
+      untilEnd: missing == null && end != null && !ended,
+      days: missing == null
+          ? null
+          : daysBetween(today, missing) - (openToday ? 0 : 1),
+    );
   }
 
   /// Id of the intake record of the dose at [at].
@@ -158,6 +202,44 @@ class Medication {
     'childId': ?childId,
     SyncRecord.visibilityKey: careIds.isEmpty ? null : careIds,
   };
+}
+
+/// How long the stock of a [Medication] lasts by its plan (#725): what the
+/// reminder, the start page and the medication page go by.
+class MedicationSupply {
+  const MedicationSupply._({
+    required this.left,
+    this.missingOn,
+    this.lowFrom,
+    required this.low,
+    this.untilEnd = false,
+    this.days,
+  });
+
+  /// Units left.
+  final double left;
+
+  /// The day of the first dose it does not cover; null when it lasts until
+  /// the plan ends, or nothing is planned.
+  final DateTime? missingOn;
+
+  /// The first day it lasts no longer than [Medication.refillDays] beyond.
+  /// The same whether the doses of today are ticked off yet or not.
+  final DateTime? lowFrom;
+
+  /// Time to buy more.
+  final bool low;
+
+  /// Enough for all doses of a plan that ends.
+  final bool untilEnd;
+
+  /// Days it lasts, with today while a dose of today is open.
+  final int? days;
+
+  /// Whole days it lasts after [day]: 0 when it runs out that day, less
+  /// when it does not even cover that one.
+  int? daysAfter(DateTime day) =>
+      missingOn == null ? null : daysBetween(day, missingOn!) - 1;
 }
 
 /// A dose taken (or skipped), in `Collections.medicationIntakes`, with the

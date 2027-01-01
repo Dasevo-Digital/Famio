@@ -2823,11 +2823,11 @@
       }
     }
   },
-  "remindersSupplyLastsAboutDays": "Der Vorrat reicht noch etwa {days} Tage.",
+  "remindersSupplyLastsAboutDays": "{days, plural, =0{Der Vorrat geht heute zu Ende.} =1{Der Vorrat reicht noch etwa 1 Tag.} other{Der Vorrat reicht noch etwa {days} Tage.}}",
   "@remindersSupplyLastsAboutDays": {
     "placeholders": {
       "days": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -3111,7 +3111,7 @@
       }
     }
   },
-  "medsLastsAboutDaysDays": " {days, plural, =1{· reicht ca. 1 Tag} other{· reicht ca. {days} Tage}}",
+  "medsLastsAboutDaysDays": " {days, plural, =0{· heute zu Ende} =1{· reicht ca. 1 Tag} other{· reicht ca. {days} Tage}}",
   "@medsLastsAboutDaysDays": {
     "placeholders": {
       "days": {
@@ -8101,5 +8101,7 @@
   "@phoneCalendarsMissing": {"placeholders": {"names": {"type": "Object?"}}},
   "yearReviewSeriesFrom2027": "Wiederkehrende Aufgaben sind nicht dabei: Famio zählt sie erst ab 2027 mit.",
   "yearReviewSeriesRecent": "Wiederkehrende Aufgaben sind nicht dabei: Famio merkt sich ihre Zahl nur für dieses und das letzte Jahr.",
-  "importNextDay": "nächster Tag"
+  "importNextDay": "nächster Tag",
+  "remindersSupplyNotEnough": "Der Vorrat reicht nicht mehr.",
+  "medsLastsUntilEnd": " · reicht bis zum Ende"
 }

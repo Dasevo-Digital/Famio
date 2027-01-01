@@ -413,7 +413,7 @@ class _MedsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = clock.now();
     final doses = [
       for (final m in engine.medications)
         for (final at in m.dosesOn(now))
@@ -421,9 +421,7 @@ class _MedsTile extends StatelessWidget {
     ]..sort((a, b) => a.$2.compareTo(b.$2));
     final low = [
       for (final m in engine.medications)
-        if (m.daysLeft(engine.takenSinceCount(m)) case final d?
-            when d <= m.refillDays)
-          m,
+        if (engine.supplyOf(m, now)?.low ?? false) m,
     ];
     return _Tile(
       section: FamioSection.health,

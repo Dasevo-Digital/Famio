@@ -124,7 +124,29 @@ void main() {
 
     test('stock lasts by the plan', () {
       expect(m.left(4), 16);
-      expect(m.daysLeft(4), 8);
+      bool open(DateTime dose) => true;
+      // Two a day from the morning of the 10th: eight days, and one too few
+      // for the week's warning on the 18th.
+      final supply = m.supply(
+        taken: 4,
+        now: DateTime(2026, 9, 10, 7),
+        open: open,
+      )!;
+      expect(supply.days, 8);
+      expect(supply.missingOn, DateTime(2026, 9, 18));
+      expect(supply.lowFrom, DateTime(2026, 9, 10));
+      expect(supply.low, isTrue);
+      expect(supply.daysAfter(DateTime(2026, 9, 10)), 7);
+      expect(supply.daysAfter(DateTime(2026, 9, 17)), 0);
+      expect(supply.daysAfter(DateTime(2026, 9, 18)), -1);
+      // The same day once the doses of the 10th are ticked off.
+      final evening = m.supply(
+        taken: 6,
+        now: DateTime(2026, 9, 10, 21),
+        open: (dose) => dose.day != 10,
+      )!;
+      expect(evening.days, 7);
+      expect(evening.lowFrom, supply.lowFrom);
       final asNeeded = Medication(
         id: 'n',
         name: 'Nasenspray',
@@ -132,8 +154,85 @@ void main() {
         asNeeded: true,
         stock: 1,
       );
-      expect(asNeeded.daysLeft(0), isNull);
+      final now = DateTime(2026, 9, 10);
+      final spray = asNeeded.supply(taken: 0, now: now, open: open)!;
+      expect(spray.days, isNull);
+      expect(spray.lowFrom, isNull);
+      expect(spray.low, isFalse);
+      expect(asNeeded.supply(taken: 1, now: now, open: open)!.low, isTrue);
       expect(asNeeded.dosesOn(DateTime(2026, 9, 10)), isEmpty);
+    });
+
+    group('supply (#725)', () {
+      bool open(DateTime dose) => true;
+      Medication plan({
+        DateTime? end,
+        double stock = 10,
+        double perDose = 1,
+        Set<int> weekdays = const {},
+        DateTime? stockAt,
+      }) => Medication(
+        id: 'x',
+        name: 'X',
+        times: const ['08:00'],
+        weekdays: weekdays,
+        start: DateTime(2027, 1, 1),
+        end: end,
+        stock: stock,
+        stockAt: stockAt,
+        perDose: perDose,
+        refillDays: 5,
+      );
+
+      test('enough until the last day needs no more', () {
+        final s = plan(
+          end: DateTime(2027, 1, 10),
+        ).supply(taken: 0, now: DateTime(2027, 1, 1, 7), open: open)!;
+        expect(s.untilEnd, isTrue);
+        expect(s.missingOn, isNull);
+        expect(s.low, isFalse);
+        // One too few: the last dose is missing.
+        final short = plan(
+          end: DateTime(2027, 1, 11),
+        ).supply(taken: 0, now: DateTime(2027, 1, 1, 7), open: open)!;
+        expect(short.missingOn, DateTime(2027, 1, 11));
+        expect(short.lowFrom, DateTime(2027, 1, 5));
+        expect(short.low, isFalse);
+      });
+
+      test('a plan that is over needs none', () {
+        final s = plan(
+          end: DateTime(2027, 1, 10),
+        ).supply(taken: 10, now: DateTime(2027, 1, 11, 7), open: open)!;
+        expect(s.left, 0);
+        expect(s.low, isFalse);
+        expect(s.missingOn, isNull);
+      });
+
+      test('only on some weekdays', () {
+        // Mondays: 4, 11 and 18 January, missing on the 25th.
+        final s = plan(
+          stock: 3,
+          weekdays: const {1},
+        ).supply(taken: 0, now: DateTime(2027, 1, 1, 7), open: open)!;
+        expect(s.missingOn, DateTime(2027, 1, 25));
+        expect(s.lowFrom, DateTime(2027, 1, 19));
+      });
+
+      test('halves and tenths add up', () {
+        final s = plan(
+          stock: 0.3,
+          perDose: 0.1,
+        ).supply(taken: 0, now: DateTime(2027, 1, 1, 7), open: open)!;
+        expect(s.missingOn, DateTime(2027, 1, 4));
+      });
+
+      test('a dose from before the count is not waited for', () {
+        final s = plan(
+          stockAt: DateTime(2027, 1, 1, 12),
+        ).supply(taken: 0, now: DateTime(2027, 1, 1, 13), open: open)!;
+        expect(s.missingOn, DateTime(2027, 1, 12));
+      });
     });
 
     test('keeps the audience of the carers', () {

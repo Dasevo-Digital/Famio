@@ -1251,7 +1251,7 @@
   "remindersMedicationPerson": "{medication} for {person}",
   "remindersMedicationIntake": "Time to take it",
   "remindersBuyMedicationAgainSoon": "Buy {medication} again soon",
-  "remindersSupplyLastsAboutDays": "The supply lasts about {days} more days.",
+  "remindersSupplyLastsAboutDays": "{days, plural, =0{The supply runs out today.} =1{The supply lasts about 1 more day.} other{The supply lasts about {days} more days.}}",
   "remindersUseUpItemSoon": "Use up {item} soon",
   "remindersBestBeforeTomorrowLatest": "Best before tomorrow at the latest.",
   "remindersEmojiLabelDaysDays": "{days, plural, =1{{emoji} {label}: in 1 day} other{{emoji} {label}: in {days} days}}",
@@ -1336,7 +1336,7 @@
   "medsNeeded": "as needed",
   "medsSupplyUsedUp": "Supply used up",
   "medsCountLeftLasts": "{count} left{lasts}",
-  "medsLastsAboutDaysDays": " {days, plural, =1{· lasts about 1 day} other{· lasts about {days} days}}",
+  "medsLastsAboutDaysDays": " {days, plural, =0{· runs out today} =1{· lasts about 1 day} other{· lasts about {days} days}}",
   "medsBuyMore": "Buy more",
   "medsNotTakenYet": "Not taken yet",
   "medsLastTime": "Last {time}",
@@ -3460,5 +3460,7 @@
   "phoneCalendarsMissing": "No longer on this device: {names}. Famio can't read these appointments. Please check your selection.",
   "yearReviewSeriesFrom2027": "Repeating tasks are not included: Famio counts them from 2027 on.",
   "yearReviewSeriesRecent": "Repeating tasks are not included: Famio keeps their number only for this year and the last one.",
-  "importNextDay": "next day"
+  "importNextDay": "next day",
+  "remindersSupplyNotEnough": "The supply is no longer enough.",
+  "medsLastsUntilEnd": " · lasts until the end"
 }

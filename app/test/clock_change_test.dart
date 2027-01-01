@@ -232,7 +232,8 @@ void main() {
       [for (var d = 24; d <= 30; d++) DateTime(2026, 3, d, 8)],
     );
 
-    // Running low just after midnight on 25.10.: tomorrow is the 26th.
+    // Running low on 25.10., the day with 25 hours: today or tomorrow at
+    // nine, by the calendar.
     engine.saveMedication(
       Medication(
         id: 'm',
@@ -243,15 +244,20 @@ void main() {
         stockAt: DateTime(2026, 10, 24, 20),
       ),
     );
-    final now = DateTime(2026, 10, 25, 0, 30);
-    expect(
-      familyReminders(
+    List<DateTime> refill(DateTime now) => [
+      for (final r in familyReminders(
         engine,
         from: now,
         to: now.add(const Duration(days: 14)),
-      ).firstWhere((r) => r.key.startsWith('med-refill:')).at,
+      ))
+        if (r.key.startsWith('med-refill:')) r.at,
+    ];
+    final (today, tomorrow) = (
+      DateTime(2026, 10, 25, 9),
       DateTime(2026, 10, 26, 9),
     );
+    expect(refill(DateTime(2026, 10, 25, 0, 30)), [today, tomorrow]);
+    expect(refill(DateTime(2026, 10, 25, 9, 30)).first, tomorrow);
   });
 
   test('the year review counts the meals of 31 December', () {

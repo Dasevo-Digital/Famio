@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -54,8 +55,7 @@ class MedicationScreen extends StatelessWidget {
         collections: _collections,
         builder: (context, engine) {
           final meds = engine.medications;
-          final now = DateTime.now();
-          final today = DateUtils.dateOnly(now);
+          final today = DateUtils.dateOnly(clock.now());
           final doses = [
             for (final m in meds)
               for (final at in m.dosesOn(today)) (m, at),
@@ -303,11 +303,9 @@ class _MedicationCard extends StatelessWidget {
     final c = FamioColors.of(context);
     final theme = Theme.of(context);
     final m = medication;
-    final taken = engine.takenSinceCount(m);
-    final left = m.left(taken);
-    final days = m.daysLeft(taken);
-    final low =
-        left != null && (left <= 0 || (days != null && days <= m.refillDays));
+    final supply = engine.supplyOf(m, clock.now());
+    final left = supply?.left;
+    final low = supply?.low ?? false;
     final last = m.asNeeded ? engine.intakes(m.id).firstOrNull : null;
     final schedule = m.asNeeded
         ? tr.medsNeeded
@@ -376,7 +374,14 @@ class _MedicationCard extends StatelessWidget {
                         ? tr.medsSupplyUsedUp
                         : tr.medsCountLeftLasts(
                             exact(left, 2),
-                            days == null ? '' : tr.medsLastsAboutDaysDays(days),
+                            supply!.untilEnd
+                                ? tr.medsLastsUntilEnd
+                                : switch (supply.days) {
+                                    null || < 0 => '',
+                                    final days => tr.medsLastsAboutDaysDays(
+                                      days,
+                                    ),
+                                  },
                           ),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: low ? c.danger : null,

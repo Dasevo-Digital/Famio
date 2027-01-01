@@ -820,6 +820,13 @@ extension FamilyExtras on SyncEngine {
       )
       .length;
 
+  /// How long the stock lasts; null when it is not counted.
+  MedicationSupply? supplyOf(Medication m, DateTime now) => m.supply(
+    taken: takenSinceCount(m),
+    now: now,
+    open: (dose) => intakeAt(m, dose) == null,
+  );
+
   /// Returns the id of the entry, to take it back.
   String recordIntake(
     Medication m, {

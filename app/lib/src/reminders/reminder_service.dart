@@ -1261,15 +1261,28 @@ List<DueReminder> familyReminders(
   }
   for (final m in engine.medications) {
     if (!engine.concernsMe(m.careIds)) continue;
-    final days = m.daysLeft(engine.takenSinceCount(m));
-    if (days == null || m.stockAt == null) continue;
-    final early = days <= m.refillDays;
-    add(
-      'med-refill:${m.id}:${m.stockAt!.millisecondsSinceEpoch}',
-      early ? nineOn(from, 1) : nineOn(from, days - m.refillDays),
-      tr.remindersBuyMedicationAgainSoon(m.name),
-      tr.remindersSupplyLastsAboutDays(early ? max(0, days - 1) : m.refillDays),
-    );
+    final supply = engine.supplyOf(m, from);
+    final lowFrom = supply?.lowFrom;
+    if (supply == null || lowFrom == null) continue;
+    // From the day it gets low, every day at nine until there is more: the
+    // day itself is fixed, so opening Famio each morning does not put it
+    // off (#725). Two ahead, in case nobody opens it tomorrow.
+    var day = nineOn(lowFrom);
+    if (day.isBefore(from)) day = nineOn(from);
+    if (day.isBefore(from)) day = nineOn(from, 1);
+    for (var i = 0; i < 2; i++) {
+      final at = nineOn(day, i);
+      if (m.end != null && daysBetween(m.end!, at) > 0) break;
+      final days = supply.daysAfter(at)!;
+      add(
+        'med-refill:${m.id}:${dayKey(at)}',
+        at,
+        tr.remindersBuyMedicationAgainSoon(m.name),
+        days < 0
+            ? tr.remindersSupplyNotEnough
+            : tr.remindersSupplyLastsAboutDays(days),
+      );
+    }
   }
   // Best-before dates, for the adults.
   if (engine.iAmAdult) {

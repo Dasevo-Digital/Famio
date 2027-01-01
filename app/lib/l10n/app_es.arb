@@ -1251,7 +1251,7 @@
   "remindersMedicationPerson": "{medication} para {person}",
   "remindersMedicationIntake": "Hora de tomarlo",
   "remindersBuyMedicationAgainSoon": "Comprar {medication} pronto",
-  "remindersSupplyLastsAboutDays": "Quedan existencias para unos {days} días.",
+  "remindersSupplyLastsAboutDays": "{days, plural, =0{Las existencias se acaban hoy.} =1{Quedan existencias para 1 día aproximadamente.} other{Quedan existencias para unos {days} días.}}",
   "remindersUseUpItemSoon": "Gastar {item} pronto",
   "remindersBestBeforeTomorrowLatest": "Consumir preferentemente antes de mañana.",
   "remindersEmojiLabelDaysDays": "{days, plural, =1{{emoji} {label}: dentro de 1 día} other{{emoji} {label}: dentro de {days} días}}",
@@ -1336,7 +1336,7 @@
   "medsNeeded": "si es necesario",
   "medsSupplyUsedUp": "Existencias agotadas",
   "medsCountLeftLasts": "Quedan {count}{lasts}",
-  "medsLastsAboutDaysDays": " {days, plural, =1{· alcanza para 1 día} other{· alcanza para unos {days} días}}",
+  "medsLastsAboutDaysDays": " {days, plural, =0{· se acaba hoy} =1{· alcanza para 1 día} other{· alcanza para unos {days} días}}",
   "medsBuyMore": "Comprar más",
   "medsNotTakenYet": "Aún no tomada",
   "medsLastTime": "Última {time}",
@@ -3460,5 +3460,7 @@
   "phoneCalendarsMissing": "Ya no está en este dispositivo: {names}. Famio no puede leer estas citas. Revisa tu selección.",
   "yearReviewSeriesFrom2027": "Las tareas que se repiten no están incluidas: Famio las cuenta a partir de 2027.",
   "yearReviewSeriesRecent": "Las tareas que se repiten no están incluidas: Famio solo guarda su número de este año y del anterior.",
-  "importNextDay": "día siguiente"
+  "importNextDay": "día siguiente",
+  "remindersSupplyNotEnough": "Las existencias ya no alcanzan.",
+  "medsLastsUntilEnd": " · alcanza hasta el final"
 }
