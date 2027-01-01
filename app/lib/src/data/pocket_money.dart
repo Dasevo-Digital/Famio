@@ -12,7 +12,8 @@ import 'family_extras.dart';
 ///
 /// Paydays come due when Famio opens or comes back, and at midnight while it
 /// stays open. An amount set for today is booked within the hour, like on a
-/// server: time to correct it.
+/// server: time to correct it. Nothing is paid back for the time before
+/// Famio did this: families booked by hand.
 class PocketMoney {
   SyncEngine? _engine;
   StreamSubscription<Set<String>>? _changes;
@@ -81,8 +82,10 @@ class PocketMoney {
   static int book(SyncEngine engine) {
     if (!engine.local) return 0;
     final now = clock.now();
+    final today = DateTime(now.year, now.month, now.day);
     final due = PocketMoneyDue.on(
-      DateTime(now.year, now.month, now.day),
+      today,
+      notBefore: _from(engine.store, today),
       allowances: _allowances(engine),
       vacations: engine.vacations,
       members: {for (final m in engine.members) m.id},
@@ -94,5 +97,17 @@ class PocketMoney {
     }
     due.bookings.forEach(engine.saveMoneyEntry);
     return due.bookings.length;
+  }
+
+  /// The day this began on this device, noted the first time, whether anybody
+  /// gets pocket money yet or not. One in the future comes from a clock that
+  /// was wrong then: it would hold back every booking.
+  static DateTime _from(LocalStore store, DateTime today) {
+    final noted = DateTime.tryParse(
+      store.getMeta(PocketMoneyDue.fromKey) ?? '',
+    );
+    if (noted != null && !noted.isAfter(today)) return noted;
+    store.setMeta(PocketMoneyDue.fromKey, dayKey(today));
+    return today;
   }
 }

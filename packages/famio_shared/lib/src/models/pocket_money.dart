@@ -12,7 +12,8 @@ class PocketMoneyDue {
 
   /// [known]: whether a booking with this id exists, also a deleted one.
   /// [today] is the family's day, [at] the time a booking of a payday
-  /// carries (the morning of that day in the family's zone).
+  /// carries (the morning of that day in the family's zone). [notBefore]: the
+  /// first day that counts at all, whatever was set earlier.
   factory PocketMoneyDue.on(
     DateTime today, {
     required Iterable<Allowance> allowances,
@@ -20,8 +21,12 @@ class PocketMoneyDue {
     required Set<String> members,
     required bool Function(String id) known,
     required DateTime Function(DateTime payday) at,
+    DateTime? notBefore,
   }) {
-    final from = DateTime(today.year, today.month, today.day - catchUpDays);
+    final back = DateTime(today.year, today.month, today.day - catchUpDays);
+    final from = notBefore != null && notBefore.isAfter(back)
+        ? notBefore
+        : back;
     // Holidays during which the family pauses pocket money.
     final pauses = [
       for (final v in vacations)
@@ -58,6 +63,10 @@ class PocketMoneyDue {
   /// How far back paydays are still booked: a server that was off, a phone
   /// nobody opened.
   static const catchUpDays = 56;
+
+  /// Metadata of the device's database: the day Famio without a server began
+  /// to book ("2027-01-03"). A backup takes it along.
+  static const fromKey = 'pocketMoneyFrom';
 
   final List<MoneyEntry> bookings;
 

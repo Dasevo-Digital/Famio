@@ -92,4 +92,23 @@ void main() {
       isEmpty,
     );
   });
+
+  test('not before the first day that counts at all', () {
+    List<String> from(DateTime notBefore) => [
+      for (final b in PocketMoneyDue.on(
+        DateTime(2026, 12, 19),
+        allowances: [weekly(DateTime(2026))],
+        vacations: const [],
+        members: const {'kid'},
+        known: (_) => false,
+        at: (d) => d,
+        notBefore: notBefore,
+      ).bookings)
+        dayKey(b.at),
+    ];
+    expect(from(DateTime(2026, 12, 12)), ['2026-12-12', '2026-12-19']);
+    expect(from(DateTime(2026, 12, 13)), ['2026-12-19']);
+    // No further back than without it.
+    expect(from(DateTime(2026)).first, '2026-10-24');
+  });
 }

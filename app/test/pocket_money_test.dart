@@ -1,6 +1,6 @@
 // Famio without a server books the weekly pocket money itself (#727): at the
-// start, when it comes back and at midnight, never twice, and never where a
-// server does it.
+// start, when it comes back and at midnight, never twice, never for the time
+// before it did so, and never where a server does it.
 import 'dart:io';
 
 import 'package:clock/clock.dart';
@@ -20,15 +20,24 @@ void main() {
     role: MemberRole.child,
   );
 
-  SyncEngine local() =>
-      SyncEngine(
-        store: LocalStore.open(':memory:'),
-        api: FamioApiClient.local(),
-        memberId: 'local-me',
-      )..setLocalMembers(const [
-        FamilyMember(id: 'local-me', username: 'ich', displayName: 'Ich'),
-        kid,
-      ]);
+  int bookOn(SyncEngine e, DateTime now) =>
+      withClock(Clock.fixed(now), () => PocketMoney.book(e));
+
+  /// Opened on [since] for the first time with pocket money booked here; null:
+  /// not yet.
+  SyncEngine local({DateTime? since}) {
+    final engine = SyncEngine(
+      store: LocalStore.open(':memory:'),
+      api: FamioApiClient.local(),
+      memberId: 'local-me',
+    );
+    engine.setLocalMembers(const [
+      FamilyMember(id: 'local-me', username: 'ich', displayName: 'Ich'),
+      kid,
+    ]);
+    if (since != null) expect(bookOn(engine, since), 0);
+    return engine;
+  }
 
   Allowance weekly(
     DateTime since, {
@@ -45,11 +54,9 @@ void main() {
     for (final m in e.moneyOf(kid.id)) dayKey(m.at),
   ];
 
-  int bookOn(SyncEngine e, DateTime now) =>
-      withClock(Clock.fixed(now), () => PocketMoney.book(e));
-
   test('each payday once, with the time of a server booking', () {
-    final engine = local()..saveAllowance(weekly(DateTime(2026, 12, 4)));
+    final engine = local(since: DateTime(2026, 12, 4))
+      ..saveAllowance(weekly(DateTime(2026, 12, 4)));
     // Friday evening, a week and a bit later; then the next day.
     expect(bookOn(engine, DateTime(2026, 12, 18, 20)), 2);
     expect(bookOn(engine, DateTime(2026, 12, 18, 21)), 0);
@@ -63,7 +70,8 @@ void main() {
   });
 
   test('a deleted booking stays deleted, another amount pays on', () {
-    final engine = local()..saveAllowance(weekly(DateTime(2026, 12, 4)));
+    final engine = local(since: DateTime(2026, 12, 4))
+      ..saveAllowance(weekly(DateTime(2026, 12, 4)));
     bookOn(engine, DateTime(2026, 12, 12));
     engine.deleteMoneyEntry('allow-local-kid-2026-12-05');
     engine.saveAllowance(weekly(DateTime(2026, 12, 4), cents: 300));
@@ -73,7 +81,7 @@ void main() {
   });
 
   test('a holiday that pauses it is left out for good', () {
-    final engine = local()
+    final engine = local(since: DateTime(2026, 12, 4))
       ..saveAllowance(weekly(DateTime(2026, 12, 4)))
       ..saveVacation(
         Vacation(
@@ -90,13 +98,14 @@ void main() {
   });
 
   test('nobody opened Famio for long: at most eight weeks', () {
-    final engine = local()..saveAllowance(weekly(DateTime(2026, 1, 1)));
+    final engine = local(since: DateTime(2026))
+      ..saveAllowance(weekly(DateTime(2026)));
     expect(bookOn(engine, DateTime(2026, 12, 18)), 8);
     expect(days(engine).last, '2026-10-24');
   });
 
   test('without an amount, or for someone no longer here: nothing', () {
-    final engine = local()
+    final engine = local(since: DateTime(2026, 12, 4))
       ..saveAllowance(weekly(DateTime(2026, 12, 4), cents: 0));
     expect(bookOn(engine, DateTime(2026, 12, 20)), 0);
     engine
@@ -121,6 +130,31 @@ void main() {
     final booker = PocketMoney()..attach(engine);
     addTearDown(booker.stop);
     expect(engine.moneyOf(kid.id), isEmpty);
+  });
+
+  test('nothing for the time before the first start with it', () {
+    // Set four weeks ago, booked by hand since.
+    Allowance old() => weekly(DateTime(2026, 12, 5));
+    final engine = local()..saveAllowance(old());
+    expect(bookOn(engine, DateTime(2027, 1, 3)), 0);
+    // Not opened for three weeks.
+    expect(bookOn(engine, DateTime(2027, 1, 24)), 3);
+    expect(days(engine), ['2027-01-23', '2027-01-16', '2027-01-09']);
+    // The day itself counts.
+    final saturday = local()..saveAllowance(old());
+    expect(bookOn(saturday, DateTime(2027, 1, 2)), 1);
+    // Noted although nobody gets any yet.
+    final later = local();
+    expect(bookOn(later, DateTime(2027, 1, 3)), 0);
+    later.saveAllowance(old());
+    expect(bookOn(later, DateTime(2027, 1, 10)), 1);
+  });
+
+  test('a clock that was far ahead holds nothing back', () {
+    final engine = local(since: DateTime(2031))
+      ..saveAllowance(weekly(DateTime(2026, 12, 5)));
+    expect(bookOn(engine, DateTime(2027, 1, 3)), 0);
+    expect(bookOn(engine, DateTime(2027, 1, 10)), 1);
   });
 
   testWidgets('midnight comes while Famio stays open', (tester) async {
@@ -180,44 +214,81 @@ void main() {
       dir.deleteSync(recursive: true);
     });
 
-    Future<AppState> started() async {
+    /// On [day], as everything else of these tests.
+    Future<T> on<T>(DateTime day, Future<T> Function() action) =>
+        withClock(Clock.fixed(day), action);
+
+    Future<AppState> started(DateTime day) => on(day, () async {
       final state = AppState();
       states.add(state);
       await state.init();
       return state;
+    });
+
+    /// Set up by an app that booked nothing: pocket money on Saturdays.
+    Future<void> before() async {
+      final day = DateTime(2026, 12, 5, 10);
+      final state = await started(day);
+      await on(day, () => state.startLocal(displayName: 'Marie'));
+      state.saveLocalMember(kid);
+      state.engine!
+        ..saveAllowance(weekly(day))
+        ..store.setMeta(PocketMoneyDue.fromKey, null);
+      await state.debugClose();
     }
 
-    test('books at the start, and a deleted one does not come back, also '
-        'after a backup was restored', () async {
-      final today = DateTime.now();
-      DateTime back(int days) =>
-          DateTime(today.year, today.month, today.day - days);
-      // Set four weeks ago, paid yesterday and the weeks before.
-      final state = await started();
-      await state.startLocal(displayName: 'Marie');
-      state.saveLocalMember(kid);
-      state.engine!.saveAllowance(weekly(back(27), payday: back(1).weekday));
-      await state.debugClose();
+    test('starts with the update, goes on after a while away, and a deleted '
+        'booking does not come back', () async {
+      await before();
+      final updated = await started(DateTime(2027, 1, 3, 10));
+      expect(days(updated.engine!), isEmpty);
+      await updated.debugClose();
 
-      final again = await started();
-      expect(days(again.engine!), [
-        for (final d in [1, 8, 15, 22]) dayKey(back(d)),
-      ]);
-      again.engine!.deleteMoneyEntry('allow-local-kid-${dayKey(back(8))}');
-      final backup = '${dir.path}/sicherung.${LocalBackup.extension}';
-      await again.writeLocalBackup(backup, 'sehr geheim');
-      // Written after the backup: gone with it, and paid again as due.
-      again.engine!.deleteMoneyEntry('allow-local-kid-${dayKey(back(1))}');
-      await again.debugClose();
+      final later = await started(DateTime(2027, 1, 24, 10));
+      expect(days(later.engine!), ['2027-01-23', '2027-01-16', '2027-01-09']);
+      later.engine!.deleteMoneyEntry('allow-local-kid-2027-01-16');
+      await later.debugClose();
 
-      final third = await started();
-      expect(days(third.engine!), [
-        for (final d in [15, 22]) dayKey(back(d)),
-      ]);
-      await third.restoreLocalBackup(backup, 'sehr geheim');
-      expect(days(third.engine!), [
-        for (final d in [1, 15, 22]) dayKey(back(d)),
-      ]);
+      final again = await started(DateTime(2027, 1, 24, 11));
+      expect(days(again.engine!), ['2027-01-23', '2027-01-09']);
     });
+
+    for (final noted in [true, false]) {
+      test(
+        'a backup ${noted ? 'takes along since when' : 'from before: from '
+                  'the day of the restore on'}',
+        () async {
+          await before();
+          await (await started(DateTime(2027, 1, 3, 10))).debugClose();
+          final state = await started(DateTime(2027, 1, 24, 10));
+          state.engine!.deleteMoneyEntry('allow-local-kid-2027-01-16');
+          if (!noted) state.engine!.store.setMeta(PocketMoneyDue.fromKey, null);
+          final backup = '${dir.path}/sicherung.${LocalBackup.extension}';
+          await state.writeLocalBackup(backup, 'sehr geheim');
+          await state.resetLocal();
+          expect(state.signedIn, isFalse);
+
+          // Two paydays later, on a Sunday.
+          final sunday = DateTime(2027, 2, 7, 10);
+          final fresh = await started(sunday);
+          await on(
+            sunday,
+            () => fresh.restoreLocalBackup(backup, 'sehr geheim'),
+          );
+          final kept = ['2027-01-23', '2027-01-09'];
+          expect(days(fresh.engine!), [
+            if (noted) ...['2027-02-06', '2027-01-30'],
+            ...kept,
+          ]);
+          await fresh.debugClose();
+          final next = await started(DateTime(2027, 2, 14, 10));
+          expect(days(next.engine!), [
+            '2027-02-13',
+            if (noted) ...['2027-02-06', '2027-01-30'],
+            ...kept,
+          ]);
+        },
+      );
+    }
   });
 }

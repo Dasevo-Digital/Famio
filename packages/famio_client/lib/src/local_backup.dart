@@ -252,8 +252,10 @@ abstract final class LocalBackup {
     }
   }
 
-  /// The [store] metadata a backup takes along: the family's profiles.
-  static const metaKeys = ['members'];
+  /// The [store] metadata a backup takes along: the family's profiles, and
+  /// since when pocket money is booked (#727; without it, as in a backup
+  /// from before, it is from the day of the restore on).
+  static const metaKeys = ['members', PocketMoneyDue.fromKey];
 
   /// Reads the app's settings from the backup at [path], which checks the
   /// password and the format first. Throws [LocalBackupError].
