@@ -24,6 +24,7 @@ extension EntryVisibility on SyncEngine {
         memberId,
         previous: record(collection, id),
         absences: absences,
+        members: [for (final m in members) m.id],
         today: calendar.today(clock.now()),
       );
 

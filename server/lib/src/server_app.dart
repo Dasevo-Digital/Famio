@@ -117,8 +117,9 @@ class FamioServerApp {
     records.restrictGuestTasks();
     records.followBudgetSettings();
     // Absences may have begun or ended while the server was down, and who
-    // stands in saw more before #715: right away, not with the next hour.
-    records.refreshSubstitutes();
+    // stands in saw more before #715: right away, not with the next hour. An
+    // old entry nobody can read must not keep the server from starting.
+    inBackground('vertretungen', records.refreshSubstitutes);
     calendarAccess = CalendarAccess(
       db,
       records: records,

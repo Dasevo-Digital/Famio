@@ -256,6 +256,7 @@ extension FamilyExtras on SyncEngine {
                   task.visibleTo,
                   assigned,
                   absence,
+                  members: [for (final m in members) m.id],
                 ) =>
           absence.substituteId,
         _ => assigned,

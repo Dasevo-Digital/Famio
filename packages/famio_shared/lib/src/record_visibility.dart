@@ -335,16 +335,21 @@ class RecordVisibility {
   /// Whether the substitute of [absence] looks after a task of [assigneeId],
   /// the absent member, that [audience] sees (null: the whole family): what
   /// they see anyway, and with the member's consent also what only some see.
-  /// What nobody but the member sees stays with them (#715).
+  /// What nobody but the member sees stays with them (#715), also when those
+  /// who saw it too are no longer among [members].
   static bool handedOver(
     Iterable<String>? audience,
     String assigneeId,
-    MemberAbsence absence,
-  ) {
+    MemberAbsence absence, {
+    Iterable<String>? members,
+  }) {
     final substitute = absence.substituteId;
     if (substitute == null) return false;
     if (audience == null || audience.contains(substitute)) return true;
-    return absence.shareRestricted && audience.any((id) => id != assigneeId);
+    return absence.shareRestricted &&
+        audience.any(
+          (id) => id != assigneeId && (members?.contains(id) ?? true),
+        );
   }
 
   /// A task only some see is also seen by whoever stands in for one of its
@@ -357,6 +362,7 @@ class RecordVisibility {
     SyncRecord? previous, {
     required Iterable<MemberAbsence> Function() absences,
     required DateTime day,
+    Iterable<String>? members,
   }) {
     final added = {
       for (final id in previous?.data[substitutesKey] as List? ?? const [])
@@ -383,7 +389,7 @@ class RecordVisibility {
       for (final id in assignees)
         if (absenceFor(away, id, day) case final absence?)
           if (!base.contains(absence.substituteId) &&
-              handedOver(base, id, absence))
+              handedOver(base, id, absence, members: members))
             absence.substituteId!,
     }.toList();
     data[SyncRecord.visibilityKey] = [...base, ...standing];
@@ -410,6 +416,7 @@ class RecordVisibility {
     String authorId, {
     SyncRecord? previous,
     Iterable<MemberAbsence> absences = const [],
+    Iterable<String>? members,
     required DateTime today,
   }) {
     var written = r.copyWith(updatedBy: authorId);
@@ -419,6 +426,7 @@ class RecordVisibility {
         previous,
         absences: () => absences,
         day: today,
+        members: members,
       );
     }
     return withAuthor(written, authorId);

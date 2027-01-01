@@ -2663,9 +2663,10 @@ class RecordStore {
         previous,
         absences: () => [
           for (final r in all(Collections.absences))
-            MemberAbsence.fromRecord(r),
+            if (recordDataIsValid(r)) MemberAbsence.fromRecord(r),
         ],
         day: _today(),
+        members: memberIds(),
       );
 
   /// Gives the substitutes of today's absences their tasks and takes them

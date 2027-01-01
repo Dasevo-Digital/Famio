@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:famio_server/famio_server.dart';
 import 'package:famio_shared/famio_shared.dart';
 import 'package:test/test.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 /// What the substitute of an absent member gets to see, and who decides it
 /// (#715).
@@ -139,6 +140,51 @@ void main() {
     expect(sees(oma), {'two'});
     write(mama, Collections.absences, 'a', away(mama, oma, agreed: false));
     expect(sees(oma), isEmpty);
+  });
+
+  test('what only she still sees after somebody left stays with her', () {
+    task('withOma', [mama, oma]);
+    app.records.purgeMember(oma.id);
+    app.accounts.delete(oma.id);
+    write(mama, Collections.absences, 'a', away(mama, papa, agreed: true));
+    expect(sees(papa), isEmpty);
+  });
+
+  test('an absence nobody can read keeps neither the start nor others', () {
+    FamioServerApp.initTimeZones();
+    final dir = Directory.systemTemp.createTempSync('famio_start_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    FamioServerApp start() => FamioServerApp(
+      db: openFamioDatabase('${dir.path}/famio.db'),
+      location: tz.getLocation('Europe/Berlin'),
+      dataDir: dir.path,
+      passwordRounds: 1000,
+    );
+    final memory = app;
+    addTearDown(() => app = memory);
+    app = start();
+    mama = create('Mama');
+    papa = create('Papa');
+    kid = create('Mia', role: MemberRole.child);
+    task('two', [mama, kid]);
+    app.records.writeAsServer([
+      SyncRecord(
+        collection: Collections.absences,
+        id: 'broken',
+        data: {...away(kid, papa), 'title': 42},
+        updatedAt: 1,
+      ),
+      SyncRecord(
+        collection: Collections.absences,
+        id: 'fine',
+        data: away(mama, papa, agreed: true),
+        updatedAt: 1,
+      ),
+    ]);
+    app.close();
+    app = start();
+    expect(sees(papa), {'two'});
+    app.close();
   });
 
   test('the consent is for one absence as it was agreed to', () {
