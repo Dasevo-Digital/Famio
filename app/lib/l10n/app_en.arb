@@ -3490,5 +3490,9 @@
   "visibilityWhyCareShared": "Care access: shared with it",
   "visibilityWhyCareName": "Care access: only the name",
   "visibilityWhyCareUnsure": "Care access: depends on what is shared with it",
-  "visibilityWhyCareInvited": "Once somebody accepts the invitation"
+  "visibilityWhyCareInvited": "Once somebody accepts the invitation",
+  "filesNotOpenedTitle": "Famio can't open this file safely",
+  "filesNotOpenedBody": "“{name}” is not a document, picture, sound or video that Famio opens directly. Only save the file if you know what it is and who sent it.",
+  "filesSaveAs": "Save as…",
+  "filesSavedAs": "“{name}” saved"
 }

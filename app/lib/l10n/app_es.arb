@@ -3490,5 +3490,9 @@
   "visibilityWhyCareShared": "Acceso de cuidado: compartido con él",
   "visibilityWhyCareName": "Acceso de cuidado: solo el nombre",
   "visibilityWhyCareUnsure": "Acceso de cuidado: depende de lo que se comparta con él",
-  "visibilityWhyCareInvited": "En cuanto alguien acepte la invitación"
+  "visibilityWhyCareInvited": "En cuanto alguien acepte la invitación",
+  "filesNotOpenedTitle": "Famio no puede abrir este archivo de forma segura",
+  "filesNotOpenedBody": "«{name}» no es un documento, una imagen, un audio ni un vídeo que Famio abra directamente. Guarda el archivo solo si sabes qué es y quién lo ha enviado.",
+  "filesSaveAs": "Guardar como…",
+  "filesSavedAs": "«{name}» guardado"
 }

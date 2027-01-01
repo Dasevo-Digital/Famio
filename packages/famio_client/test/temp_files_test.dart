@@ -29,6 +29,28 @@ void main() {
     sweepTempFiles('${directory.path}/fehlt', const Duration(hours: 1));
   });
 
+  test('Windows is told that a copy came from elsewhere (#721)', () async {
+    final copy = await writeTempStream(
+      directory.path,
+      'brief.pdf',
+      Stream.value([1, 2]),
+      2,
+    );
+    final kept = '${directory.path}/gespeichert.pdf';
+    await copyTempFile(copy, kept);
+    for (final path in [copy, kept]) {
+      expect(File(path).readAsBytesSync(), [1, 2]);
+      final mark = File('$path:Zone.Identifier');
+      if (Platform.isWindows) {
+        expect(mark.readAsStringSync(), contains('ZoneId=3'));
+      } else {
+        // Elsewhere that name would be a second file.
+        expect(mark.existsSync(), isFalse);
+      }
+    }
+    expect(directory.listSync(), hasLength(2));
+  });
+
   test('on Linux only their user reads the folder', () async {
     final dir = '${directory.path}/famio_open';
     await writeTempFile(dir, 'befund.pdf', [1]);

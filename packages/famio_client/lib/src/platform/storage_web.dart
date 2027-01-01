@@ -46,6 +46,11 @@ Future<String> writeTempStream(
   int? expectedBytes,
 ) => throw UnsupportedError('No files in the browser – download instead.');
 
+Future<void> copyTempFile(String from, String to) =>
+    throw UnsupportedError('No files in the browser – download instead.');
+
+void deleteTempFile(String path) {}
+
 void clearTempFiles(String dir) {}
 
 void sweepTempFiles(String dir, Duration age) {}

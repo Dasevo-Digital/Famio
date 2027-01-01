@@ -8140,5 +8140,11 @@
   "visibilityWhyCareShared": "Betreuungszugang: dafür freigegeben",
   "visibilityWhyCareName": "Betreuungszugang: nur der Name",
   "visibilityWhyCareUnsure": "Betreuungszugang: je nachdem, was dafür freigegeben ist",
-  "visibilityWhyCareInvited": "Sobald jemand die Einladung annimmt"
+  "visibilityWhyCareInvited": "Sobald jemand die Einladung annimmt",
+  "filesNotOpenedTitle": "Diese Datei kann Famio nicht sicher öffnen",
+  "filesNotOpenedBody": "„{name}“ ist kein Dokument, Bild, Ton oder Video, das Famio direkt öffnet. Speichere die Datei nur, wenn du weißt, was sie ist und von wem sie kommt.",
+  "@filesNotOpenedBody": {"placeholders": {"name": {"type": "Object?"}}},
+  "filesSaveAs": "Speichern unter …",
+  "filesSavedAs": "„{name}“ gespeichert",
+  "@filesSavedAs": {"placeholders": {"name": {"type": "Object?"}}}
 }

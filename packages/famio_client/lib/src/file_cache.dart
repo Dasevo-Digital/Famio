@@ -155,6 +155,19 @@ class FileCache {
     }
   }
 
+  /// Writes [ref] to [path], the place someone chose for it (not in the
+  /// browser). Nothing else of it stays on the device in plain text.
+  Future<void> saveTo(FileRef ref, String path) async {
+    final copy = await openable(ref);
+    try {
+      await copyTempFile(copy, path);
+    } catch (_) {
+      throw ApiError(0, 'file_storage', ClientTexts.fileStorageFailed);
+    } finally {
+      deleteTempFile(copy);
+    }
+  }
+
   Future<String> _openable(FileRef ref) async {
     final generation = _generation;
     _check(generation);
@@ -185,7 +198,7 @@ class FileCache {
     try {
       return await writeTempStream(
         tempDir,
-        '${newId()}_${_safe(ref.name)}',
+        '${newId()}_${plainName(ref.name)}',
         chunks(),
         stream.size,
       );
@@ -203,7 +216,7 @@ class FileCache {
         if (length == null || length > maxBytes) {
           return writeTempStream(
             tempDir,
-            '${newId()}_${_safe(ref.name)}',
+            '${newId()}_${plainName(ref.name)}',
             input,
             length,
           );
@@ -558,7 +571,10 @@ class FileCache {
     _blobs.trim(maxBytes);
   }
 
-  static String _safe(String name) => name.replaceAll(RegExp(r'[^\w.\-]'), '_');
+  /// How a plain copy of a file called [name] is called (behind an id): the
+  /// system picks the app by the ending of this name.
+  static String plainName(String name) =>
+      name.replaceAll(RegExp(r'[^\w.\-]'), '_');
 }
 
 Stream<List<int>> _digesting(

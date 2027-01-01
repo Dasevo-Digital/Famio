@@ -63,10 +63,39 @@ Future<String> writeTempStream(
     }
     await output.flush();
     complete = true;
-    return file.path;
   } finally {
     await output.close();
     if (!complete && await file.exists()) await file.delete();
+  }
+  await markFromElsewhere(file.path);
+  return file.path;
+}
+
+/// Writes the plain copy [from] to [to], the place someone chose for it.
+Future<void> copyTempFile(String from, String to) async {
+  await File(from).openRead().pipe(File(to).openWrite());
+  await markFromElsewhere(to);
+}
+
+void deleteTempFile(String path) {
+  try {
+    File(path).deleteSync();
+  } on FileSystemException {
+    // In use (Windows): the next sweep takes it.
+  }
+}
+
+/// Marks [path] as Windows marks what a browser downloaded: it then asks
+/// before running it, and Office opens it read-only (#721). Other systems
+/// have no mark an app writes itself.
+Future<void> markFromElsewhere(String path) async {
+  if (!Platform.isWindows) return;
+  try {
+    await File(
+      '$path:Zone.Identifier',
+    ).writeAsString('[ZoneTransfer]\r\nZoneId=3\r\n', flush: true);
+  } on FileSystemException {
+    // A drive that keeps no such marks (a USB stick, a network folder).
   }
 }
 

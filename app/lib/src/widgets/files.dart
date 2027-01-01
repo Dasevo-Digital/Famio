@@ -12,6 +12,7 @@ import '../design/app_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../data/file_opening.dart';
 import '../platform/browser.dart';
 import '../platform/upload_bytes.dart';
 import '../platform/document_scanner.dart';
@@ -22,6 +23,7 @@ import '../l10n.dart';
 import '../security/app_lock.dart';
 import '../environment.dart';
 import 'camera.dart';
+import 'save_file.dart';
 
 /// A file picked by the user, ready for upload.
 class PickedFile {
@@ -330,7 +332,9 @@ Future<void> openFileRef(
   return openFileExternally(context, ref);
 }
 
-/// Hands [ref] to the device's app for it; in the browser a download.
+/// Hands [ref] to the device's app for it; in the browser a download. What
+/// is no document, picture, sound or video a computer does not open from
+/// here: that is only saved, after a question (#721).
 Future<void> openFileExternally(BuildContext context, FileRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
@@ -340,6 +344,20 @@ Future<void> openFileExternally(BuildContext context, FileRef ref) async {
         throw ApiError(413, 'too_large', tr.filesBrowserLimit);
       }
       downloadBytes(await files.bytes(ref), ref.name, ref.mime);
+      return;
+    }
+    final opening = openingOn(
+      ref,
+      android: Platform.isAndroid,
+      ios: Platform.isIOS,
+    );
+    if (opening == FileOpening.ask && !await _askToSave(context, ref)) return;
+    if (opening != FileOpening.open) {
+      if (await _saveAs(files, ref)) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(tr.filesSavedAs(honestName(ref.name)))),
+        );
+      }
       return;
     }
     // A short-lived plain copy for the other app; removed on next start.
@@ -355,6 +373,65 @@ Future<void> openFileExternally(BuildContext context, FileRef ref) async {
   } on ApiError catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
   }
+}
+
+/// Whether to save [ref], which Famio does not open itself.
+Future<bool> _askToSave(BuildContext context, FileRef ref) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(tr.filesNotOpenedTitle),
+        content: Text(tr.filesNotOpenedBody(honestName(ref.name))),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(tr.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(tr.filesSaveAs),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+/// Saves [ref] where the person picks; false if they cancelled.
+Future<bool> _saveAs(FileCache files, FileRef ref) async {
+  final name = honestName(ref.name);
+  if (Platform.isAndroid || Platform.isIOS) {
+    return saveBytes(
+      dialogTitle: tr.filesSaveAs,
+      fileName: name,
+      bytes: await files.bytes(ref),
+      mimeType: ref.mime,
+    );
+  }
+  // The dialog writes an empty file; the contents follow in pieces, so an
+  // archive of any size never lies in memory as a whole.
+  final target = await AppLock.picking(
+    () => FilePicker.saveFile(
+      dialogTitle: tr.filesSaveAs,
+      fileName: name,
+      bytes: Uint8List(0),
+      mimeType: ref.mime,
+    ),
+  );
+  if (target == null || !target.isScheme('file')) return false;
+  final path = target.toFilePath();
+  try {
+    await files.saveTo(ref, path);
+  } catch (_) {
+    // No empty or half a file under this name.
+    try {
+      await File(path).delete();
+    } on FileSystemException {
+      // Gone already, or not to be written at all.
+    }
+    rethrow;
+  }
+  return true;
 }
 
 /// Image from the file cache (downloading a server-side thumbnail once).
