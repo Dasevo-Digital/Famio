@@ -24,8 +24,9 @@ void inBackground(
   FutureOr<void> Function() work, {
   void Function(String line)? log,
 }) {
-  void failed(Object error, StackTrace stack) =>
-      (log ?? _toStderr)('[$name] ${_plain(error)} ${_where(stack)}');
+  void failed(Object error, StackTrace stack) => (log ?? _toStderr)(
+    '[$name] ${errorWithoutContents(error)} ${famioFrames(stack, 1)}',
+  );
   try {
     final done = work();
     if (done is Future<void>) done.then<void>((_) {}, onError: failed);
@@ -50,14 +51,25 @@ class Breather {
 }
 
 /// What went wrong without the data it went wrong with: a database error
-/// names the statement and its values.
-String _plain(Object error) => error is SqliteException
-    ? 'SqliteException(${error.extendedResultCode}): ${error.message}'
-    : '${error.runtimeType}';
+/// names the statement and its values, one of a file its path, one of a
+/// request its address (#720).
+String errorWithoutContents(Object error) => switch (error) {
+  SqliteException(:final extendedResultCode, :final message) =>
+    'SqliteException($extendedResultCode): $message',
+  FileSystemException(:final osError) => _system(error, osError),
+  SocketException(:final osError) => _system(error, osError),
+  TlsException(:final osError) => _system(error, osError),
+  _ => '${error.runtimeType}',
+};
 
-/// The first line of Famio's own code in [stack].
-String _where(StackTrace stack) =>
-    RegExp(r'\((package:famio_server/[^)]*)\)').firstMatch('$stack')?[1] ?? '';
+String _system(Object error, OSError? cause) =>
+    cause == null ? '${error.runtimeType}' : '${error.runtimeType}: $cause';
+
+/// The first [most] places of Famio's own code in [stack], e.g.
+/// `package:famio_server/src/files/file_store.dart:12:3`.
+String famioFrames(StackTrace stack, [int most = 4]) => RegExp(
+  r'package:famio_(?:server|shared)/\S+?[: ]\d+:\d+',
+).allMatches('$stack').take(most).map((m) => m[0]).join(' < ');
 
 void _toStderr(String line) =>
     stderr.writeln('${DateTime.now().toIso8601String()} $line');

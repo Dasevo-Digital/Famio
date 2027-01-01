@@ -5,6 +5,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import 'api_exception.dart';
+import 'database.dart';
 import 'i18n.dart';
 
 /// Settings admins can change at runtime from any connected app.
@@ -140,7 +141,7 @@ class SettingsStore {
       }
       _db.execute('COMMIT');
     } catch (_) {
-      _db.execute('ROLLBACK');
+      rollBack(_db);
       rethrow;
     }
     _load();

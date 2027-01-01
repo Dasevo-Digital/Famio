@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../api_exception.dart';
+import '../database.dart';
 import 'totp.dart';
 import '../i18n.dart';
 
@@ -127,7 +128,7 @@ class Mfa {
       }
       _db.execute('COMMIT');
     } catch (_) {
-      _db.execute('ROLLBACK');
+      rollBack(_db);
       rethrow;
     }
     return codes;

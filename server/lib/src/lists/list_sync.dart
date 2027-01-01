@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../background.dart';
 import '../api_exception.dart';
+import '../database.dart';
 import '../family/repeating_tasks.dart';
 import '../record_store.dart';
 import 'bring.dart';
@@ -514,7 +515,7 @@ class ListSync {
       }
       db.execute('COMMIT');
     } catch (_) {
-      db.execute('ROLLBACK');
+      rollBack(db);
       rethrow;
     }
   }

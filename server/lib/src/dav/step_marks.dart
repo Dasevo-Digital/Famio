@@ -1,5 +1,7 @@
 import 'package:sqlite3/sqlite3.dart';
 
+import '../database.dart';
+
 /// Which steps of task checklists calendar apps were shown as to-dos of
 /// their own (see `CalDavServer`), and when they disappeared: a
 /// sync-collection (RFC 6578) has to name every resource that is gone, but
@@ -56,7 +58,7 @@ class DavStepMarks {
       }
       db.execute('COMMIT');
     } catch (_) {
-      db.execute('ROLLBACK');
+      rollBack(db);
       rethrow;
     }
   }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:famio_shared/famio_shared.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../database.dart';
 import '../record_store.dart';
 
 /// Decides who sees the events of connected calendars (ICS subscriptions and
@@ -48,7 +49,7 @@ class CalendarAccess {
       }
       db.execute('COMMIT');
     } catch (_) {
-      db.execute('ROLLBACK');
+      rollBack(db);
       rethrow;
     }
   }

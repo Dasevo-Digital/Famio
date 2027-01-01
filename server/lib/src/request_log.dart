@@ -1,5 +1,8 @@
 import 'package:shelf/shelf.dart';
 
+import 'background.dart';
+import 'request_body.dart';
+
 /// The server's request log. Every request in it meant thousands of lines a
 /// day (health checks, syncs, calendar apps), with the calendar user name
 /// in many paths. By default it now names only what needs attention:
@@ -56,10 +59,15 @@ class RequestLog {
         } on HijackException {
           rethrow;
         } catch (error, stack) {
-          write(_line(request, watch.elapsed, 'ERROR'), true);
-          write('$error\n$stack', true);
+          write(
+            '${_line(request, watch.elapsed, 'ERROR')}: '
+                    '${errorWithoutContents(error)} ${famioFrames(stack)}'
+                .trimRight(),
+            true,
+          );
           _count('5xx');
-          rethrow;
+          // Answered here: shelf would print the address and the error.
+          return Response.internalServerError();
         }
         final status = response.statusCode;
         final elapsed = watch.elapsed;
@@ -68,7 +76,12 @@ class RequestLog {
         _count('${status ~/ 100}xx');
         if (isSlow) _slowCount++;
         final problem =
-            status >= 500 || (status >= 400 && status != 401 && status != 404);
+            status >= 500 ||
+            (status >= 400 &&
+                status != 401 &&
+                status != 404 &&
+                // Gone in the middle of sending, as happens on the way.
+                status != RequestAborted.clientGone);
         if (status == 401 || status == 404) _countQuiet(status, request);
         if (full || problem || isSlow) {
           write(

@@ -7,6 +7,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../accounts.dart';
 import '../api_exception.dart';
+import '../database.dart';
 import '../i18n.dart';
 
 /// An open invitation: whoever has the code becomes a member with [role]
@@ -246,7 +247,7 @@ class Invites {
       _db.execute('COMMIT');
       return accounts.byId(member.id) ?? member;
     } catch (_) {
-      _db.execute('ROLLBACK');
+      rollBack(_db);
       rethrow;
     }
   }

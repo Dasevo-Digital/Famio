@@ -58,15 +58,14 @@ void main() {
     await get(h, 'fails');
     await get(h, 'slow');
     await get(h, 'api/notifications'); // waits on purpose
-    await expectLater(get(h, 'boom'), throwsStateError);
+    await get(h, 'boom'); // answered, not passed on
     expect(lines.map((l) => l.$1).toList(), [
       contains('[429] /throttled'),
       contains('[500] /fails'),
       allOf(contains('[200] /slow'), contains('langsam')),
-      contains('ERROR /boom'),
-      contains('kaputt'),
+      allOf(contains('ERROR /boom: StateError'), isNot(contains('kaputt'))),
     ]);
-    expect(lines.map((l) => l.$2), [false, true, false, true, true]);
+    expect(lines.map((l) => l.$2), [false, true, false, true]);
   });
 
   test('a feed token never reaches the log', () async {

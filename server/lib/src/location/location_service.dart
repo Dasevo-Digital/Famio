@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../accounts.dart';
 import '../api_exception.dart';
+import '../database.dart';
 import '../family/sos.dart' show SosService;
 import '../record_store.dart';
 import '../i18n.dart';
@@ -286,7 +287,7 @@ class LocationService {
         insert.close();
         db.execute('COMMIT');
       } catch (_) {
-        db.execute('ROLLBACK');
+        rollBack(db);
         rethrow;
       }
     }

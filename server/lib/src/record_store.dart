@@ -6,6 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import 'api_exception.dart';
+import 'database.dart';
 import 'i18n.dart';
 
 part 'record_store_trash.dart';
@@ -3028,7 +3029,7 @@ class RecordStore {
       action();
       _db.execute('COMMIT');
     } catch (_) {
-      _db.execute('ROLLBACK');
+      rollBack(_db);
       // Only if the index has read rows of this transaction.
       if (_fileIndexRev != indexed) _resetFileReferences();
       rethrow;

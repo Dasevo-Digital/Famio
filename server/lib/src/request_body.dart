@@ -37,6 +37,15 @@ ApiException requestTimedOut() => ApiException(
   t('Die Anfrage kam nicht vollständig an. Bitte noch einmal versuchen.'),
 );
 
+/// Whoever sent the request has gone before its end: nobody is there for an
+/// answer, and nothing went wrong here (#720).
+class RequestAborted extends ApiException {
+  RequestAborted() : super(clientGone, 'aborted', '');
+
+  /// What nginx calls it in its log.
+  static const clientGone = 499;
+}
+
 /// The body of [request], at most [limit] bytes: refused by its announced
 /// length, else as soon as it goes over. A large one waits for its [turn];
 /// [bounds] looks at the bytes as they come.
@@ -91,7 +100,7 @@ Future<Uint8List> readBody(
         );
       }
     },
-    onError: fail,
+    onError: (Object _) => fail(RequestAborted()),
     onDone: () {
       pause?.cancel();
       if (!done.isCompleted) done.complete(bytes.takeBytes());
@@ -103,8 +112,10 @@ Future<Uint8List> readBody(
 
 /// The bytes of an uploaded file as they come; ends the request when none do
 /// for a while.
-Stream<List<int>> readUpload(Request request, BodyPatience patience) =>
-    request.read().timeout(
+Stream<List<int>> readUpload(Request request, BodyPatience patience) => request
+    .read()
+    .handleError((Object _) => throw RequestAborted())
+    .timeout(
       patience.uploadPause,
       onTimeout: (sink) => sink
         ..addError(requestTimedOut())

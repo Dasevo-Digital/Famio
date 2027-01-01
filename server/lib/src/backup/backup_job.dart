@@ -254,9 +254,11 @@ class BackupJob {
       }
       return backup;
     } catch (e) {
-      lastError = '$e';
-      _noteFault('$e');
-      onError?.call('[backup] Sicherung fehlgeschlagen: $e');
+      // A database error also names the statement and its values (#720).
+      final what = e is SqliteException ? errorWithoutContents(e) : '$e';
+      lastError = what;
+      _noteFault(what);
+      onError?.call('[backup] Sicherung fehlgeschlagen: $what');
       if (partial != null && partial.existsSync()) {
         partial.deleteSync(recursive: true);
       }

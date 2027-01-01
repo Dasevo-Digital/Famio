@@ -532,6 +532,12 @@ const _migrations = [
 /// higher one was written by a newer Famio.
 int get databaseVersion => _migrations.length;
 
+/// Undoes the transaction of [db]. With a full disk SQLite did so itself;
+/// asking again fails, and hid what had gone wrong (#720).
+void rollBack(Database db) {
+  if (!db.autocommit) db.execute('ROLLBACK');
+}
+
 Database openFamioDatabase(String path, {String? hexKey}) {
   final db = openEncrypted(path, hexKey: hexKey);
   db.execute('PRAGMA journal_mode = WAL;');
@@ -546,7 +552,7 @@ Database openFamioDatabase(String path, {String? hexKey}) {
       db.execute('PRAGMA user_version = ${i + 1}');
       db.execute('COMMIT');
     } catch (_) {
-      db.execute('ROLLBACK');
+      rollBack(db);
       rethrow;
     }
   }

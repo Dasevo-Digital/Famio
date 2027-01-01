@@ -5,18 +5,22 @@ import 'dart:io';
 import 'package:famio_server/famio_server.dart';
 import 'package:path/path.dart' as p;
 import 'package:shelf/shelf.dart';
-import 'package:shelf/shelf_io.dart' as io;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 void main(List<String> args) => runGuarded(
   () => _start(args),
-  log: (error, stack) => stderr.writeln(
-    '${DateTime.now().toIso8601String()} Unbehandelter Fehler, Famio läuft '
-    'weiter: $error\n$stack',
+  // Without what it went wrong with: a database error names its values.
+  log: (error, stack) => _serverLog(
+    'Unbehandelter Fehler, Famio läuft weiter: '
+    '${errorWithoutContents(error)} ${famioFrames(stack)}',
   ),
   fail: (error, stack) {
-    stderr.writeln('FEHLER beim Start: $error\n$stack');
+    // Opening the database names its key.
+    final what = error is SqliteException
+        ? errorWithoutContents(error)
+        : '$error';
+    stderr.writeln('FEHLER beim Start: $what\n$stack');
     exit(70); // EX_SOFTWARE
   },
 );
@@ -125,19 +129,18 @@ Future<void> _start(List<String> args) async {
         ).middleware,
       )
       .addHandler(app.handler);
-  // No "X-Powered-By" header: it only tells attackers what runs here.
-  final server = await io.serve(
+  final server = await serveFamio(
     handler,
     InternetAddress.anyIPv4,
     config.port,
-    poweredByHeader: null,
+    log: _serverLog,
   );
-  Future<HttpServer> serveTls(TlsIdentity identity) => io.serve(
+  Future<HttpServer> serveTls(TlsIdentity identity) => serveFamio(
     overTls(handler),
     InternetAddress.anyIPv4,
     config.tlsPort,
     securityContext: identity.context,
-    poweredByHeader: null,
+    log: _serverLog,
   );
   var secure = tls == null ? null : await serveTls(tls.identity);
   if (tls != null) {
@@ -222,11 +225,11 @@ Future<void> _runPanelProxy(
         RequestLog(write: _log, full: config.fullAccessLog).middleware,
       )
       .addHandler(proxy.handler);
-  final server = await io.serve(
+  final server = await serveFamio(
     handler,
     InternetAddress.anyIPv4,
     config.port,
-    poweredByHeader: null,
+    log: _serverLog,
   );
   stdout.writeln(
     'Famio $serverVersion für die Home-Assistant-Seitenleiste auf '
@@ -273,6 +276,10 @@ tz.Location _location(String name) {
 
 void _log(String line, bool isError) =>
     (isError ? stderr : stdout).writeln(line);
+
+/// What went wrong outside of a request's own answer.
+void _serverLog(String line) =>
+    stderr.writeln('${DateTime.now().toIso8601String()} $line');
 
 /// Database, uploads and thumbnails hold family and health data: files the
 /// server creates are readable by its own user only (umask 077).
