@@ -1,15 +1,16 @@
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../data/family_data.dart';
 import '../data/family_extras.dart';
+import '../data/web_link.dart';
 import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/dispose_with.dart';
 import '../widgets/member_avatar.dart';
+import '../widgets/open_web_link.dart';
 import '../widgets/undo_delete.dart';
 import '../l10n.dart';
 
@@ -203,6 +204,14 @@ class _WishesScreenState extends State<WishesScreen> {
     final note = TextEditingController(text: w?.note);
     // Closed without a word, everything typed in was gone (#704).
     var missing = false;
+    // Checked only when it was changed: an old one that opens nothing must
+    // not keep the rest of the wish from being edited (#589).
+    var badLink = false;
+    bool linkOk() {
+      final typed = link.text.trim();
+      return typed.isEmpty || typed == w?.link || webLink(typed) != null;
+    }
+
     final save = await showDialog<bool>(
       context: context,
       builder: (context) => DisposeWith(
@@ -237,7 +246,12 @@ class _WishesScreenState extends State<WishesScreen> {
                     keyboardType: TextInputType.url,
                     decoration: InputDecoration(
                       labelText: tr.wishesLinkOptional,
+                      errorText: badLink ? tr.mealsWebAddressNeeded : null,
+                      errorMaxLines: 3,
                     ),
+                    onChanged: badLink
+                        ? (_) => setState(() => badLink = false)
+                        : null,
                   ),
                   TextField(
                     controller: price,
@@ -274,9 +288,13 @@ class _WishesScreenState extends State<WishesScreen> {
                 child: Text(tr.commonCancel),
               ),
               FilledButton(
-                onPressed: () => title.text.trim().isEmpty
-                    ? setState(() => missing = true)
-                    : Navigator.pop(context, true),
+                onPressed: () {
+                  setState(() {
+                    missing = title.text.trim().isEmpty;
+                    badLink = !linkOk();
+                  });
+                  if (!missing && !badLink) Navigator.pop(context, true);
+                },
                 child: Text(tr.commonSave),
               ),
             ],
@@ -348,14 +366,7 @@ class _WishCard extends StatelessWidget {
                 IconButton(
                   tooltip: tr.wishesOpenLink,
                   icon: const Icon(AppIcons.arrowSquareOut),
-                  onPressed: () => launchUrl(
-                    Uri.parse(
-                      wish.link.contains('://')
-                          ? wish.link
-                          : 'https://${wish.link}',
-                    ),
-                    mode: LaunchMode.externalApplication,
-                  ),
+                  onPressed: () => openWebLink(context, wish.link),
                 ),
             ],
           ),

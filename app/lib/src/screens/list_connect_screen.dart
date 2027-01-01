@@ -4,7 +4,6 @@ import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../data/family_data.dart';
@@ -12,6 +11,7 @@ import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import '../widgets/form_dialog.dart';
+import '../widgets/open_web_link.dart';
 import '../widgets/password_reveal.dart';
 import 'calendar_connect_screen.dart';
 import '../widgets/section_header.dart';
@@ -428,10 +428,7 @@ class _DeviceLoginDialogState extends State<_DeviceLoginDialog> {
           TextButton.icon(
             icon: const Icon(AppIcons.arrowSquareOut),
             label: Text(widget.login.verificationUri),
-            onPressed: () => launchUrl(
-              Uri.parse(widget.login.verificationUri),
-              mode: LaunchMode.externalApplication,
-            ),
+            onPressed: () => openWebLink(context, widget.login.verificationUri),
           ),
           const SizedBox(height: 8),
           if (_error == null)

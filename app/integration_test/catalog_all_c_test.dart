@@ -2339,8 +2339,8 @@ void main() {
     await remove(bea, Collections.wishes, ['e2e-wish-bea']);
   });
 
-  // Hint from the catalog review (wishes_screen.dart:340): a link with
-  // "://" is opened as it is, everything else with "https://" put before it.
+  // Only web addresses go to the browser; any other link stays as it was
+  // typed and says that it opens nothing (#589).
   testWidgets('ALL-235 hint: what the link of a wish opens', (tester) async {
     final f = await theFamily();
     await clean(const [Collections.wishes, Collections.wishClaims]);
@@ -2376,19 +2376,16 @@ void main() {
     }
 
     await open('E2E Link Web');
-    await open('E2E Link App');
-    await open('E2E Link Datei');
-    await open('E2E Link Doppelpunkt');
-    final error = tester.takeException();
-    debugPrint(
-      'E2E-INFO ALL-235 hint: opened ${launcher.opened}, error $error',
-    );
-    expect(launcher.opened, [
-      'https://example.org/lego',
-      'famio://open?target=chat:family',
-      'file:///etc/hosts',
-    ]);
-    expect(error, isA<FormatException>(), reason: 'no message, an error');
+    expect(launcher.opened, ['https://example.org/lego']);
+    for (final title in [
+      'E2E Link App',
+      'E2E Link Datei',
+      'E2E Link Doppelpunkt',
+    ]) {
+      await open(title);
+      await waitFor(tester, snackText(de.subscriptionsLinkInvalid));
+    }
+    expect(launcher.opened, hasLength(1));
     await finish(tester, state);
     await clean(const [Collections.wishes, Collections.wishClaims]);
   });

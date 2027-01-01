@@ -2,7 +2,6 @@ import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../data/family_data.dart';
@@ -14,6 +13,7 @@ import '../design/palette.dart';
 import '../l10n.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/member_avatar.dart';
+import '../widgets/open_web_link.dart';
 import '../widgets/sync_status_icon.dart';
 import '../widgets/undo_delete.dart';
 import '../widgets/notification_ask.dart';
@@ -541,12 +541,12 @@ class _EditorState extends State<_Editor> {
   }
 
   Future<void> _openLink() async {
-    final uri = webLink(_url.text);
-    if (uri == null) {
+    // Next to the field: a snack bar would be behind this sheet.
+    if (webLink(_url.text) == null) {
       setState(() => _linkError = tr.subscriptionsLinkInvalid);
       return;
     }
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    await openWebLink(context, _url.text);
   }
 
   Future<DateTime?> _pick(DateTime initial, {DateTime? first}) {
