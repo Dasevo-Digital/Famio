@@ -11,6 +11,7 @@ import '../api_exception.dart';
 import '../i18n.dart';
 import '../record_store.dart';
 import '../remote_stream.dart';
+import '../security.dart';
 
 /// The connection to the family's Paperless-ngx, set by an admin. The token
 /// belongs to a Paperless-ngx user who may read the family's documents; it
@@ -233,10 +234,7 @@ class PaperlessLink {
         t('Die Adresse von Paperless-ngx beginnt mit http:// oder https://.'),
       );
     }
-    final text = uri.replace(query: '', fragment: '').toString();
-    return text
-        .replaceAll(RegExp(r'[?#]+$'), '')
-        .replaceAll(RegExp(r'/+$'), '');
+    return trimEnd(uri.replace(query: '', fragment: '').toString(), '?#/');
   }
 
   /// Fetches the tagged documents and their dates; runs never overlap.

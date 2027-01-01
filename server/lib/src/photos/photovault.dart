@@ -14,6 +14,7 @@ import '../files/file_store.dart';
 import '../i18n.dart';
 import '../record_store.dart';
 import '../remote_stream.dart';
+import '../security.dart';
 
 /// The connection to the family's PhotoVault server, set by an admin. Famio
 /// signs in once as a PhotoVault account (a device "Famio" there) and keeps
@@ -878,14 +879,16 @@ class PhotoVaultLink {
     if (link.isEmpty) return null;
     final prefix = uri.pathSegments.take(i).join('/');
     return (
-      base: uri
-          .replace(
-            path: prefix.isEmpty ? '' : '/$prefix',
-            query: '',
-            fragment: '',
-          )
-          .toString()
-          .replaceAll(RegExp(r'[?#/]+$'), ''),
+      base: trimEnd(
+        uri
+            .replace(
+              path: prefix.isEmpty ? '' : '/$prefix',
+              query: '',
+              fragment: '',
+            )
+            .toString(),
+        '?#/',
+      ),
       link: link,
     );
   }
@@ -1023,11 +1026,7 @@ class PhotoVaultLink {
         t('Die Adresse von PhotoVault beginnt mit http:// oder https://.'),
       );
     }
-    return uri
-        .replace(query: '', fragment: '')
-        .toString()
-        .replaceAll(RegExp(r'[?#]+$'), '')
-        .replaceAll(RegExp(r'/+$'), '');
+    return trimEnd(uri.replace(query: '', fragment: '').toString(), '?#/');
   }
 
   Map<String, Object?> _decode(http.Response response) {

@@ -48,6 +48,7 @@ import 'metrics.dart';
 import 'family/care.dart';
 import 'family/invites.dart';
 import 'family/sos.dart';
+import 'hint_socket.dart';
 import 'hub.dart';
 import 'export/data_export.dart';
 import 'lists/list_sync.dart';

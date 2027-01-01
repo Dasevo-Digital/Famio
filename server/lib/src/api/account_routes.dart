@@ -1,5 +1,8 @@
 part of '../api.dart';
 
+/// The longest address of a server the Apple profile takes.
+const _maxAddress = 2000;
+
 /// The signed-in member's own account: profile, sessions, password, app passwords.
 extension _AccountRoutes on FamioApi {
   Response _appPasswords(Request request) {
@@ -37,7 +40,8 @@ extension _AccountRoutes on FamioApi {
     _refuseCarer(member);
     final body = await _body(request);
     await _confirmPassword(request, member, body: body);
-    final base = Uri.tryParse(body['url'] as String? ?? '');
+    final url = body['url'] as String? ?? '';
+    final base = url.length > _maxAddress ? null : Uri.tryParse(url);
     if (base == null ||
         base.host.isEmpty ||
         !(base.scheme == 'http' || base.scheme == 'https')) {
@@ -69,7 +73,7 @@ extension _AccountRoutes on FamioApi {
     _audit(member, 'hat ein Apple-Profil „${password.name}“ erstellt');
     final port = own ? tlsPort! : base.port;
     final host = base.host.contains(':') ? '[${base.host}]' : base.host;
-    final prefix = own ? '' : base.path.replaceAll(RegExp(r'/+$'), '');
+    final prefix = own ? '' : trimEnd(base.path, '/');
     return _json({
       'fileName': 'Famio-Kalender.mobileconfig',
       'password': password.toJson(),

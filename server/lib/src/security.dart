@@ -452,6 +452,16 @@ String withoutHiddenMarks(String text) => text.replaceAll(_hiddenMarks, '');
 String oneLine(String text) =>
     text.replaceAll(_unsafeText, ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
 
+/// [text] without any of [characters] at its end. A pattern for that
+/// (`/+$`) starts anew at each of them, which takes very long with many.
+String trimEnd(String text, String characters) {
+  var end = text.length;
+  while (end > 0 && characters.contains(text[end - 1])) {
+    end--;
+  }
+  return text.substring(0, end);
+}
+
 /// A device name as the client sent it, ready to keep and show: on one
 /// line ([oneLine]), at most [maxDeviceName] characters, null when empty or
 /// no text.

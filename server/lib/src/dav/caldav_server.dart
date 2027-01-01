@@ -10,6 +10,7 @@ import 'package:xml/xml.dart';
 
 import '../accounts.dart';
 import '../api_exception.dart';
+import '../background.dart';
 import '../calendar/event_ics.dart';
 import '../calendar/ics.dart';
 import '../calendar/todo_ics.dart';
@@ -85,7 +86,17 @@ class CalDavServer {
   static const calendarSlug = 'famio';
   static const tasksSlug = 'aufgaben';
   static const shoppingPrefix = 'einkauf-';
+
+  /// An appointment or a to-do; a question about them ([_maxQuery]) is
+  /// shorter.
   static const _maxBody = 1024 * 1024;
+  static const _maxQuery = 512 * 1024;
+
+  /// Entries one request may ask for by name, and properties of each
+  /// (#716). Calendar apps ask for some dozens to a few hundred at once
+  /// (DAVx5 30, Thunderbird 100) and for about fifteen properties.
+  static const maxEntries = 2000;
+  static const maxProperties = 100;
 
   /// The paths it answers, as templates for the request log (see
   /// [_Target.parse]).
@@ -209,6 +220,8 @@ class CalDavServer {
     final depth = request.headers['depth'] ?? '1';
     final responses = StringBuffer();
     final user = context.member.username;
+    // Others are answered in between, also in a calendar of thousands.
+    final breather = Breather();
 
     switch (target.kind) {
       case _Kind.root:
@@ -227,6 +240,7 @@ class CalDavServer {
         );
         if (depth != '0') {
           for (final c in _collections(context)) {
+            await breather.pause();
             responses.write(
               _response(
                 _collectionHref(user, c),
@@ -248,6 +262,7 @@ class CalDavServer {
         );
         if (depth != '0') {
           for (final r in _exposed(context, c)) {
+            await breather.pause();
             responses.write(
               _response(
                 _resourceHref(user, c, r.id),
@@ -271,20 +286,28 @@ class CalDavServer {
           ),
         );
     }
-    return _multistatus(responses.toString());
+    return _stillThere(context) ?? _multistatus(responses.toString());
   }
 
-  /// Requested properties as `{namespace}name`; null for all (allprop or
-  /// an empty body).
+  /// 401 if the account went while its answer was put together (#373).
+  Response? _stillThere(_Context context) =>
+      accounts.byId(context.member.id) == null ? _status(401) : null;
+
+  /// Requested properties as `{namespace}name`, each once; null for all
+  /// (allprop or an empty body).
   static List<(String, String)>? _requestedProps(XmlDocument? body) {
     final prop = body?.rootElement
         .findElements('prop', namespaceUri: _dav)
         .firstOrNull;
     if (prop == null) return null;
-    return [
+    final names = {
       for (final e in prop.childElements)
         (e.name.namespaceUri ?? '', e.name.local),
-    ];
+    };
+    if (names.length > maxProperties) {
+      throw _DavError(_status(413, t('Anfrage ist zu groß')));
+    }
+    return names.toList();
   }
 
   Map<(String, String), String> _rootProps(_Context c) => {
@@ -448,6 +471,7 @@ class CalDavServer {
     final wanted = _requestedProps(body);
     final user = context.member.username;
     final responses = StringBuffer();
+    final breather = Breather();
 
     Map<(String, String), String> props(_Resource r) => _resourceProps(
       r,
@@ -465,15 +489,20 @@ class CalDavServer {
                 for (final r in _exposed(context, collection)) r.id: r,
               })[id]
             : _exposedResource(context, collection, id);
+        // Each once, however often the app names it.
+        final hrefs = <String>{};
         for (final href in root.findAllElements('href', namespaceUri: _dav)) {
-          final id = _resourceIdFromHref(
-            href.innerText.trim(),
-            user,
-            collection,
-          );
+          hrefs.add(href.innerText.trim());
+          if (hrefs.length > maxEntries) {
+            return _davError(403, '<d:number-of-matches-within-limits/>');
+          }
+        }
+        for (final href in hrefs) {
+          await breather.pause();
+          final id = _resourceIdFromHref(href, user, collection);
           final r = id == null ? null : find(id);
           if (r == null) {
-            responses.write(_statusResponse(href.innerText.trim(), 404));
+            responses.write(_statusResponse(href, 404));
           } else {
             responses.write(
               _response(
@@ -488,6 +517,7 @@ class CalDavServer {
         final filter = _QueryFilter.parse(root);
         if (filter.component == 'VEVENT' && !collection.todos) {
           for (final r in _exposed(context, collection)) {
+            await breather.pause();
             if (!filter.matches(
               CalendarEvent.fromRecord(r.record).inTimeZone(location().name),
             )) {
@@ -505,6 +535,7 @@ class CalDavServer {
           // Apps filter completed to-dos themselves; all of them is a
           // valid superset of what they asked for.
           for (final r in _exposed(context, collection)) {
+            await breather.pause();
             responses.write(
               _response(
                 _resourceHref(user, collection, r.id),
@@ -519,16 +550,16 @@ class CalDavServer {
       default:
         return _davError(403, '<d:supported-report/>');
     }
-    return _multistatus(responses.toString());
+    return _stillThere(context) ?? _multistatus(responses.toString());
   }
 
   /// RFC 6578: what changed since the client's sync token.
-  Response _syncCollection(
+  Future<Response> _syncCollection(
     XmlElement root,
     _Context context,
     _Collection collection,
     List<(String, String)>? wanted,
-  ) {
+  ) async {
     final user = context.member.username;
     final token =
         root
@@ -567,8 +598,14 @@ class CalDavServer {
       if (reported.add(id)) responses.write(_statusResponse(href(id), 404));
     }
 
+    // What changes while the others get their turn comes with the next
+    // request: [current] was read before.
+    final breather = Breather();
     if (since == 0) {
-      _exposed(context, collection).forEach(report);
+      for (final r in _exposed(context, collection)) {
+        await breather.pause();
+        report(r);
+      }
     } else {
       final tasks = collection.kind == _Content.tasks;
       // For the task list: what is there now, steps included (a task may
@@ -582,6 +619,7 @@ class CalDavServer {
         context.member.id,
       );
       for (final r in changed) {
+        await breather.pause();
         if (reported.contains(r.id)) continue;
         if (_isExposed(context, collection, r)) {
           report(_Resource(r));
@@ -616,7 +654,7 @@ class CalDavServer {
       }
     }
     responses.write('<d:sync-token>$_syncTokenPrefix$current</d:sync-token>');
-    return _multistatus(responses.toString());
+    return _stillThere(context) ?? _multistatus(responses.toString());
   }
 
   // --- GET / PUT / DELETE ---------------------------------------------------
@@ -1132,7 +1170,7 @@ class CalDavServer {
   // --- XML ------------------------------------------------------------------
 
   Future<XmlDocument?> _xmlBody(Request request) async {
-    final text = await _text(request);
+    final text = await _text(request, limit: _maxQuery);
     return text.trim().isEmpty ? null : XmlDocument.parse(text);
   }
 
@@ -1146,10 +1184,10 @@ class CalDavServer {
     return text;
   }
 
-  Future<String> _text(Request request) async {
+  Future<String> _text(Request request, {int limit = _maxBody}) async {
     final Uint8List bytes;
     try {
-      bytes = await readBody(request, limit: _maxBody, patience: patience());
+      bytes = await readBody(request, limit: limit, patience: patience());
     } on ApiException catch (e) {
       throw _DavError(_status(e.status, e.message));
     }

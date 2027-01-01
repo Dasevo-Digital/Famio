@@ -340,9 +340,12 @@ extension _WebRoutes on FamioApi {
     }
     final member = _auth(request, token: token);
     _refuseCarer(member);
-    return webSocketHandler((channel, _) {
-      hub.add(channel, rev: records.currentRev, memberId: member.id);
-    }, pingInterval: const Duration(seconds: 30))(request);
+    return listenOnly(
+      webSocketHandler((channel, _) {
+        hub.add(channel, rev: records.currentRev, memberId: member.id);
+      }, pingInterval: const Duration(seconds: 30)),
+      bytes: 256 * 1024,
+    )(request);
   }
 
   /// Through Home Assistant's sidebar (ingress).
@@ -412,7 +415,7 @@ extension _WebRoutes on FamioApi {
   /// headers need no trust here.
   String _appAddress(Request request, {required bool ingress}) {
     final public = publicUrl;
-    if (public != null) return public.replaceFirst(RegExp(r'/+$'), '');
+    if (public != null) return trimEnd(public, '/');
     final uri = request.requestedUri;
     final host = uri.host.contains(':') ? '[${uri.host}]' : uri.host;
     String withPort(String scheme, int port) =>
