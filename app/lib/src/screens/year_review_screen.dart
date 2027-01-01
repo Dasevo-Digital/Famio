@@ -12,6 +12,7 @@ import '../data/year_review.dart';
 import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
+import '../widgets/bounded_image.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/files.dart';
 import '../widgets/save_file.dart';
@@ -246,6 +247,21 @@ String? _seriesNote(YearReview r) => switch (r.seriesGap) {
   null => null,
 };
 
+/// [photo] small enough for the PDF: the server's preview. Where there is
+/// none (a very large photo, Famio without a server) the original, made
+/// smaller here: as it is, twelve of them made a file nobody can send.
+Future<Uint8List> _pdfPhoto(FileCache files, FileRef photo) async {
+  const side = 640;
+  if (!files.local) {
+    try {
+      return await files.bytes(photo, thumb: side);
+    } on ApiError catch (e) {
+      if (e.status != 404) rethrow;
+    }
+  }
+  return shrunk(await files.bytes(photo), side);
+}
+
 /// The review as an A4 PDF in Famio's fonts; photos as far as [files] can
 /// load them (the others are left out).
 Future<Uint8List> yearReviewPdf(YearReview review, {FileCache? files}) async {
@@ -260,8 +276,8 @@ Future<Uint8List> yearReviewPdf(YearReview review, {FileCache? files}) async {
   final images = <pw.MemoryImage>[];
   for (final p in review.photos) {
     try {
-      final bytes = await files?.bytes(p, thumb: 640);
-      if (bytes != null) images.add(pw.MemoryImage(bytes));
+      if (files == null) break;
+      images.add(pw.MemoryImage(await _pdfPhoto(files, p)));
     } on Object {
       // Offline or gone: without it.
     }
@@ -348,6 +364,9 @@ Future<Uint8List> yearReviewPdf(YearReview review, {FileCache? files}) async {
             crossAxisCount: 3,
             mainAxisSpacing: 6,
             crossAxisSpacing: 6,
+            // Needed on a page that may continue on the next one: without it
+            // there was no PDF at all once the year had a photo.
+            childAspectRatio: 0.9,
             children: [
               for (final image in images)
                 pw.Image(image, fit: pw.BoxFit.cover, height: 150),

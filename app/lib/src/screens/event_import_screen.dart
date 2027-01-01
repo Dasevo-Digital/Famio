@@ -22,7 +22,9 @@ import 'event_editor.dart';
 import 'ics_import_screen.dart';
 import 'tasks_screen.dart';
 import '../security/app_lock.dart';
+import '../widgets/bounded_image.dart';
 import '../widgets/camera.dart';
+import '../widgets/photo_viewer.dart';
 import '../widgets/unsaved_input.dart';
 
 /// Appointments from a photo of a letter, an invitation or pasted text:
@@ -455,7 +457,9 @@ class _EventImportScreenState extends State<EventImportScreen>
             Flexible(
               child: InteractiveViewer(
                 maxScale: 6,
-                child: Image.file(File(path)),
+                child: Image(
+                  image: atMost(FileImage(File(path)), PhotoViewer.maxSide),
+                ),
               ),
             ),
             TextButton(
@@ -508,11 +512,10 @@ class _EventImportScreenState extends State<EventImportScreen>
                 onTap: () => _showSource(source.path),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(14),
-                  child: Image.file(
-                    File(source.path),
+                  child: Image(
+                    image: atMost(FileImage(File(source.path)), 288),
                     width: 72,
                     height: 72,
-                    cacheWidth: 216,
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => const SizedBox.square(
                       dimension: 72,

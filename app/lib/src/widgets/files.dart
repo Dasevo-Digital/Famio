@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:famio_client/famio_client.dart';
 import 'package:file_picker/file_picker.dart';
@@ -22,6 +23,7 @@ import '../format.dart';
 import '../l10n.dart';
 import '../security/app_lock.dart';
 import '../environment.dart';
+import 'bounded_image.dart';
 import 'camera.dart';
 import 'save_file.dart';
 
@@ -491,6 +493,14 @@ class _CachedImageState extends State<CachedImage> {
         );
   }
 
+  /// How large the picture is decoded at most: the preview's size, sharp on
+  /// this screen. A preview from the server is never larger.
+  int _side(BuildContext context) {
+    final thumb = widget.thumb ?? PhotoViewer.previewSize;
+    final sharp = (thumb * MediaQuery.devicePixelRatioOf(context)).ceil();
+    return sharp.clamp(thumb, max(thumb, PhotoViewer.previewSize));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = FamioColors.of(context);
@@ -515,12 +525,11 @@ class _CachedImageState extends State<CachedImage> {
                   return placeholder(AppIcons.imageBroken);
                 }
                 if (!snapshot.hasData) return placeholder();
-                return Image.memory(
-                  snapshot.data!,
+                return Image(
+                  // Without a preview (a photo too large for the server,
+                  // Famio without one, #635) this is the original.
+                  image: atMost(MemoryImage(snapshot.data!), _side(context)),
                   gaplessPlayback: true,
-                  // Without a server there are no previews (#635): the
-                  // original, decoded only as large as a preview would be.
-                  cacheWidth: (_files?.local ?? false) ? widget.thumb : null,
                   fit: widget.fit,
                   errorBuilder: (_, _, _) => placeholder(AppIcons.imageBroken),
                 );

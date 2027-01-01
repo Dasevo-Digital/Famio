@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../app_state.dart';
 import '../design/app_icons.dart';
 import '../l10n.dart';
+import 'bounded_image.dart';
 import 'files.dart';
 
 /// Pictures in Famio itself instead of a download or another app: one
@@ -242,13 +243,7 @@ class _PictureState extends State<_Picture> {
         final bytes = snapshot.data;
         if (bytes == null) return preview;
         return Image(
-          image: ResizeImage(
-            MemoryImage(bytes),
-            width: PhotoViewer.maxSide,
-            height: PhotoViewer.maxSide,
-            policy: ResizeImagePolicy.fit,
-            allowUpscaling: false,
-          ),
+          image: atMost(MemoryImage(bytes), PhotoViewer.maxSide),
           fit: BoxFit.contain,
           gaplessPlayback: true,
           frameBuilder: (context, child, frame, _) =>
