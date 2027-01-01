@@ -27,6 +27,7 @@ import 'data/country.dart';
 import 'data/device_databases.dart';
 import 'data/holidays.dart';
 import 'data/phone_calendars.dart';
+import 'data/pocket_money.dart';
 import 'platform/live_activities.dart';
 import 'platform/local_network.dart';
 import 'platform/temporary_copies.dart';
@@ -515,6 +516,9 @@ class AppState extends ChangeNotifier {
     saved: markLocalBackupSaved,
   );
 
+  /// The weekly pocket money, which the server books otherwise (#727).
+  final pocketMoney = PocketMoney();
+
   /// [prepareLocalRestore] reads a backup, maybe one of the automatic ones.
   var _readingBackup = false;
 
@@ -750,6 +754,7 @@ class AppState extends ChangeNotifier {
     await _keepLocalProfile(me!);
     notice = null;
     this.engine = engine..start();
+    pocketMoney.attach(engine);
     _sessionOpened();
     await _setUpReminders(engine, ownPushActive: () => false);
     // Ended meanwhile: nothing of it is set up any more.
@@ -1241,6 +1246,7 @@ class AppState extends ChangeNotifier {
       engine?.resumed();
       unawaited(phoneCalendars.refresh());
       if (localMode) autoBackup.opened();
+      pocketMoney.refresh();
       if (engine == null) unawaited(checkSharingWithoutSession());
       // Kinds of notifications switched on another device meanwhile.
       if (engine != null) unawaited(reloadNoticeChoices());
@@ -2100,6 +2106,7 @@ class AppState extends ChangeNotifier {
     openRoutes.closeAll();
     chatDrafts.clear();
     phoneCalendars.detach();
+    pocketMoney.stop();
     this.engine = null;
     notifyListeners();
     await engine.dispose();

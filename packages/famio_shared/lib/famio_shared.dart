@@ -47,6 +47,7 @@ export 'src/models/loan.dart';
 export 'src/models/medication.dart';
 export 'src/models/note.dart';
 export 'src/models/pantry.dart';
+export 'src/models/pocket_money.dart';
 export 'src/models/kids.dart';
 export 'src/models/location.dart';
 export 'src/models/pregnancy.dart';
