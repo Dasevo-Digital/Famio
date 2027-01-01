@@ -169,7 +169,10 @@ Optional erinnert der Server einmal pro Zuständigkeit und Inhalt an eine noch
 offene Zusage. Die normale Ruhezeit und die Einstellungen zu Mitteilungsdetails
 gelten auch dafür. Aufgaben benötigen für diese Erinnerung ein Fälligkeitsdatum;
 es zählt das Tagesende in der Familienzeitzone. Abwesenheiten erzeugen keine
-automatische Zusage einer Vertretung.
+automatische Zusage einer Vertretung. Aufgaben, die nicht die ganze Familie
+sieht, bekommt die Vertretung nur, wenn die abwesende Person das selbst erlaubt;
+was nur sie sieht, nie. Trägt jemand anderes die Abwesenheit ein oder ändert sie,
+bekommt sie eine Mitteilung.
 
 Unter Einstellungen → Papierkorb lassen sich gelöschte Aufgaben, Termine,
 Notizen und Dokumente während 30 Tagen wiederherstellen. Der Server bewahrt
@@ -693,7 +696,7 @@ gewohnt. Eine eigene Liste der Mitteilungen in der App gibt es nicht.
 | Orte und Standort (`places`) | Ankunft und Abfahrt an Orten, „Bin unterwegs“ |
 | Sicherheit (`safety`) | Check-ins, eine erwartete Ankunft fehlt (und die Ankunft danach), ein Handy meldet sich nicht, Akku fast leer |
 | Einkauf (`shopping`) | offene Einkäufe beim Ankommen im Laden |
-| Familie und Famio (`family`) | Ende eines Betreuungszugangs, neue Version, ablaufende Installation |
+| Familie und Famio (`family`) | Ende eines Betreuungszugangs, Änderungen an der eigenen Abwesenheit, neue Version, ablaufende Installation |
 
 **Geänderte Termine:** Wer an einem Termin teilnimmt oder bringt bzw. abholt,
 erfährt, wenn ein anderer ihn verschiebt, verlegt oder absagt oder die Fahrt

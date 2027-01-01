@@ -3119,7 +3119,7 @@
   "pushKindShopping": "Shopping",
   "pushKindShoppingSubtitle": "What is still open when you are at the shop",
   "pushKindFamily": "Family and Famio",
-  "pushKindFamilySubtitle": "End of a care access, new versions, installations that expire",
+  "pushKindFamilySubtitle": "End of a care access, changes to your absence, new versions, installations that expire",
   "pushKindAlways": "Always on",
   "pushKindAlwaysSubtitle": "SOS alarm, ringing, “Please pick me up”, request to check in, new sign-in, data export, joining through Home Assistant, “Arrival expected”, email inbox stopped",
   "pushKindsOwnReminders": "Reminders you set yourself (appointments, tasks, medications) still come.",
@@ -3467,5 +3467,11 @@
   "wasteCalendarOver": "The waste calendar has no more dates. Add or choose your municipality's new calendar so that Famio keeps reminding you of the bins.",
   "wasteCalendarNoNextYear": "The waste calendar ends on {date}. Add the calendar for {year} as soon as your municipality publishes it.",
   "wasteCalendarMeanwhile": "After its last date, all-day events such as “residual waste” in your other calendars count as well.",
-  "wasteCalendarAdd": "Add calendar"
+  "wasteCalendarAdd": "Add calendar",
+  "absenceHintRestricted": "The substitute sees tasks that not the whole family sees only if the person allows it themselves.",
+  "absenceShare": "Substitute may see my restricted tasks",
+  "absenceShareHint": "These are tasks that not the whole family sees. What only you see always stays with you.",
+  "absenceOtherNotice": "{name} gets a notification about it.",
+  "absenceOtherShare": "{name} decides whether the substitute also sees restricted tasks.",
+  "absenceOtherNoShare": "The substitute does not see restricted tasks of {name}."
 }

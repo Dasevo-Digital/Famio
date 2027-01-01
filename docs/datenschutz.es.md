@@ -1,6 +1,6 @@
 # Información sobre privacidad de Famio
 
-Versión: 31 de diciembre de 2026 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
+Versión: 1 de enero de 2027 · [Deutsch](datenschutz.md) · [English](datenschutz.en.md)
 
 Esta es una traducción de la versión alemana. Si ambas difieren, prevalece
 la versión alemana.
@@ -106,6 +106,11 @@ operaciones aparecen en el registro de auditoría. Además, pueden consultar el
 historial de ubicación de cualquier miembro y exportar los datos de toda la
 familia (véase más abajo). Quien abre Famio por primera vez desde la barra
 lateral de Home Assistant es invitado hasta que un administrador fija su rol.
+
+Si alguien figura como ausente, quien le sustituye solo ve durante ese tiempo las
+tareas que no ve toda la familia si la propia persona ausente lo ha permitido.
+Lo que solo ve ella no lo ve nunca quien le sustituye. Si otra persona anota o
+cambia la ausencia, la persona ausente recibe un aviso.
 
 En «Conectar calendario» se pueden elegir, en iPhone, iPad y Android,
 calendarios del dispositivo, como el del trabajo. Famio solo los lee en el

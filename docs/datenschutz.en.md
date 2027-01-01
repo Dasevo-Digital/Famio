@@ -1,6 +1,6 @@
 # Privacy information for Famio
 
-As of: 31 December 2026 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
+As of: 1 January 2027 · [Deutsch](datenschutz.md) · [Español](datenschutz.es.md)
 
 This is a translation of the German version. If the two differ, the German
 version applies.
@@ -96,6 +96,11 @@ to family data; such actions appear in the audit log. They can also look up
 any member's location history and export the whole family's data (see
 below). Whoever opens Famio for the first time through the Home Assistant
 sidebar is a guest until an administrator sets their role.
+
+When somebody is entered as absent, the chosen substitute sees tasks that not
+the whole family sees during that time only if the absent person has agreed to
+it themselves. What only they see, the substitute never sees. If somebody else
+enters the absence or changes it, the absent person gets a notification.
 
 Under "Connect calendar", calendars of the device can be chosen on iPhone, iPad
 and Android, such as the one from work. Famio only reads them on the device

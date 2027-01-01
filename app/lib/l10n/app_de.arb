@@ -7646,7 +7646,7 @@
   "pushKindShopping": "Einkauf",
   "pushKindShoppingSubtitle": "Was noch offen ist, wenn du im Laden bist",
   "pushKindFamily": "Familie und Famio",
-  "pushKindFamilySubtitle": "Ende einer Betreuung, neue Versionen, ablaufende Installationen",
+  "pushKindFamilySubtitle": "Ende einer Betreuung, Änderungen an deiner Abwesenheit, neue Versionen, ablaufende Installationen",
   "pushKindAlways": "Immer an",
   "pushKindAlwaysSubtitle": "SOS-Alarm, Klingeln, „Bitte abholen“, Bitte um Check-in, neue Anmeldung, Datenexport, Beitritt über Home Assistant, „Ankunft wird erwartet“, E-Mail-Eingang angehalten",
   "pushKindsOwnReminders": "Erinnerungen, die du selbst einstellst (Termine, Aufgaben, Medikamente), kommen weiter.",
@@ -8109,5 +8109,14 @@
   "wasteCalendarNoNextYear": "Der Abfallkalender endet am {date}. Füge den Kalender für {year} hinzu, sobald eure Gemeinde ihn herausgibt.",
   "@wasteCalendarNoNextYear": {"placeholders": {"date": {"type": "String"}, "year": {"type": "String"}}},
   "wasteCalendarMeanwhile": "Nach seinem letzten Termin zählen auch ganztägige Termine wie „Restmüll“ aus euren übrigen Kalendern.",
-  "wasteCalendarAdd": "Kalender hinzufügen"
+  "wasteCalendarAdd": "Kalender hinzufügen",
+  "absenceHintRestricted": "Aufgaben, die nicht die ganze Familie sieht, sieht die Vertretung nur, wenn die Person das selbst erlaubt.",
+  "absenceShare": "Vertretung darf meine eingeschränkten Aufgaben sehen",
+  "absenceShareHint": "Das sind Aufgaben, die nicht die ganze Familie sieht. Was nur du siehst, bleibt immer bei dir.",
+  "absenceOtherNotice": "{name} bekommt darüber eine Mitteilung.",
+  "@absenceOtherNotice": {"placeholders": {"name": {"type": "Object"}}},
+  "absenceOtherShare": "Ob die Vertretung auch eingeschränkte Aufgaben sieht, entscheidet {name} selbst.",
+  "@absenceOtherShare": {"placeholders": {"name": {"type": "Object"}}},
+  "absenceOtherNoShare": "Eingeschränkte Aufgaben von {name} sieht die Vertretung nicht.",
+  "@absenceOtherNoShare": {"placeholders": {"name": {"type": "Object"}}}
 }

@@ -246,6 +246,7 @@ Future<void> openNoticeTarget(
           subscriptionsPage(),
         ),
         NoticeTarget.pantry => (FamioSection.shopping, const PantryScreen()),
+        NoticeTarget.absences => (FamioSection.chores, absencesPage()),
         NoticeTarget.notifications => (
           FamioSection.settings,
           const PushSettingsScreen(),

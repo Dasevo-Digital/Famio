@@ -10,6 +10,7 @@ class MemberAbsence {
     required this.to,
     this.substituteId,
     this.title = '',
+    this.shareRestricted = false,
   });
 
   factory MemberAbsence.fromRecord(SyncRecord r) {
@@ -27,6 +28,7 @@ class MemberAbsence {
       to: day(r.data['to']),
       substituteId: r.data['substituteId'] as String?,
       title: r.data['title'] as String? ?? '',
+      shareRestricted: r.data[shareRestrictedKey] == true,
     );
   }
 
@@ -36,6 +38,14 @@ class MemberAbsence {
   final DateTime to;
   final String? substituteId;
   final String title;
+
+  /// Whether the substitute may also see the member's tasks that only some
+  /// of the family see. Only the member themselves decides it (see
+  /// [withConsent]); what nobody but they see stays with them either way
+  /// (#715).
+  final bool shareRestricted;
+
+  static const shareRestrictedKey = 'shareRestricted';
 
   bool covers(DateTime day) {
     final date = DateTime(day.year, day.month, day.day);
@@ -55,7 +65,35 @@ class MemberAbsence {
     'to': _day(to),
     'substituteId': substituteId,
     if (title.isNotEmpty) 'title': title,
+    // Also when not: missing is an app that does not know it yet.
+    shareRestrictedKey: shareRestricted,
   };
+
+  /// [data] of an absence as it is kept when [writerId] writes it over
+  /// [before] (null for a new one): only the absent member agrees to
+  /// [shareRestricted] or takes it back. When somebody else changes who is
+  /// away, who stands in or when, what they agreed to no longer holds
+  /// (#715). The server keeps to it, whatever an app sends.
+  static Map<String, Object?> withConsent(
+    Map<String, Object?> data, {
+    required String writerId,
+    Map<String, Object?>? before,
+  }) {
+    final agreed = before?[shareRestrictedKey] == true;
+    final samePerson = before?['memberId'] == data['memberId'];
+    final own = data['memberId'] == writerId;
+    return {
+      ...data,
+      shareRestrictedKey: own && data.containsKey(shareRestrictedKey)
+          ? data[shareRestrictedKey] == true
+          // An app that does not know it leaves it as it was.
+          : agreed &&
+                samePerson &&
+                (own || _agreedTo.every((key) => before![key] == data[key])),
+    };
+  }
+
+  static const _agreedTo = ['substituteId', 'from', 'to'];
 }
 
 String _day(DateTime date) =>

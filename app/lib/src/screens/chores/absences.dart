@@ -1,5 +1,8 @@
 part of '../chores_screens.dart';
 
+/// The absences, for what a notification opens (#715).
+Widget absencesPage() => const _AbsencesScreen();
+
 /// Personal absences and the member who stands in for ordinary tasks and
 /// chores. Adults manage them; everyone can see them.
 class _AbsencesScreen extends StatelessWidget {
@@ -28,7 +31,13 @@ class _AbsencesScreen extends StatelessWidget {
           body: ListView(
             padding: EdgeInsets.only(bottom: listBottomPadding(context)),
             children: [
-              SoftCard(child: Text(tr.absenceHint)),
+              SoftCard(
+                child: Text(
+                  engine.local
+                      ? tr.absenceHint
+                      : '${tr.absenceHint} ${tr.absenceHintRestricted}',
+                ),
+              ),
               const SizedBox(height: 12),
               if (absences.isEmpty)
                 Padding(
@@ -118,6 +127,7 @@ class _AbsencesScreen extends StatelessWidget {
     if (people.isEmpty) return;
     var memberId = existing?.memberId ?? people.first.id;
     var substituteId = existing?.substituteId;
+    var share = existing?.shareRestricted ?? false;
     final title = TextEditingController(text: existing?.title);
     final ok = await showDialog<bool>(
       context: context,
@@ -138,6 +148,7 @@ class _AbsencesScreen extends StatelessWidget {
             );
             final overlap = engine.absences.any(planned.overlaps);
             return AlertDialog(
+              scrollable: true,
               title: Text(tr.absenceTitle),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -178,6 +189,26 @@ class _AbsencesScreen extends StatelessWidget {
                           : value,
                     ),
                   ),
+                  if (!engine.local && memberId == engine.memberId) ...[
+                    if (substituteId != null)
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(tr.absenceShare),
+                        subtitle: Text(tr.absenceShareHint),
+                        value: share,
+                        onChanged: (on) => setState(() => share = on),
+                      ),
+                  ] else if (!engine.local)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        _about(
+                          people.firstWhere((m) => m.id == memberId),
+                          substitute: substituteId != null,
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: title,
@@ -220,8 +251,21 @@ class _AbsencesScreen extends StatelessWidget {
           to: DateUtils.dateOnly(range.end),
           substituteId: substituteId,
           title: title.text.trim(),
+          shareRestricted: memberId == engine.memberId && substituteId != null
+              ? share
+              : existing?.shareRestricted ?? false,
         ),
       );
     }
   }
+
+  /// What else an absence entered for [member] means: they hear of it, and
+  /// only adults can let the substitute see more (#715).
+  static String _about(FamilyMember member, {required bool substitute}) => [
+    if (!member.isCarer) tr.absenceOtherNotice(member.name),
+    if (substitute)
+      member.role == MemberRole.adult
+          ? tr.absenceOtherShare(member.name)
+          : tr.absenceOtherNoShare(member.name),
+  ].join(' ');
 }

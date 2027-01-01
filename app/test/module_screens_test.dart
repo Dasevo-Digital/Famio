@@ -2026,5 +2026,71 @@ void main() {
         'kurz',
       );
     });
+
+    testWidgets('what the substitute sees is for the absent member to say '
+        '(#715)', (tester) async {
+      await open(tester);
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final today = DateUtils.dateOnly(DateTime.now());
+      MemberAbsence away(String id, String who) => MemberAbsence(
+        id: id,
+        memberId: who,
+        from: today,
+        to: today.add(const Duration(days: 2)),
+        substituteId: 'k1',
+        title: 'Weg: $who',
+      );
+      engine
+        ..saveAbsence(away('mine', 'm1'))
+        ..saveAbsence(away('papas', 'm2'));
+      await push(tester, absencesPage());
+      Future<void> edit(String who) async {
+        await tester.scrollUntilVisible(
+          find.text('Weg: $who'),
+          100,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Weg: $who'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Speichern').last); // the dates
+        await tester.pumpAndSettle();
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> save() async {
+        await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+        await tester.pumpAndSettle();
+        await _pumpData(tester);
+      }
+
+      await edit('m1');
+      final share = find.widgetWithText(
+        SwitchListTile,
+        'Vertretung darf meine eingeschränkten Aufgaben sehen',
+      );
+      await tester.ensureVisible(share);
+      expect(tester.widget<SwitchListTile>(share).value, isFalse);
+      await tester.tap(share);
+      await tester.pumpAndSettle();
+      await save();
+      expect(engine.absenceOf('m1', today)!.shareRestricted, isTrue);
+
+      await edit('m2');
+      expect(share, findsNothing);
+      expect(
+        find.text(
+          'Papa bekommt darüber eine Mitteilung. Ob die Vertretung auch '
+          'eingeschränkte Aufgaben sieht, entscheidet Papa selbst.',
+        ),
+        findsOneWidget,
+      );
+      await save();
+      expect(engine.absenceOf('m2', today)!.shareRestricted, isFalse);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

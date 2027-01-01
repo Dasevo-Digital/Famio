@@ -254,13 +254,13 @@ void main() {
     }
   });
 
-  test('a private task reaches whoever stands in for its assignee', () {
+  test('a restricted task reaches whoever stands in for its assignee', () {
     String day(int offset) => DateTime.now()
         .toUtc()
         .add(Duration(days: offset))
         .toIso8601String()
         .substring(0, 10);
-    void absence(int from, int to) => app.records.writeAs(mama.id, [
+    void absence(int from, int to) => app.records.writeAs(papa.id, [
       SyncRecord(
         collection: Collections.absences,
         id: 'away',
@@ -269,6 +269,7 @@ void main() {
           'from': day(from),
           'to': day(to),
           'substituteId': sister.id,
+          'shareRestricted': true,
         },
         updatedAt: clock += 1000,
       ),
@@ -289,6 +290,62 @@ void main() {
     absence(-9, -5);
     check('back again', Collections.tasks, task(audience()), id: 't');
     expect(received(sister, app.records.get('tasks', 't')!), isNull);
+  });
+
+  test('without their consent, and what only they see, it does not (#715)', () {
+    final today = DateTime.now().toUtc();
+    String day(int offset) =>
+        today.add(Duration(days: offset)).toIso8601String().substring(0, 10);
+    for (final (writer, agreed) in [
+      (mama, null),
+      (mama, true),
+      (papa, false),
+      (papa, true),
+      (papa, null),
+    ]) {
+      app.records.writeAs(writer.id, [
+        SyncRecord(
+          collection: Collections.absences,
+          id: 'away-${writer.id}-$agreed',
+          data: {
+            'memberId': papa.id,
+            'from': day(-3),
+            'to': day(3),
+            'substituteId': sister.id,
+            'shareRestricted': ?agreed,
+          },
+          updatedAt: clock += 1000,
+        ),
+      ]);
+      for (final audience in [
+        null,
+        [papa.id],
+        [papa.id, mama.id],
+        [papa.id, sister.id],
+      ]) {
+        // Written by papa, so nobody else belongs to his own ones.
+        check(
+          '${writer.displayName}, $agreed: $audience',
+          Collections.tasks,
+          Task(
+            id: '',
+            title: 'Aufgabe',
+            assigneeIds: [papa.id],
+            visibleTo: audience,
+          ).toData(),
+          author: papa,
+        );
+      }
+      app.records.writeAs(writer.id, [
+        SyncRecord(
+          collection: Collections.absences,
+          id: 'away-${writer.id}-$agreed',
+          data: const {},
+          deleted: true,
+          updatedAt: clock += 1000,
+        ),
+      ]);
+    }
   });
 
   test('notes, health data and the inbox', () {

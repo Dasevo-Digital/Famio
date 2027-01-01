@@ -3119,7 +3119,7 @@
   "pushKindShopping": "Compras",
   "pushKindShoppingSubtitle": "Lo que falta cuando estás en la tienda",
   "pushKindFamily": "Familia y Famio",
-  "pushKindFamilySubtitle": "Fin de un acceso de cuidado, versiones nuevas, instalaciones que caducan",
+  "pushKindFamilySubtitle": "Fin de un acceso de cuidado, cambios en tu ausencia, versiones nuevas, instalaciones que caducan",
   "pushKindAlways": "Siempre activadas",
   "pushKindAlwaysSubtitle": "Alarma SOS, timbre, «Recógeme, por favor», petición de check-in, nuevo inicio de sesión, exportación de datos, entrada a través de Home Assistant, «Llegada esperada», correo a la bandeja detenido",
   "pushKindsOwnReminders": "Los recordatorios que pones tú (citas, tareas, medicamentos) siguen llegando.",
@@ -3467,5 +3467,11 @@
   "wasteCalendarOver": "En el calendario de residuos ya no quedan fechas. Añade o elige el nuevo calendario de vuestro municipio para que Famio siga avisando de los contenedores.",
   "wasteCalendarNoNextYear": "El calendario de residuos termina el {date}. Añade el calendario de {year} en cuanto vuestro municipio lo publique.",
   "wasteCalendarMeanwhile": "Tras su última fecha también cuentan los eventos de todo el día como «resto» de vuestros demás calendarios.",
-  "wasteCalendarAdd": "Añadir calendario"
+  "wasteCalendarAdd": "Añadir calendario",
+  "absenceHintRestricted": "La persona que sustituye solo ve las tareas que no ve toda la familia si la persona ausente lo permite.",
+  "absenceShare": "Quien me sustituye puede ver mis tareas restringidas",
+  "absenceShareHint": "Son las tareas que no ve toda la familia. Lo que solo ves tú se queda siempre contigo.",
+  "absenceOtherNotice": "{name} recibe un aviso.",
+  "absenceOtherShare": "{name} decide si quien sustituye ve también las tareas restringidas.",
+  "absenceOtherNoShare": "Quien sustituye no ve las tareas restringidas de {name}."
 }

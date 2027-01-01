@@ -462,6 +462,14 @@ void main() {
         );
       showTaskEditor(page, task: engine.tasks.single).ignore();
       await tester.pumpAndSettle();
+      expect(line('Sehen können das: du, Papa'), findsOneWidget);
+      // Papa lets Oma see it, on his phone (#715).
+      final away = engine.record(Collections.absences, 'a1')!;
+      engine.put(Collections.absences, 'a1', {
+        ...away.data,
+        MemberAbsence.shareRestrictedKey: true,
+      });
+      await tester.pumpAndSettle();
       expect(line('Sehen können das: du, Papa, Oma'), findsOneWidget);
       await tester.ensureVisible(find.byType(WhoSees));
       await tester.tap(find.byType(WhoSees));

@@ -1358,6 +1358,13 @@ const sharedEn = <String, String>{
       "{name} wishes for: {title} ({points} points)",
   "Server|Bitte bestätigen": "Please confirm",
   "Server|Eine Anfrage bei den Ämtern wartet": "A chores request is waiting",
+  "Server|Deine Abwesenheit": "Your absence",
+  "Server|{name} hat eine Abwesenheit für dich eingetragen":
+      "{name} entered an absence for you",
+  "Server|{name} hat deine Abwesenheit geändert": "{name} changed your absence",
+  "Server|{name} hat eine Abwesenheit von dir gelöscht":
+      "{name} deleted an absence of yours",
+  "Server|Deine Abwesenheit wurde geändert": "Your absence was changed",
   "Server|Bestätigt 👍": "Confirmed 👍",
   "Server|Leider abgelehnt": "Unfortunately declined",
   "Server|{title} ({sign}{points} Punkte)": "{title} ({sign}{points} points)",

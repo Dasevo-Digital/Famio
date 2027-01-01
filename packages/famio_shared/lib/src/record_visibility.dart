@@ -291,10 +291,26 @@ class RecordVisibility {
         _ => data,
       };
 
+  /// Whether the substitute of [absence] looks after a task of [assigneeId],
+  /// the absent member, that [audience] sees (null: the whole family): what
+  /// they see anyway, and with the member's consent also what only some see.
+  /// What nobody but the member sees stays with them (#715).
+  static bool handedOver(
+    Iterable<String>? audience,
+    String assigneeId,
+    MemberAbsence absence,
+  ) {
+    final substitute = absence.substituteId;
+    if (substitute == null) return false;
+    if (audience == null || audience.contains(substitute)) return true;
+    return absence.shareRestricted && audience.any((id) => id != assigneeId);
+  }
+
   /// A task only some see is also seen by whoever stands in for one of its
-  /// assignees on [day]; who was added for an absence is noted, so they lose
-  /// it again afterwards. Apps do not know the note and send the audience
-  /// with the substitute in it: those added before count as added.
+  /// assignees on [day], if that member agreed to it ([handedOver]); who was
+  /// added for an absence is noted, so they lose it again afterwards. Apps
+  /// send the audience with the substitute in it: those added before count
+  /// as added, also when the app's version is older and says so itself.
   static SyncRecord withSubstitutes(
     SyncRecord task,
     SyncRecord? previous, {
@@ -304,6 +320,13 @@ class RecordVisibility {
     final added = {
       for (final id in previous?.data[substitutesKey] as List? ?? const [])
         '$id',
+      // Of what an app sends only who is no real part of the audience: it
+      // takes nobody else out of it this way.
+      for (final id in task.data[substitutesKey] as List? ?? const [])
+        if (previous == null ||
+            previous.deleted ||
+            !(previous.visibleTo ?? const []).contains('$id'))
+          '$id',
     };
     final data = {...task.data}..remove(substitutesKey);
     final ids = task.visibleTo;
@@ -317,8 +340,10 @@ class RecordVisibility {
     final away = absences();
     final standing = {
       for (final id in assignees)
-        if (absenceFor(away, id, day)?.substituteId case final substitute?)
-          if (!base.contains(substitute)) substitute,
+        if (absenceFor(away, id, day) case final absence?)
+          if (!base.contains(absence.substituteId) &&
+              handedOver(base, id, absence))
+            absence.substituteId!,
     }.toList();
     data[SyncRecord.visibilityKey] = [...base, ...standing];
     if (standing.isNotEmpty) data[substitutesKey] = standing;

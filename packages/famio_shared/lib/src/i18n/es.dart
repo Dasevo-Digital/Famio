@@ -1394,6 +1394,14 @@ const sharedEs = <String, String>{
   "Server|Bitte bestätigen": "Confírmalo",
   "Server|Eine Anfrage bei den Ämtern wartet":
       "Hay una solicitud de encargos esperando",
+  "Server|Deine Abwesenheit": "Tu ausencia",
+  "Server|{name} hat eine Abwesenheit für dich eingetragen":
+      "{name} ha anotado una ausencia tuya",
+  "Server|{name} hat deine Abwesenheit geändert":
+      "{name} ha cambiado tu ausencia",
+  "Server|{name} hat eine Abwesenheit von dir gelöscht":
+      "{name} ha eliminado una ausencia tuya",
+  "Server|Deine Abwesenheit wurde geändert": "Tu ausencia ha cambiado",
   "Server|Bestätigt 👍": "Confirmado 👍",
   "Server|Leider abgelehnt": "Lo sentimos, rechazado",
   "Server|{title} ({sign}{points} Punkte)": "{title} ({sign}{points} puntos)",

@@ -412,6 +412,10 @@ class PushService {
     }
     _storedEvents(userId, changes, name, budget);
     for (final (r, before) in changes) {
+      if (r.collection == Collections.absences) {
+        _absence(r, before, userId, name, budget);
+        continue;
+      }
       if (r.deleted) continue;
       if (r.collection == Collections.chatMessages &&
           (chats['${r.data['chatId']}']?.length ?? 0) > 1) {
@@ -949,6 +953,50 @@ class PushService {
       target: last.target,
       category: last.category,
     );
+  }
+
+  /// Somebody else entered, changed or removed a member's absence: they hear
+  /// of it, whoever they are (a guest receives no absences), without what it
+  /// says (#715).
+  void _absence(
+    SyncRecord r,
+    SyncRecord? before,
+    String editor,
+    String Function(String?) name,
+    NoticeBudget budget,
+  ) {
+    final old = before == null || before.deleted ? null : before.data;
+    final now = r.deleted ? null : r.data;
+    const fields = ['memberId', 'from', 'to', 'substituteId', 'title'];
+    if (fields.every((key) => old?[key] == now?[key])) return;
+    for (final id in {old?['memberId'], now?['memberId']}) {
+      if (id is! String || id == editor) continue;
+      final member = accounts.byId(id);
+      if (member == null || member.isService || member.isCarer) continue;
+      deliver(
+        () => PushNotice(
+          to: {id},
+          title: t('Deine Abwesenheit'),
+          body: now?['memberId'] != id
+              ? t('{name} hat eine Abwesenheit von dir gelöscht', {
+                  'name': name(editor),
+                })
+              : old?['memberId'] != id
+              ? t('{name} hat eine Abwesenheit für dich eingetragen', {
+                  'name': name(editor),
+                })
+              : t('{name} hat deine Abwesenheit geändert', {
+                  'name': name(editor),
+                }),
+          brief: t('Deine Abwesenheit wurde geändert'),
+          tag: 'calendar',
+          target: const NoticeTarget.page(NoticeTarget.absences),
+          category: NoticeCategory.family,
+        ),
+        null,
+        budget: budget,
+      );
+    }
   }
 
   PushNotice? _task(SyncRecord r, SyncRecord? before, String editor) {

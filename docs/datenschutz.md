@@ -1,6 +1,6 @@
 # Datenschutzinformationen für Famio
 
-Stand: 31. Dezember 2026 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
+Stand: 1. Januar 2027 · [English](datenschutz.en.md) · [Español](datenschutz.es.md)
 
 ## Verantwortlichkeit
 
@@ -96,6 +96,12 @@ Audit-Log. Sie können außerdem den Standortverlauf jedes Mitglieds abrufen und
 die Daten der ganzen Familie exportieren (siehe unten). Wer Famio über die
 Seitenleiste von Home Assistant zum ersten Mal öffnet, ist zunächst Gast, bis
 ein Administrator die Rolle festlegt.
+
+Ist jemand als abwesend eingetragen, sieht die gewählte Vertretung in dieser
+Zeit Aufgaben, die nicht die ganze Familie sieht, nur, wenn die abwesende Person
+selbst zugestimmt hat. Was nur sie selbst sieht, sieht die Vertretung nie. Trägt
+jemand anderes die Abwesenheit ein oder ändert sie, bekommt die abwesende Person
+eine Mitteilung.
 
 Unter „Kalender verbinden“ lassen sich auf iPhone, iPad und Android Kalender
 des Geräts auswählen, etwa der von der Arbeit. Famio liest sie nur auf dem

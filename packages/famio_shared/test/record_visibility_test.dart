@@ -349,6 +349,7 @@ void main() {
         from: DateTime(2026, 12, 30),
         to: DateTime(2027),
         substituteId: 'oma',
+        shareRestricted: true,
       );
       final task = record(
         Collections.tasks,
@@ -375,6 +376,58 @@ void main() {
         today: DateTime(2027, 2),
       );
       expect(later.visibleTo, ['me', 'papa']);
+    });
+
+    test('a substitute sees restricted tasks only with consent (#715)', () {
+      MemberAbsence away({required bool agreed}) => MemberAbsence(
+        id: 'a',
+        memberId: 'papa',
+        from: DateTime(2026, 12, 30),
+        to: DateTime(2027),
+        substituteId: 'oma',
+        shareRestricted: agreed,
+      );
+      List<String>? audience(
+        List<String>? chosen, {
+        required bool agreed,
+        SyncRecord? previous,
+        Map<String, Object?> data = const {},
+      }) => RecordVisibility.asWritten(
+        record(Collections.tasks, {'assigneeId': 'papa', ...data}, chosen),
+        'papa',
+        previous: previous,
+        absences: [away(agreed: agreed)],
+        today: today,
+      ).visibleTo;
+
+      expect(audience(['papa', 'me'], agreed: false), ['papa', 'me']);
+      expect(audience(['papa', 'me'], agreed: true), ['papa', 'me', 'oma']);
+      // What only they see stays with them either way.
+      expect(audience(['papa'], agreed: true), ['papa']);
+      expect(audience(const [], agreed: true), ['papa']);
+      // The whole family: nothing to add.
+      expect(audience(null, agreed: false), isNull);
+      // Chosen anyway.
+      expect(audience(['papa', 'oma'], agreed: false), ['papa', 'oma']);
+
+      // An app that still has the substitute in it says so itself, and
+      // takes nobody else out of the audience this way.
+      final stored = record(
+        Collections.tasks,
+        const {'assigneeId': 'papa'},
+        ['papa', 'me'],
+      );
+      expect(
+        audience(
+          ['papa', 'me', 'oma'],
+          agreed: false,
+          previous: stored,
+          data: const {
+            'substitutes': ['oma', 'me'],
+          },
+        ),
+        ['papa', 'me'],
+      );
     });
   });
 }

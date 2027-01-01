@@ -165,6 +165,50 @@ void main() {
     expect(engine.effectiveTaskAssignees(task, task.due!), isEmpty);
   });
 
+  test('a task the substitute may not see stays with the member (#715)', () {
+    MemberAbsence away({bool agreed = false}) => MemberAbsence(
+      id: 'away',
+      memberId: 'm1',
+      substituteId: 'k1',
+      from: DateTime(2026, 10, 25),
+      to: DateTime(2026, 10, 27),
+      shareRestricted: agreed,
+    );
+    Task task(List<String>? audience) => Task(
+      id: 'task',
+      title: 'Geschenk besorgen',
+      assigneeIds: const ['m1'],
+      due: DateTime(2026, 10, 26),
+      visibleTo: audience,
+    );
+    List<String> who(SyncEngine engine, List<String>? audience) =>
+        engine.effectiveTaskAssignees(task(audience), DateTime(2026, 10, 26));
+
+    final engine = _engine('m1')..saveAbsence(away());
+    expect(who(engine, null), ['k1']);
+    expect(who(engine, ['m1', 'k1']), ['k1']);
+    expect(who(engine, ['m1', 'm2']), ['m1']);
+    expect(who(engine, ['m1']), ['m1']);
+    engine.saveAbsence(away(agreed: true));
+    expect(who(engine, ['m1', 'm2']), ['k1']);
+    expect(who(engine, ['m1']), ['m1']);
+
+    // Nobody agrees for somebody else, and what the note of the server
+    // says about a substitute goes back with the task.
+    final other = _engine('m2')..saveAbsence(away(agreed: true));
+    expect(other.absences.single.shareRestricted, isFalse);
+    other.put(Collections.tasks, 'task', {
+      ...task(['m1', 'm2', 'k1']).toData(),
+      RecordVisibility.substitutesKey: ['k1'],
+    });
+    expect(
+      other.taskData(
+        other.tasks.single.copyWith(title: 'Anders'),
+      )['substitutes'],
+      ['k1'],
+    );
+  });
+
   test('lists from templates and back', () {
     final engine = _engine('m1');
     final id = engine.listFromTemplate(builtInTemplates.first);

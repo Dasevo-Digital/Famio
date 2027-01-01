@@ -35,7 +35,7 @@ class NoticeTarget {
   const NoticeTarget.section(String name) : this(sectionKind, name);
 
   /// A page of a section: [devices], [deadlines], [loans], [waste],
-  /// [subscriptions], [pantry], [notifications]; [update] looks for a newer
+  /// [subscriptions], [pantry], [absences], [notifications]; [update] looks for a newer
   /// Famio for this device and installs it where the app can; [shown] are
   /// the notifications this device shows right now, to choose from (#667).
   const NoticeTarget.page(String name) : this(pageKind, name);
@@ -67,6 +67,7 @@ class NoticeTarget {
   static const waste = 'waste';
   static const subscriptions = 'subscriptions';
   static const pantry = 'pantry';
+  static const absences = 'absences';
   static const notifications = 'notifications';
   static const update = 'update';
   static const shown = 'shown';

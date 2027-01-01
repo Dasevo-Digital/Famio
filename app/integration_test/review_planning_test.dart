@@ -120,6 +120,28 @@ void main() {
     for (final r in (await pull(api, collection)).values) '${r.data['title']}',
   };
 
+  /// [who], the absent member, lets the substitute see restricted tasks.
+  Future<void> agree(FamilyMember who) async {
+    final api = await sessionOf(who);
+    final own = (await pull(
+      api,
+      Collections.absences,
+    )).values.where((r) => r.data['memberId'] == who.id);
+    final reply = await api.sync(
+      SyncRequest(
+        since: 0,
+        changes: [
+          for (final r in own)
+            r.copyWith(
+              data: {...r.data, MemberAbsence.shareRestrictedKey: true},
+              updatedAt: r.updatedAt + 1,
+            ),
+        ],
+      ),
+    );
+    expect(reply.rejected, isEmpty);
+  }
+
   Future<void> waitFor(
     WidgetTester tester,
     Finder finder, {
@@ -946,12 +968,29 @@ void main() {
     await pickRange(tester, today(), inDays(2));
     await choose(tester, de.absencePerson, f.carl.displayName);
     await choose(tester, de.absenceSubstitute, f.bea.displayName);
+    // Carl decides himself what Bea may see (#715).
+    await waitFor(
+      tester,
+      find.textContaining(de.absenceOtherShare(f.carl.displayName)),
+    );
+    expect(find.text(de.absenceShare), findsNothing);
     await tap(tester, find.text(de.commonSave).last);
     await dialogClosed(tester);
     await waitFor(
       tester,
       find.textContaining(de.absenceSubstituteName(f.bea.displayName)),
     );
+    final carl = await sessionOf(f.carl);
+    await eventually(
+      tester,
+      'the absence on the server',
+      () async => (await pull(carl, Collections.absences)).isNotEmpty,
+    );
+    expect(
+      await titlesOf(bea, Collections.tasks),
+      isNot(contains('E2E Carls Geheimsache')),
+    );
+    await agree(f.carl);
     await eventually(
       tester,
       'Bea gets the restricted task',
@@ -1299,6 +1338,13 @@ void main() {
       find.textContaining(de.absenceSubstituteName(f.bea.displayName)),
     );
     final bea = await sessionOf(f.bea);
+    final carl = await sessionOf(f.carl);
+    await eventually(
+      tester,
+      'the absence on the server',
+      () async => (await pull(carl, Collections.absences)).isNotEmpty,
+    );
+    await agree(f.carl);
     await eventually(
       tester,
       'Bea stands in',

@@ -48,15 +48,19 @@ void main() {
     Directory(app.dataDir).deleteSync(recursive: true);
   });
 
-  void save(String collection, String id, Map<String, Object?> data) =>
-      app.records.writeAs(owner.id, [
-        SyncRecord(
-          collection: collection,
-          id: id,
-          data: data,
-          updatedAt: (app.records.get(collection, id)?.updatedAt ?? 0) + 1,
-        ),
-      ]);
+  void save(
+    String collection,
+    String id,
+    Map<String, Object?> data, {
+    String? by,
+  }) => app.records.writeAs(by ?? owner.id, [
+    SyncRecord(
+      collection: collection,
+      id: id,
+      data: data,
+      updatedAt: (app.records.get(collection, id)?.updatedAt ?? 0) + 1,
+    ),
+  ]);
   void remove(String collection, String id) => app.records.writeAs(owner.id, [
     SyncRecord(
       collection: collection,
@@ -327,7 +331,9 @@ void main() {
         from: yesterday,
         to: end,
         substituteId: other.id,
+        shareRestricted: true,
       ).toData(),
+      by: person.id,
     );
     absence(today);
     save(

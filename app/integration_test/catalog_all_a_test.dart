@@ -320,6 +320,8 @@ Future<Allowance> addAllowance(
   return a;
 }
 
+/// With [share] the absent member enters it and lets the substitute see
+/// restricted tasks; else an administrator does.
 Future<String> addAbsence(
   FamilyMember who,
   DateTime from,
@@ -327,10 +329,11 @@ Future<String> addAbsence(
   FamilyMember? substitute,
   String title = '',
   String? id,
+  bool share = false,
 }) async {
   final f = await theFamily();
   final key = id ?? uid('absence');
-  await seed(f.admin, Collections.absences, {
+  await seed(share ? await sessionOf(who) : f.admin, Collections.absences, {
     key: MemberAbsence(
       id: key,
       memberId: who.id,
@@ -338,6 +341,7 @@ Future<String> addAbsence(
       to: to,
       substituteId: substitute?.id,
       title: title,
+      shareRestricted: share,
     ).toData(),
   });
   return key;
@@ -4489,6 +4493,12 @@ void main() {
         carl,
         'E2E Carls Sache',
         assignees: [f.carl.id],
+        visibleTo: [f.carl.id, f.adminMember.id],
+      );
+      await addTask(
+        carl,
+        'E2E Nur Carl',
+        assignees: [f.carl.id],
         visibleTo: [f.carl.id],
       );
       await addAbsence(f.bea, inDays(-6), inDays(-3), title: 'E2E Vorbei');
@@ -4544,11 +4554,17 @@ void main() {
       expect(a.from, today());
       expect(a.to, inDays(2));
       await synced(tester, state);
+      // Carl decides what of his Bea may see, not who enters it (#715).
+      expect(await taskNamed(bea, 'E2E Carls Sache'), isNull);
+      await seed(carl, Collections.absences, {
+        a.id: {...a.toData(), MemberAbsence.shareRestrictedKey: true},
+      });
       await eventually(
         tester,
-        "Bea gets Carl's private task",
+        "Bea gets Carl's restricted task",
         () async => await taskNamed(bea, 'E2E Carls Sache') != null,
       );
+      expect(await taskNamed(bea, 'E2E Nur Carl'), isNull);
       // ALL-110
       await tap(
         tester,
@@ -4580,13 +4596,14 @@ void main() {
         carl,
         'E2E Carls Vertretung',
         assignees: [f.carl.id],
-        visibleTo: [f.carl.id],
+        visibleTo: [f.carl.id, f.adminMember.id],
       );
       final absence = await addAbsence(
         f.carl,
         today(),
         inDays(2),
         substitute: f.bea,
+        share: true,
       );
       await eventually(
         tester,
@@ -4622,7 +4639,7 @@ void main() {
         (await taskNamed(carl, 'E2E Carls Vertretung'))!,
       );
       expect(kept.assigneeIds, [f.carl.id], reason: 'still assigned to Carl');
-      expect(kept.visibleTo, [f.carl.id]);
+      expect(kept.visibleTo, unorderedEquals([f.carl.id, f.adminMember.id]));
       await finish(tester, state);
     },
   );

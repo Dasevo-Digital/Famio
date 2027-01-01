@@ -50,8 +50,8 @@ void main() {
         id: 't',
         data: {
           'title': 'Turnbeutel packen',
-          'assigneeId': kid.id,
-          'assigneeIds': [kid.id],
+          'assigneeId': papa.id,
+          'assigneeIds': [papa.id],
           'visibleTo': [papa.id, mama.id, kid.id],
         },
         updatedAt: now,
@@ -60,15 +60,16 @@ void main() {
     final seen = app.records.get(Collections.tasks, 't')!;
     final today = DateTime.now();
     write(
-      mama.id,
+      papa.id,
       SyncRecord(
         collection: Collections.absences,
         id: 'a',
         data: {
-          'memberId': kid.id,
+          'memberId': papa.id,
           'from': day(today),
           'to': day(today),
           'substituteId': oma.id,
+          'shareRestricted': true,
         },
         updatedAt: now + 1,
       ),

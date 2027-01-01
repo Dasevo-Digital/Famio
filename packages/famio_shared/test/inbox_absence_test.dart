@@ -78,6 +78,63 @@ void main() {
     expect(Collections.adultOnly, contains(Collections.absences));
   });
 
+  test('only the absent member agrees to what the substitute sees (#715)', () {
+    Map<String, Object?> absence({
+      String who = 'papa',
+      String substitute = 'oma',
+      int to = 3,
+      bool? agreed,
+    }) => {
+      ...MemberAbsence(
+        id: 'a',
+        memberId: who,
+        from: DateTime(2027),
+        to: DateTime(2027, 1, to),
+        substituteId: substitute,
+      ).toData(),
+      MemberAbsence.shareRestrictedKey: ?agreed,
+    }..removeWhere((k, _) => agreed == null && k == 'shareRestricted');
+    bool kept(
+      Map<String, Object?> data,
+      String writer, [
+      Map<String, Object?>? before,
+    ]) =>
+        MemberAbsence.withConsent(
+          data,
+          writerId: writer,
+          before: before,
+        )['shareRestricted'] ==
+        true;
+
+    final given = absence(agreed: true);
+    expect(kept(given, 'papa'), isTrue);
+    expect(kept(given, 'mama'), isFalse);
+    // Taken back by themselves; an app that does not know it changes nothing.
+    expect(kept(absence(agreed: false), 'papa', given), isFalse);
+    expect(kept(absence(substitute: 'mama'), 'papa', given), isTrue);
+    expect(kept(absence(), 'papa'), isFalse);
+    // Somebody else may change the note, nothing of what it was given for.
+    expect(
+      kept({...absence(agreed: false), 'title': 'Kur'}, 'mama', given),
+      isTrue,
+    );
+    expect(kept(absence(to: 9), 'mama', given), isFalse);
+    expect(kept(absence(substitute: 'mama'), 'mama', given), isFalse);
+    expect(kept(absence(who: 'mama'), 'mama', given), isFalse);
+    expect(kept(absence(who: 'kind', agreed: true), 'mama', given), isFalse);
+    expect(
+      MemberAbsence.fromRecord(
+        SyncRecord(
+          collection: Collections.absences,
+          id: 'a',
+          data: given,
+          updatedAt: 1,
+        ),
+      ).toData()['shareRestricted'],
+      isTrue,
+    );
+  });
+
   test('overlapping absences: the most precise one counts everywhere', () {
     MemberAbsence away(String id, int from, int to, [String member = 'm']) =>
         MemberAbsence(

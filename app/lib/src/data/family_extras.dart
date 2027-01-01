@@ -222,8 +222,17 @@ extension FamilyExtras on SyncEngine {
   MemberAbsence? absenceOf(String memberId, DateTime day) =>
       absenceFor(absences, memberId, day);
 
-  void saveAbsence(MemberAbsence absence) =>
-      put(Collections.absences, absence.id, absence.toData());
+  /// What somebody else's substitute may see is kept as the server keeps
+  /// it (see [MemberAbsence.withConsent]).
+  void saveAbsence(MemberAbsence absence) => put(
+    Collections.absences,
+    absence.id,
+    MemberAbsence.withConsent(
+      absence.toData(),
+      writerId: memberId,
+      before: record(Collections.absences, absence.id)?.data,
+    ),
+  );
 
   void deleteAbsence(String id) => delete(Collections.absences, id);
 
@@ -235,8 +244,22 @@ extension FamilyExtras on SyncEngine {
     return absence == null ? memberId : absence.substituteId;
   }
 
+  /// A task the substitute does not get to see stays with the member
+  /// (#715); without a server everybody's are on this device anyway.
   List<String> effectiveTaskAssignees(Task task, DateTime day) => {
-    for (final assigned in task.assigneeIds) ?effectiveAssignee(assigned, day),
+    for (final assigned in task.assigneeIds)
+      ?switch (absenceOf(assigned, day)) {
+        final absence?
+            when absence.substituteId == null ||
+                local ||
+                RecordVisibility.handedOver(
+                  task.visibleTo,
+                  assigned,
+                  absence,
+                ) =>
+          absence.substituteId,
+        _ => assigned,
+      },
   }.toList();
 
   bool taskIsAssignedTo(Task task, String memberId, {DateTime? on}) {

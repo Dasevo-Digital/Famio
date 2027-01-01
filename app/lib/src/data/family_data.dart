@@ -55,6 +55,10 @@ extension FamilyData on SyncEngine {
     return edited(Collections.tasks, task.id, {
       ...task.toData(),
       Task.createdByKey: ?creator,
+      // Who is in the audience only as a substitute, also when the server
+      // has taken them out again meanwhile.
+      RecordVisibility.substitutesKey:
+          ?stored?.data[RecordVisibility.substitutesKey],
     }, opened: opened?.toData());
   }
 

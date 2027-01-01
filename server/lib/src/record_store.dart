@@ -329,6 +329,11 @@ class RecordStore {
     if (collection == Collections.arrivalWatches && role != MemberRole.adult) {
       return false;
     }
+    // Nor does a service account say who is away and who stands in: that
+    // decides who sees what (#715).
+    if (collection == Collections.absences && role == MemberRole.service) {
+      return false;
+    }
     // The busy times of a phone (#691) are its owner's alone: no adult
     // changes or removes somebody else's. Guests share none.
     if (collection == Collections.busyTimes) {
@@ -1265,6 +1270,17 @@ class RecordStore {
           );
         }
         incoming = _allowanceFromNow(incoming, existing);
+        if (change.collection == Collections.absences && !incoming.deleted) {
+          incoming = incoming.copyWith(
+            data: MemberAbsence.withConsent(
+              incoming.data,
+              writerId: userId,
+              before: existing == null || existing.deleted
+                  ? null
+                  : existing.data,
+            ),
+          );
+        }
         incoming = _keepTimetable(
           _keepEventFiles(incoming, existing),
           existing,
@@ -1368,10 +1384,14 @@ class RecordStore {
           incoming = _itemAudience(incoming);
         }
         if (change.collection == Collections.tasks && !incoming.deleted) {
-          incoming = _withSubstitutes(
-            _taskAudience(incoming, existing),
-            existing,
-          );
+          if (role != MemberRole.adult &&
+              incoming.data.containsKey(substitutesKey)) {
+            // Who sees it is not for them to say; the stored note counts.
+            incoming = incoming.copyWith(
+              data: {...incoming.data}..remove(substitutesKey),
+            );
+          }
+          incoming = _withSubstitutes(_taskAudience(incoming, existing), prior);
           if (role == MemberRole.guest &&
               incoming.visibleTo == null &&
               !Task.assigneesIn(incoming.data).contains(userId)) {

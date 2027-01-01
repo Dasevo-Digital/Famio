@@ -257,7 +257,7 @@ void main() {
     expect(stored.visibleTo, containsAll([papa.id, kind.id]));
   });
 
-  test('a substitute sees the private tasks while standing in', () async {
+  test('a substitute sees the restricted tasks while standing in', () async {
     final papa = await addMember('papa', MemberRole.adult);
     var clock = DateTime.now().millisecondsSinceEpoch;
     SyncRecord task(List<String> visibleTo) => SyncRecord(
@@ -273,7 +273,7 @@ void main() {
     );
     bool papaSees() => papa.seen.containsKey('${Collections.tasks}/arzt');
     await mama.sync([
-      task([mama.id]),
+      task([mama.id, kind.id]),
     ]);
     await papa.sync();
     expect(papaSees(), isFalse);
@@ -285,6 +285,7 @@ void main() {
       from: today.subtract(const Duration(days: 1)),
       to: today.add(const Duration(days: 2)),
       substituteId: papa.id,
+      shareRestricted: true,
     );
     await mama.sync([
       SyncRecord(
@@ -320,7 +321,10 @@ void main() {
     ]);
     await papa.sync();
     expect(papaSees(), isFalse);
-    expect(app.records.get(Collections.tasks, 'arzt')!.visibleTo, [mama.id]);
+    expect(app.records.get(Collections.tasks, 'arzt')!.visibleTo, [
+      mama.id,
+      kind.id,
+    ]);
   });
 
   test('overlapping absences: only the substitute the apps show', () async {
@@ -335,7 +339,7 @@ void main() {
           id: 'arzt',
           title: 'Arzttermin verschieben',
           assigneeIds: [mama.id],
-          visibleTo: [mama.id],
+          visibleTo: [mama.id, kind.id],
         ).toData(),
         updatedAt: ++clock,
       ),
@@ -349,6 +353,7 @@ void main() {
       from: today.subtract(const Duration(days: 5)),
       to: today.add(const Duration(days: 5)),
       substituteId: papa.id,
+      shareRestricted: true,
     );
     final weekend = MemberAbsence(
       id: 'wochenende',
@@ -356,6 +361,7 @@ void main() {
       from: today.subtract(const Duration(days: 1)),
       to: today.add(const Duration(days: 1)),
       substituteId: oma.id,
+      shareRestricted: true,
     );
     await mama.sync([
       for (final a in [long, weekend])
@@ -373,7 +379,7 @@ void main() {
     expect(papa.seen.containsKey('${Collections.tasks}/arzt'), isFalse);
     expect(
       app.records.get(Collections.tasks, 'arzt')!.visibleTo,
-      unorderedEquals([mama.id, oma.id]),
+      unorderedEquals([mama.id, kind.id, oma.id]),
     );
   });
 

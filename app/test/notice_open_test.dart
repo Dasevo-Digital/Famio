@@ -502,6 +502,8 @@ void main() {
       expect(find.byType(MedicationScreen), findsOneWidget);
       await tap(tester, const NoticeTarget.page(NoticeTarget.notifications));
       expect(find.byType(PushSettingsScreen), findsOneWidget);
+      await tap(tester, const NoticeTarget.page(NoticeTarget.absences));
+      expect(find.text('Abwesenheit hinzufügen'), findsOneWidget);
     });
 
     testWidgets('nothing of a section that is not the member\'s', (
