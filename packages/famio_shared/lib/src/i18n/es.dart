@@ -778,6 +778,8 @@ const sharedEs = <String, String>{
   "Client|Das ist kein Famio-Server": "Esto no es un servidor de Famio",
   "Client|Der Abgleich ist unerwartet abgebrochen. Famio versucht es wieder.":
       "La sincronización se ha interrumpido. Famio lo intentará de nuevo.",
+  "Client|Der Speicher auf diesem Gerät ist voll. Mach etwas Platz frei und versuche es dann noch einmal.":
+      "El almacenamiento de este dispositivo está lleno. Libera algo de espacio y vuelve a intentarlo.",
   "Client|Upload fehlgeschlagen ({error})": "Error al subir ({error})",
   "Client|Server nicht erreichbar ({error})": "Servidor no accesible ({error})",
   "Client|Die Adresse wurde nicht gefunden. Ist sie richtig geschrieben?":

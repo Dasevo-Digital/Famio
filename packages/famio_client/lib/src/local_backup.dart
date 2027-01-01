@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'package:famio_shared/famio_shared.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'device_storage.dart';
 import 'file_cache.dart';
 import 'local_store.dart';
 import 'platform/storage_io.dart';
@@ -127,7 +128,8 @@ abstract final class LocalBackup {
     } on SqliteException catch (e) {
       // 13: SQLITE_FULL.
       if (e.resultCode == 13) throw const LocalBackupError.noSpace();
-      rethrow;
+      // Without the entry it failed at, which an exception would name.
+      throw DeviceStorageException(e.extendedResultCode);
     } finally {
       for (final db in opened) {
         db.close();
@@ -308,6 +310,9 @@ abstract final class LocalBackup {
         await files.store(id, chunks(), row['size'] as int);
       }
       return settings;
+    } on DeviceStorageException catch (e) {
+      if (e.full) throw const LocalBackupError.noSpace();
+      rethrow;
     } finally {
       db.close();
     }

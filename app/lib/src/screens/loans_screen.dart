@@ -163,7 +163,28 @@ Future<void> showLoanEditor(
     for (final m in engine.members)
       if (!m.isGuest) m,
   ];
-  final save = await showDialog<bool>(
+  var stored = false;
+  // Before the dialog closes: what does not fit on the device any more is
+  // still there to be saved later (#733).
+  void store() {
+    final now = DateTime.now();
+    engine.saveLoan(
+      Loan(
+        id: existing?.id ?? newId(),
+        title: title.text.trim(),
+        lentOut: lentOut,
+        person: person.text.trim(),
+        memberId: memberId,
+        since: existing?.since ?? DateTime(now.year, now.month, now.day),
+        due: due,
+        returned: existing?.returned ?? false,
+        note: note.text.trim(),
+      ),
+    );
+    stored = true;
+  }
+
+  await showDialog<void>(
     context: context,
     builder: (dialogContext) => DisposeWith(
       controllers: [title, person, note],
@@ -252,7 +273,7 @@ Future<void> showLoanEditor(
             if (existing != null)
               TextButton(
                 onPressed: () {
-                  Navigator.pop(dialogContext, false);
+                  Navigator.pop(dialogContext);
                   deleteWithUndo(
                     context,
                     what: existing.title,
@@ -263,13 +284,18 @@ Future<void> showLoanEditor(
                 child: Text(tr.commonDelete),
               ),
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
+              onPressed: () => Navigator.pop(dialogContext),
               child: Text(tr.commonCancel),
             ),
             FilledButton(
-              onPressed: () => title.text.trim().isEmpty
-                  ? setState(() => missing = true)
-                  : Navigator.pop(dialogContext, true),
+              onPressed: () {
+                if (title.text.trim().isEmpty) {
+                  setState(() => missing = true);
+                  return;
+                }
+                store();
+                Navigator.pop(dialogContext);
+              },
               child: Text(tr.commonSave),
             ),
           ],
@@ -277,22 +303,6 @@ Future<void> showLoanEditor(
       ),
     ),
   );
-  if (save == true) {
-    final now = DateTime.now();
-    engine.saveLoan(
-      Loan(
-        id: existing?.id ?? newId(),
-        title: title.text.trim(),
-        lentOut: lentOut,
-        person: person.text.trim(),
-        memberId: memberId,
-        since: existing?.since ?? DateTime(now.year, now.month, now.day),
-        due: due,
-        returned: existing?.returned ?? false,
-        note: note.text.trim(),
-      ),
-    );
-    // On the day it should be back, Famio reminds (#503).
-    if (due != null && context.mounted) askForNotifications(context);
-  }
+  // On the day it should be back, Famio reminds (#503).
+  if (stored && due != null && context.mounted) askForNotifications(context);
 }

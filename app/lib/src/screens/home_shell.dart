@@ -16,6 +16,7 @@ import '../design/components.dart';
 import '../widgets/famio_glyph.dart';
 import '../widgets/pixel_snap.dart';
 import '../widgets/refused_changes.dart';
+import '../widgets/storage_notice.dart';
 import '../widgets/section_shown.dart';
 import '../widgets/section_tips.dart';
 import '../widgets/trust_certificate.dart';
@@ -637,7 +638,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final engine = AppScope.of(context).engine;
     return engine == null
         ? page
-        : RefusedChangesNotice(engine: engine, child: page);
+        : RefusedChangesNotice(
+            engine: engine,
+            child: StorageNotice(engine: engine, child: page),
+          );
   }
 }
 

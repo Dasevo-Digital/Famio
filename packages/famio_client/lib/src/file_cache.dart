@@ -6,6 +6,7 @@ import 'package:famio_shared/famio_shared.dart';
 
 import 'api_client.dart';
 import 'client_texts.dart';
+import 'device_storage.dart';
 import 'platform/platform.dart';
 import 'unreadable.dart';
 
@@ -40,8 +41,25 @@ class FileCache {
     Duration copyTimeout = const Duration(minutes: 2),
     UnreadableDatabase unreadable = UnreadableDatabase.fail,
     bool local = false,
-  }) => FileCache._(
+  }) => FileCache.fromBackend(
     openBlobBackend(path, hexKey: hexKey, unreadable: unreadable),
+    api,
+    tempDir: tempDir,
+    maxBytes: maxBytes,
+    copyTimeout: copyTimeout,
+    local: local,
+  );
+
+  /// Keeps the files in [blobs].
+  factory FileCache.fromBackend(
+    BlobBackend blobs,
+    FamioApiClient api, {
+    required String tempDir,
+    int maxBytes = defaultMaxBytes,
+    Duration copyTimeout = const Duration(minutes: 2),
+    bool local = false,
+  }) => FileCache._(
+    blobs,
     api,
     tempDir,
     // Without a server this is where the files are: none may go.
@@ -108,6 +126,8 @@ class FileCache {
       return Future.error(
         ApiError(413, 'too_large', ClientTexts.transferTooLarge),
       );
+    } on DeviceStorageException catch (e) {
+      return Future.error(_storageError(e));
     }
     if (cached != null) return Future.value(_remember(key, cached, thumb));
     if (local) {
@@ -122,7 +142,11 @@ class FileCache {
             ? downloaded
             : Uint8List.fromList(downloaded);
         _check(generation);
-        _write(key, data);
+        try {
+          _write(key, data);
+        } on DeviceStorageException {
+          // No room for an offline copy: shown all the same.
+        }
         return _remember(key, data, thumb);
       } finally {
         if (_current(generation)) _pending.remove(key);
@@ -150,10 +174,18 @@ class FileCache {
       return await _openable(ref);
     } on ApiError {
       rethrow;
-    } catch (_) {
-      throw ApiError(0, 'file_storage', ClientTexts.fileStorageFailed);
+    } catch (e) {
+      throw _storageError(e);
     }
   }
+
+  static ApiError _storageError(Object error) => ApiError(
+    0,
+    'file_storage',
+    error is DeviceStorageException && error.full
+        ? ClientTexts.deviceFull
+        : ClientTexts.fileStorageFailed,
+  );
 
   /// Writes [ref] to [path], the place someone chose for it (not in the
   /// browser). Nothing else of it stays on the device in plain text.
@@ -326,7 +358,11 @@ class FileCache {
         mime: mime,
         size: bytes.length,
       );
-      _blobs.write(ref.id, bytes);
+      try {
+        _blobs.write(ref.id, bytes);
+      } on DeviceStorageException catch (e) {
+        throw _storageError(e);
+      }
       return ref;
     }
     final generation = _generation;
@@ -416,6 +452,8 @@ class FileCache {
       rethrow;
     } on TransferTooLarge {
       throw ApiError(413, 'too_large', ClientTexts.transferTooLarge);
+    } on DeviceStorageException catch (e) {
+      throw _storageError(e);
     } catch (_) {
       throw ApiError(422, 'file_unreadable', ClientTexts.fileUnreadable);
     }

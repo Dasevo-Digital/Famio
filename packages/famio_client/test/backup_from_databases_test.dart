@@ -175,7 +175,7 @@ void main() {
     expect(left(), isEmpty);
     await expectLater(
       write('a', key: _key.replaceAll('0', 'f')),
-      throwsA(isA<SqliteException>()),
+      throwsA(isA<DeviceStorageException>()),
     );
     expect(left(), isEmpty);
     // An older one of that name stays then.

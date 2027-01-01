@@ -755,6 +755,8 @@ const sharedEn = <String, String>{
   "Client|Das ist kein Famio-Server": "This is not a Famio server",
   "Client|Der Abgleich ist unerwartet abgebrochen. Famio versucht es wieder.":
       "Syncing stopped unexpectedly. Famio will try again.",
+  "Client|Der Speicher auf diesem Gerät ist voll. Mach etwas Platz frei und versuche es dann noch einmal.":
+      "The storage on this device is full. Free up some space, then try again.",
   "Client|Upload fehlgeschlagen ({error})": "Upload failed ({error})",
   "Client|Server nicht erreichbar ({error})": "Server not reachable ({error})",
   "Client|Die Adresse wurde nicht gefunden. Ist sie richtig geschrieben?":

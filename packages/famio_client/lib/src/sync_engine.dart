@@ -8,6 +8,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'api_client.dart';
 import 'client_texts.dart';
+import 'device_storage.dart';
 import 'local_store.dart';
 import 'platform/net.dart';
 
@@ -109,6 +110,11 @@ class SyncEngine {
 
   /// Fires when [takeRefusedChanges] has something new.
   Stream<void> get refusedChanges => _refusals.stream;
+
+  final _storageFailures = StreamController<DeviceStorageException>.broadcast();
+
+  /// What was entered could not be kept on this device (see [put]).
+  Stream<DeviceStorageException> get storageFailures => _storageFailures.stream;
 
   var _currentStatus = const SyncStatus(SyncState.idle);
 
@@ -422,8 +428,16 @@ class SyncEngine {
     );
   }
 
-  void put(String collection, String id, Map<String, Object?> data) =>
-      _write(collection, id, data, deleted: false);
+  /// Throws a [DeviceStorageException] if this device cannot keep it (no
+  /// room left). Then nothing of it is there, a form stays as it is, and
+  /// [storageFailures] tells it; not when it is [quiet], for what nobody
+  /// asked to be saved.
+  void put(
+    String collection,
+    String id,
+    Map<String, Object?> data, {
+    bool quiet = false,
+  }) => _write(collection, id, data, deleted: false, quiet: quiet);
 
   void delete(String collection, String id) =>
       _write(collection, id, const {}, deleted: true);
@@ -433,43 +447,56 @@ class SyncEngine {
     String id,
     Map<String, Object?> data, {
     required bool deleted,
+    bool quiet = false,
   }) {
     final existing = store.get(collection, id)?.record;
     // Strictly increasing per record, even if the clock jumps backwards.
     final updatedAt = max(now, (existing?.updatedAt ?? 0) + 1);
-    store.put(
-      SyncRecord(
-        collection: collection,
-        id: id,
-        data: deleted
-            ? {
-                // The server's trash keeps it; without one there is none.
-                if (!local &&
-                    existing != null &&
-                    !existing.deleted &&
-                    {
-                      Collections.tasks,
-                      Collections.notes,
-                      Collections.events,
-                      Collections.documents,
-                    }.contains(collection) &&
-                    _snapshotFits(existing))
-                  'deletionSnapshot': existing.data,
-              }
-            : SyncRecord.keepExternal(data, existing),
-        deleted: deleted,
-        updatedAt: updatedAt,
-        updatedBy: memberId,
-        rev: existing?.rev ?? 0,
-      ),
-      dirty: true,
-    );
+    _orTell(() {
+      store.put(
+        SyncRecord(
+          collection: collection,
+          id: id,
+          data: deleted
+              ? {
+                  // The server's trash keeps it; without one there is none.
+                  if (!local &&
+                      existing != null &&
+                      !existing.deleted &&
+                      {
+                        Collections.tasks,
+                        Collections.notes,
+                        Collections.events,
+                        Collections.documents,
+                      }.contains(collection) &&
+                      _snapshotFits(existing))
+                    'deletionSnapshot': existing.data,
+                }
+              : SyncRecord.keepExternal(data, existing),
+          deleted: deleted,
+          updatedAt: updatedAt,
+          updatedBy: memberId,
+          rev: existing?.rev ?? 0,
+        ),
+        dirty: true,
+      );
+    }, quiet: quiet);
     if (_blocked.remove((collection, id)) != null) _saveBlocked();
     _changes.add({collection});
     if (local) return;
     // Batch quick successive edits (typing, ticking off items) into one push.
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () => sync());
+  }
+
+  /// Keeps something on this device, or tells that it could not.
+  void _orTell(void Function() keep, {bool quiet = false}) {
+    try {
+      keep();
+    } on DeviceStorageException catch (e) {
+      if (!quiet && !_storageFailures.isClosed) _storageFailures.add(e);
+      rethrow;
+    }
   }
 
   // --- lifecycle ------------------------------------------------------------
@@ -483,11 +510,13 @@ class SyncEngine {
   /// device (a server's member list otherwise, see [refreshMembers]).
   void setLocalMembers(List<FamilyMember> members) {
     if (!local) throw StateError('Only without a server');
-    _members = [...members];
-    store.setMeta(
-      'members',
-      jsonEncode([for (final m in _members) m.toJson()]),
+    _orTell(
+      () => store.setMeta(
+        'members',
+        jsonEncode([for (final m in members) m.toJson()]),
+      ),
     );
+    _members = [...members];
     _changes.add({'members'});
   }
 
@@ -552,6 +581,7 @@ class SyncEngine {
     await _changes.close();
     await _status.close();
     await _refusals.close();
+    await _storageFailures.close();
   }
 
   Future<void> refreshMembers() async {
@@ -728,11 +758,18 @@ class SyncEngine {
         e.isUnauthorized ? SyncState.unauthorized : SyncState.offline,
         e.message,
       );
+    } on DeviceStorageException catch (e) {
+      // What the server sent does not fit on this device; the next attempt
+      // starts where this one stopped.
+      if (_changes.isClosed) return;
+      final message = e.full ? ClientTexts.deviceFull : ClientTexts.syncFailed;
+      lastError = ApiError(0, 'device_storage', message);
+      _failedSyncs++;
+      _setStatus(SyncState.offline, message);
     } catch (e) {
       // Something else than Famio's answer (another service under the
-      // address), a full disk: the state stayed at "gleicht ab", without a
-      // word (#380). Signed out meanwhile, the store is closed: nothing to
-      // say then.
+      // address): the state stayed at "gleicht ab", without a word (#380).
+      // Signed out meanwhile, the store is closed: nothing to say then.
       if (_changes.isClosed) return;
       lastError = ApiError(0, 'sync_failed', ClientTexts.syncFailed);
       _failedSyncs++;

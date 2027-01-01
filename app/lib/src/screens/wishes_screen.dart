@@ -212,7 +212,25 @@ class _WishesScreenState extends State<WishesScreen> {
       return typed.isEmpty || typed == w?.link || webLink(typed) != null;
     }
 
-    final save = await showDialog<bool>(
+    // Before the dialog closes: what does not fit on the device any more is
+    // still there to be saved later (#733).
+    void store() {
+      engine.saveWish(
+        Wish(
+          id: w?.id ?? newId(),
+          ownerId: owner,
+          title: title.text.trim(),
+          link: link.text.trim(),
+          price: price.text.trim(),
+          note: note.text.trim(),
+          received: w?.received ?? false,
+          createdAt: w?.createdAt ?? DateTime.now(),
+          ideaBy: idea ? (w?.ideaBy ?? engine.memberId) : null,
+        ),
+      );
+    }
+
+    await showDialog<void>(
       context: context,
       builder: (context) => DisposeWith(
         controllers: [title, link, price, note],
@@ -273,7 +291,7 @@ class _WishesScreenState extends State<WishesScreen> {
               if (w != null)
                 TextButton(
                   onPressed: () {
-                    Navigator.pop(context, false);
+                    Navigator.pop(context);
                     deleteWithUndo(
                       this.context,
                       what: w.title,
@@ -284,7 +302,7 @@ class _WishesScreenState extends State<WishesScreen> {
                   child: Text(tr.commonDelete),
                 ),
               TextButton(
-                onPressed: () => Navigator.pop(context, false),
+                onPressed: () => Navigator.pop(context),
                 child: Text(tr.commonCancel),
               ),
               FilledButton(
@@ -293,7 +311,9 @@ class _WishesScreenState extends State<WishesScreen> {
                     missing = title.text.trim().isEmpty;
                     badLink = !linkOk();
                   });
-                  if (!missing && !badLink) Navigator.pop(context, true);
+                  if (missing || badLink) return;
+                  store();
+                  Navigator.pop(context);
                 },
                 child: Text(tr.commonSave),
               ),
@@ -302,21 +322,6 @@ class _WishesScreenState extends State<WishesScreen> {
         ),
       ),
     );
-    if (save == true) {
-      engine.saveWish(
-        Wish(
-          id: w?.id ?? newId(),
-          ownerId: owner,
-          title: title.text.trim(),
-          link: link.text.trim(),
-          price: price.text.trim(),
-          note: note.text.trim(),
-          received: w?.received ?? false,
-          createdAt: w?.createdAt ?? DateTime.now(),
-          ideaBy: idea ? (w?.ideaBy ?? engine.memberId) : null,
-        ),
-      );
-    }
   }
 }
 

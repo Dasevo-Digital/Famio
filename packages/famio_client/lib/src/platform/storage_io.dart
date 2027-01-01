@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:famio_shared/famio_shared.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../device_storage.dart';
 import '../encrypted_db.dart';
 import '../snapshot_codec.dart';
 import 'storage.dart';
@@ -14,17 +15,18 @@ RecordBackend openRecordBackend(
   String path, {
   String? hexKey,
   UnreadableDatabase unreadable = UnreadableDatabase.fail,
-}) => _SqliteRecords(
-  openDeviceDatabase(path, hexKey: hexKey, unreadable: unreadable),
-);
+}) =>
+    recordsIn(openDeviceDatabase(path, hexKey: hexKey, unreadable: unreadable));
 
 BlobBackend openBlobBackend(
   String path, {
   String? hexKey,
   UnreadableDatabase unreadable = UnreadableDatabase.fail,
-}) => _SqliteBlobs(
-  openDeviceDatabase(path, hexKey: hexKey, unreadable: unreadable),
-);
+}) => blobsIn(openDeviceDatabase(path, hexKey: hexKey, unreadable: unreadable));
+
+/// The records or files kept in [db] (tests hand in one without room).
+RecordBackend recordsIn(Database db) => _SqliteRecords(db);
+BlobBackend blobsIn(Database db) => _SqliteBlobs(db);
 
 /// Writes a plain copy of a file for another app (PDF viewer …); returns
 /// its path.
@@ -148,6 +150,19 @@ Iterable<(SyncRecord, bool)> readRecords(Database db) sync* {
   }
 }
 
+/// Runs [action] on the database; an error comes without the values it was
+/// about (see [DeviceStorageException]).
+T withoutValues<T>(T Function() action) {
+  try {
+    return action();
+  } on SqliteException catch (e, stack) {
+    Error.throwWithStackTrace(
+      DeviceStorageException(e.extendedResultCode),
+      stack,
+    );
+  }
+}
+
 class _SqliteRecords implements RecordBackend {
   _SqliteRecords(this._db) {
     // Every tick or keystroke is a write of its own. With the rollback
@@ -174,11 +189,14 @@ class _SqliteRecords implements RecordBackend {
 
   final Database _db;
 
+  void _run(String statement, [List<Object?> values = const []]) =>
+      withoutValues(() => _db.execute(statement, values));
+
   @override
   Iterable<(SyncRecord, bool)> load() => readRecords(_db);
 
   @override
-  void put(SyncRecord record, {required bool dirty}) => _db.execute(
+  void put(SyncRecord record, {required bool dirty}) => _run(
     'INSERT OR REPLACE INTO records (collection, id, data, deleted,'
     ' updated_at, updated_by, rev, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     [
@@ -194,44 +212,49 @@ class _SqliteRecords implements RecordBackend {
   );
 
   @override
-  void markClean(String collection, String id) => _db.execute(
+  void markClean(String collection, String id) => _run(
     'UPDATE records SET dirty = 0 WHERE collection = ? AND id = ?',
     [collection, id],
   );
 
   @override
-  void remove(String collection, String id) => _db.execute(
+  void remove(String collection, String id) => _run(
     'DELETE FROM records WHERE collection = ? AND id = ?',
     [collection, id],
   );
 
   @override
   void removeCleanDeleted() =>
-      _db.execute('DELETE FROM records WHERE deleted = 1 AND dirty = 0');
+      _run('DELETE FROM records WHERE deleted = 1 AND dirty = 0');
 
   @override
-  void begin() => _db.execute('BEGIN');
+  void begin() => _run('BEGIN');
 
   @override
-  void commit() => _db.execute('COMMIT');
+  void commit() => _run('COMMIT');
 
   @override
-  void rollback() => _db.execute('ROLLBACK');
+  void rollback() {
+    // A full disk may have ended the transaction already.
+    if (!_db.autocommit) _run('ROLLBACK');
+  }
 
   @override
   String? getMeta(String key) {
-    final rows = _db.select('SELECT value FROM meta WHERE key = ?', [key]);
+    final rows = withoutValues(
+      () => _db.select('SELECT value FROM meta WHERE key = ?', [key]),
+    );
     return rows.isEmpty ? null : rows.first.columnAt(0) as String?;
   }
 
   @override
-  void setMeta(String key, String? value) => _db.execute(
+  void setMeta(String key, String? value) => _run(
     'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)',
     [key, value],
   );
 
   @override
-  void compact() => _db.execute('VACUUM');
+  void compact() => _run('VACUUM');
 
   @override
   void keepCopy(bool keep) {}
@@ -278,6 +301,28 @@ class _SqliteBlobs implements BlobBackend {
   }
 
   final Database _db;
+
+  void _run(String statement, [List<Object?> values = const []]) =>
+      withoutValues(() => _db.execute(statement, values));
+
+  ResultSet _rows(String statement, [List<Object?> values = const []]) =>
+      withoutValues(() => _db.select(statement, values));
+
+  void _rollback() {
+    // A full disk may have ended the transaction already.
+    if (!_db.autocommit) _run('ROLLBACK');
+  }
+
+  /// Notes that [key] was used. Without room for the note the file is read
+  /// all the same.
+  void _touch(String key) {
+    try {
+      _run('UPDATE entries SET used = ? WHERE key = ?', [_tick(), key]);
+    } on DeviceStorageException {
+      // Only the order in which files make room.
+    }
+  }
+
   var _closed = false;
   var _generation = 0;
   final _readers = <String, int>{};
@@ -291,17 +336,15 @@ class _SqliteBlobs implements BlobBackend {
   /// Check block continuity and length before returning an offline copy.
   /// Broken entries are misses, so a download can repair them.
   int? _entrySize(String key) {
-    final row = _db
-        .select(
-          '''
+    final row = _rows(
+      '''
       SELECT e.size, COUNT(b.seq) AS blocks, MIN(b.seq) AS first,
              MAX(b.seq) AS last, COALESCE(SUM(length(b.data)), 0) AS actual
       FROM entries e LEFT JOIN blobs b ON b.key = e.key
       WHERE e.key = ? GROUP BY e.key
     ''',
-          [key],
-        )
-        .firstOrNull;
+      [key],
+    ).firstOrNull;
     if (row == null) return null;
     final blocks = row['blocks'] as int;
     if (blocks > 0 &&
@@ -310,8 +353,8 @@ class _SqliteBlobs implements BlobBackend {
         row['actual'] == row['size']) {
       return row['actual'] as int;
     }
-    _db.execute('DELETE FROM blobs WHERE key = ?', [key]);
-    _db.execute('DELETE FROM entries WHERE key = ?', [key]);
+    _run('DELETE FROM blobs WHERE key = ?', [key]);
+    _run('DELETE FROM entries WHERE key = ?', [key]);
     return null;
   }
 
@@ -332,13 +375,13 @@ class _SqliteBlobs implements BlobBackend {
     _check(generation);
     final size = _entrySize(key);
     if (size == null) return null;
-    _db.execute('UPDATE entries SET used = ? WHERE key = ?', [_tick(), key]);
+    _touch(key);
     final stream = () async* {
       _readers[key] = (_readers[key] ?? 0) + 1;
       try {
         for (var seq = 0; ; seq++) {
           _check(generation);
-          final row = _db.select(
+          final row = _rows(
             'SELECT data FROM blobs WHERE key = ? AND seq = ?',
             [key, seq],
           ).firstOrNull;
@@ -385,7 +428,7 @@ class _SqliteBlobs implements BlobBackend {
           final end = offset + _chunk < chunk.length
               ? offset + _chunk
               : chunk.length;
-          _db.execute('INSERT INTO blobs (key, seq, data) VALUES (?, ?, ?)', [
+          _run('INSERT INTO blobs (key, seq, data) VALUES (?, ?, ?)', [
             staging,
             seq++,
             chunk.sublist(offset, end),
@@ -398,26 +441,26 @@ class _SqliteBlobs implements BlobBackend {
         throw const FormatException('File length mismatch');
       }
       if (seq == 0) {
-        _db.execute('INSERT INTO blobs (key, seq, data) VALUES (?, 0, ?)', [
+        _run('INSERT INTO blobs (key, seq, data) VALUES (?, 0, ?)', [
           staging,
           Uint8List(0),
         ]);
       }
-      _db.execute('BEGIN');
+      _run('BEGIN');
       try {
-        _db.execute('DELETE FROM blobs WHERE key = ?', [key]);
-        _db.execute('UPDATE blobs SET key = ? WHERE key = ?', [key, staging]);
-        _db.execute(
+        _run('DELETE FROM blobs WHERE key = ?', [key]);
+        _run('UPDATE blobs SET key = ? WHERE key = ?', [key, staging]);
+        _run(
           'INSERT OR REPLACE INTO entries (key, size, used) VALUES (?, ?, ?)',
           [key, count, _tick()],
         );
-        _db.execute('COMMIT');
+        _run('COMMIT');
       } catch (_) {
-        _db.execute('ROLLBACK');
+        _rollback();
         rethrow;
       }
     } finally {
-      if (!_closed) _db.execute('DELETE FROM blobs WHERE key = ?', [staging]);
+      if (!_closed) _run('DELETE FROM blobs WHERE key = ?', [staging]);
     }
   }
 
@@ -427,12 +470,11 @@ class _SqliteBlobs implements BlobBackend {
     final size = _entrySize(key);
     if (size == null) return null;
     if (maxBytes != null && size > maxBytes) throw TransferTooLarge();
-    final rows = _db.select(
-      'SELECT data FROM blobs WHERE key = ? ORDER BY seq',
-      [key],
-    );
+    final rows = _rows('SELECT data FROM blobs WHERE key = ? ORDER BY seq', [
+      key,
+    ]);
     if (rows.isEmpty) return null;
-    _db.execute('UPDATE entries SET used = ? WHERE key = ?', [_tick(), key]);
+    _touch(key);
     final out = BytesBuilder(copy: false);
     for (final r in rows) {
       out.add(r.columnAt(0) as List<int>);
@@ -443,71 +485,71 @@ class _SqliteBlobs implements BlobBackend {
   @override
   void write(String key, List<int> data) {
     _check(_generation);
-    _db.execute('BEGIN');
+    _run('BEGIN');
     try {
-      _db.execute('DELETE FROM blobs WHERE key = ?', [key]);
+      _run('DELETE FROM blobs WHERE key = ?', [key]);
       for (var o = 0, seq = 0; o < data.length || seq == 0; o += _chunk) {
         final end = o + _chunk < data.length ? o + _chunk : data.length;
-        _db.execute('INSERT INTO blobs (key, seq, data) VALUES (?, ?, ?)', [
+        _run('INSERT INTO blobs (key, seq, data) VALUES (?, ?, ?)', [
           key,
           seq++,
           data.sublist(o, end),
         ]);
       }
-      _db.execute(
+      _run(
         'INSERT OR REPLACE INTO entries (key, size, used) VALUES (?, ?, ?)',
         [key, data.length, _tick()],
       );
-      _db.execute('COMMIT');
+      _run('COMMIT');
     } catch (_) {
-      _db.execute('ROLLBACK');
+      _rollback();
       rethrow;
     }
   }
 
   @override
   int get size =>
-      _db.select('SELECT COALESCE(SUM(size), 0) FROM entries').first.columnAt(0)
+      _rows('SELECT COALESCE(SUM(size), 0) FROM entries').first.columnAt(0)
           as int;
 
   @override
   void trim(int maxBytes) {
     var total = size;
     if (total <= maxBytes) return;
-    final oldest = _db.select('SELECT key, size FROM entries ORDER BY used');
-    _db.execute('BEGIN');
+    final oldest = _rows('SELECT key, size FROM entries ORDER BY used');
+    _run('BEGIN');
     try {
       for (final r in oldest) {
         if (total <= maxBytes) break;
         final key = r.columnAt(0) as String;
         if (_readers.containsKey(key)) continue;
-        _db.execute('DELETE FROM blobs WHERE key = ?', [key]);
-        _db.execute('DELETE FROM entries WHERE key = ?', [key]);
+        _run('DELETE FROM blobs WHERE key = ?', [key]);
+        _run('DELETE FROM entries WHERE key = ?', [key]);
         total -= r.columnAt(1) as int;
       }
-      _db.execute('COMMIT');
+      _run('COMMIT');
     } catch (_) {
-      _db.execute('ROLLBACK');
+      _rollback();
       rethrow;
     }
   }
 
   @override
   Iterable<String> get keys => [
-    for (final r in _db.select('SELECT key FROM entries ORDER BY key'))
+    for (final r in _rows('SELECT key FROM entries ORDER BY key'))
       r.columnAt(0) as String,
   ];
 
   @override
   void remove(String key) {
     _check(_generation);
-    _db.execute('BEGIN');
+    _run('BEGIN');
     try {
-      _db.execute('DELETE FROM blobs WHERE key = ?', [key]);
-      _db.execute('DELETE FROM entries WHERE key = ?', [key]);
-      _db.execute('COMMIT');
+      _run('DELETE FROM blobs WHERE key = ?', [key]);
+      _run('DELETE FROM entries WHERE key = ?', [key]);
+      _run('COMMIT');
     } catch (_) {
-      _db.execute('ROLLBACK');
+      _rollback();
       rethrow;
     }
   }
@@ -515,10 +557,10 @@ class _SqliteBlobs implements BlobBackend {
   @override
   void clear() {
     _generation++;
-    _db.execute('DELETE FROM blobs');
-    _db.execute('DELETE FROM entries');
+    _run('DELETE FROM blobs');
+    _run('DELETE FROM entries');
     // Gives the space back to the device.
-    _db.execute('VACUUM');
+    _run('VACUUM');
   }
 
   @override

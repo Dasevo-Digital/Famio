@@ -8158,5 +8158,9 @@
   "filesNotUploaded": "{count, plural, =1{Nummer {which} von {total} wurde nicht hochgeladen.} other{Nummer {which} von {total} wurden nicht hochgeladen.}} {reason}",
   "@filesNotUploaded": {"placeholders": {"count": {"type": "int"}, "which": {"type": "Object?"}, "total": {"type": "int"}, "reason": {"type": "Object?"}}},
   "inboxUploading": "Wird hochgeladen: {step}",
-  "@inboxUploading": {"placeholders": {"step": {"type": "Object?"}}}
+  "@inboxUploading": {"placeholders": {"step": {"type": "Object?"}}},
+  "storageFullTitle": "Der Speicher auf diesem Gerät ist voll",
+  "storageFullBody": "Famio konnte deine letzte Änderung nicht speichern. Mach auf dem Gerät etwas Platz frei und speichere dann noch einmal.",
+  "storageFailedTitle": "Nicht gespeichert",
+  "storageFailedBody": "Famio konnte deine letzte Änderung auf diesem Gerät nicht speichern. Versuche es noch einmal. Hilft das nicht, starte Famio neu."
 }

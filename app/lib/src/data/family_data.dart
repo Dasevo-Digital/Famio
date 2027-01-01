@@ -479,11 +479,16 @@ extension FamilyData on SyncEngine {
     final time = at ?? DateTime.now();
     if (!time.isAfter(lastRead(chatId))) return;
     final read = ChatRead(chatId: chatId, memberId: memberId, lastRead: time);
-    put(
-      Collections.chatReads,
-      ChatRead.idFor(chatId, memberId),
-      read.toData(visibleTo: chatAudience(chatId)),
-    );
+    try {
+      put(
+        Collections.chatReads,
+        ChatRead.idFor(chatId, memberId),
+        read.toData(visibleTo: chatAudience(chatId)),
+        quiet: true,
+      );
+    } on DeviceStorageException {
+      // No room for the mark: the chat counts as unread a little longer.
+    }
   }
 
   int unreadCount(String chatId) => _unread({chatId});

@@ -227,6 +227,7 @@ Future<void> restoreLocalBackup(BuildContext context) async {
         } on LocalBackupError catch (e) {
           throw ApiError(0, 'local', switch (e.reason) {
             'wrong_password' => tr.localRestoreWrongPassword,
+            'no_space' => ClientTexts.deviceFull,
             'newer' => tr.localRestoreNewer,
             _ => tr.localRestoreNotABackup,
           });

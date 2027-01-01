@@ -3501,5 +3501,9 @@
   "filesUploadStep": "{number} de {total}",
   "filesOnlyFirst": "{max, plural, =1{Aquí solo cabe un archivo. Famio toma el primero.} other{Como máximo {max} archivos a la vez. Famio toma los {max} primeros.}}",
   "filesNotUploaded": "{count, plural, =1{No se ha subido el número {which} de {total}.} other{No se han subido los números {which} de {total}.}} {reason}",
-  "inboxUploading": "Subiendo: {step}"
+  "inboxUploading": "Subiendo: {step}",
+  "storageFullTitle": "El almacenamiento de este dispositivo está lleno",
+  "storageFullBody": "Famio no pudo guardar tu último cambio. Libera algo de espacio en el dispositivo y vuelve a guardar.",
+  "storageFailedTitle": "No guardado",
+  "storageFailedBody": "Famio no pudo guardar tu último cambio en este dispositivo. Inténtalo de nuevo. Si no ayuda, reinicia Famio."
 }

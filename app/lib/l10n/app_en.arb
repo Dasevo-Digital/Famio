@@ -3501,5 +3501,9 @@
   "filesUploadStep": "{number} of {total}",
   "filesOnlyFirst": "{max, plural, =1{Only one file fits here. Famio takes the first one.} other{At most {max} files at once. Famio takes the first {max}.}}",
   "filesNotUploaded": "{count, plural, =1{Number {which} of {total} was not uploaded.} other{Numbers {which} of {total} were not uploaded.}} {reason}",
-  "inboxUploading": "Uploading: {step}"
+  "inboxUploading": "Uploading: {step}",
+  "storageFullTitle": "The storage on this device is full",
+  "storageFullBody": "Famio could not save your last change. Free up some space on the device, then save again.",
+  "storageFailedTitle": "Not saved",
+  "storageFailedBody": "Famio could not save your last change on this device. Try again. If that does not help, restart Famio."
 }

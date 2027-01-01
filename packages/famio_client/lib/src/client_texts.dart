@@ -51,6 +51,12 @@ abstract final class ClientTexts {
     'Die Datei konnte nicht gespeichert oder geöffnet werden. Bitte Speicherplatz und Zugriffsrechte prüfen.',
   );
 
+  /// No room for what was to be written on this device (#733).
+  static String get deviceFull => _t(
+    'Der Speicher auf diesem Gerät ist voll. Mach etwas Platz frei und '
+    'versuche es dann noch einmal.',
+  );
+
   /// Famio runs on this device without a server (#635): what needs one
   /// is not available.
   static String get localOnly => _t(
@@ -119,6 +125,7 @@ abstract final class ClientTexts {
     transferCancelled,
     fileUnreadable,
     fileStorageFailed,
+    deviceFull,
     localOnly,
     uploadFailed(''),
     unreachable(''),
