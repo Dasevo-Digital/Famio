@@ -2006,10 +2006,8 @@ void main() {
     await finish(tester, state);
   });
 
-  // Hint from the catalog review (rewards.dart:59): adults who redeem for a
-  // child are checked against the confirmed balance only, not against what
-  // the child's open wishes set aside. What happens.
-  testWidgets('ALL-225 hint: adults redeem for a child past its open wishes', (
+  // What the child's open wishes set aside counts for adults too (#590).
+  testWidgets('ALL-225 adults redeem for a child, not past its open wishes', (
     tester,
   ) async {
     await resetChores();
@@ -2049,9 +2047,10 @@ void main() {
     );
     await dialogClosed(tester);
     await tester.pump(const Duration(seconds: 1));
-    final told = snackTexts();
-    debugPrint('E2E-INFO ALL-225 hint: the adult is told $told');
-    final redeemed = told.contains(de.rewardsTitleRedeemed('E2E Für das Kind'));
+    expect(
+      snackTexts(),
+      contains(de.rewardsNameWishesOpen(0, f.kid.displayName, 20)),
+    );
     // The open wish is confirmed afterwards.
     await synced(tester, state);
     final open = PointEntry.fromRecord(
@@ -2061,13 +2060,7 @@ void main() {
       wish: open.decide(PointStatus.approved, f.adminMember.id).toData(),
     });
     await arrives(tester, state, (e) => e.pendingPoints.isEmpty, 'confirmed');
-    final balance = engine.pointBalance(f.kid.id);
-    debugPrint(
-      'E2E-INFO ALL-225 hint: redeemed $redeemed, balance afterwards $balance',
-    );
-    // Observed: the app redeems, the child ends below zero.
-    expect(redeemed, isTrue);
-    expect(balance, -20);
+    expect(engine.pointBalance(f.kid.id), 0);
     await finish(tester, state);
   });
 
