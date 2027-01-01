@@ -464,6 +464,8 @@ void main() {
     // The aunt is no guardian here.
     await tap(tester, find.widgetWithText(FilterChip, 'E2E Tante'));
     expect(chosen('E2E Tante'), isFalse);
+    // Back up: who sees the child takes a line of its own since #710.
+    await scrollTo(tester, find.widgetWithText(TextField, 'Name'));
     await enter(tester, find.widgetWithText(TextField, 'Name'), 'E2E Baby');
     await tap(tester, find.text('Datum wählen'));
     await tap(tester, find.text('OK'));
