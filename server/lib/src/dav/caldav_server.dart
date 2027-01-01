@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:famio_shared/famio_shared.dart';
 import 'package:shelf/shelf.dart';
@@ -8,11 +9,13 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:xml/xml.dart';
 
 import '../accounts.dart';
+import '../api_exception.dart';
 import '../calendar/event_ics.dart';
 import '../calendar/ics.dart';
 import '../calendar/todo_ics.dart';
 import '../family/repeating_tasks.dart';
 import '../record_store.dart';
+import '../request_body.dart';
 import '../security.dart';
 import '../i18n.dart';
 import 'dav_properties.dart';
@@ -53,6 +56,7 @@ class CalDavServer {
     this.onRecordsChanged,
     DavStepMarks? stepMarks,
     DavProperties? properties,
+    this.patience = _patient,
   }) : stepMarks = stepMarks ?? DavStepMarks.none,
        properties = properties ?? DavProperties.none;
 
@@ -64,6 +68,10 @@ class CalDavServer {
 
   /// Called after events were written, e.g. to notify connected apps.
   final void Function() onChanged;
+
+  /// How long to wait for a body (#713).
+  final BodyPatience Function() patience;
+  static BodyPatience _patient() => const BodyPatience();
 
   /// Called after tasks or shopping items were written.
   final void Function()? onRecordsChanged;
@@ -1138,17 +1146,12 @@ class CalDavServer {
     return text;
   }
 
-  static Future<String> _text(Request request) async {
-    final length = request.contentLength;
-    if (length != null && length > _maxBody) {
-      throw _DavError(_status(413, t('Anfrage ist zu groß')));
-    }
-    final bytes = <int>[];
-    await for (final chunk in request.read()) {
-      bytes.addAll(chunk);
-      if (bytes.length > _maxBody) {
-        throw _DavError(_status(413, t('Anfrage ist zu groß')));
-      }
+  Future<String> _text(Request request) async {
+    final Uint8List bytes;
+    try {
+      bytes = await readBody(request, limit: _maxBody, patience: patience());
+    } on ApiException catch (e) {
+      throw _DavError(_status(e.status, e.message));
     }
     return utf8.decode(bytes, allowMalformed: true);
   }
@@ -1244,6 +1247,7 @@ class CalDavServer {
     403 => 'Forbidden',
     404 => 'Not Found',
     405 => 'Method Not Allowed',
+    408 => 'Request Timeout',
     409 => 'Conflict',
     412 => 'Precondition Failed',
     413 => 'Payload Too Large',

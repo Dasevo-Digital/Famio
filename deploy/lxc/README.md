@@ -3,7 +3,7 @@
 Ohne Docker: Famio läuft als systemd-Dienst direkt im Container. Empfohlenes
 System: **Debian 13 „Trixie“** (Standard-Vorlage von Proxmox, schlank,
 Sicherheitsupdates bis 2030; Debian 12 geht auch). Ressourcen: 1 CPU,
-512 MB RAM, 8 GB Speicher reichen für eine Familie mit Fotos und Dokumenten.
+1 GB RAM, 8 GB Speicher reichen für eine Familie mit Fotos und Dokumenten.
 
 ## Container mit einem Befehl anlegen (auf dem Proxmox-Host)
 

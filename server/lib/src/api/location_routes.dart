@@ -5,6 +5,10 @@ const _locationScope = Accounts.locationScope;
 /// The longest pause with an end (#577); without one it lasts until resumed.
 const _maxPauseMinutes = 7 * 24 * 60;
 
+/// Most bytes of a report: 1000 positions of some 200 bytes, what a phone
+/// without a connection collected (#713).
+const _maxReportBytes = 512 * 1024;
+
 /// Location sharing of the members' phones.
 extension _LocationRoutes on FamioApi {
   LocationService get _locations =>
@@ -34,7 +38,11 @@ extension _LocationRoutes on FamioApi {
   Future<Response> _locationReport(Request request) async {
     final token = _bearer(request);
     _reporter(request, token);
-    final body = await _body(request, checksNumbers: true);
+    final body = await _body(
+      request,
+      limit: _maxReportBytes,
+      checksNumbers: true,
+    );
     final List<LocationFix> fixes;
     try {
       fixes = [

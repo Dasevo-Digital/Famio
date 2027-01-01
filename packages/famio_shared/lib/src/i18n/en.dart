@@ -920,6 +920,8 @@ const sharedEn = <String, String>{
   "Server|Content-Type application/json erwartet":
       "Content-Type application/json expected",
   "Server|Anfrage ist zu groß": "Request is too large",
+  "Server|Die Anfrage kam nicht vollständig an. Bitte noch einmal versuchen.":
+      "The request did not arrive completely. Please try again.",
   "Server|Ungültiger JSON-Body": "Invalid JSON body",
   "Server|Ungültige Anfrage": "Invalid request",
   "Server|Benutzername ist vergeben": "Username is taken",

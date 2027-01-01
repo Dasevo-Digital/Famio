@@ -12,7 +12,7 @@ extension _AuthRoutes on FamioApi {
         t('Server ist bereits eingerichtet'),
       );
     }
-    final body = await _body(request);
+    final body = await _body(request, limit: FamioApi.maxOpenJsonBytes);
     if (setupCode case final expected?) {
       final address = clientAddress.of(request);
       _checkThrottle(address, '#setup');
@@ -54,7 +54,7 @@ extension _AuthRoutes on FamioApi {
   }
 
   Future<Response> _login(Request request) async {
-    final body = await _body(request);
+    final body = await _body(request, limit: FamioApi.maxOpenJsonBytes);
     final username = body['username'] as String? ?? '';
     final member = await _attempt(
       clientAddress.of(request),
@@ -87,7 +87,7 @@ extension _AuthRoutes on FamioApi {
 
   /// Second step of a login with two-factor authentication.
   Future<Response> _loginTwoFactor(Request request) async {
-    final body = await _body(request);
+    final body = await _body(request, limit: FamioApi.maxOpenJsonBytes);
     final id = body['challenge'] as String? ?? '';
     final challenge = _challenges[id];
     if (challenge == null || challenge.expires.isBefore(DateTime.now())) {
@@ -173,7 +173,7 @@ extension _AuthRoutes on FamioApi {
   /// Consumes a pairing approval atomically and creates a normal session for
   /// the already existing member. A used secret cannot be retried.
   Future<Response> _redeemDevicePairing(Request request) async {
-    final body = await _body(request);
+    final body = await _body(request, limit: FamioApi.maxOpenJsonBytes);
     final address = clientAddress.of(request);
     const throttleKey = '#device-pair';
     _checkThrottle(address, throttleKey);
@@ -247,7 +247,7 @@ extension _AuthRoutes on FamioApi {
   /// Signs in with a passkey: one step, the device already checked the
   /// fingerprint, face or PIN (counts as two factors).
   Future<Response> _passkeyLogin(Request request) async {
-    final body = await _body(request);
+    final body = await _body(request, limit: FamioApi.maxOpenJsonBytes);
     final address = clientAddress.of(request);
     _checkThrottle(address, '#passkey');
     final credential = body['credential'];
@@ -462,7 +462,7 @@ extension _AuthRoutes on FamioApi {
 
   /// Starts a sign-in (or linking the own account) in the browser.
   Future<Response> _ssoStart(Request request) async {
-    final body = await _body(request);
+    final body = await _body(request, limit: FamioApi.maxOpenJsonBytes);
     final link = body['mode'] == 'link';
     final member = link ? _auth(request) : null;
     final flow = await _sso.start(
@@ -511,22 +511,10 @@ extension _AuthRoutes on FamioApi {
   /// The browser confirms with the app's code (a plain form, from the page
   /// above).
   Future<Response> _ssoConfirm(Request request) async {
-    const limit = 4096;
-    final length = request.contentLength;
-    if (length != null && length > limit) {
-      throw ApiException(413, 'too_large', t('Anfrage ist zu groß'));
-    }
-    // Counted while reading: a chunked body has no length up front.
-    final bytes = BytesBuilder(copy: false);
-    await for (final chunk in request.read()) {
-      bytes.add(chunk);
-      if (bytes.length > limit) {
-        throw ApiException(413, 'too_large', t('Anfrage ist zu groß'));
-      }
-    }
+    final bytes = await readBody(request, limit: 4096, patience: bodyPatience);
     final Map<String, String> form;
     try {
-      form = Uri.splitQueryString(utf8.decode(bytes.takeBytes()));
+      form = Uri.splitQueryString(utf8.decode(bytes));
     } on FormatException {
       throw ApiException.badRequest('bad_request', t('Ungültige Anfrage'));
     }
@@ -576,7 +564,7 @@ extension _AuthRoutes on FamioApi {
 
   /// The app waits for the browser part: pending, or the new session.
   Future<Response> _ssoPoll(Request request) async {
-    final body = await _body(request);
+    final body = await _body(request, limit: FamioApi.maxOpenJsonBytes);
     final done = _sso.poll(
       body['flow'] as String? ?? '',
       body['secret'] as String? ?? '',

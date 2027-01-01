@@ -98,7 +98,7 @@ void main() {
       'POST',
       'api/sync',
       auth: token,
-      body: '{"x":"${'a' * (FamioApi.maxJsonBytes + 10)}"}',
+      body: '{"x":"${'a' * (FamioApi.maxLargeJsonBytes + 10)}"}',
     );
     expect(r.statusCode, 413);
   });

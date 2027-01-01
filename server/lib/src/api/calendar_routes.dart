@@ -1,5 +1,10 @@
 part of '../api.dart';
 
+/// In an isolate: series from elsewhere can take long (#395). On its own, as
+/// the isolate gets a copy of everything around what it runs.
+Future<IcsFileContent> _readIcs(String text, tz.Location zone) =>
+    runIsolated(() => readIcsFile(text, location: zone));
+
 /// Calendar feeds, subscriptions, CalDAV accounts and occurrences.
 extension _CalendarRoutes on FamioApi {
   Response _listFeeds(Request request) {
@@ -50,9 +55,13 @@ extension _CalendarRoutes on FamioApi {
 
   /// Reads a calendar file (`.ics`) the app sends, without saving: the app
   /// shows the events and saves those the member picks.
-  Future<Response> _icsFile(Request request) async {
+  Future<Response> _icsFile(Request request) => _large.run((turn) async {
     _member(request);
-    final text = (await _body(request))['ics'];
+    final text = (await _body(
+      request,
+      limit: FamioApi.maxLargeJsonBytes,
+      turn: turn,
+    ))['ics'];
     if (text is! String || text.trim().isEmpty) {
       throw ApiException.badRequest(
         'ics_missing',
@@ -60,11 +69,8 @@ extension _CalendarRoutes on FamioApi {
       );
     }
     final IcsFileContent content;
-    // A local, as the isolate gets a copy of what the work refers to.
-    final zone = location;
     try {
-      // In an isolate: series from elsewhere can take long (#395).
-      content = await runIsolated(() => readIcsFile(text, location: zone));
+      content = await _readIcs(text, location);
     } on IcsTooComplex catch (e) {
       throw ApiException.badRequest('ics_too_complex', e.message);
     }
@@ -84,7 +90,7 @@ extension _CalendarRoutes on FamioApi {
       ],
       'expanded': content.expanded,
     });
-  }
+  });
 
   Future<Response> _caldavDiscover(Request request) async {
     final member = _member(request);

@@ -24,7 +24,7 @@ extension _FileRoutes on FamioApi {
       owner: member.id,
       name: name,
       mime: mime.isEmpty ? 'application/octet-stream' : mime,
-      body: request.read(),
+      body: readUpload(request, bodyPatience),
     );
     return _json(file.toJson(), status: 201);
   }

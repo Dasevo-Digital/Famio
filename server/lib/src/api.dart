@@ -58,6 +58,7 @@ import 'push/notice_box.dart';
 import 'push/push_service.dart';
 import 'push/web_push.dart';
 import 'record_store.dart';
+import 'request_body.dart';
 import 'i18n.dart';
 
 part 'api/account_routes.dart';
@@ -489,6 +490,7 @@ class FamioApi {
       },
       stepMarks: davSteps,
       properties: davProperties,
+      patience: () => bodyPatience,
     );
     useRequestLanguage();
     return Pipeline()
@@ -514,10 +516,15 @@ class FamioApi {
   /// Word an admin types to confirm [_adminWipe].
   static const wipeConfirmation = 'LÖSCHEN';
 
-  Future<Response> _sync(Request request) async {
+  Future<Response> _sync(Request request) => _large.run((turn) async {
     final signedIn = _auth(request);
     final syncRequest = SyncRequest.fromJson(
-      await _body(request, checksNumbers: true),
+      await _body(
+        request,
+        limit: maxLargeJsonBytes,
+        turn: turn,
+        checksNumbers: true,
+      ),
     );
     // The body may take its time; who sent it may be gone by now (#373).
     final member = _stillSignedIn(request, signedIn);
@@ -551,7 +558,7 @@ class FamioApi {
       lists?.poke();
     }
     return _json(response.toJson());
-  }
+  });
 
   /// Browsers cannot send the token with a WebSocket: they fetch a ticket
   /// first (valid once, for 30 seconds) and put it into the URL.
@@ -953,8 +960,80 @@ class FamioApi {
     );
   }
 
-  /// JSON bodies above this size are refused (sync batches stay far below).
-  static const maxJsonBytes = 16 * 1024 * 1024;
+  /// Most bytes of a JSON body (#713): what the app's forms send is far
+  /// smaller. Routes that need more say so, and why.
+  static const maxJsonBytes = 64 * 1024;
+
+  /// Without a login: a name, a password, a code, a passkey's answer
+  /// (about 1 KB).
+  static const maxOpenJsonBytes = 16 * 1024;
+
+  /// Only syncing and calendar files, and only once the login is checked:
+  /// the apps before 2.0.69 put 500 changes into one request whatever
+  /// their size, newer ones up to 4 MiB (#426); a calendar file may have
+  /// 10 MB, a little more as JSON.
+  static const maxLargeJsonBytes = 16 * 1024 * 1024;
+
+  /// Syncs and calendar files of more than 256 KB, two at a time.
+  final _large = LargeRequests();
+
+  /// How long the server waits for a body (tests wait less).
+  BodyPatience bodyPatience = const BodyPatience();
+
+  /// The JSON body of [request]. A number no double holds (`1e400`) is refused:
+  /// it reads as infinity, which no JSON can be written from again and no
+  /// comparison expects (#479). [checksNumbers]: the caller looks at its
+  /// numbers itself – an emergency is raised without a broken position, a sync
+  /// goes on without the broken entry.
+  Future<Map<String, Object?>> _body(
+    Request request, {
+    int limit = maxJsonBytes,
+    LargeTurn? turn,
+    bool checksNumbers = false,
+  }) async {
+    // Requiring the JSON type forces a CORS preflight for cross-site
+    // requests, which fails: no other website can post to Famio in the name
+    // of a member signed in through Home Assistant (CSRF).
+    final type = request.headers['content-type']?.split(';').first.trim();
+    if (type?.toLowerCase() != 'application/json') {
+      throw ApiException(
+        415,
+        'json_required',
+        t('Content-Type application/json erwartet'),
+      );
+    }
+    final bytes = await readBody(
+      request,
+      limit: limit,
+      turn: turn,
+      bounds: JsonBounds(),
+      patience: bodyPatience,
+    );
+    try {
+      // Seen while parsing: a walk through the result could be made as deep as
+      // the stack.
+      var finite = true;
+      final decoded = decodeJsonBytes(
+        bytes,
+        reviver: (_, value) {
+          if (value is double && !value.isFinite) finite = false;
+          return value;
+        },
+      );
+      if ((finite || checksNumbers) && decoded is Map) return decoded.cast();
+    } on FormatException {
+      // Fall through.
+    }
+    throw ApiException.badRequest('invalid_json', t('Ungültiger JSON-Body'));
+  }
+
+  /// The JSON body of a request that may come without one (older apps send
+  /// DELETE without a body): empty then. Only for methods a browser always
+  /// asks before sending cross-site (CORS preflight), e.g. DELETE.
+  Future<Map<String, Object?>> _optionalBody(Request request) async {
+    if (request.headers['content-type'] == null) return const {};
+    return _body(request);
+  }
 
   /// Whether the request reached Famio encrypted (directly or via proxy).
   bool _encrypted(Request request) =>
@@ -1100,65 +1179,6 @@ Map<String, String> _fileHeaders(String name, String mime) {
         "filename*=UTF-8''${Uri.encodeComponent(name)}",
     'content-security-policy': "default-src 'none'; sandbox",
   };
-}
-
-/// The JSON body of [request]. A number no double holds (`1e400`) is refused:
-/// it reads as infinity, which no JSON can be written from again and no
-/// comparison expects (#479). [checksNumbers]: the caller looks at its
-/// numbers itself – an emergency is raised without a broken position, a sync
-/// goes on without the broken entry.
-Future<Map<String, Object?>> _body(
-  Request request, {
-  bool checksNumbers = false,
-}) async {
-  // Requiring the JSON type forces a CORS preflight for cross-site
-  // requests, which fails: no other website can post to Famio in the name
-  // of a member signed in through Home Assistant (CSRF).
-  final type = request.headers['content-type']?.split(';').first.trim();
-  if (type?.toLowerCase() != 'application/json') {
-    throw ApiException(
-      415,
-      'json_required',
-      t('Content-Type application/json erwartet'),
-    );
-  }
-  final length = request.contentLength;
-  if (length != null && length > FamioApi.maxJsonBytes) {
-    throw ApiException(413, 'too_large', t('Anfrage ist zu groß'));
-  }
-  // Bytes, not a List<int> of 8-byte slots: a large sync batch would
-  // otherwise take eight times its size in memory.
-  final bytes = BytesBuilder(copy: false);
-  await for (final chunk in request.read()) {
-    bytes.add(chunk);
-    if (bytes.length > FamioApi.maxJsonBytes) {
-      throw ApiException(413, 'too_large', t('Anfrage ist zu groß'));
-    }
-  }
-  try {
-    // Seen while parsing: a walk through the result could be made as deep as
-    // the stack.
-    var finite = true;
-    final decoded = jsonDecode(
-      utf8.decode(bytes.takeBytes()),
-      reviver: (_, value) {
-        if (value is double && !value.isFinite) finite = false;
-        return value;
-      },
-    );
-    if ((finite || checksNumbers) && decoded is Map) return decoded.cast();
-  } on FormatException {
-    // Fall through.
-  }
-  throw ApiException.badRequest('invalid_json', t('Ungültiger JSON-Body'));
-}
-
-/// The JSON body of a request that may come without one (older apps send
-/// DELETE without a body): empty then. Only for methods a browser always
-/// asks before sending cross-site (CORS preflight), e.g. DELETE.
-Future<Map<String, Object?>> _optionalBody(Request request) async {
-  if (request.headers['content-type'] == null) return const {};
-  return _body(request);
 }
 
 Response _json(Object body, {int status = 200}) => Response(

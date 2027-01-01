@@ -946,6 +946,8 @@ const sharedEs = <String, String>{
   "Server|Content-Type application/json erwartet":
       "Se esperaba Content-Type application/json",
   "Server|Anfrage ist zu groß": "La solicitud es demasiado grande",
+  "Server|Die Anfrage kam nicht vollständig an. Bitte noch einmal versuchen.":
+      "La solicitud no llegó completa. Inténtalo de nuevo.",
   "Server|Ungültiger JSON-Body": "Cuerpo JSON no válido",
   "Server|Ungültige Anfrage": "Solicitud no válida",
   "Server|Benutzername ist vergeben": "El nombre de usuario ya existe",

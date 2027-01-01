@@ -54,7 +54,7 @@ extension _InviteRoutes on FamioApi {
 
   /// What the newcomer is invited as, before they choose a password.
   Future<Response> _checkInvite(Request request) async {
-    final body = await _body(request);
+    final body = await _body(request, limit: FamioApi.maxOpenJsonBytes);
     final invite = _findInvite(request, body['code'] as String? ?? '');
     return _json({
       'role': invite.role.name,
@@ -66,7 +66,7 @@ extension _InviteRoutes on FamioApi {
   }
 
   Future<Response> _redeemInvite(Request request) async {
-    final body = await _body(request);
+    final body = await _body(request, limit: FamioApi.maxOpenJsonBytes);
     final code = body['code'] as String? ?? '';
     _findInvite(request, code);
     final member = await _invites.redeem(

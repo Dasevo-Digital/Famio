@@ -78,7 +78,7 @@ void main() {
     expect(app.records.all(Collections.notes), hasLength(80));
     expect(requests.length, greaterThan(1));
     for (final r in requests) {
-      expect(r.bytes, lessThan(FamioApi.maxJsonBytes ~/ 2));
+      expect(r.bytes, lessThan(FamioApi.maxLargeJsonBytes ~/ 2));
     }
   });
 

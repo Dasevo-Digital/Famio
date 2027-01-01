@@ -34,7 +34,18 @@ Google Kalender und iCloud können die Famio-Kalender abonnieren.
 client_max_body_size 100m;
 proxy_read_timeout 1h;
 proxy_send_timeout 1h;
+
+# Anmelden braucht nur wenige Zeichen: Größeres endet schon hier.
+location /api/auth/ {
+  client_max_body_size 32k;
+  include conf.d/include/proxy.conf;
+}
 ```
+
+Famio begrenzt die Größe auch selbst: ohne Anmeldung 16 KB, sonst 64 KB,
+mehr nur für den Abgleich, Kalenderdateien und Uploads. Der Abschnitt für
+`/api/auth/` hält zu große Anfragen zusätzlich vom Server fern; weglassen
+schadet nicht.
 
 Kalender-Apps (CalDAV unter `/dav/` und `/.well-known/caldav`) laufen über
 denselben Proxy Host; NPM reicht die WebDAV-Methoden (PROPFIND, REPORT)

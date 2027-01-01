@@ -19,7 +19,7 @@
 #   --vlan ID           VLAN tag of the network interface
 #   --storage NAME      storage for the container disk [local-lvm]
 #   --template-storage NAME  storage for OS templates [local]
-#   --disk GB           [8]      --memory MB [512]      --cores N [1]
+#   --disk GB           [8]      --memory MB [1024]     --cores N [1]
 #   --tls-names LIST    extra names for the HTTPS certificate, e.g.
 #                       famio.home.arpa (the container's IP is added)
 #   --public-url URL    public HTTPS address behind a reverse proxy
@@ -38,7 +38,7 @@ VLAN=""
 STORAGE="local-lvm"
 TEMPLATE_STORAGE="local"
 DISK=8
-MEMORY=512
+MEMORY=1024
 CORES=1
 SERVER=""
 IMPORT_DATA=""
