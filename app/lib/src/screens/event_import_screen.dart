@@ -271,14 +271,20 @@ class _EventImportScreenState extends State<EventImportScreen>
     final state = AppScope.read(context);
     final file = File(source.path);
     try {
-      final ref = await (_upload ??= pickedFromSource(
-        name: source.name,
-        path: source.path,
-        mime: source.mime,
-        length: file.length,
-        openRead: file.openRead,
-        maxBytes: uploadLimit(state.engine!),
-      ).then((picked) => uploadPickedState(state, picked.withoutPosition())));
+      final ref = await (_upload ??=
+          pickedFromSource(
+            name: source.name,
+            path: source.path,
+            mime: source.mime,
+            length: file.length,
+            openRead: file.openRead,
+            maxBytes: uploadLimit(state.engine!),
+          ).then((picked) async {
+            return uploadPickedState(
+              state,
+              await picked.withoutPositionAtAnySize(),
+            );
+          }));
       return [ref];
     } on ApiError {
       _upload = null;

@@ -303,7 +303,7 @@ class _ChatScreenState extends State<ChatScreen> with UnsavedInput {
   /// The text itself stays as a draft; only an attachment on its way would
   /// not be sent any more.
   @override
-  Object? get input => _uploading;
+  Object? get input => _uploading == null ? null : true;
 
   void _keepDraft() {
     final text = _input.text;
@@ -388,11 +388,12 @@ class _ChatScreenState extends State<ChatScreen> with UnsavedInput {
         _uploading = step;
       }),
       onFile: (file) {
-        final caption = text ?? '';
+        // Sent on its own or changed meanwhile, it is no caption any more.
+        final typed = _input.text.trimLeft();
+        final caption = typed.startsWith(text ?? '') ? text ?? '' : '';
         text = null;
         engine.sendChatMessage(widget.chatId, text: caption, attachment: file);
-        final typed = _input.text.trimLeft();
-        if (caption.isEmpty || !typed.startsWith(caption)) return;
+        if (caption.isEmpty) return;
         final next = typed.substring(caption.length).trimLeft();
         _input.value = TextEditingValue(
           text: next,

@@ -293,7 +293,7 @@ class _EventEditorState extends State<_EventEditor> with UnsavedInput {
     _location,
     _notes,
     _files,
-    _uploading,
+    _uploading != null,
     _allDay,
     _start,
     _end,

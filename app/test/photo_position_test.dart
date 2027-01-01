@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:famio/src/data/photo_position.dart';
+import 'package:famio/src/widgets/files.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
@@ -148,5 +149,24 @@ void main() {
     ]) {
       expect(identical(photoWithoutPosition(data), data), isTrue);
     }
+  });
+
+  test('a photo as large as a camera makes them', () async {
+    final photo = Uint8List.fromList([
+      ..._jpeg([
+        _segment(0xe1, [...'Exif\u0000\u0000'.codeUnits, ..._exif(Endian.big)]),
+      ]),
+      ...Uint8List(9 * 1024 * 1024),
+    ]);
+    final picked = await pickedFromSource(
+      name: 'zettel.jpg',
+      length: () async => photo.length,
+      openRead: () => Stream.value(photo),
+      maxBytes: 100 * 1024 * 1024,
+    );
+    expect(picked.bytes, isNull, reason: 'read while it is sent');
+    final sent = (await picked.withoutPositionAtAnySize()).bytes!;
+    expect(latin1.decode(photo.sublist(0, 2000)), contains(_place));
+    expect(latin1.decode(sent.sublist(0, 2000)), isNot(contains(_place)));
   });
 }

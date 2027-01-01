@@ -65,6 +65,24 @@ class PickedFile {
     ),
     _ => this,
   };
+
+  /// [withoutPosition] also for a photo that is so large that it would be
+  /// read while it is sent: one as the camera took it.
+  Future<PickedFile> withoutPositionAtAnySize() async {
+    final size = sourceLength;
+    if (bytes != null ||
+        !const {'image/jpeg', 'image/png'}.contains(mime) ||
+        size == null ||
+        size > 64 * 1024 * 1024) {
+      return withoutPosition();
+    }
+    final read = await readUploadBytes(
+      length: () async => size,
+      openRead: openRead,
+      maxBytes: size,
+    );
+    return PickedFile(read, name, mime).withoutPosition();
+  }
 }
 
 int uploadLimit(SyncEngine engine) => kIsWeb
@@ -79,7 +97,13 @@ Future<PickedFile> pickedFromSource({
   String? mime,
   String? path,
 }) async {
-  final size = await length();
+  final int? size;
+  try {
+    size = await length();
+  } on IOException {
+    // Gone meanwhile: a phone short of room empties the app's cache.
+    throw ApiError(422, 'file_unreadable', ClientTexts.fileUnreadable);
+  }
   if ((size ?? 0) > maxBytes) {
     throw ApiError(
       413,

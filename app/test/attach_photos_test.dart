@@ -5,7 +5,9 @@ import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/family_data.dart';
 import 'package:famio/src/l10n.dart';
+import 'package:famio/src/screens/calendar_screen.dart';
 import 'package:famio/src/screens/chat_screens.dart';
+import 'package:famio/src/screens/event_editor.dart';
 import 'package:famio/src/screens/inbox_screen.dart';
 import 'package:famio/src/screens/kids_screens.dart';
 import 'package:famio/src/screens/tasks_screen.dart';
@@ -46,8 +48,9 @@ class _Gallery extends ImagePickerPlatform {
   final asked = <ImageOptions>[];
   final limits = <int?>[];
 
-  XFile _file(String mark) =>
-      XFile.fromData(_photo(mark), name: '$mark.jpg', mimeType: 'image/jpeg');
+  XFile _file(String mark) => mark == 'gone'
+      ? XFile('/gibt/es/nicht.jpg')
+      : XFile.fromData(_photo(mark), name: '$mark.jpg', mimeType: 'image/jpeg');
 
   @override
   Future<List<XFile>> getMultiImageWithOptions({
@@ -121,6 +124,7 @@ void main() {
   late _Gallery gallery;
   late _Files files;
   late SyncEngine engine;
+  late AppState appState;
 
   /// What arrived at the server, and how it answers each.
   late List<String> uploads;
@@ -177,6 +181,7 @@ void main() {
       api: FamioApiClient('localhost:1', httpClient: client),
       memberId: 'm1',
     );
+    appState = state;
     state
       ..me = engine.members.first
       ..engine = engine;
@@ -428,4 +433,105 @@ void main() {
     await tester.pumpAndSettle();
     expect(engine.childEntries('c1').single.photos, hasLength(2));
   });
+
+  testWidgets('the text sent by hand meanwhile is no caption any more', (
+    tester,
+  ) async {
+    await open(tester);
+    await openChat(tester);
+    gallery.photos = ['a'];
+    final first = Completer<http.Response?>();
+    answer = (number) async => first.future;
+    await tester.enterText(find.byType(TextField), 'Bin gleich da');
+    await tester.tap(find.byTooltip(tr.chatSendPhotoFile));
+    await tester.pumpAndSettle();
+    await fromGallery(tester);
+    await tester.tap(find.byTooltip(tr.commonSend));
+    await tester.pump(const Duration(milliseconds: 100));
+    first.complete(null);
+    await tester.pumpAndSettle();
+    expect(
+      {for (final m in messages()) (m.text, m.attachment?.id)},
+      {('Bin gleich da', null), ('', 'file-a')},
+    );
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('one that is gone does not keep the others', (tester) async {
+    await open(tester);
+    await openChat(tester);
+    gallery.photos = ['a', 'gone', 'c'];
+    await tester.tap(find.byTooltip(tr.chatSendPhotoFile));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text(tr.filesGallery));
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(uploads, ['a', 'c']);
+    expect(messages(), hasLength(2));
+    expect(find.textContaining(ClientTexts.fileUnreadable), findsOneWidget);
+  });
+
+  for (final chat in [true, false]) {
+    testWidgets('a notification tapped while ${chat ? 'the chat' : 'an event'} '
+        'sends photos asks first', (tester) async {
+      await open(tester);
+      await tester.pumpAndSettle();
+      final day = DateTime(2030, 5, 14);
+      engine.saveEvent(
+        CalendarEvent(
+          id: 'e1',
+          title: 'Elternabend',
+          start: day.add(const Duration(hours: 10)),
+          end: day.add(const Duration(hours: 11)),
+        ),
+      );
+      appState.openRequest.value = chat
+          ? NoticeTarget.chat(ChatIds.family)
+          : const NoticeTarget.section('calendar');
+      await tester.pumpAndSettle();
+      final attach = find.byTooltip(
+        chat ? tr.chatSendPhotoFile : tr.tasksAddPhoto,
+      );
+      if (!chat) {
+        unawaited(
+          showEventEditor(
+            tester.element(find.byType(CalendarScreen)),
+            day: day,
+          ),
+        );
+        await tester.pumpAndSettle();
+        for (var i = 0; i < 12 && attach.evaluate().isEmpty; i++) {
+          await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(attach);
+        await tester.pumpAndSettle();
+      }
+      gallery.photos = ['a', 'b'];
+      final first = Completer<http.Response?>();
+      answer = (number) async => first.future;
+      await tester.tap(attach);
+      await tester.pumpAndSettle();
+      await fromGallery(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      // Something else in the same section, which would close this page.
+      appState.openRequest.value = chat
+          ? NoticeTarget.chat('dm-x')
+          : NoticeTarget.event('e1', day.add(const Duration(hours: 10)));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(AlertDialog), findsOneWidget);
+      first.complete(null);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 }
