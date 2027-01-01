@@ -92,11 +92,21 @@ class PocketMoney {
       known: (id) => engine.store.get(Collections.moneyEntries, id) != null,
       at: (d) => DateTime(d.year, d.month, d.day, 8),
     );
-    for (final id in due.paused) {
-      engine.deleteMoneyEntry(id);
+    // Nobody asked for it just now: without room for it on the device, the
+    // next time books it (#733).
+    var booked = 0;
+    try {
+      for (final id in due.paused) {
+        engine.delete(Collections.moneyEntries, id, quiet: true);
+      }
+      for (final e in due.bookings) {
+        engine.put(Collections.moneyEntries, e.id, e.toData(), quiet: true);
+        booked++;
+      }
+    } on DeviceStorageException catch (e) {
+      debugPrint('Famio: pocket money not booked: $e');
     }
-    due.bookings.forEach(engine.saveMoneyEntry);
-    return due.bookings.length;
+    return booked;
   }
 
   /// The day this began on this device, noted the first time, whether anybody

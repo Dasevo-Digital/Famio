@@ -110,7 +110,19 @@ class _VacationsScreen extends StatelessWidget {
     if (range == null || !context.mounted) return;
     final title = TextEditingController(text: existing?.title);
     var allowance = existing?.allowance ?? false;
-    final ok = await showDialog<bool>(
+    void store() {
+      engine.saveVacation(
+        Vacation(
+          id: existing?.id ?? newId(),
+          from: DateUtils.dateOnly(range.start),
+          to: DateUtils.dateOnly(range.end),
+          title: title.text.trim(),
+          allowance: allowance,
+        ),
+      );
+    }
+
+    await showDialog<void>(
       context: context,
       builder: (context) => DisposeWith(
         controllers: [title],
@@ -139,11 +151,11 @@ class _VacationsScreen extends StatelessWidget {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context, false),
+                onPressed: () => Navigator.pop(context),
                 child: Text(tr.commonCancel),
               ),
               TextButton(
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () => saveAndClose(context, store),
                 child: Text(tr.commonSave),
               ),
             ],
@@ -151,17 +163,6 @@ class _VacationsScreen extends StatelessWidget {
         ),
       ),
     );
-    if (ok == true) {
-      engine.saveVacation(
-        Vacation(
-          id: existing?.id ?? newId(),
-          from: DateUtils.dateOnly(range.start),
-          to: DateUtils.dateOnly(range.end),
-          title: title.text.trim(),
-          allowance: allowance,
-        ),
-      );
-    }
   }
 }
 

@@ -439,8 +439,8 @@ class SyncEngine {
     bool quiet = false,
   }) => _write(collection, id, data, deleted: false, quiet: quiet);
 
-  void delete(String collection, String id) =>
-      _write(collection, id, const {}, deleted: true);
+  void delete(String collection, String id, {bool quiet = false}) =>
+      _write(collection, id, const {}, deleted: true, quiet: quiet);
 
   void _write(
     String collection,

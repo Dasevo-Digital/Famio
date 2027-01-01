@@ -5,9 +5,13 @@ import 'dart:async';
 import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/family_data.dart';
+import 'package:famio/src/data/family_extras.dart';
 import 'package:famio/src/data/loans.dart';
 import 'package:famio/src/l10n.dart';
 import 'package:famio/src/screens/chat_screens.dart';
+import 'package:famio/src/screens/chores_screens.dart';
+import 'package:famio/src/screens/documents_screen.dart';
+import 'package:famio/src/screens/inbox_screen.dart';
 import 'package:famio/src/screens/loans_screen.dart';
 import 'package:famio/src/screens/tasks_screen.dart';
 import 'package:famio/src/screens/wishes_screen.dart';
@@ -216,5 +220,88 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Bis gleich'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('a document can be saved again once there is room', (
+    tester,
+  ) async {
+    final context = await open(tester);
+    final pass = FamilyDocument(
+      id: 'd1',
+      title: 'Pass',
+      category: DocumentCategory.identity,
+      file: null,
+      createdAt: DateTime(2026),
+    );
+    engine.saveDocument(pass);
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => DocumentEditor(existing: pass)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Reisepass');
+    device.full = true;
+    await tester.ensureVisible(find.text(tr.commonSave).last);
+    await tester.tap(find.text(tr.commonSave).last);
+    await tester.pumpAndSettle();
+    await close(tester, tr.storageFullTitle);
+    device.full = false;
+    await tester.tap(find.text(tr.commonSave).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(DocumentEditor), findsNothing);
+    expect(engine.documents.single.title, 'Reisepass');
+  });
+
+  testWidgets('an absence and what the inbox takes stay as well', (
+    tester,
+  ) async {
+    final context = await open(tester);
+    final today = DateUtils.dateOnly(DateTime.now());
+    engine.saveAbsence(
+      MemberAbsence(id: 'a1', memberId: 'm1', from: today, to: today),
+    );
+    unawaited(
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => absencesPage())),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Mama').last);
+    await tester.pumpAndSettle();
+    final labels = MaterialLocalizations.of(
+      tester.element(find.byType(DateRangePickerDialog)),
+    );
+    await tester.tap(find.text(labels.saveButtonLabel).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Reha');
+    device.full = true;
+    await saveInVain(tester, 'Reha');
+    await close(tester, tr.storageFullTitle);
+    expect(find.text('Reha'), findsOneWidget);
+    device.full = false;
+    await tester.tap(find.text(tr.commonSave).last);
+    await tester.pumpAndSettle();
+    expect(engine.absences.single.title, 'Reha');
+
+    unawaited(
+      Navigator.of(
+        tester.element(find.byType(Scaffold).first),
+      ).push(MaterialPageRoute<void>(builder: (_) => const InboxScreen())),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tr.inboxAdd).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Elternbrief');
+    await tester.pump();
+    device.full = true;
+    await tester.tap(find.text(tr.commonSave).last);
+    await tester.pumpAndSettle();
+    await close(tester, tr.storageFullTitle);
+    expect(find.text('Elternbrief'), findsOneWidget);
+    device.full = false;
+    await tester.tap(find.text(tr.commonSave).last);
+    await tester.pumpAndSettle();
+    expect(engine.inboxItems.single.title, 'Elternbrief');
   });
 }

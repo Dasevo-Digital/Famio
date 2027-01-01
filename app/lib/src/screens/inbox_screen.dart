@@ -162,13 +162,18 @@ class InboxScreen extends StatelessWidget {
         final address => tr.inboxMailTo(address),
       };
 
-  static Future<void> _add(BuildContext context) async {
-    final title = TextEditingController();
-    final text = TextEditingController();
-    var chosen = const <ChosenFile>[];
+  /// [again]: what was entered before, when the device had no room for it.
+  static Future<void> _add(
+    BuildContext context, {
+    ({String title, String text, List<ChosenFile> chosen, bool forChildren})?
+    again,
+  }) async {
+    final title = TextEditingController(text: again?.title);
+    final text = TextEditingController(text: again?.text);
+    var chosen = again?.chosen ?? const <ChosenFile>[];
     // Scanned letters are often about health or money: children see an
     // entry only when it is shared with them (GRU-084).
-    var forChildren = false;
+    var forChildren = again?.forChildren ?? false;
     final engine = AppScope.read(context).engine!;
     InboxItem entry({String heading = '', List<FileRef> files = const []}) =>
         InboxItem(
@@ -307,7 +312,18 @@ class InboxScreen extends StatelessWidget {
       final heading = title.text.trim().isNotEmpty
           ? title.text.trim()
           : _fallbackTitle(text.text, files.firstOrNull?.name);
-      state.engine!.saveInboxItem(entry(heading: heading, files: files));
+      final entered = (
+        title: title.text,
+        text: text.text,
+        chosen: chosen,
+        forChildren: forChildren,
+      );
+      try {
+        engine.saveInboxItem(entry(heading: heading, files: files));
+      } on DeviceStorageException {
+        // Told already; what was entered stays, to be saved later (#733).
+        if (context.mounted) await _add(context, again: entered);
+      }
     }
   }
 

@@ -129,7 +129,23 @@ class _AbsencesScreen extends StatelessWidget {
     var substituteId = existing?.substituteId;
     var share = existing?.shareRestricted ?? false;
     final title = TextEditingController(text: existing?.title);
-    final ok = await showDialog<bool>(
+    void store() {
+      engine.saveAbsence(
+        MemberAbsence(
+          id: existing?.id ?? newId(),
+          memberId: memberId,
+          from: DateUtils.dateOnly(range.start),
+          to: DateUtils.dateOnly(range.end),
+          substituteId: substituteId,
+          title: title.text.trim(),
+          shareRestricted: memberId == engine.memberId && substituteId != null
+              ? share
+              : existing?.shareRestricted ?? false,
+        ),
+      );
+    }
+
+    await showDialog<void>(
       context: context,
       builder: (context) => DisposeWith(
         controllers: [title],
@@ -227,13 +243,13 @@ class _AbsencesScreen extends StatelessWidget {
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context, false),
+                  onPressed: () => Navigator.pop(context),
                   child: Text(tr.commonCancel),
                 ),
                 FilledButton(
                   onPressed: overlap
                       ? null
-                      : () => Navigator.pop(context, true),
+                      : () => saveAndClose(context, store),
                   child: Text(tr.commonSave),
                 ),
               ],
@@ -242,21 +258,6 @@ class _AbsencesScreen extends StatelessWidget {
         ),
       ),
     );
-    if (ok == true) {
-      engine.saveAbsence(
-        MemberAbsence(
-          id: existing?.id ?? newId(),
-          memberId: memberId,
-          from: DateUtils.dateOnly(range.start),
-          to: DateUtils.dateOnly(range.end),
-          substituteId: substituteId,
-          title: title.text.trim(),
-          shareRestricted: memberId == engine.memberId && substituteId != null
-              ? share
-              : existing?.shareRestricted ?? false,
-        ),
-      );
-    }
   }
 
   /// What else an absence entered for [member] means: they hear of it, and

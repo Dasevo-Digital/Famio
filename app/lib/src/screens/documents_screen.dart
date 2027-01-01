@@ -438,6 +438,9 @@ class _DocumentEditorState extends State<DocumentEditor> with UnsavedInput {
   };
   late final _audience = {...?widget.existing?.visibleTo};
   var _saving = false;
+
+  /// The new file once it has arrived: saving again does not send it twice.
+  FileRef? _uploaded;
   var _visibilityChosen = false;
 
   /// The file's text for the search, recognised on the device.
@@ -531,7 +534,7 @@ class _DocumentEditorState extends State<DocumentEditor> with UnsavedInput {
     try {
       final file = widget.picked == null
           ? widget.existing?.file
-          : await uploadPicked(context, widget.picked!);
+          : _uploaded ??= await uploadPicked(context, widget.picked!);
       // What changed on another device meanwhile stays (#483).
       engine.saveDocument(_edited(engine, file), opened: widget.existing);
       if (mounted) Navigator.pop(context);
@@ -542,6 +545,9 @@ class _DocumentEditorState extends State<DocumentEditor> with UnsavedInput {
           context,
         ).showSnackBar(SnackBar(content: Text(e.message)));
       }
+    } on DeviceStorageException {
+      // Told already; once there is room, it can be saved from here (#733).
+      if (mounted) setState(() => _saving = false);
     }
   }
 

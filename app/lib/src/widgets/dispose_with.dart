@@ -31,3 +31,10 @@ class _DisposeWithState extends State<DisposeWith> {
   @override
   Widget build(BuildContext context) => widget.child;
 }
+
+/// Saves with [save] and closes the dialog of [context] then: what does not
+/// fit on the device any more is still there to be saved later (#733).
+void saveAndClose(BuildContext context, VoidCallback save) {
+  save();
+  Navigator.pop(context);
+}

@@ -417,7 +417,12 @@ class _TimetableViewState extends State<TimetableView> with FollowsToday {
   Future<void> _editSchool(Timetable t) async {
     final save = _saver();
     final school = TextEditingController(text: t.school);
-    final ok = await showDialog<bool>(
+    void store() {
+      final text = school.text.trim();
+      save((t) => t.copyWith(school: text));
+    }
+
+    await showDialog<void>(
       context: context,
       builder: (context) => DisposeWith(
         controllers: [school],
@@ -429,24 +434,21 @@ class _TimetableViewState extends State<TimetableView> with FollowsToday {
             autofocus: true,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(hintText: tr.timetableSchoolClassHint),
-            onSubmitted: (_) => Navigator.pop(context, true),
+            onSubmitted: (_) => saveAndClose(context, store),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(context),
               child: Text(tr.commonCancel),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => saveAndClose(context, store),
               child: Text(tr.commonSave),
             ),
           ],
         ),
       ),
     );
-    if (ok != true) return;
-    final text = school.text.trim();
-    save((t) => t.copyWith(school: text));
   }
 
   /// No lessons on [day], or lessons after all.

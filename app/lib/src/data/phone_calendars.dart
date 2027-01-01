@@ -342,7 +342,7 @@ class PhoneCalendars extends ChangeNotifier {
     final id = _recordId;
     if (engine.local || id == null) return;
     if (engine.record(Collections.busyTimes, id) == null) return;
-    engine.delete(Collections.busyTimes, id);
+    engine.delete(Collections.busyTimes, id, quiet: true);
   }
 
   void _watch() {
@@ -441,6 +441,9 @@ class PhoneCalendars extends ChangeNotifier {
       }
     } on MissingPluginException {
       if (!over()) _failed = true;
+    } on DeviceStorageException {
+      // No room to note it: the next reading tries again (#733).
+      if (!over()) _failed = true;
     }
   }
 
@@ -534,7 +537,7 @@ class PhoneCalendars extends ChangeNotifier {
             BusyTimes.refreshAfter.inMilliseconds) {
       return;
     }
-    engine.put(Collections.busyTimes, times.id, times.toData());
+    engine.put(Collections.busyTimes, times.id, times.toData(), quiet: true);
   }
 
   @override

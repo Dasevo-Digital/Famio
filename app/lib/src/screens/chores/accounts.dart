@@ -247,7 +247,24 @@ class MemberAccountScreen extends StatelessWidget {
   Future<void> _bonus(BuildContext context, SyncEngine engine) async {
     final reason = TextEditingController(text: tr.choresBonus);
     var points = 5;
-    final ok = await showDialog<bool>(
+    void store() {
+      if (points == 0) return;
+      engine.savePointEntry(
+        PointEntry(
+          id: newId(),
+          memberId: memberId,
+          points: points,
+          title: reason.text.trim().isEmpty
+              ? tr.choresBonus
+              : reason.text.trim(),
+          kind: PointKind.bonus,
+          at: DateTime.now(),
+          decidedBy: engine.memberId,
+        ),
+      );
+    }
+
+    await showDialog<void>(
       context: context,
       builder: (context) => DisposeWith(
         controllers: [reason],
@@ -272,11 +289,11 @@ class MemberAccountScreen extends StatelessWidget {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context, false),
+                onPressed: () => Navigator.pop(context),
                 child: Text(tr.commonCancel),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () => saveAndClose(context, store),
                 child: Text(tr.choresBook),
               ),
             ],
@@ -284,28 +301,28 @@ class MemberAccountScreen extends StatelessWidget {
         ),
       ),
     );
-    if (ok == true && points != 0) {
-      engine.savePointEntry(
-        PointEntry(
-          id: newId(),
-          memberId: memberId,
-          points: points,
-          title: reason.text.trim().isEmpty
-              ? tr.choresBonus
-              : reason.text.trim(),
-          kind: PointKind.bonus,
-          at: DateTime.now(),
-          decidedBy: engine.memberId,
-        ),
-      );
-    }
   }
 
   Future<void> _booking(BuildContext context, SyncEngine engine) async {
     final amount = TextEditingController();
     final note = TextEditingController();
     var kind = MoneyKind.spent;
-    final ok = await showDialog<bool>(
+    void store() {
+      final cents = parseEuro(amount.text);
+      if (cents == null || cents == 0) return;
+      engine.saveMoneyEntry(
+        MoneyEntry(
+          id: newId(),
+          memberId: memberId,
+          cents: kind == MoneyKind.spent ? -cents.abs() : cents.abs(),
+          at: DateTime.now(),
+          kind: kind,
+          note: note.text.trim(),
+        ),
+      );
+    }
+
+    await showDialog<void>(
       context: context,
       builder: (context) => DisposeWith(
         controllers: [amount, note],
@@ -358,11 +375,11 @@ class MemberAccountScreen extends StatelessWidget {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context, false),
+                onPressed: () => Navigator.pop(context),
                 child: Text(tr.commonCancel),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () => saveAndClose(context, store),
                 child: Text(tr.choresBook),
               ),
             ],
@@ -370,19 +387,6 @@ class MemberAccountScreen extends StatelessWidget {
         ),
       ),
     );
-    final cents = parseEuro(amount.text);
-    if (ok == true && cents != null && cents != 0) {
-      engine.saveMoneyEntry(
-        MoneyEntry(
-          id: newId(),
-          memberId: memberId,
-          cents: kind == MoneyKind.spent ? -cents.abs() : cents.abs(),
-          at: DateTime.now(),
-          kind: kind,
-          note: note.text.trim(),
-        ),
-      );
-    }
   }
 
   Future<void> _settings(
@@ -408,7 +412,23 @@ class MemberAccountScreen extends StatelessWidget {
     var checked = false;
     String? error(TextEditingController c) =>
         checked && invalid(c) ? tr.budgetPleaseEnterAmount : null;
-    final ok = await showDialog<bool>(
+    void store() {
+      Allowance paid(DateTime since) => Allowance(
+        memberId: memberId,
+        weeklyCents: parseEuro(weekly.text)?.abs() ?? 0,
+        payday: payday,
+        since: since,
+        centsPerPoint: parseEuro(rate.text)?.abs() ?? 0,
+      );
+      final today = DateUtils.dateOnly(clock.now());
+      final next = paid(current?.since ?? today);
+      // Neither another amount nor another day books the past again (#358).
+      engine.saveAllowance(
+        current != null && next.restarts(current) ? paid(today) : next,
+      );
+    }
+
+    await showDialog<void>(
       context: context,
       builder: (context) => DisposeWith(
         controllers: [weekly, rate],
@@ -469,7 +489,7 @@ class MemberAccountScreen extends StatelessWidget {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context, false),
+                onPressed: () => Navigator.pop(context),
                 child: Text(tr.commonCancel),
               ),
               FilledButton(
@@ -477,7 +497,7 @@ class MemberAccountScreen extends StatelessWidget {
                   if (invalid(weekly) || invalid(rate)) {
                     setState(() => checked = true);
                   } else {
-                    Navigator.pop(context, true);
+                    saveAndClose(context, store);
                   }
                 },
                 child: Text(tr.commonSave),
@@ -487,21 +507,6 @@ class MemberAccountScreen extends StatelessWidget {
         ),
       ),
     );
-    if (ok == true) {
-      Allowance paid(DateTime since) => Allowance(
-        memberId: memberId,
-        weeklyCents: parseEuro(weekly.text)?.abs() ?? 0,
-        payday: payday,
-        since: since,
-        centsPerPoint: parseEuro(rate.text)?.abs() ?? 0,
-      );
-      final today = DateUtils.dateOnly(clock.now());
-      final next = paid(current?.since ?? today);
-      // Neither another amount nor another day books the past again (#358).
-      engine.saveAllowance(
-        current != null && next.restarts(current) ? paid(today) : next,
-      );
-    }
   }
 
   Future<void> _convert(
