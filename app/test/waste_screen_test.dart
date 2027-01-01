@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:famio/src/app.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/family_data.dart';
@@ -102,6 +103,237 @@ void main() {
       expect(e.wasteSourceId, isNull);
       expect(find.text(tr.wasteCalendarGone), findsNothing);
       await tester.pump(const Duration(seconds: 5));
+    });
+  });
+
+  group('the calendar ends with the year (#728)', () {
+    /// A calendar with a pickup every two weeks up to [until]; nothing has
+    /// arrived yet without [read].
+    SyncEngine feed(
+      DateTime until, {
+      bool read = true,
+      String? error,
+      String memberId = 'm1',
+    }) {
+      final e = _engine(memberId)
+        ..saveCalendarSubscription(
+          const CalendarSubscription(
+            id: 'abo',
+            name: 'Abfall 2026',
+            url: 'https://example.org/abfall-2026.ics',
+          ),
+        )
+        ..saveWasteSettings(
+          const WasteSettings(sourceId: 'abo', memberIds: ['m1']),
+        );
+      for (
+        var d = DateTime(2026, 11, 4);
+        !d.isAfter(until);
+        d = DateTime(d.year, d.month, d.day + 14)
+      ) {
+        e.put(Collections.externalEvents, 'x${d.month}-${d.day}', {
+          ..._bin('x', 'Tour 3', d).toData(),
+          'sourceId': 'abo',
+        });
+      }
+      if (read) {
+        e.put(
+          Collections.calendarSyncStatus,
+          'abo',
+          SubscriptionStatus(
+            id: 'abo',
+            lastSync: DateTime(2026, 12, 1),
+            error: error,
+          ).toData(),
+        );
+      }
+      return e;
+    }
+
+    final yearEnd = DateTime(2026, 12, 31);
+    WasteCalendarDue? due(SyncEngine e, DateTime now) =>
+        withClock(Clock.fixed(now), () => e.wasteCalendarDue(now));
+
+    test('said from 10 December on, and once it is over', () {
+      final e = feed(yearEnd);
+      expect(due(e, DateTime(2026, 12, 9, 20)), isNull);
+      for (final now in [DateTime(2026, 12, 10, 8), DateTime(2026, 12, 29)]) {
+        final d = due(e, now)!;
+        expect((d.over, d.year), (false, 2027));
+        expect(
+          d.text,
+          'Der Abfallkalender endet am 30. Dezember. Füge den Kalender für '
+          '2027 hinzu, sobald eure Gemeinde ihn herausgibt.',
+        );
+      }
+      for (final now in [DateTime(2026, 12, 31, 8), DateTime(2027, 1, 1, 8)]) {
+        final d = due(e, now)!;
+        expect((d.over, d.year), (true, 2027));
+      }
+      // Until it has something to say again: another calendar.
+      e
+        ..saveCalendarSubscription(
+          const CalendarSubscription(
+            id: 'neu',
+            name: 'Abfall 2027',
+            url: 'https://example.org/abfall-2027.ics',
+          ),
+        )
+        ..saveWasteSettings(const WasteSettings(sourceId: 'neu'));
+      expect(due(e, DateTime(2027, 1, 1, 8)), isNull);
+    });
+
+    test('a calendar that goes on, one not read yet, or none', () {
+      final now = DateTime(2026, 12, 29, 12);
+      expect(due(feed(DateTime(2027, 2, 15)), now), isNull);
+      // Its first import, or this device's first sync, may be running.
+      expect(due(feed(yearEnd, read: false), now), isNull);
+      expect(due(feed(DateTime(2026), read: false), now), isNull);
+      // Never read: the calendar page says what is wrong.
+      expect(due(feed(DateTime(2026), error: 'HTTP 404'), now), isNull);
+      // Read, and empty.
+      expect(due(feed(DateTime(2026)), now)!.over, isTrue);
+      final titles = _engine('m1')..saveWasteSettings(const WasteSettings());
+      expect(due(titles, now), isNull);
+    });
+
+    test('a bin somebody entered counts after its last day', () {
+      final e = feed(yearEnd)
+        ..saveEvent(_bin('a', 'Restmüll', DateTime(2027, 1, 7)))
+        ..saveEvent(_bin('b', 'Gelber Sack', DateTime(2026, 12, 28)));
+      List<DateTime> at(DateTime now) => withClock(
+        Clock.fixed(now),
+        () => [
+          for (final r in familyReminders(
+            e,
+            from: now,
+            to: now.add(const Duration(days: 14)),
+          ))
+            if (r.key.startsWith('waste:')) r.at,
+        ],
+      );
+      // Still in the old year: planned already.
+      expect(at(DateTime(2026, 12, 26, 12)), [
+        DateTime(2026, 12, 29, 18),
+        DateTime(2027, 1, 6, 18),
+      ]);
+      expect(at(DateTime(2027, 1, 1, 12)), [DateTime(2027, 1, 6, 18)]);
+      // In November nothing is missing yet.
+      withClock(
+        Clock.fixed(DateTime(2026, 11, 20)),
+        () => expect(
+          e.wastePickups(DateTime(2027, 1, 1), DateTime(2027, 1, 12)),
+          isEmpty,
+        ),
+      );
+      // With a calendar that goes on, only that one counts.
+      final on = feed(DateTime(2027, 2, 15))
+        ..saveEvent(_bin('a', 'Restmüll', DateTime(2027, 1, 7)));
+      withClock(
+        Clock.fixed(DateTime(2026, 12, 29)),
+        () => expect(
+          on.wastePickups(DateTime(2027, 1, 1), DateTime(2027, 1, 12)),
+          isEmpty,
+        ),
+      );
+    });
+
+    Future<AppState> run(
+      WidgetTester tester,
+      SyncEngine e,
+      FamilyMember me,
+      Future<void> Function() body, {
+      Size size = const Size(1200, 3200),
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({'tour.offered': true});
+      FlutterSecureStorage.setMockInitialValues({});
+      final state = AppState();
+      await state.init();
+      state
+        ..me = me
+        ..engine = e;
+      await withClock(Clock.fixed(DateTime(2027, 1, 1, 9)), () async {
+        await tester.pumpWidget(FamioApp(state: state));
+        await tester.pumpAndSettle();
+        await body();
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpWidget(const SizedBox());
+      });
+      return state;
+    }
+
+    const mama = FamilyMember(id: 'm1', username: 'mama', displayName: 'Mama');
+    const mia = FamilyMember(
+      id: 'k1',
+      username: 'mia',
+      displayName: 'Mia',
+      role: MemberRole.child,
+    );
+
+    testWidgets('start page: with the way there, and put away', (tester) async {
+      final state = await run(tester, feed(yearEnd), mama, () async {
+        expect(find.text(tr.wasteCalendarOver), findsOneWidget);
+        await tester.tap(find.text(tr.wasteCalendarAdd));
+        await tester.pumpAndSettle();
+        expect(find.byType(WasteScreen), findsOneWidget);
+        expect(find.textContaining(tr.wasteCalendarMeanwhile), findsOneWidget);
+        expect(find.text(tr.wasteSubscribe), findsOneWidget);
+        Navigator.of(tester.element(find.byType(WasteScreen))).pop();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(tr.commonHide));
+        await tester.pumpAndSettle();
+        expect(find.text(tr.wasteCalendarOver), findsNothing);
+        expect(find.text(tr.homeBins), findsNothing);
+      });
+      expect(state.wasteHintHidden, 'abo:2027');
+    });
+
+    test('put away for this calendar and this year', () {
+      String key(DateTime until, DateTime now) => due(feed(until), now)!.key;
+      // In December and after New Year it is the same hint, a year later
+      // another one.
+      expect(key(yearEnd, DateTime(2026, 12, 12)), 'abo:2027');
+      expect(key(yearEnd, DateTime(2027, 1, 20)), 'abo:2027');
+      expect(key(DateTime(2027, 12, 31), DateTime(2027, 12, 12)), 'abo:2028');
+    });
+
+    testWidgets('large text on a phone', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await run(
+        tester,
+        feed(yearEnd),
+        mama,
+        size: const Size(390, 844),
+        () async {
+          await tester.scrollUntilVisible(
+            find.text(tr.wasteCalendarAdd),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(tester.takeException(), isNull);
+          expect(
+            tester
+                .getSize(find.widgetWithText(TextButton, tr.commonHide))
+                .height,
+            greaterThanOrEqualTo(48),
+          );
+        },
+      );
+    });
+
+    testWidgets('a child is not asked to', (tester) async {
+      await run(tester, feed(yearEnd, memberId: 'k1'), mia, () async {
+        expect(find.text(tr.wasteCalendarOver), findsNothing);
+        Navigator.of(
+          tester.element(find.byType(Scaffold).first),
+        ).push(MaterialPageRoute<void>(builder: (_) => const WasteScreen()));
+        await tester.pumpAndSettle();
+        expect(find.textContaining(tr.wasteCalendarMeanwhile), findsNothing);
+      });
     });
   });
 

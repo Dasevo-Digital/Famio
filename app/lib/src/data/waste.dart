@@ -1,4 +1,6 @@
+import 'package:clock/clock.dart';
 import 'package:famio_client/famio_client.dart';
+import 'package:intl/intl.dart';
 
 import 'concerns.dart';
 import 'engine_memo.dart';
@@ -15,7 +17,41 @@ extension WasteData on SyncEngine {
     final settings = WasteSettings.fromRecord(r);
     // A calendar that is gone has no pickups: without this there would be
     // none at all, and no reminder, without a word (#655).
-    return wasteCalendarGone ? settings.withoutSource() : settings;
+    if (wasteCalendarGone) return settings.withoutSource();
+    final due = wasteCalendarDue(clock.now());
+    return due == null ? settings : settings.endingOn(due.ends);
+  }
+
+  /// The last day on which the calendar chosen for the pickups has
+  /// anything (#728). Null without one, and until it has been read: the
+  /// first import, or this device's first sync, may still be running.
+  DateTime? get wasteCalendarEnds {
+    final id = wasteSourceId;
+    if (id == null || wasteCalendarGone) return null;
+    // Written after the calendar's events, so those are here as well.
+    final status = subscriptionStatus(id);
+    if (status?.lastSync == null) return null;
+    final events = [
+      for (final e in externalEvents)
+        if (e.sourceId == id) e,
+    ];
+    if (events.isEmpty && status!.error != null) return null;
+    return WasteSettings.lastDayOf(events, calendar.today(clock.now()));
+  }
+
+  /// What to say about the chosen calendar at [now]: it is over, or it
+  /// ends with this year and the next one is due; null if all is well.
+  WasteCalendarDue? wasteCalendarDue(DateTime now) {
+    final ends = wasteCalendarEnds;
+    if (ends == null) return null;
+    final today = calendar.today(now);
+    if (!WasteSettings.runsOut(ends, today)) return null;
+    return WasteCalendarDue(
+      sourceId: wasteSourceId!,
+      ends: ends,
+      over: ends.isBefore(DateTime(today.year, today.month, today.day)),
+      year: today.year + (WasteSettings.nextYearDue(today) ? 1 : 0),
+    );
   }
 
   /// The calendar the family chose for the pickups, also when it is not
@@ -64,7 +100,8 @@ extension WasteData on SyncEngine {
     final settings = wasteSettings;
     final from = DateTime(day.year, day.month, day.day - 56);
     return EngineMemo.of(this).get(
-      'wasteTurnWeeks|${settings.sourceId}|${from.toIso8601String()}',
+      'wasteTurnWeeks|${settings.sourceId}|${settings.sourceEnds}|'
+      '${from.toIso8601String()}',
       const {Collections.events, Collections.externalEvents},
       () => WasteSettings.turnWeeks([
         for (final p in settings.pickups(
@@ -99,6 +136,37 @@ extension WasteData on SyncEngine {
     final who = wasteResponsible(pickup);
     return who.isEmpty ? iAmAdult : concernsMe([for (final m in who) m.id]);
   }
+}
+
+/// The calendar with the pickup days has run out, or is about to (#728).
+class WasteCalendarDue {
+  const WasteCalendarDue({
+    required this.sourceId,
+    required this.ends,
+    required this.over,
+    required this.year,
+  });
+
+  final String sourceId;
+
+  /// Its last day.
+  final DateTime ends;
+
+  /// Nothing in it from today on.
+  final bool over;
+
+  /// The year a calendar is missing for.
+  final int year;
+
+  /// What is put away with "Ausblenden": this calendar, for this year.
+  String get key => '$sourceId:$year';
+
+  String get text => over
+      ? tr.wasteCalendarOver
+      : tr.wasteCalendarNoNextYear(
+          DateFormat.MMMMd(appLanguage).format(ends),
+          '$year',
+        );
 }
 
 /// "Morgen: 🟡 Gelbe Tonne" / "Heute: …".

@@ -11,8 +11,23 @@ extension _OverviewRoutes on FamioApi {
     final source = settings.sourceId;
     if (source == null) return settings;
     final calendar = records.get(Collections.calendarSubscriptions, source);
-    return calendar == null || calendar.deleted
-        ? settings.withoutSource()
+    if (calendar == null || calendar.deleted) return settings.withoutSource();
+    // One that has run out: after it, titles count as well (#728).
+    final read = records.get(Collections.calendarSyncStatus, source);
+    if (read == null || read.deleted) return settings;
+    final status = SubscriptionStatus.fromRecord(read);
+    final events = [
+      for (final r in records.all(Collections.externalEvents))
+        if (r.data['sourceId'] == source)
+          CalendarEvent.fromRecord(r).inTimeZone(location.name),
+    ];
+    if (status.lastSync == null || (events.isEmpty && status.error != null)) {
+      return settings;
+    }
+    final now = tz.TZDateTime.now(location);
+    final ends = WasteSettings.lastDayOf(events, now);
+    return WasteSettings.runsOut(ends, now)
+        ? settings.endingOn(ends)
         : settings;
   }
 

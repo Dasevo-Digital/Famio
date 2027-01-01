@@ -3463,5 +3463,9 @@
   "importNextDay": "next day",
   "remindersSupplyNotEnough": "The supply is no longer enough.",
   "medsLastsUntilEnd": " · lasts until the end",
-  "choresMembersGone": "Anyone who has left the family is taken off this chore when you save."
+  "choresMembersGone": "Anyone who has left the family is taken off this chore when you save.",
+  "wasteCalendarOver": "The waste calendar has no more dates. Add or choose your municipality's new calendar so that Famio keeps reminding you of the bins.",
+  "wasteCalendarNoNextYear": "The waste calendar ends on {date}. Add the calendar for {year} as soon as your municipality publishes it.",
+  "wasteCalendarMeanwhile": "After its last date, all-day events such as “residual waste” in your other calendars count as well.",
+  "wasteCalendarAdd": "Add calendar"
 }

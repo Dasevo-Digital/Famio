@@ -230,6 +230,68 @@ void main() {
     expect(waste.map((w) => w['days']), [3]);
   });
 
+  test('a waste calendar that has ended leaves the rest to titles '
+      '(#728)', () async {
+    final today = familyToday();
+    DateTime inDays(int n) => DateTime(today.year, today.month, today.day + n);
+    write(
+      Collections.calendarSubscriptions,
+      'abfall',
+      const CalendarSubscription(
+        id: 'abfall',
+        name: 'Abfall',
+        url: 'https://example.org/abfall.ics',
+      ).toData(),
+    );
+    write(
+      Collections.wasteSettings,
+      WasteSettings.recordId,
+      const WasteSettings(sourceId: 'abfall').toData(),
+    );
+    CalendarEvent bin(String id, String title, int days, {String? source}) =>
+        CalendarEvent(
+          id: id,
+          title: title,
+          start: inDays(days),
+          end: inDays(days + 1),
+          allDay: true,
+          sourceId: source,
+        );
+    write(Collections.events, 'own', bin('own', 'Restmüll', 9).toData());
+    Future<List<Object?>> days() async => [
+      for (final p in (await overview())['waste'] as List) (p as Map)['days'],
+    ];
+    void imported(List<CalendarEvent> events) => app.records.writeAsServer([
+      for (final e in events)
+        SyncRecord(
+          collection: Collections.externalEvents,
+          id: e.id,
+          data: e.toData(),
+          updatedAt: 0,
+        ),
+      SyncRecord(
+        collection: Collections.calendarSyncStatus,
+        id: 'abfall',
+        data: SubscriptionStatus(
+          id: 'abfall',
+          lastSync: DateTime.now(),
+          eventCount: events.length,
+        ).toData(),
+        updatedAt: 0,
+      ),
+    ]);
+    // Not read yet.
+    expect(await days(), isEmpty);
+    imported([bin('x1', 'Tour 3', -5, source: 'abfall')]);
+    expect(await days(), [9]);
+    // The next one goes on, into the new year too: only that one counts.
+    imported([
+      bin('x2', 'Tour 3', 16, source: 'abfall'),
+      bin('x3', 'Tour 3', 45, source: 'abfall'),
+    ]);
+    expect(await days(), [16, 45]);
+  });
+
   test('turns go pickup by pickup, as in the apps', () async {
     final today = familyToday();
     DateTime inDays(int n) => DateTime(today.year, today.month, today.day + n);

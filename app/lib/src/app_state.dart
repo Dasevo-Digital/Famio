@@ -98,6 +98,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The waste calendar and year whose hint was put away on the start page
+  /// (`WasteCalendarDue.key`, #728).
+  String? get wasteHintHidden => _prefs.getString('home.wasteHintHidden');
+
+  Future<void> hideWasteHint(String key) async {
+    await _prefs.setString('home.wasteHintHidden', key);
+    notifyListeners();
+  }
+
   /// The web app keeps an encrypted copy of the family's data in this
   /// browser and starts with it, fetching only what changed. Off by
   /// default (shared computers); signing out deletes it.

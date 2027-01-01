@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -25,6 +26,7 @@ class WasteScreen extends StatelessWidget {
       collections: const {
         Collections.wasteSettings,
         Collections.calendarSubscriptions,
+        Collections.calendarSyncStatus,
         Collections.events,
         Collections.externalEvents,
         'members',
@@ -59,7 +61,7 @@ class WasteScreen extends StatelessWidget {
           askForNotifications(context);
         }
 
-        final today = DateUtils.dateOnly(DateTime.now());
+        final today = DateUtils.dateOnly(clock.now());
         final pickups = engine
             .wastePickups(today, DateUtils.addDaysToDate(today, 60))
             .take(8)
@@ -86,6 +88,16 @@ class WasteScreen extends StatelessWidget {
                   child: Text(
                     tr.wasteCalendarGone,
                     style: TextStyle(color: c.danger),
+                  ),
+                ),
+              // Where a new one is chosen or added, right below.
+              if (engine.wasteCalendarDue(clock.now()) case final due?
+                  when mayEdit)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    '${due.text} ${tr.wasteCalendarMeanwhile}',
+                    style: due.over ? TextStyle(color: c.danger) : null,
                   ),
                 ),
               RadioGroup<String?>(

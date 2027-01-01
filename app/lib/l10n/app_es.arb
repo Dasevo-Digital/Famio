@@ -3463,5 +3463,9 @@
   "importNextDay": "día siguiente",
   "remindersSupplyNotEnough": "Las existencias ya no alcanzan.",
   "medsLastsUntilEnd": " · alcanza hasta el final",
-  "choresMembersGone": "Quien ya no está en la familia se quita del encargo al guardar."
+  "choresMembersGone": "Quien ya no está en la familia se quita del encargo al guardar.",
+  "wasteCalendarOver": "En el calendario de residuos ya no quedan fechas. Añade o elige el nuevo calendario de vuestro municipio para que Famio siga avisando de los contenedores.",
+  "wasteCalendarNoNextYear": "El calendario de residuos termina el {date}. Añade el calendario de {year} en cuanto vuestro municipio lo publique.",
+  "wasteCalendarMeanwhile": "Tras su última fecha también cuentan los eventos de todo el día como «resto» de vuestros demás calendarios.",
+  "wasteCalendarAdd": "Añadir calendario"
 }

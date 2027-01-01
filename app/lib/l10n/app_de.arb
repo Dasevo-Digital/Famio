@@ -8104,5 +8104,10 @@
   "importNextDay": "nächster Tag",
   "remindersSupplyNotEnough": "Der Vorrat reicht nicht mehr.",
   "medsLastsUntilEnd": " · reicht bis zum Ende",
-  "choresMembersGone": "Wer nicht mehr in der Familie ist, wird beim Speichern aus dem Amt genommen."
+  "choresMembersGone": "Wer nicht mehr in der Familie ist, wird beim Speichern aus dem Amt genommen.",
+  "wasteCalendarOver": "Im Abfallkalender steht kein Termin mehr. Füge den neuen Kalender eurer Gemeinde hinzu oder wähle ihn aus, damit Famio weiter an die Tonnen erinnert.",
+  "wasteCalendarNoNextYear": "Der Abfallkalender endet am {date}. Füge den Kalender für {year} hinzu, sobald eure Gemeinde ihn herausgibt.",
+  "@wasteCalendarNoNextYear": {"placeholders": {"date": {"type": "String"}, "year": {"type": "String"}}},
+  "wasteCalendarMeanwhile": "Nach seinem letzten Termin zählen auch ganztägige Termine wie „Restmüll“ aus euren übrigen Kalendern.",
+  "wasteCalendarAdd": "Kalender hinzufügen"
 }

@@ -185,7 +185,9 @@ class HomeScreen extends StatelessWidget {
               if (showMemories) _MemoriesTile(memories: memories),
               if (countdowns.isNotEmpty)
                 _CountdownTile(engine: engine, all: countdowns),
-              if (on(HomeTile.waste) && engine.nextWastePickup(now) != null)
+              if (on(HomeTile.waste) &&
+                  (engine.nextWastePickup(now) != null ||
+                      _wasteDue(context, engine, now) != null))
                 _WasteTile(engine: engine),
               if (on(HomeTile.tasks)) _TasksTile(engine: engine),
               if (on(HomeTile.deadlines) &&
@@ -759,7 +761,20 @@ class _CountdownTile extends StatelessWidget {
   }
 }
 
-/// Which bins go out today or tomorrow, and whose turn it is.
+/// The hint about the waste calendar, for the adults, unless put away
+/// (#728).
+WasteCalendarDue? _wasteDue(
+  BuildContext context,
+  SyncEngine engine,
+  DateTime now,
+) {
+  if (!engine.iAmAdult) return null;
+  final due = engine.wasteCalendarDue(now);
+  return due?.key == AppScope.of(context).wasteHintHidden ? null : due;
+}
+
+/// Which bins go out today or tomorrow, and whose turn it is; and when the
+/// calendar with the pickup days runs out.
 class _WasteTile extends StatelessWidget {
   const _WasteTile({required this.engine});
 
@@ -767,23 +782,25 @@ class _WasteTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final pickup = engine.nextWastePickup(now)!;
-    final who = engine.wasteSettings.memberIds.isEmpty
+    final now = clock.now();
+    final pickup = engine.nextWastePickup(now);
+    final who = pickup == null || engine.wasteSettings.memberIds.isEmpty
         ? const <FamilyMember>[]
         : engine.wasteResponsible(pickup);
     final mine = who.any((m) => m.id == engine.memberId);
+    final due = _wasteDue(context, engine, now);
+    void open() => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const WasteScreen()));
     return _Tile(
       section: FamioSection.chores,
       title: tr.homeBins,
       icon: AppIcons.recycle,
-      onTap: () => Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const WasteScreen())),
+      onTap: open,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Line(wasteHeadline(pickup, now)),
+          if (pickup != null) _Line(wasteHeadline(pickup, now)),
           if (who.isNotEmpty)
             _Line(
               mine
@@ -792,6 +809,24 @@ class _WasteTile extends StatelessWidget {
               leading: MemberAvatar(who.first, radius: 10),
               dim: true,
             ),
+          if (due != null) ...[
+            if (pickup != null) const SizedBox(height: 8),
+            Text(due.text),
+            OnTint(
+              color: FamioColors.of(context).tint(FamioSection.chores),
+              child: Wrap(
+                spacing: 4,
+                children: [
+                  TextButton(onPressed: open, child: Text(tr.wasteCalendarAdd)),
+                  TextButton(
+                    onPressed: () =>
+                        AppScope.read(context).hideWasteHint(due.key),
+                    child: Text(tr.commonHide),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

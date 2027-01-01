@@ -73,7 +73,7 @@ void main() {
 
   List<Occurrence> occ(List<CalendarEvent> events) => [
     for (final e in events)
-      ...e.occurrencesBetween(DateTime(2026, 10, 1), DateTime(2026, 11, 1)),
+      ...e.occurrencesBetween(DateTime(2026, 10, 1), DateTime(2027, 2, 1)),
   ];
 
   test('groups a day\'s bins; keyword mode wants all-day events', () {
@@ -108,6 +108,63 @@ void main() {
     );
     expect(pickups.single.kinds, [WasteKind.other]);
     expect(pickups.single.titles, ['Tour 3']);
+  });
+
+  test('after the chosen calendar ends, titles count as well (#728)', () {
+    final s = const WasteSettings(
+      sourceId: 'abfall',
+      memberIds: ['papa'],
+    ).endingOn(DateTime(2026, 12, 30));
+    final pickups = s.pickups(
+      occ([
+        day('a', 'Tour 3', DateTime(2026, 12, 30), source: 'abfall'),
+        // Before its end only the calendar itself counts.
+        day('b', 'Gelber Sack', DateTime(2026, 12, 29)),
+        day('c', 'Restmüll', DateTime(2027, 1, 7)),
+        day('d', 'Zahnarzt', DateTime(2027, 1, 8)),
+      ]),
+    );
+    expect(pickups.map((p) => p.day), [
+      DateTime(2026, 12, 30),
+      DateTime(2027, 1, 7),
+    ]);
+    // Not stored: it is worked out from the calendar.
+    expect(s.toData().keys, const WasteSettings().toData().keys);
+    expect(s.memberIds, ['papa']);
+  });
+
+  test('when a calendar needs a successor', () {
+    bool due(DateTime ends, DateTime today) =>
+        WasteSettings.runsOut(ends, today);
+    final end = DateTime(2026, 12, 30);
+    expect(due(end, DateTime(2026, 12, 9)), isFalse);
+    expect(due(end, DateTime(2026, 12, 10)), isTrue);
+    expect(due(DateTime(2027, 1, 13), DateTime(2026, 12, 10)), isFalse);
+    expect(due(DateTime(2026, 6, 30), DateTime(2026, 6, 30)), isFalse);
+    expect(due(DateTime(2026, 6, 30), DateTime(2026, 7, 1)), isTrue);
+  });
+
+  test('how far a calendar reaches', () {
+    final today = DateTime(2026, 12, 1);
+    expect(WasteSettings.lastDayOf(const [], today), DateTime(1970));
+    final events = [
+      day('a', 'Tour 3', DateTime(2026, 12, 16)),
+      day('b', 'Tour 3', DateTime(2026, 12, 2)),
+    ];
+    expect(WasteSettings.lastDayOf(events, today), DateTime(2026, 12, 16));
+    // A series goes on.
+    final weekly = CalendarEvent(
+      id: 'w',
+      title: 'Tour 3',
+      start: DateTime(2026, 1, 7),
+      end: DateTime(2026, 1, 8),
+      allDay: true,
+      recurrence: const Recurrence(RecurrenceFrequency.weekly),
+    );
+    expect(
+      WasteSettings.lastDayOf([weekly], today).isAfter(DateTime(2027, 12)),
+      isTrue,
+    );
   });
 
   test('birthdays and holidays are never pickups', () {

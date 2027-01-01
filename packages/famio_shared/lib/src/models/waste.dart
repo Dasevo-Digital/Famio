@@ -254,9 +254,19 @@ class WasteSettings {
     this.memberIds = const [],
     this.rotate = false,
     this.remindHour = 18,
-  });
+  }) : sourceEnds = null;
+
+  WasteSettings._ending(WasteSettings s, this.sourceEnds)
+    : sourceId = s.sourceId,
+      memberIds = s.memberIds,
+      rotate = s.rotate,
+      remindHour = s.remindHour;
 
   static const recordId = 'family';
+
+  /// The same, knowing that the chosen calendar has nothing after [day]
+  /// (see [sourceEnds]).
+  WasteSettings endingOn(DateTime day) => WasteSettings._ending(this, day);
 
   /// The same with Famio finding the pickups by their titles.
   WasteSettings withoutSource() => WasteSettings(
@@ -277,6 +287,44 @@ class WasteSettings {
   /// The calendar subscription with the pickup days; null: Famio picks
   /// all-day events whose title names a bin.
   final String? sourceId;
+
+  /// The last day of a chosen calendar that [runsOut] (not stored). Many
+  /// municipalities publish a new one each year: after it, pickups are
+  /// found by their titles as well, until the next one is chosen (#728).
+  final DateTime? sourceEnds;
+
+  /// Whether a calendar whose last day is [ends] needs a successor on
+  /// [today]: it is over, or from 10 December on it ends with the year.
+  static bool runsOut(DateTime ends, DateTime today) =>
+      ends.isBefore(DateTime(today.year, today.month, today.day)) ||
+      (nextYearDue(today) && ends.year == today.year);
+
+  /// By then municipalities have the calendar of the next year.
+  static bool nextYearDue(DateTime today) =>
+      today.month == DateTime.december && today.day >= 10;
+
+  /// The last day on which one of [events] is, looking as far as calendars
+  /// are imported from [today]. Without any, a day before all others: the
+  /// calendar was read and is empty.
+  static DateTime lastDayOf(Iterable<CalendarEvent> events, DateTime today) {
+    var last = DateTime(1970);
+    void see(DateTime start) {
+      final day = DateTime(start.year, start.month, start.day);
+      if (day.isAfter(last)) last = day;
+    }
+
+    for (final e in events) {
+      see(e.start);
+      if (e.recurrence == null) continue;
+      e
+          .occurrencesBetween(
+            today,
+            DateTime(today.year, today.month, today.day + 400),
+          )
+          .forEach((o) => see(o.start));
+    }
+    return last;
+  }
 
   /// Who puts the bins out; empty: every adult is reminded.
   final List<String> memberIds;
@@ -337,11 +385,17 @@ class WasteSettings {
     return best.key;
   }
 
-  /// Whether [event] is a pickup day: any entry of the chosen calendar,
-  /// or else an all-day entry whose title names a bin. Birthdays and
-  /// public holidays never are ("🎂 Lisa Müller").
-  bool isPickup(CalendarEvent event) {
-    if (sourceId != null) return event.sourceId == sourceId;
+  /// Whether [occurrence] is a pickup day: any entry of the chosen
+  /// calendar; without one, or after its end (see [sourceEnds]), an all-day
+  /// entry whose title names a bin. Birthdays and public holidays never are ("🎂 Lisa Müller").
+  bool isPickup(Occurrence occurrence) {
+    final event = occurrence.event;
+    if (sourceId != null) {
+      if (event.sourceId == sourceId) return true;
+      final start = occurrence.start;
+      final day = DateTime(start.year, start.month, start.day);
+      if (!(sourceEnds?.isBefore(day) ?? false)) return false;
+    }
     final source = event.sourceId ?? '';
     return event.allDay &&
         !source.startsWith('birthday:') &&
@@ -353,7 +407,7 @@ class WasteSettings {
   List<WastePickup> pickups(Iterable<Occurrence> occurrences) {
     final byDay = <DateTime, (Set<WasteKind>, List<String>)>{};
     for (final o in occurrences) {
-      if (!isPickup(o.event)) continue;
+      if (!isPickup(o)) continue;
       final kind = WasteKind.of(o.event.title);
       final day = DateTime(o.start.year, o.start.month, o.start.day);
       final entry = byDay.putIfAbsent(day, () => ({}, []));

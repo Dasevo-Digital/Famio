@@ -40,7 +40,7 @@ DayPreview? buildDayPreview(
     for (final o in engine.occurrencesForDays(day, end))
       if (!o.start.isBefore(engine.calendar.day(day)) &&
           !isBirthdaySource(o.event.sourceId) &&
-          !(bins?.isPickup(o.event) ?? false) &&
+          !(bins?.isPickup(o) ?? false) &&
           engine.eventConcernsMe(o.event))
         o,
   ];

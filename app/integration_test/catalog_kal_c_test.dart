@@ -848,7 +848,9 @@ void main() {
     (tester) async {
       final (f, calendars) = await prepare(tester);
       final date = DateFormat.MMMEd('de');
-      final tour3 = inDays(3), yellow = inDays(4), rest = inDays(5);
+      // The own one before the calendars' last day: after that, titles
+      // count in December as well (#728).
+      final tour3 = inDays(3), rest = inDays(5), yellow = inDays(6);
       final tour7 = inDays(6);
       calendars.feeds['entsorger'] = ics('Entsorger', [
         Appointment('tour3', 'Tour 3', tour3),
