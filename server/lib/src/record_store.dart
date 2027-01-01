@@ -432,6 +432,13 @@ class RecordStore {
         ticks.contains(_dueTick) &&
         (done || _movesOn(existing.data, theirs))) {
       take(const ['due', 'remindAt', 'monthDay']);
+      // Counted here, whatever their app says (#735). Reported as done
+      // (Home Assistant), it is counted when the server moves it on.
+      if (data['done'] != true && _movesOn(existing.data, data)) {
+        data[Task.doneCountsKey] = Task.doneCountsToJson(
+          Task.countDone(Task.doneCountsIn(data), _yearOf(incoming)),
+        );
+      }
     }
     final steps = _steps(theirs);
     if (existing.data['checklist'] case final List<Object?> list) {
@@ -532,6 +539,61 @@ class RecordStore {
     return _sameDay(next, to) &&
         (previous == null || previous.isBefore(latest));
   }
+
+  /// How often a repeating task was ticked off ([Task.doneCounts], #735).
+  /// An app before 2.0.81 leaves it out: the number stays, and goes up when
+  /// that app moved the task on by ticking it off, down when it took that
+  /// back. Someone who has not seen the stored version ([unseen]) does not
+  /// know the ticks in it: the higher number counts, so of two people
+  /// ticking at the same time at most one tick is missing.
+  SyncRecord _keepDoneCounts(
+    SyncRecord next,
+    SyncRecord? previous, {
+    bool unseen = false,
+  }) {
+    if (next.collection != Collections.tasks ||
+        next.deleted ||
+        previous == null ||
+        previous.deleted) {
+      return next;
+    }
+    final had = Task.doneCountsIn(previous.data);
+    final Map<int, int> counts;
+    if (next.data.containsKey(Task.doneCountsKey)) {
+      if (!unseen || had.isEmpty) return next;
+      final sent = Task.doneCountsIn(next.data);
+      counts = Task.recentCounts({
+        for (final year in {...had.keys, ...sent.keys})
+          year: max(had[year] ?? 0, sent[year] ?? 0),
+      });
+    } else {
+      // Reported as done, it is counted when the server moves it on.
+      final by = next.data['done'] == true
+          ? 0
+          : _movesOn(previous.data, next.data)
+          ? 1
+          : !unseen && _movesOn(next.data, previous.data)
+          ? -1
+          : 0;
+      if (by == 0 && !previous.data.containsKey(Task.doneCountsKey)) {
+        return next;
+      }
+      counts = by == 0 ? had : Task.countDone(had, _yearOf(next), by: by);
+    }
+    return next.copyWith(
+      data: {...next.data, Task.doneCountsKey: Task.doneCountsToJson(counts)},
+    );
+  }
+
+  /// The year for the family in which [r] was written.
+  int _yearOf(SyncRecord r) => tz.TZDateTime.fromMillisecondsSinceEpoch(
+    assignmentLocation?.call() ?? tz.UTC,
+    r.updatedAt,
+  ).year;
+
+  /// [r] without what the server counts itself ([Task.doneCounts]).
+  static SyncRecord _uncounted(SyncRecord r) =>
+      r.copyWith(data: {...r.data}..remove(Task.doneCountsKey));
 
   /// A tick from an app before 2.0.78, which does not know
   /// [Task.monthDay]: it moves a task for the 31st that is due on 28
@@ -1162,7 +1224,7 @@ class RecordStore {
           partlyKept =
               !(everyday && request.resettable) &&
               !stale &&
-              !_sameData(sent, incoming);
+              !_sameData(_uncounted(sent), _uncounted(incoming));
           if (merged && _sameData(incoming, prior)) {
             // Nothing of theirs is left to store: the device takes the task
             // as it is.
@@ -1185,6 +1247,21 @@ class RecordStore {
             // lost, and they come after it (#558).
             incoming = incoming.copyWith(updatedAt: prior.updatedAt + 1);
           }
+        } else {
+          incoming = _keepDoneCounts(
+            incoming,
+            prior,
+            unseen:
+                existing != null &&
+                !existing.deleted &&
+                _unseen(
+                  existing,
+                  _origin(existing),
+                  base: change.rev,
+                  userId: userId,
+                  session: session,
+                ),
+          );
         }
         incoming = _allowanceFromNow(incoming, existing);
         incoming = _keepTimetable(
@@ -1346,7 +1423,10 @@ class RecordStore {
             data: (change.data['deletionSnapshot'] as Map)
                 .cast<String, Object?>(),
           );
-          snapshot = _keepEventFiles(snapshot, existing);
+          snapshot = _keepDoneCounts(
+            _keepEventFiles(snapshot, existing),
+            existing,
+          );
           // What comes back from the bin follows the same rules as a write:
           // a child cannot hide a family record in its own bin.
           if (change.collection == Collections.shoppingLists ||
@@ -1649,15 +1729,15 @@ class RecordStore {
     required int now,
   }) {
     final other = stored.updatedBy;
-    // The same member: only from another device that is known as such.
-    final otherDevice =
-        session != null &&
-        origin?.session != null &&
-        origin!.session != session;
     if (!Collections.conflictTracked.contains(lost.collection) ||
-        base >= (origin?.rev ?? stored.rev) ||
+        !_unseen(
+          stored,
+          origin,
+          base: base,
+          userId: userId,
+          session: session,
+        ) ||
         other == null ||
-        (other == userId && !otherDevice) ||
         other == serverMemberId ||
         (lost.deleted && kept.deleted) ||
         _sameContent(lost, kept)) {
@@ -1679,6 +1759,24 @@ class RecordStore {
       ),
       previous: _get(Collections.conflicts, conflict.id),
     );
+  }
+
+  /// Whether [userId], who writes on the version of revision [base], has not
+  /// seen what [stored] holds: it came later, from someone else or from
+  /// another device of theirs that is known as such.
+  static bool _unseen(
+    SyncRecord stored,
+    ({int rev, String? session})? origin, {
+    required int base,
+    required String userId,
+    required String? session,
+  }) {
+    final otherDevice =
+        session != null &&
+        origin?.session != null &&
+        origin!.session != session;
+    return base < (origin?.rev ?? stored.rev) &&
+        (stored.updatedBy != userId || otherDevice);
   }
 
   /// What hangs on an appointment goes with it: when it becomes confidential
@@ -2052,6 +2150,8 @@ class RecordStore {
     Map<String, Object?> core(SyncRecord r) => {
       for (final e in r.data.entries)
         if (e.key != SyncRecord.visibilityKey &&
+            // Two who ticked off the same day say the same (#735).
+            e.key != Task.doneCountsKey &&
             !e.key.startsWith(SyncRecord.externalPrefix))
           e.key: e.value,
     };

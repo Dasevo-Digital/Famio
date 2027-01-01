@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:famio/src/app_state.dart';
 import 'package:famio/src/data/family_data.dart';
 import 'package:famio/src/data/year_review.dart';
@@ -153,6 +154,91 @@ void main() {
       [('Mia', 2), ('Papa', 1)],
     );
     expect(yearReview(_family(), 2024).isEmpty, isTrue);
+  });
+
+  group('repeating tasks (#735)', () {
+    final series = Task(
+      id: 's',
+      title: 'Müll',
+      due: DateTime(2027, 1, 4),
+      repeat: TaskRepeat.weekly,
+      createdAt: DateTime(2026, 10, 1),
+    );
+
+    YearReview on(DateTime day, SyncEngine engine, int year) =>
+        withClock(Clock.fixed(day), () => yearReview(engine, year));
+
+    test('each tick counts, and taken back it does not', () {
+      final e = _family()..saveTask(series);
+      for (var i = 0; i < 52; i++) {
+        e.saveTask(
+          e.tasks
+              .firstWhere((t) => t.id == 's')
+              .completed(today: DateTime(2027, 1, 4 + 7 * i)),
+        );
+      }
+      e.saveTask(
+        Task(
+          id: 't3',
+          title: 'Reifen',
+          done: true,
+          completedAt: DateTime(2027, 4, 1),
+        ),
+      );
+      final january = DateTime(2028, 1, 10);
+      expect(on(january, e, 2027).tasksDone, 53);
+      expect(on(january, e, 2027).seriesGap, isNull);
+      final last = e.tasks.firstWhere((t) => t.id == 's');
+      e.saveTask(last.completed(today: DateTime(2027, 12, 31)));
+      expect(on(january, e, 2027).tasksDone, 54);
+      e.saveTask(last);
+      expect(on(january, e, 2027).tasksDone, 53);
+    });
+
+    test('says where they are missing', () {
+      final now = DateTime(2027, 1, 10);
+      // No series at all: nothing to say.
+      expect(on(now, _family(), 2026).seriesGap, isNull);
+      final e = _family()..saveTask(series);
+      final r = on(now, e, 2026);
+      expect((r.tasksDone, r.seriesGap), (1, SeriesGap.notYet));
+      // None there yet in that year.
+      expect(on(now, e, 2025).seriesGap, isNull);
+      expect(on(DateTime(2028, 12, 31), e, 2027).seriesGap, isNull);
+      expect(on(DateTime(2029), e, 2027).seriesGap, SeriesGap.noLonger);
+    });
+
+    testWidgets('on the page and in the PDF, also with large text', (
+      tester,
+    ) async {
+      final engine = _family()..saveTask(series);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await tester.pumpWidget(
+        AppScope(
+          state: AppState()..engine = engine,
+          child: MaterialApp(
+            theme: famioTheme(Brightness.light),
+            home: const YearReviewScreen(year: 2026),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.textContaining('zählt sie erst ab 2027'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+      final bytes = await tester.runAsync(
+        () => yearReviewPdf(yearReview(engine, 2026)),
+      );
+      expect(String.fromCharCodes(bytes!.take(5)), '%PDF-');
+      await tester.pump(const Duration(seconds: 1));
+    });
   });
 
   test('looks back on the past year until December', () {

@@ -140,6 +140,16 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
                           ),
                       ],
                     ),
+                    if (_seriesNote(review) case final note?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          note,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: FamioColors.of(context).inkSoft,
+                          ),
+                        ),
+                      ),
                     if (review.kids.any(_hasNews)) ...[
                       ListHeading(tr.yearReviewKids),
                       for (final k in review.kids.where(_hasNews))
@@ -229,6 +239,13 @@ List<(int, String)> _numbers(YearReview r) => [
   if (r.meals > 0) (r.meals, tr.yearReviewMeals),
 ];
 
+/// Said where repeating tasks are missing from the numbers (#735).
+String? _seriesNote(YearReview r) => switch (r.seriesGap) {
+  SeriesGap.notYet => tr.yearReviewSeriesFrom2027,
+  SeriesGap.noLonger => tr.yearReviewSeriesRecent,
+  null => null,
+};
+
 /// The review as an A4 PDF in Famio's fonts; photos as far as [files] can
 /// load them (the others are left out).
 Future<Uint8List> yearReviewPdf(YearReview review, {FileCache? files}) async {
@@ -298,6 +315,14 @@ Future<Uint8List> yearReviewPdf(YearReview review, {FileCache? files}) async {
               ),
           ],
         ),
+        if (_seriesNote(review) case final note?)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 8),
+            child: pw.Text(
+              note,
+              style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+            ),
+          ),
         if (review.kids.any(_hasNews)) ...[
           heading(tr.yearReviewKids),
           for (final k in review.kids.where(_hasNews)) ...[

@@ -21,6 +21,7 @@ class Task {
     this.repeat,
     this.repeatEvery = 1,
     this.monthDay,
+    this.doneCounts = const {},
     this.checklist = const [],
     this.photos = const [],
     this.assignmentConfirmation = const AssignmentSettings(),
@@ -41,6 +42,7 @@ class Task {
     repeat: TaskRepeat.parse(r.data['repeat']),
     repeatEvery: (r.data['repeatEvery'] as num?)?.toInt().clamp(1, 99) ?? 1,
     monthDay: monthDayIn(r.data),
+    doneCounts: doneCountsIn(r.data),
     checklist: [
       for (final i in r.data['checklist'] as List? ?? const [])
         if (i is Map) TaskStep.fromJson(i.cast()),
@@ -97,6 +99,52 @@ class Task {
     }
     final last = DateTime(due.year, due.month + 1, 0).day;
     return due.day == last && day > last ? day : null;
+  }
+
+  /// How often a repeating task was ticked off, by year: that only moves it
+  /// on, and the year in review counts it here (#735). The years up to the
+  /// last one before the newest; empty for one-off tasks.
+  ///
+  /// Apps before 2.0.81 do not know it: the server keeps it then, and counts
+  /// their ticks.
+  final Map<int, int> doneCounts;
+
+  /// Key of [doneCounts] in a task's data. Written for every repeating task,
+  /// also when empty: left out, it was an app that does not know it.
+  static const doneCountsKey = 'doneCounts';
+
+  /// [doneCounts] of the task stored as [data].
+  static Map<int, int> doneCountsIn(Map<String, Object?> data) {
+    final stored = data[doneCountsKey];
+    if (stored is! Map) return const {};
+    return {
+      for (final MapEntry(:key, :value) in stored.entries)
+        if (int.tryParse('$key') case final year? when year > 0 && year < 10000)
+          if (value is num && value.isFinite && value >= 1)
+            year: value.clamp(1, 99999).toInt(),
+    };
+  }
+
+  /// [counts] as stored.
+  static Map<String, Object?> doneCountsToJson(Map<int, int> counts) => {
+    for (final year in counts.keys.toList()..sort()) '$year': counts[year],
+  };
+
+  /// [counts] after a task was ticked off in [year], or after that was taken
+  /// back ([by] -1).
+  static Map<int, int> countDone(
+    Map<int, int> counts,
+    int year, {
+    int by = 1,
+  }) => recentCounts({...counts, year: (counts[year] ?? 0) + by});
+
+  /// Of [counts] the newest year and the one before.
+  static Map<int, int> recentCounts(Map<int, int> counts) {
+    final newest = counts.keys.fold(0, (a, b) => a > b ? a : b);
+    return {
+      for (final MapEntry(key: year, value: n) in counts.entries)
+        if (year >= newest - 1 && n > 0) year: n,
+    };
   }
 
   /// Steps to tick off (a packing list …); the task itself is ticked off
@@ -156,6 +204,7 @@ class Task {
     Object? repeat = _keep,
     int? repeatEvery,
     Object? monthDay = _keep,
+    Map<int, int>? doneCounts,
     List<TaskStep>? checklist,
     List<FileRef>? photos,
     AssignmentSettings? assignmentConfirmation,
@@ -180,6 +229,7 @@ class Task {
         : due == _keep || _onSameDay(due as DateTime?, this.due)
         ? this.monthDay
         : null,
+    doneCounts: doneCounts ?? this.doneCounts,
     checklist: checklist ?? this.checklist,
     photos: photos ?? this.photos,
     assignmentConfirmation:
@@ -237,6 +287,7 @@ class Task {
         TaskRepeat.monthly || TaskRepeat.yearly when next.day < meant => meant,
         _ => null,
       },
+      doneCounts: countDone(doneCounts, now.year),
       remindAt: later(remindAt),
       done: false,
       completedAt: null,
@@ -262,6 +313,8 @@ class Task {
     'repeat': repeat?.name,
     'repeatEvery': repeat == null ? null : repeatEvery,
     'monthDay': ?monthDay,
+    if (repeat != null || doneCounts.isNotEmpty)
+      doneCountsKey: doneCountsToJson(doneCounts),
     if (checklist.isNotEmpty)
       'checklist': [for (final i in checklist) i.toJson()],
     if (photos.isNotEmpty) 'photos': [for (final p in photos) p.toJson()],

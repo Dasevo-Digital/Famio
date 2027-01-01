@@ -3457,5 +3457,7 @@
   "localAutoBackupReset": "La copia automática se desactiva. Las copias de tu carpeta se quedan allí.",
   "localAutoBackupNotSaved": "No se pudo guardar en este momento. Inténtalo de nuevo.",
   "phoneCalendarsAllow": "Permitir el acceso",
-  "phoneCalendarsMissing": "Ya no está en este dispositivo: {names}. Famio no puede leer estas citas. Revisa tu selección."
+  "phoneCalendarsMissing": "Ya no está en este dispositivo: {names}. Famio no puede leer estas citas. Revisa tu selección.",
+  "yearReviewSeriesFrom2027": "Las tareas que se repiten no están incluidas: Famio las cuenta a partir de 2027.",
+  "yearReviewSeriesRecent": "Las tareas que se repiten no están incluidas: Famio solo guarda su número de este año y del anterior."
 }

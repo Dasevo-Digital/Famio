@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:famio_client/famio_client.dart';
 
 import 'family_data.dart';
@@ -15,6 +16,14 @@ typedef ReviewChild = ({
   double? grownCm,
 });
 
+/// Why [YearReview.tasksDone] has no repeating tasks (#735): a year before
+/// Famio counted them, or one whose numbers are gone
+/// ([Task.recentCounts]).
+enum SeriesGap { notYet, noLonger }
+
+/// From this year on ticking off a repeating task is counted.
+const seriesCountedFrom = 2027;
+
 /// What the family did in one year: numbers, the children's milestones,
 /// trips, photos from the chat and who did the most chores.
 class YearReview {
@@ -22,6 +31,7 @@ class YearReview {
     required this.year,
     required this.events,
     required this.tasksDone,
+    this.seriesGap,
     required this.choresDone,
     required this.messages,
     required this.meals,
@@ -37,6 +47,9 @@ class YearReview {
   /// Days with family events (own calendar, not subscriptions).
   final int events;
   final int tasksDone;
+
+  /// Null when repeating tasks are counted, or there are none.
+  final SeriesGap? seriesGap;
   final int choresDone;
   final int messages;
   final int meals;
@@ -112,10 +125,27 @@ YearReview yearReview(SyncEngine engine, int year) {
     perMember[p.memberId] = (perMember[p.memberId] ?? 0) + 1;
   }
 
+  final tasks = engine.tasks;
+  final counted = year >= seriesCountedFrom && year >= clock.now().year - 1;
+  final gap =
+      !counted &&
+          tasks.any(
+            (t) => t.repeat != null && (t.createdAt?.isBefore(to) ?? true),
+          )
+      ? (year < seriesCountedFrom ? SeriesGap.notYet : SeriesGap.noLonger)
+      : null;
+  var tasksDone = tasks.where((t) => inYear(t.completedAt)).length;
+  if (counted) {
+    for (final t in tasks) {
+      tasksDone += t.doneCounts[year] ?? 0;
+    }
+  }
+
   return YearReview(
     year: year,
     events: events,
-    tasksDone: engine.tasks.where((t) => inYear(t.completedAt)).length,
+    tasksDone: tasksDone,
+    seriesGap: gap,
     choresDone: done.length,
     messages: messages.length,
     meals: engine.plannedMeals(from, to).length,

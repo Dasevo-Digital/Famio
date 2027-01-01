@@ -355,4 +355,77 @@ void main() {
       expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
     });
   });
+
+  group('how often a repeating task was ticked off (#735)', () {
+    final bins = Task(
+      id: 't',
+      title: 'Müll',
+      due: DateTime(2026, 12, 28),
+      repeat: TaskRepeat.weekly,
+    );
+
+    test('by the year of the tick, this one and the last', () {
+      var t = bins.completed(today: DateTime(2026, 12, 28));
+      t = t.completed(today: DateTime(2027, 1, 4));
+      t = t.completed(today: DateTime(2027, 1, 11));
+      expect(t.doneCounts, {2026: 1, 2027: 2});
+      // Taking it back is the task as it was.
+      expect(t.completed(today: DateTime(2028, 1, 3)).doneCounts, {
+        2027: 2,
+        2028: 1,
+      });
+      // A one-off task says itself when it was done.
+      final once = bins.copyWith(repeat: null).completed(today: DateTime(2027));
+      expect(once.doneCounts, isEmpty);
+      expect(once.toData().containsKey(Task.doneCountsKey), isFalse);
+    });
+
+    test('kept with the task, and there also while nothing is counted', () {
+      expect(bins.toData()[Task.doneCountsKey], isEmpty);
+      final ticked = bins.completed(today: DateTime(2027, 1, 4));
+      SyncRecord stored(Map<String, Object?> data) => SyncRecord(
+        collection: Collections.tasks,
+        id: 't',
+        data: data,
+        updatedAt: 1,
+      );
+      expect(ticked.toData()[Task.doneCountsKey], {'2027': 1});
+      final read = Task.fromRecord(stored(ticked.toData()));
+      expect(read.doneCounts, {2027: 1});
+      expect(read.copyWith(title: 'Altpapier').doneCounts, {2027: 1});
+      // No longer repeating: what was done stays counted.
+      expect(read.copyWith(repeat: null).toData()[Task.doneCountsKey], {
+        '2027': 1,
+      });
+      for (final junk in [
+        null,
+        'viele',
+        [1],
+        {'2027': 'x', 'bald': 3, '2026': -1, '-5': 2, '2025': double.infinity},
+      ]) {
+        expect(Task.doneCountsIn({Task.doneCountsKey: junk}), isEmpty);
+      }
+    });
+
+    test('an answer to who takes care of it does not depend on it', () {
+      SyncRecord stored(Map<int, int> counts) => SyncRecord(
+        collection: Collections.tasks,
+        id: 't',
+        data: Task(
+          id: 't',
+          title: 'Müll',
+          due: DateTime(2027, 1, 4),
+          repeat: TaskRepeat.weekly,
+          assigneeIds: const ['papa'],
+          assignmentConfirmation: const AssignmentSettings(required: true),
+          doneCounts: counts,
+        ).toData(),
+        updatedAt: 1,
+      );
+      expect(
+        assignmentRequests(stored({2027: 7})).single.fingerprint,
+        assignmentRequests(stored({})).single.fingerprint,
+      );
+    });
+  });
 }
