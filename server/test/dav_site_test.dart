@@ -84,6 +84,70 @@ void main() {
     }
   });
 
+  // A server behind an HTTPS proxy it does not know of writes http:// into
+  // its answers: the calendar is found, and nothing goes out in the clear.
+  for (final (name, home, calendar) in [
+    ('the folder', 'http://cal.beispiel.example/home/', '/cal/'),
+    ('the calendar', '/home/', 'http://cal.beispiel.example/cal/'),
+    ('a port of its own', '/home/', 'http://cal.beispiel.example:5232/cal/'),
+  ]) {
+    test('http:// for $name becomes https://', () async {
+      final asked = <Uri>[];
+      String answer(String href, String props) =>
+          '<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
+          '<d:response><d:href>$href</d:href><d:propstat><d:prop>$props</d:prop>'
+          '<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+          '</d:multistatus>';
+      final dav = DavClient(
+        MockClient((request) async {
+          asked.add(request.url);
+          return http.Response(
+            request.url.path == '/'
+                ? answer(
+                    '/',
+                    '<c:calendar-home-set><d:href>$home</d:href>'
+                        '</c:calendar-home-set>',
+                  )
+                : answer(
+                    calendar,
+                    '<d:resourcetype><d:collection/><c:calendar/>'
+                    '</d:resourcetype><d:displayname>K</d:displayname>',
+                  ),
+            207,
+          );
+        }),
+        username: 'mama',
+        password: 'geheim',
+      );
+      final found = await dav.discover(
+        Uri.parse('https://cal.beispiel.example/'),
+      );
+      expect(
+        [for (final c in found) c.url],
+        ['https://cal.beispiel.example/cal/'],
+      );
+      expect(asked.map((url) => url.scheme).toSet(), {'https'});
+    });
+  }
+
+  test('an address in the home network stays as it is', () {
+    for (final (base, next, to) in [
+      ('http://nas:5232/', 'http://nas:5232/cal/', 'http://nas:5232/cal/'),
+      (
+        'https://cal.beispiel.example:8443/dav/',
+        'http://cal.beispiel.example/cal/',
+        'https://cal.beispiel.example:8443/cal/',
+      ),
+      (
+        'https://cal.beispiel.example/',
+        'http://p42.beispiel.example/cal/',
+        'http://p42.beispiel.example/cal/',
+      ),
+    ]) {
+      expect('${DavClient.resolveSecure(Uri.parse(base), next)}', to);
+    }
+  });
+
   test('nor calendars an answer places elsewhere', () async {
     String entry(String href, String props) =>
         '<d:response><d:href>$href</d:href><d:propstat><d:prop>$props</d:prop>'

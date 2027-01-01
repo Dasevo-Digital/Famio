@@ -320,7 +320,11 @@ class CalDavSync {
     final owner = row['user_id'] as String;
     final onlyMine = row['only_mine'] == 1;
     final audience = _audience(row);
-    final calendar = Uri.parse(row['calendar_url'] as String);
+    // One kept as http:// by a version before: see [DavClient.resolveSecure].
+    final calendar = DavClient.resolveSecure(
+      Uri.parse(row['server_url'] as String),
+      row['calendar_url'] as String,
+    );
     final client = _client(row);
     final links = _links(accountId);
     var changed = false;

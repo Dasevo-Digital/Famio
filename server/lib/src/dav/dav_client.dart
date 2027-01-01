@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:famio_shared/famio_shared.dart';
 import 'package:http/http.dart' as http;
 import 'package:xml/xml.dart';
+
 import '../i18n.dart';
 import '../remote_stream.dart';
 import 'site.dart';
@@ -163,14 +164,7 @@ class DavClient {
           response.statusCode < 400 &&
           location != null) {
         await response.stream.listen((_) {}, onError: (Object _) {}).cancel();
-        var next = target.resolve(location);
-        if (target.isScheme('https') &&
-            next.isScheme('http') &&
-            next.host == target.host) {
-          // A server that does not know of its proxy: never in the clear.
-          next = next.replace(scheme: 'https', port: target.port);
-        }
-        target = _trusted(url, next);
+        target = _trusted(url, resolveSecure(target, location));
         continue;
       }
       final bytes = <int>[];
@@ -212,12 +206,26 @@ class DavClient {
     throw DavException(t('Zu viele Weiterleitungen'));
   }
 
-  /// [next], if the login for [known] may go there as well (#732).
+  /// The address [next] names, seen from [base]. A server that does not know
+  /// of its proxy calls itself http://: never in the clear if it was asked
+  /// over HTTPS.
+  static Uri resolveSecure(Uri base, String next) {
+    final url = base.resolve(next);
+    return base.isScheme('https') &&
+            url.isScheme('http') &&
+            url.host == base.host
+        ? url.replace(scheme: 'https', port: base.port)
+        : url;
+  }
+
+  /// Whether the login for [known] may go to [next] as well (#732).
+  static bool _mayLogin(Uri known, Uri next) =>
+      sameSite(known, next) &&
+      !(known.isScheme('https') && next.isScheme('http'));
+
+  /// [next], if [_mayLogin].
   static Uri _trusted(Uri known, Uri next) {
-    if (sameSite(known, next) &&
-        !(known.isScheme('https') && next.isScheme('http'))) {
-      return next;
-    }
+    if (_mayLogin(known, next)) return next;
     throw DavException(
       t(
         '{host} verweist auf {other}. Dorthin schickt Famio das Passwort nicht von selbst. Stimmt die Adresse, trage sie direkt ein.',
@@ -293,19 +301,19 @@ class DavClient {
           t('Unter dieser Adresse wurde kein CalDAV-Konto gefunden'),
         );
       }
-      final principalUrl = _trusted(start, base.resolve(principal));
+      final principalUrl = _trusted(start, resolveSecure(base, principal));
       final (p, pBase) = await propfind(principalUrl, props);
       base = pBase;
       home = p.firstOrNull?.href_(_caldav, 'calendar-home-set');
       if (home == null) throw DavException(t('Keine Kalender gefunden'));
     }
-    final homeUrl = _trusted(start, base.resolve(home));
+    final homeUrl = _trusted(start, resolveSecure(base, home));
     final (list, listBase) = await propfind(homeUrl, props, depth: '1');
     return [
       for (final e in list)
         if (e.isA(_caldav, 'calendar') &&
             // One kept elsewhere would get the login with every sync.
-            sameSite(start, listBase.resolve(e.href)))
+            _mayLogin(start, resolveSecure(listBase, e.href)))
           ?_calendar(e, listBase),
     ];
   }
@@ -335,7 +343,7 @@ class DavClient {
         );
     final name = e.text(_dav, 'displayname');
     return CalDavCalendarInfo(
-      url: base.resolve(e.href).toString(),
+      url: resolveSecure(base, e.href).toString(),
       name: name == null || name.isEmpty ? t('Kalender') : name,
       color: _color(e.text(_ical, 'calendar-color')),
       readOnly: readOnly,
