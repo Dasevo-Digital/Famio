@@ -4,6 +4,26 @@ The most important things of each version in a few lines. The app shows
 its version's section once after an update; the detailed release notes are
 with the releases.
 
+## 2.0.81 – Photos from the gallery, a new day and substitutes
+
+- On phones, photos now come from the gallery, up to ten at once. JPEG and PNG
+  photos go to the family without the place where they were taken.
+- If Famio stays open overnight, calendar, meal plan, money and timetable show
+  the new day in the morning.
+- Whoever stands in for you sees tasks that are not meant for everyone only if
+  you allow it. If someone else enters an absence for you, you get a
+  notification.
+- Chores for adults are under “Today” and on the start page and can be ticked
+  off.
+- The reminder to buy more medicine comes reliably at 9 o'clock. If the waste
+  calendar ends with the year, Famio tells you in time.
+- Famio without a server now books the weekly pocket money by itself, from this
+  version on.
+- If you sign out an Android phone, its notifications end as well. On a computer
+  Famio opens documents and media directly; anything else you can save.
+- The year in review with photos can be saved as a PDF again, and from 2027 it
+  also counts repeating tasks.
+
 ## 2.0.80 – See who sees what, and calendars from your phone
 
 - Appointments, notes, documents and more show who can see them before you

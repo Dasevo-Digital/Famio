@@ -4,6 +4,26 @@ Je Version das Wichtigste in wenigen Zeilen. Die App zeigt den Abschnitt
 ihrer Version nach einem Update einmal an; die ausführlichen Release-Texte
 stehen bei den Releases.
 
+## 2.0.81 – Fotos aus der Galerie, ein neuer Tag und Vertretungen
+
+- Fotos kommen am Handy jetzt aus der Galerie, bis zu zehn auf einmal. JPEG- und
+  PNG-Fotos gehen ohne den Aufnahmeort an die Familie.
+- Bleibt Famio über Nacht offen, zeigen Kalender, Essensplan, Finanzen und
+  Stundenplan am Morgen den neuen Tag.
+- Wer dich vertritt, sieht Aufgaben, die nicht für alle bestimmt sind, nur mit
+  deiner Zustimmung. Trägt jemand anderes eine Abwesenheit für dich ein,
+  bekommst du eine Mitteilung.
+- Ämter für Erwachsene stehen unter „Heute“ und auf der Startseite und lassen
+  sich abhaken.
+- „Bald nachkaufen“ kommt verlässlich um 9 Uhr. Endet der Abfallkalender mit dem
+  Jahr, sagt Famio rechtzeitig Bescheid.
+- Famio ohne Server bucht das wöchentliche Taschengeld selbst, ab dieser
+  Version.
+- Meldest du ein Android-Handy ab, enden dort auch die Mitteilungen. Am Computer
+  öffnet Famio Dokumente und Medien direkt, anderes kannst du speichern.
+- Der Jahresrückblick mit Fotos lässt sich wieder als PDF speichern und zählt ab
+  2027 auch wiederkehrende Aufgaben mit.
+
 ## 2.0.80 – Sehen, wer was sieht, und Kalender vom Handy
 
 - Termine, Notizen, Dokumente und mehr zeigen vor dem Speichern, wer sie sehen

@@ -4,6 +4,26 @@ Lo más importante de cada versión en pocas líneas. La app muestra una vez
 el apartado de su versión tras una actualización; las notas detalladas
 están en las versiones publicadas.
 
+## 2.0.81 – Fotos de la galería, un nuevo día y suplencias
+
+- En el móvil las fotos vienen ahora de la galería, hasta diez a la vez. Las
+  fotos JPEG y PNG llegan a la familia sin el lugar donde se hicieron.
+- Si Famio se queda abierto por la noche, el calendario, las comidas, el dinero
+  y el horario muestran por la mañana el nuevo día.
+- Quien te sustituye ve las tareas que no son para todos solo si tú lo permites.
+  Si otra persona anota una ausencia tuya, recibes un aviso.
+- Los encargos de los adultos están en «Hoy» y en la página de inicio y se
+  pueden marcar como hechos.
+- El aviso para comprar más medicamento llega siempre a las 9. Si el calendario
+  de basura termina con el año, Famio lo dice a tiempo.
+- Famio sin servidor apunta por sí solo la paga semanal, a partir de esta
+  versión.
+- Si cierras la sesión de un móvil Android, también terminan sus avisos. En el
+  ordenador Famio abre directamente documentos y medios; lo demás lo puedes
+  guardar.
+- El resumen del año con fotos se puede guardar otra vez como PDF y desde 2027
+  cuenta también las tareas que se repiten.
+
 ## 2.0.80 – Ver quién ve qué, y calendarios del móvil
 
 - Citas, notas, documentos y más muestran quién puede verlos antes de guardar.
