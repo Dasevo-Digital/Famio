@@ -4368,12 +4368,12 @@ void main() {
     (tester) async {
       final f = await theFamily();
       final state = await start(tester);
-      final before = state.engine!.pregnancies.length;
       await kidsList(tester);
       await tap(tester, find.byTooltip(de.kidsAddChildPregnancy));
       await tap(tester, find.text(de.commonPregnancy).last);
       await waitFor(tester, find.text(de.pregnancyDueDate2));
-      // KIN-118.
+      // KIN-118. Counted now: those of other tests come with the first sync.
+      final before = state.engine!.pregnancies.length;
       await tap(tester, find.text(de.commonSave).last);
       await waitFor(tester, snackText(de.pregnancyPleaseEnterDueDate));
       expect(find.text(de.pregnancyDueDate2), findsOneWidget);
