@@ -190,8 +190,10 @@ void main() {
     expect(who(engine, ['m1', 'm2']), ['m1']);
     expect(who(engine, ['m1']), ['m1']);
     engine.saveAbsence(away(agreed: true));
-    expect(who(engine, ['m1', 'm2']), ['k1']);
+    expect(who(engine, ['m1', 'g1']), ['k1']);
     expect(who(engine, ['m1']), ['m1']);
+    // Somebody who is no longer in the family saw it too.
+    expect(who(engine, ['m1', 'left']), ['m1']);
 
     // Nobody agrees for somebody else, and what the note of the server
     // says about a substitute goes back with the task.
