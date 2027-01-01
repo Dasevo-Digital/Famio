@@ -58,16 +58,24 @@ extension _AuthRoutes on FamioApi {
     final username = body['username'] as String? ?? '';
     // No account has such a name, and with a # the throttle keeps its other
     // counts: refused as any wrong one, without working through it (#730).
+    var epoch = 0;
     final noName =
         username.trim().length > Accounts.maxUsername || username.contains('#');
     final member = await _attempt(
       clientAddress.of(request),
       noName ? '#no-name' : username,
-      () async => noName
-          ? null
-          : await accounts.verify(username, body['password'] as String? ?? ''),
+      () async {
+        if (noName) return null;
+        final member = await accounts.verify(
+          username,
+          body['password'] as String? ?? '',
+        );
+        if (member != null) epoch = accounts.passwordEpoch(member.id);
+        return member;
+      },
     );
-    if (member == null) {
+    // Also if the password was changed just now (#731).
+    if (member == null || accounts.passwordEpoch(member.id) != epoch) {
       throw ApiException(
         401,
         'invalid_credentials',
@@ -85,6 +93,7 @@ extension _AuthRoutes on FamioApi {
         device: device,
         expires: now.add(const Duration(minutes: 5)),
         tries: 0,
+        epoch: epoch,
       );
       return _json({'twoFactorRequired': true, 'challenge': challenge});
     }
@@ -96,7 +105,10 @@ extension _AuthRoutes on FamioApi {
     final body = await _body(request, limit: FamioApi.maxOpenJsonBytes);
     final id = body['challenge'] as String? ?? '';
     final challenge = _challenges[id];
-    if (challenge == null || challenge.expires.isBefore(DateTime.now())) {
+    // Not after a new password either: this one was for the old (#731).
+    if (challenge == null ||
+        challenge.expires.isBefore(DateTime.now()) ||
+        accounts.passwordEpoch(challenge.userId) != challenge.epoch) {
       _challenges.remove(id);
       throw ApiException(
         401,
@@ -118,6 +130,7 @@ extension _AuthRoutes on FamioApi {
           device: challenge.device,
           expires: challenge.expires,
           tries: tries,
+          epoch: challenge.epoch,
         );
       }
       throw ApiException(401, 'invalid_code', t('Der Code stimmt nicht'));

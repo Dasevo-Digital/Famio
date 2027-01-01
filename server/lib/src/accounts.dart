@@ -267,8 +267,14 @@ class Accounts {
           ]).firstOrNull?['reason']
           as String?;
 
-  /// [check]: false for a password the rules would refuse today, as an
-  /// older version took it.
+  /// Counts the passwords set for each member since the server started.
+  final _passwordEpochs = <String, int>{};
+
+  /// Changes whenever [userId] gets another password: a sign-in that is
+  /// still on its way was for the one before (#731).
+  int passwordEpoch(String userId) => _passwordEpochs[userId] ?? 0;
+
+  /// [check]: false keeps a password that newer rules would refuse.
   /// [beforeStoring] runs once the hash is ready, which takes its time:
   /// it may throw to keep the old password (#373).
   Future<void> setPassword(
@@ -283,6 +289,7 @@ class Accounts {
       hash,
       userId,
     ]);
+    _passwordEpochs[userId] = passwordEpoch(userId) + 1;
   }
 
   /// Checks the password rules and hashes it off the main isolate, so a
@@ -670,39 +677,39 @@ class Accounts {
     [userId, locationScope, sessionId],
   ).isNotEmpty;
 
-  /// Returns the member if [password] matches, otherwise null.
+  /// Returns the member if [password] matches, otherwise null. An account
+  /// without a password and one whose hash has fewer rounds take as long as
+  /// any other, and as a name nobody has: timing reveals nothing (#731).
   Future<FamilyMember?> verify(String username, String password) async {
     final rows = _db.select(
       'SELECT *, $_careUntil FROM users WHERE username = ?',
       [username.trim()],
     );
-    if (rows.isEmpty) {
-      await _hash(password); // Same work either way: timing reveals nothing.
-      return null;
+    final id = rows.firstOrNull?['id'] as String?;
+    final stored = rows.firstOrNull?['password_hash'] as String?;
+    final epoch = id == null ? 0 : passwordEpoch(id);
+    final rounds = stored == null ? 0 : _rounds(stored);
+    final right = stored != null && await _matches(password, stored);
+    if (rounds < iterations) {
+      if (!right) {
+        await _pbkdf2Async(utf8.encode(password), _noSalt, iterations - rounds);
+      } else {
+        // With more rounds from now on, unless it was changed meanwhile.
+        final renewed = await _hash(password);
+        _db.execute(
+          'UPDATE users SET password_hash = ? WHERE id = ?'
+          ' AND password_hash = ?',
+          [renewed, id, stored],
+        );
+      }
     }
-    final row = rows.first;
-    final stored = row['password_hash'] as String?;
-    if (stored == null) {
-      await _hash(password);
-      return null;
-    }
-    final missing = iterations - _rounds(stored);
-    if (!await _matches(password, stored)) {
-      // A hash with fewer rounds would answer sooner than an unknown name.
-      if (missing > 0) await _pbkdf2Async(const [0], const [0], missing);
-      return null;
-    }
-    if (missing > 0) {
-      // Only in place of the one just checked: the password may have been
-      // changed meanwhile.
-      _db.execute(
-        'UPDATE users SET password_hash = ?1'
-        ' WHERE id = ?2 AND password_hash = ?3',
-        [await _hash(password), row['id'], stored],
-      );
-    }
-    return _member(row);
+    if (!right) return null;
+    // Changed while it was being checked: against the new one (#731).
+    if (passwordEpoch(id!) != epoch) return verify(username, password);
+    return byId(id);
   }
+
+  static final _noSalt = Uint8List(16);
 
   Future<bool> checkPassword(String userId, String password) async {
     final rows = _db.select('SELECT password_hash FROM users WHERE id = ?', [
@@ -1122,7 +1129,20 @@ class Accounts {
     return diff == 0;
   }
 
-  static Future<List<int>> _pbkdf2Async(
+  /// Rounds worked through so far, for the tests: as good as the time.
+  int roundsDone = 0;
+
+  Future<List<int>> _pbkdf2Async(
+    List<int> password,
+    List<int> salt,
+    int rounds,
+  ) {
+    roundsDone += rounds;
+    return _derive(password, salt, rounds);
+  }
+
+  // On its own: what runs in the isolate must not hold on to this object.
+  static Future<List<int>> _derive(
     List<int> password,
     List<int> salt,
     int rounds,

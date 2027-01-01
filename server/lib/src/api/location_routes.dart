@@ -19,10 +19,13 @@ extension _LocationRoutes on FamioApi {
   /// phone's location-only token, see [_locationDeviceToken]), never Home
   /// Assistant's ingress then; without one the ingress user.
   FamilyMember _reporter(Request request, String? token) {
+    final app = token == null ? null : accounts.userForToken(token);
+    // The app's sign-in counts as it does everywhere else; the token that
+    // can only report goes on in the background (#731).
+    if (app != null) _checkTwoFactorPolicy(request, app, token!);
     final member = token == null
         ? _ingressMember(request)
-        : accounts.userForToken(token) ??
-              accounts.userForToken(token, scope: _locationScope);
+        : app ?? accounts.userForToken(token, scope: _locationScope);
     if (member == null) {
       throw ApiException(401, 'unauthorized', t('Nicht angemeldet'));
     }

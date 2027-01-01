@@ -156,11 +156,18 @@ class FamioApi {
   /// Sign-in with an OpenID Connect provider; null in some tests.
   final SsoService? sso;
 
-  /// Logins waiting for the second factor: challenge → user, device.
+  /// Logins waiting for the second factor: challenge → user, device and
+  /// which password was given (see [Accounts.passwordEpoch]).
   final _challenges =
       <
         String,
-        ({String userId, String? device, DateTime expires, int tries})
+        ({
+          String userId,
+          String? device,
+          DateTime expires,
+          int tries,
+          int epoch,
+        })
       >{};
 
   /// Short-lived, one-time approvals for signing the same account in on a
