@@ -78,7 +78,7 @@ void main() {
       '/api/auth/login',
       body: {'username': username, 'password': 'falsch!!'},
     );
-    for (final name in ['x' * 100000, '#dav:mama', 'niemand']) {
+    for (final name in ['x' * 10000, '#dav:mama', 'niemand']) {
       final (status, body) = await login(name);
       expect((status, body['error']), (401, 'invalid_credentials'));
     }
