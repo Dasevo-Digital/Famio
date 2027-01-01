@@ -182,8 +182,13 @@ void main() {
     ...CalendarEvent(
       id: '',
       title: 'Turnen',
-      start: start ?? tomorrow,
-      end: (start ?? tomorrow).add(const Duration(hours: 1)),
+      // A whole day goes from midnight to midnight.
+      start: allDay
+          ? DateTime(tomorrow.year, tomorrow.month, tomorrow.day)
+          : start ?? tomorrow,
+      end: allDay
+          ? DateTime(tomorrow.year, tomorrow.month, tomorrow.day + 1)
+          : (start ?? tomorrow).add(const Duration(hours: 1)),
       memberIds: members,
       confidential: confidential,
       pickerId: picker,

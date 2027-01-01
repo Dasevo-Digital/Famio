@@ -8,11 +8,12 @@
 #   TZ=UTC tool/shifted_clock/run.sh "2027-12-31 23:58" server
 #
 # Red without a fault: temp_files_test (files keep their real times),
-# encryption_test and data_access_test (the container's network and root).
+# encryption_test and data_access_test (the container's network and root),
+# deploy_files_test (the files it reads are not copied).
 set -euo pipefail
 
 if [ $# -lt 1 ]; then
-  sed -n '2,12p' "$0"
+  sed -n '2,13p' "$0"
   exit 64
 fi
 date=$1
