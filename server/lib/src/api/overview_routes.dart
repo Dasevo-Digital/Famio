@@ -81,13 +81,14 @@ extension _OverviewRoutes on FamioApi {
               Collections.events,
               Collections.externalEvents,
             ])
-              for (final r in visible(collection))
-                ...CalendarEvent.fromRecord(r)
-                    .inTimeZone(location.name)
-                    .occurrencesBetween(
-                      calendar.day(today),
-                      calendar.addDays(today, 60),
-                    ),
+              for (final (event, _) in readableEvents(
+                visible(collection),
+                timeZone: location.name,
+              ))
+                ...event.occurrencesBetween(
+                  calendar.day(today),
+                  calendar.addDays(today, 60),
+                ),
           ]);
     final pickups = upcoming.take(5).toList();
     // Turns go pickup by pickup, as in the apps.
@@ -97,8 +98,10 @@ extension _OverviewRoutes on FamioApi {
 
     // --- countdowns -----------------------------------------------------
     final countdowns = <(int, DateTime, Map<String, Object?>)>[];
-    for (final r in visible(Collections.events)) {
-      final event = CalendarEvent.fromRecord(r).inTimeZone(location.name);
+    for (final (event, _) in readableEvents(
+      visible(Collections.events),
+      timeZone: location.name,
+    )) {
       if (!event.countdown) continue;
       final next = event
           .occurrencesBetween(now, calendar.addDays(today, 366))

@@ -13,6 +13,7 @@ import '../api_exception.dart';
 import '../background.dart';
 import '../calendar/event_ics.dart';
 import '../calendar/ics.dart';
+import '../calendar/readable_events.dart';
 import '../calendar/todo_ics.dart';
 import '../family/repeating_tasks.dart';
 import '../record_store.dart';
@@ -883,17 +884,23 @@ class CalDavServer {
       ),
     };
     final audience = stored?.visibleTo;
-    final rejected = records.writeAs(context.member.id, [
-      SyncRecord(
-        collection: collection.records,
-        id: id,
-        data: {...data, SyncRecord.visibilityKey: ?audience},
-        updatedAt: max(
-          DateTime.now().millisecondsSinceEpoch,
-          (stored?.updatedAt ?? 0) + 1,
-        ),
+    final record = SyncRecord(
+      collection: collection.records,
+      id: id,
+      data: {...data, SyncRecord.visibilityKey: ?audience},
+      updatedAt: max(
+        DateTime.now().millisecondsSinceEpoch,
+        (stored?.updatedAt ?? 0) + 1,
       ),
-    ]);
+    );
+    if (!datesInRange(record)) {
+      return _davError(
+        403,
+        '<c:valid-calendar-object-resource/>',
+        message: dateOutOfRange,
+      );
+    }
+    final rejected = records.writeAs(context.member.id, [record]);
     if (rejected.any((r) => r.id == id)) return _status(409);
     if (collection.kind == _Content.tasks) {
       advanceRepeatingTasks(records, [id], location: location());
@@ -1059,6 +1066,11 @@ class CalDavServer {
 
   bool _isExposed(_Context c, _Collection collection, SyncRecord r) =>
       !r.deleted &&
+      // One that cannot be written as a calendar entry costs only itself
+      // (#717).
+      (collection.kind == _Content.events
+          ? readableEvent(r) != null
+          : datesInRange(r)) &&
       records.canAccess(r, c.member.id) &&
       switch (collection.kind) {
         _Content.events =>

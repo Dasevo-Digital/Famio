@@ -24,6 +24,7 @@ import 'calendar/calendar_importer.dart';
 import 'calendar/ics_export.dart';
 import 'calendar/ics_file_import.dart';
 import 'calendar/ics_import.dart' show IcsTooComplex, runIsolated;
+import 'calendar/readable_events.dart';
 import 'crypto/tls.dart';
 import 'dav/apple_profile.dart';
 import 'calendar/calendar_access.dart';

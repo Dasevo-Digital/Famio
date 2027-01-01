@@ -1489,6 +1489,8 @@ const sharedEn = <String, String>{
   "Server|Kein Termin (VEVENT) enthalten": "Contains no event (VEVENT)",
   "Server|Keine Kalenderdatei übergeben.": "No calendar file was sent.",
   "Server|Unbekannter Punkt": "Unknown step",
+  "Server|Das Datum liegt zu weit zurück oder zu weit in der Zukunft":
+      "The date is too far in the past or in the future",
   "Server|Die Datei enthält keine Termine.": "The file contains no events.",
   "Server|Bitte eine Adresse wie https://caldav.icloud.com angeben":
       "Please enter an address like https://caldav.icloud.com",

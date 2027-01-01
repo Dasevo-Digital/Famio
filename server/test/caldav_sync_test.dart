@@ -217,6 +217,21 @@ void main() {
     expect(remote.events, isEmpty);
   });
 
+  test('one in a year no calendar has does not hold up the others', () async {
+    final start = RegExp('DTSTART:[0-9]{4}');
+    remote.rewrite = (body) => body.replaceFirstMapped(
+      RegExp(r'BEGIN:VEVENT(?:(?!END:VEVENT)[^])*Urzeit'),
+      (m) => m[0]!.replaceFirst(start, 'DTSTART:0001'),
+    );
+    remote.save(event('odd', 'Urzeit'));
+    remote.save(event('next', 'Zahnarzt'));
+    final state = await sync();
+    expect(state.error, isNull);
+    final titles = famio.events.values.map((e) => e.title);
+    expect(titles, contains('Zahnarzt'));
+    expect(titles, isNot(contains('Urzeit')));
+  });
+
   test('marking an event confidential removes it there', () async {
     famio.save(famio.events['f1']!.copyWith(confidential: true));
     await sync();

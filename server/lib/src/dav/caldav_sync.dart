@@ -13,6 +13,7 @@ import '../api_exception.dart';
 import '../calendar/calendar_access.dart';
 import '../calendar/event_ics.dart';
 import '../calendar/ics_import.dart';
+import '../calendar/readable_events.dart';
 import '../record_store.dart';
 import '../remote_url_policy.dart';
 import 'dav_client.dart';
@@ -372,7 +373,9 @@ class CalDavSync {
       final inScope = _inScope(r, owner, onlyMine);
       if (link == null) {
         if (!inScope) continue;
-        final event = CalendarEvent.fromRecord(r);
+        final event = readableEvent(r);
+        // Nothing the calendar there could take (#717).
+        if (event == null) continue;
         if (event.recurrence == null && event.end.isBefore(cutoff)) continue;
         final path = calendar.resolve('${Uri.encodeComponent(r.id)}.ics').path;
         if (current.containsKey(path)) continue; // Linked to another event.
@@ -399,7 +402,7 @@ class CalDavSync {
         await client.delete(calendar.resolve(link.path), ifMatch: link.etag);
         _dropLink(accountId, link.path);
         pushed = true;
-      } else if (r.rev > link.rev) {
+      } else if (r.rev > link.rev && readableEvent(r) != null) {
         try {
           final etag = await client.put(
             calendar.resolve(link.path),

@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:famio_shared/famio_shared.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../i18n.dart';
 import 'ics.dart';
 import 'ics_export.dart';
 
@@ -250,7 +251,8 @@ ParsedEvent parseEventComponents(
     for (final o in overrides) {
       final original = parseIcsTime(o.property('RECURRENCE-ID'), location);
       if (original == null) continue;
-      skipped.add(_localDate(original, location));
+      final date = _localDate(original, location);
+      if (_near(date)) skipped.add(date);
       if (o.property('STATUS')?.value.toUpperCase() == 'CANCELLED') continue;
       final detachedId = sha1
           .convert(utf8.encode('$id|${original.instant.toIso8601String()}'))
@@ -284,6 +286,14 @@ ParsedEvent parseEventComponents(
     lastModified: lastModified,
   );
 }
+
+/// Why an entry with a date in a year no calendar needs is refused (#717).
+String get dateOutOfRange =>
+    t('Das Datum liegt zu weit zurück oder zu weit in der Zukunft');
+
+/// A date left out of a series centuries away leaves out nothing.
+bool _near(DateTime date) =>
+    date.year >= NoticeTarget.firstYear && date.year <= NoticeTarget.lastYear;
 
 /// Converts one VEVENT; returns the event or why it is not supported.
 (CalendarEvent?, String?) _single(
@@ -362,6 +372,23 @@ ParsedEvent parseEventComponents(
       reminders.add(-d.inMinutes);
     }
   }
+
+  // Otherwise no entry would be stored, and the sync it came with fail.
+  if (!datesInRange(
+    SyncRecord(
+      collection: Collections.events,
+      id: id,
+      data: {
+        'start': start.toIso8601String(),
+        'end': end.toIso8601String(),
+        'recurrence': recurrence?.toJson(),
+      },
+      updatedAt: 0,
+    ),
+  )) {
+    return (null, dateOutOfRange);
+  }
+  exceptions.removeWhere((d) => !_near(d));
 
   final classValue = v.property('CLASS')?.value.toUpperCase();
   final markedConfidential =

@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../background.dart';
+import '../calendar/readable_events.dart';
 import '../accounts.dart';
 import '../api_exception.dart';
 import '../files/file_store.dart';
@@ -737,9 +738,7 @@ class PhotoVaultLink {
         r.id: '${r.data['name'] ?? ''}',
     };
     for (final collection in [Collections.events, Collections.externalEvents]) {
-      for (final r in records.all(collection)) {
-        if (r.deleted) continue;
-        final e = CalendarEvent.fromRecord(r);
+      for (final (e, _) in readableEvents(records.all(collection))) {
         // A birthday is a day, not an appointment.
         if (!e.allDay) continue;
         final calendar = calendars[e.sourceId];

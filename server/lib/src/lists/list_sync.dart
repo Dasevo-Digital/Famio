@@ -1073,7 +1073,9 @@ class _State {
   }) {
     if (isTasks) {
       final t = Task.fromRecord(r);
-      return _State(t.title, t.notes, t.done, dueDates ? t.due : null, [
+      // A day in a year no calendar has is none the other app takes (#717).
+      final due = dueDates && datesInRange(r) ? t.due : null;
+      return _State(t.title, t.notes, t.done, due, [
         if (steps)
           for (final s in t.checklist)
             if (s.text.trim().isNotEmpty) (text: s.text.trim(), done: s.done),

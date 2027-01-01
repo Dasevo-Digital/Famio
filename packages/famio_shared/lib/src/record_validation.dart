@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'calendar_years.dart';
 import 'collections.dart';
 import 'sync_record.dart';
 import 'models/absence.dart';
@@ -42,6 +43,7 @@ import 'models/wish.dart';
 /// Serializing the parsed model also evaluates lazily cast nested lists/maps.
 void validateRecordData(SyncRecord record) {
   if (record.deleted) return;
+  if (!datesInRange(record)) throw const FormatException('Invalid date');
   try {
     if (record.collection == Collections.tasks ||
         record.collection == Collections.events) {

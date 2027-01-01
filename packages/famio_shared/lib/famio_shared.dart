@@ -3,6 +3,7 @@ library;
 
 export 'src/http_transfer.dart';
 export 'src/calendar_clock.dart';
+export 'src/calendar_years.dart';
 
 export 'src/admin.dart';
 export 'src/caldav.dart';

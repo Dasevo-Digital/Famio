@@ -281,8 +281,10 @@ extension _CalendarRoutes on FamioApi {
     };
     final result = <(DateTime, Map<String, Object?>)>[];
     for (final collection in [Collections.events, Collections.externalEvents]) {
-      for (final r in records.all(collection, visibleToMember: member.id)) {
-        final event = CalendarEvent.fromRecord(r).inTimeZone(location.name);
+      for (final (event, _) in readableEvents(
+        records.all(collection, visibleToMember: member.id),
+        timeZone: location.name,
+      )) {
         for (final o in event.occurrencesBetween(from, to)) {
           final source = event.sourceId;
           // A service account shows it as busy, and only learns that much.
@@ -341,10 +343,10 @@ extension _CalendarRoutes on FamioApi {
     final found = feeds.byToken(token);
     if (found == null) return Response.notFound(t('Unbekannter Kalender'));
     final (feed, userId) = found;
-    final events = [
-      for (final r in records.all(Collections.events, visibleToMember: userId))
-        (CalendarEvent.fromRecord(r).inTimeZone(location.name), r),
-    ].where((e) => feed.scope == FeedScope.all || e.$1.involves(userId));
+    final events = readableEvents(
+      records.all(Collections.events, visibleToMember: userId),
+      timeZone: location.name,
+    ).where((e) => feed.scope == FeedScope.all || e.$1.involves(userId));
     return Response.ok(
       exportIcs(
         events: events,
