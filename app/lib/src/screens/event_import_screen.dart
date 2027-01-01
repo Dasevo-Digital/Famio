@@ -530,11 +530,14 @@ class _EventImportScreenState extends State<EventImportScreen>
   static String _when(EventSuggestion e) {
     final day = DateFormat.yMMMEd(appLanguage);
     if (!e.allDay) {
-      return tr.importDay(
+      final text = tr.importDay(
         day.format(e.start),
         DateFormat.jm(appLanguage).format(e.start),
         DateFormat.jm(appLanguage).format(e.end),
       );
+      return DateUtils.isSameDay(e.start, e.end)
+          ? text
+          : '$text (${tr.importNextDay})';
     }
     final last = DateUtils.addDaysToDate(e.end, -1);
     return DateUtils.isSameDay(e.start, last)

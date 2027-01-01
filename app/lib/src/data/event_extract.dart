@@ -248,7 +248,21 @@ String _spokenTimes(String text, {bool evening = false}) {
           _ => m[2]!.toLowerCase().startsWith('y') ? 15 : -15,
         };
         return 'a las ${said(h * 60 + minutes, m, '')}';
-      });
+      })
+      .replaceAllMapped(_shiftThenHours, _withUnit)
+      .replaceAllMapped(_hoursThenShift, _withUnit);
+}
+
+/// The hours of a night shift with the "h" [_time] looks for, if they go on
+/// past midnight ("Nachtdienst 22 bis 6", not "Nachtdienst 3 bis 4 Leute").
+String _withUnit(Match m) {
+  int at(int group) =>
+      int.parse(m[group]!) * 60 + int.parse(m[group + 1] ?? '0');
+  final (start, end) = (at(1), at(3));
+  final over = start >= 17 * 60 && start < 24 * 60
+      ? end <= _noon
+      : start >= 6 * 60 && start < _noon && end <= start;
+  return over ? '${m[0]} h' : m[0]!;
 }
 
 /// "15:30" for [minutes] after midnight or noon: half past three is in the
@@ -283,6 +297,25 @@ String _spoken(
 }
 
 const _noon = 12 * 60;
+
+const _shift =
+    r'(?<![a-zäöüßáéíóúñ])(?:nacht(?:schicht|dienst|wache)|night (?:shift|duty)'
+    r'|turno (?:de noche|nocturno)|guardia (?:de noche|nocturna))'
+    r'(?![a-zäöüßáéíóúñ])';
+const _shiftRange =
+    '(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s*$_unit)?\\s*$_to'
+    '\\s*(\\d{1,2})(?:[:.](\\d{2}))?';
+
+/// "Nachtdienst 22 bis 6", "9-5 night shift": hours without "Uhr" (#695).
+final _shiftThenHours = RegExp(
+  '$_shift[:,]?\\s*(?:(?:von|from|de)\\s+)?$_shiftRange'
+  '(?![\\d:.]|\\s*(?:$_unit|[ap]\\.?\\s?m\\b))',
+  caseSensitive: false,
+);
+final _hoursThenShift = RegExp(
+  '(?<![\\d.:])$_shiftRange(?=\\s+$_shift)',
+  caseSensitive: false,
+);
 
 /// What a time said in words goes on until: "bis 14 Uhr", "to 17:00".
 final _goesUntil = RegExp(
@@ -341,7 +374,9 @@ final _morning = RegExp(
 /// Eight to twelve is late then, one to six early.
 final _night = RegExp(
   r'(?<![a-zäöüßñ])(?:(?:heute|morgen|in der|diese)\s+nacht|nachts'
-  r'|nachtschicht|nachtdienst|at night|night shift)(?![a-zäöüßñ])',
+  r'|nachtschicht|nachtdienst|nachtwache|at night|night (?:shift|duty)'
+  r'|turno (?:de noche|nocturno)|guardia (?:de noche|nocturna))'
+  r'(?![a-zäöüßñ])',
   caseSensitive: false,
 );
 final _evening = RegExp(
@@ -953,8 +988,8 @@ List<EventSuggestion> _extractEvents(
     if (line.isEmpty) continue;
     for (final date in _dates(line, today, lang)) {
       final time =
-          _firstTime(line.substring(date.endIndex), lang) ??
-          _firstTime(line.substring(0, date.startIndex), lang) ??
+          _firstTime(line.substring(date.endIndex), lang, around: line) ??
+          _firstTime(line.substring(0, date.startIndex), lang, around: line) ??
           (date.lastDay == null ? _timeNearby(lines, i, today, lang) : null);
       final (:title, :place) = _titleAndPlace(lines, i, today, lang);
       final DateTime start;
@@ -1218,8 +1253,9 @@ _Date? _build(
 
 typedef _Time = (int, int, int?, int?);
 
-/// (hour, minute, end hour?, end minute?) of the first time in [text].
-_Time? _firstTime(String text, String lang) {
+/// (hour, minute, end hour?, end minute?) of the first time in [text];
+/// [around]: the line it is from, which may say that it is at night.
+_Time? _firstTime(String text, String lang, {String? around}) {
   final candidates = <(int, _Time)>[];
   for (final m in _meridiem.allMatches(text)) {
     if (_twelveHour(m, lang) case final t?) candidates.add((m.start, t));
@@ -1264,9 +1300,31 @@ _Time? _firstTime(String text, String lang) {
     if (result.$3 != null && (result.$3! > 23 || (result.$4 ?? 0) > 59)) {
       result = (result.$1, result.$2, null, null);
     }
-    return _sameHalf(result);
+    final night = _night.hasMatch(around ?? text) && !_meridiem.hasMatch(text);
+    return (night ? _overNight(result) : null) ?? _sameHalf(result);
   }
   return null;
+}
+
+/// A span at night: "10 bis 6 Uhr" begins at ten in the evening and ends the
+/// next morning, "9 bis 11" is over before midnight (#695). Null when it
+/// says nothing of that kind, "2 bis 4 Uhr" at night stays as it is.
+_Time? _overNight(_Time time) {
+  final (hour, minute, endHour, endMinute) = time;
+  if (endHour == null || endHour > 12) return null;
+  final start = hour * 60 + minute;
+  final end = endHour * 60 + (endMinute ?? 0);
+  if (start >= 17 * 60) {
+    return endHour == 12
+        ? (hour, minute, 0, endMinute)
+        : endHour <= 8
+        ? time
+        : null;
+  }
+  if (start < 6 * 60 || start >= _noon) return null;
+  if (end <= start) return (hour + 12, minute, endHour, endMinute);
+  if (start < 8 * 60) return null;
+  return (hour + 12, minute, (endHour + 12) % 24, endMinute);
 }
 
 /// An end before the start is meant after it, twelve hours on: "von halb 3
@@ -1291,7 +1349,8 @@ DateTime timeEnd(DateTime start, int? hour, int? minute) {
       calendarDate(start, start.year, start.month, day, hour, minute ?? 0);
   final today = on(start.day);
   if (today.isAfter(start)) return today;
-  return start.hour >= 17 && hour <= 6 ? on(start.day + 1) : anHour;
+  // Up to nine: a night shift goes on until seven or eight (#695).
+  return start.hour >= 17 && hour <= 9 ? on(start.day + 1) : anHour;
 }
 
 /// When people come, before it begins.
@@ -1323,11 +1382,17 @@ _Time? _twelveHour(Match m, String lang) {
   if (int.parse(m[4]!) > 12) return null;
   final endHour = h(m[4]!, marks[1]);
   var startHour = h(m[1]!, marks[0] ?? marks[1]);
-  // "11 – 1 pm": the start without its own mark is in the morning.
-  if (marks[0] == null && startHour >= endHour && startHour >= 12) {
-    startHour -= 12;
+  // "11 – 1 pm": the start without its own mark is in the morning, and
+  // "10 – 6 am" begins the evening before.
+  final (minute, endMinute) = (int.parse(m[2] ?? '0'), int.parse(m[5] ?? '0'));
+  if (marks[0] == null) {
+    if (startHour >= 12) {
+      if (startHour >= endHour) startHour -= 12;
+    } else if (startHour * 60 + minute > endHour * 60 + endMinute) {
+      startHour += 12;
+    }
   }
-  return (startHour, int.parse(m[2] ?? '0'), endHour, int.parse(m[5] ?? '0'));
+  return (startHour, minute, endHour, endMinute);
 }
 
 /// The time beside the date at [index] for letters and invitations with one
@@ -1723,7 +1788,8 @@ QuickEntry _parseQuickEntry(
   if (time case (final from, final minute, final to, final end)?
       when pastDays == 0 && !_meridiem.hasMatch(line)) {
     final later = _night.hasMatch(line)
-        ? from >= 8 && from <= 11
+        // A span is settled ([_overNight]).
+        ? to == null && from >= 8 && from <= 11
         : from >= 1 &&
               from <= 5 &&
               (to == null || to < 12) &&

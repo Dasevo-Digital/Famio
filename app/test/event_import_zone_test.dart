@@ -95,7 +95,7 @@ void main() {
   group('the import page', () {
     late SyncEngine engine;
 
-    Future<void> search(WidgetTester tester) async {
+    Future<void> search(WidgetTester tester, [String? text]) async {
       tester.view.physicalSize = const Size(1400, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -122,7 +122,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Oder Text hier einfügen'),
-        letter,
+        text ?? letter,
       );
       await tester.tap(find.text('Termine und Aufgaben suchen'));
       await tester.pumpAndSettle();
@@ -137,6 +137,29 @@ void main() {
       final event = engine.events.single;
       expect(event.start.toUtc(), there(19, 30).toUtc());
       expect(event.end.toUtc(), there(20, 30).toUtc());
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('says when it ends the next day (#695)', (tester) async {
+      await search(
+        tester,
+        'Lesenacht am ${day.day}.${day.month}.${day.year}, 20 bis 8 Uhr',
+      );
+      expect(find.textContaining('(nächster Tag)'), findsOneWidget);
+      await tester.tap(find.text('1 Termin übernehmen'));
+      await tester.pumpAndSettle();
+      final event = engine.events.single;
+      expect(event.start.toUtc(), there(20, 0).toUtc());
+      expect(
+        event.end.toUtc(),
+        tz.TZDateTime(
+          tz.getLocation(zone),
+          day.year,
+          day.month,
+          day.day + 1,
+          8,
+        ).toUtc(),
+      );
       await tester.pump(const Duration(seconds: 5));
     });
 

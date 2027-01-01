@@ -8100,5 +8100,6 @@
   "phoneCalendarsMissing": "Nicht mehr auf diesem Gerät: {names}. Famio kann diese Termine nicht lesen. Bitte prüfe deine Auswahl.",
   "@phoneCalendarsMissing": {"placeholders": {"names": {"type": "Object?"}}},
   "yearReviewSeriesFrom2027": "Wiederkehrende Aufgaben sind nicht dabei: Famio zählt sie erst ab 2027 mit.",
-  "yearReviewSeriesRecent": "Wiederkehrende Aufgaben sind nicht dabei: Famio merkt sich ihre Zahl nur für dieses und das letzte Jahr."
+  "yearReviewSeriesRecent": "Wiederkehrende Aufgaben sind nicht dabei: Famio merkt sich ihre Zahl nur für dieses und das letzte Jahr.",
+  "importNextDay": "nächster Tag"
 }

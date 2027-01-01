@@ -3459,5 +3459,6 @@
   "phoneCalendarsAllow": "Allow access",
   "phoneCalendarsMissing": "No longer on this device: {names}. Famio can't read these appointments. Please check your selection.",
   "yearReviewSeriesFrom2027": "Repeating tasks are not included: Famio counts them from 2027 on.",
-  "yearReviewSeriesRecent": "Repeating tasks are not included: Famio keeps their number only for this year and the last one."
+  "yearReviewSeriesRecent": "Repeating tasks are not included: Famio keeps their number only for this year and the last one.",
+  "importNextDay": "next day"
 }

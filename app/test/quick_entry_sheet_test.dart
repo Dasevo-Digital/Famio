@@ -69,6 +69,22 @@ void main() {
     expect(event.end, event.start.add(const Duration(hours: 1)));
   });
 
+  testWidgets('a night shift ends the next day, in the preview and saved '
+      '(#695)', (tester) async {
+    await open(tester);
+    await type(tester, 'morgen Nachtdienst 10 bis 6 Uhr');
+    expect(find.textContaining('22:00–06:00 (nächster Tag)'), findsOneWidget);
+    await tester.tap(find.text('Als Termin'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+    final event = engine.events.single;
+    final d = DateUtils.addDaysToDate(DateTime.now(), 1);
+    expect(event.title, 'Nachtdienst');
+    expect(event.start, DateTime(d.year, d.month, d.day, 22));
+    expect(event.end, DateTime(d.year, d.month, d.day + 1, 6));
+  });
+
   testWidgets('a day it cannot tell is asked before anything opens', (
     tester,
   ) async {

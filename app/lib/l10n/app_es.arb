@@ -3459,5 +3459,6 @@
   "phoneCalendarsAllow": "Permitir el acceso",
   "phoneCalendarsMissing": "Ya no está en este dispositivo: {names}. Famio no puede leer estas citas. Revisa tu selección.",
   "yearReviewSeriesFrom2027": "Las tareas que se repiten no están incluidas: Famio las cuenta a partir de 2027.",
-  "yearReviewSeriesRecent": "Las tareas que se repiten no están incluidas: Famio solo guarda su número de este año y del anterior."
+  "yearReviewSeriesRecent": "Las tareas que se repiten no están incluidas: Famio solo guarda su número de este año y del anterior.",
+  "importNextDay": "día siguiente"
 }

@@ -70,6 +70,29 @@ void main() {
       ('morgen 5 bis 9 Uhr Frühdienst', '5:00-9:00'),
       ('morgen 20 bis 2 Uhr Party', '20:00-2:00'),
       ('morgen 22 bis 6 Uhr Nachtschicht', '22:00-6:00'),
+      // At night the end is the next morning, also in twelve hours.
+      ('morgen Nachtdienst 10 bis 6 Uhr', '22:00-6:00'),
+      ('morgen Nacht 11 bis 2 Uhr Umzug', '23:00-2:00'),
+      ('morgen Nachtschicht 9 bis 5 Uhr', '21:00-5:00'),
+      ('morgen Nachtdienst 7 bis 7 Uhr', '19:00-7:00'),
+      ('morgen Nachtdienst 20 bis 8 Uhr', '20:00-8:00'),
+      ('morgen Nachtdienst 19:30 bis 7:45 Uhr', '19:30-7:45'),
+      ('morgen Nachtdienst 9:30 bis 6:15 Uhr', '21:30-6:15'),
+      ('heute Nacht halb 11 bis 3 Uhr Flug', '22:30-3:00'),
+      ('heute Nacht 11 bis halb 3 Flug', '23:00-2:30'),
+      // … or still before midnight, or early.
+      ('heute Nacht 9 bis 11 Uhr Sternschnuppen', '21:00-23:00'),
+      ('heute Nacht 10 bis 12 Uhr Sternschnuppen', '22:00-0:00'),
+      ('heute Nacht 20 bis 11 Uhr Fest', '20:00-23:00'),
+      ('heute Nacht 2 bis 4 Uhr Mondfinsternis', '2:00-4:00'),
+      // A night shift needs no "Uhr".
+      ('morgen Nachtdienst 22 bis 6', '22:00-6:00'),
+      ('morgen Nachtschicht 9 bis 5', '21:00-5:00'),
+      ('morgen Nachtschicht von 21:30 bis 6', '21:30-6:00'),
+      ('morgen Nachtschicht halb 10 bis 6', '21:30-6:00'),
+      ('Montag 22-6 Nachtwache', '22:00-6:00'),
+      ('morgen Nachtdienst 3 bis 4 Leute', '-'),
+      ('morgen Nachtdienst 8 bis 10 Leute', '-'),
       // Not a time at all.
       ('Viertel vor 8 Jahren', '-'),
       ('halb so wild', '-'),
@@ -84,6 +107,18 @@ void main() {
       ('tomorrow 3 pm dentist', 'en', '15:00'),
       ('tomorrow 2:30 - 4 pm party', 'en', '14:30-16:00'),
       ('tomorrow half past 5 to 14:00 early shift', 'en', '5:30-14:00'),
+      ('tomorrow night shift 10 to 6', 'en', '22:00-6:00'),
+      ('tomorrow night shift 10:00 to 6:00', 'en', '22:00-6:00'),
+      ('tomorrow 9-5 night shift', 'en', '21:00-5:00'),
+      ('tomorrow night shift 22 to 6', 'en', '22:00-6:00'),
+      ('tomorrow night shift 10 pm to 6 am', 'en', '22:00-6:00'),
+      ('tomorrow night shift 10 to 6 am', 'en', '22:00-6:00'),
+      ('tomorrow at night 11:00 to 2:00 move', 'en', '23:00-2:00'),
+      ('tomorrow 9 to 9:30 am call', 'en', '9:00-9:30'),
+      ('tomorrow 11 to 1 pm brunch', 'en', '11:00-13:00'),
+      ('mañana turno de noche 22 a 6', 'es', '22:00-6:00'),
+      ('mañana turno de noche de 10 a 6 h', 'es', '22:00-6:00'),
+      ('mañana guardia nocturna de 9 a 5', 'es', '21:00-5:00'),
       ('mañana a las tres y media dentista', 'es', '15:30'),
       ('mañana a las 9 menos cuarto dentista', 'es', '8:45'),
       ('mañana a las 7 de la tarde cena', 'es', '19:00'),
@@ -100,6 +135,10 @@ void main() {
       ('Basar 12.3.2027 von 10 bis 14 Uhr', '10:00-14:00'),
       ('Basar 12.3.2027 von 10 bis 2 Uhr', '10:00-14:00'),
       ('Party 12.3.2027, 20 bis 2 Uhr', '20:00-+2:00'),
+      ('Nachtdienst 12.3.2027 von 10 bis 6 Uhr', '22:00-+6:00'),
+      ('Nachtdienst 12.3.2027, 22 bis 7 Uhr', '22:00-+7:00'),
+      ('Nachtdienst 12.3.2027, 20 bis 8 Uhr', '20:00-+8:00'),
+      ('Übernachtung in der Nacht 12.3.2027, 11 bis 2 Uhr', '23:00-+2:00'),
       // … and as it is said.
       (
         'Leos Geburtstag\nam Freitag, 12.3.2027\nvon halb 3 bis 5 Uhr',
@@ -148,6 +187,9 @@ void main() {
   test('an end after midnight is on the next day', () {
     final start = DateTime(2026, 12, 31, 20);
     expect(timeEnd(start, 2, 0), DateTime(2027, 1, 1, 2));
+    expect(timeEnd(start, 8, 0), DateTime(2027, 1, 1, 8));
+    expect(timeEnd(start, 0, 0), DateTime(2027));
+    expect(timeEnd(start, 10, 0), DateTime(2026, 12, 31, 21));
     expect(timeEnd(start, 23, 30), DateTime(2026, 12, 31, 23, 30));
     expect(timeEnd(start, null, null), DateTime(2026, 12, 31, 21));
     expect(

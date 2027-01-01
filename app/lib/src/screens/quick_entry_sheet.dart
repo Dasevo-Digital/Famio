@@ -144,9 +144,26 @@ class _QuickEntrySheetState extends State<QuickEntrySheet> {
       else if (!e.ambiguous)
         tr.quickEntryNoDay,
       if (e.time case (final h, final m, final eh, final em))
-        eh == null ? clock(h, m) : '${clock(h, m)}–${clock(eh, em ?? 0)}',
+        if (eh == null)
+          clock(h, m)
+        else
+          // As it is saved: after midnight on the next day (#695).
+          _span(clock, DateTime(2000, 1, 3, h, m), eh, em ?? 0),
     ];
     return parts.join(' · ');
+  }
+
+  static String _span(
+    String Function(int, int) clock,
+    DateTime start,
+    int endHour,
+    int endMinute,
+  ) {
+    final end = timeEnd(start, endHour, endMinute);
+    final text =
+        '${clock(start.hour, start.minute)}–'
+        '${clock(end.hour, end.minute)}';
+    return end.day == start.day ? text : '$text (${tr.importNextDay})';
   }
 
   @override
