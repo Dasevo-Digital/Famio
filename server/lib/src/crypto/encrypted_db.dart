@@ -107,17 +107,22 @@ void _checkOwnerOnly(File file) {
 /// The Docker image has no chmod; there the server's umask (077) already
 /// created the file as 0600, which the check below confirms.
 void _ensureOwnerOnly(File file) {
-  if (Platform.isWindows) return;
-  ProcessResult? result;
-  try {
-    result = Process.runSync('chmod', ['600', file.path]);
-  } on ProcessException {
-    result = null;
-  }
-  if ((result != null && result.exitCode != 0) ||
-      (FileStat.statSync(file.path).mode & 0x1ff) != 0x180) {
+  if (!restrictToOwner(file)) {
     throw DataKeyException(
       'Schlüsseldatei ${file.path} muss die Rechte 0600 haben.',
     );
   }
+}
+
+/// Lets only its owner read and write [file]; whether that is so afterwards.
+bool restrictToOwner(File file) {
+  if (Platform.isWindows) return true;
+  bool restricted() => FileStat.statSync(file.path).mode & 0x1ff == 0x180;
+  if (restricted()) return true;
+  try {
+    Process.runSync('chmod', ['600', file.path]);
+  } on ProcessException {
+    // No chmod here; only the umask helps.
+  }
+  return restricted();
 }

@@ -264,6 +264,9 @@ extension _LocationRoutes on FamioApi {
         t('Nur für Eltern (Administratoren)'),
       );
     }
+    if (accounts.byId(target) == null) {
+      throw ApiException(404, 'not_found', t('Mitglied nicht gefunden'));
+    }
     _locations.resume(target);
     return _json({'ok': true});
   }

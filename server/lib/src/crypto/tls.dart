@@ -8,6 +8,8 @@ import 'package:basic_utils/basic_utils.dart';
 import 'package:crypto/crypto.dart';
 import 'package:famio_shared/famio_shared.dart';
 
+import 'encrypted_db.dart';
+
 /// The server's own TLS identity for HTTPS in the home network.
 ///
 /// A small local certificate authority (valid 20 years) signs the server
@@ -72,6 +74,12 @@ class TlsIdentity {
     final infoFile = File('$dir/tls-cert.json');
     final caKeyFile = File('$dir/tls-ca-key.pem');
     final caFile = File('$dir/tls-ca.pem');
+
+    // Keys that came back from a copy or were written by an older version
+    // (#732).
+    for (final file in [keyFile, caKeyFile]) {
+      if (file.existsSync()) restrictToOwner(file);
+    }
 
     // The server key stays the same across renewals (apps pin it).
     final ECPrivateKey key;
@@ -156,9 +164,13 @@ class TlsIdentity {
     return identity;
   }
 
-  // Only readable by the server: it runs with umask 077.
-  static void _writePrivate(File file, String pem) =>
-      file.writeAsStringSync(pem, flush: true);
+  /// Only readable by the server, whatever its umask and the folder allow:
+  /// nobody reads the key before that either.
+  static void _writePrivate(File file, String pem) {
+    file.createSync();
+    restrictToOwner(file);
+    file.writeAsStringSync(pem, flush: true);
+  }
 }
 
 List<int> derOf(String pem) => base64.decode(

@@ -3,7 +3,9 @@
 # release's signed checksums (the same Ed25519 key the apps trust), so no
 # container registry is needed. Home Assistant passes BUILD_ARCH (amd64 or
 # aarch64) and BUILD_VERSION (the version in config.yaml).
-FROM debian:bookworm-slim AS fetch
+# The images are fixed by their digest: what runs in the add-on only changes
+# with a new version of Famio (#732).
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS fetch
 ARG BUILD_ARCH
 ARG BUILD_VERSION
 RUN apt-get update \
@@ -30,7 +32,7 @@ RUN set -eu; \
     tar -xzf "$file" -C /out
 
 # Same runtime as the standalone image: glibc and CA certificates only.
-FROM gcr.io/distroless/cc-debian12
+FROM gcr.io/distroless/cc-debian12@sha256:e5d81ddde149641e2a9ba55be4545bc125c67de07508b03ba4c22e6eb0ded5aa
 COPY --from=fetch /out/bundle /opt/famio
 COPY --from=fetch /out/data /data
 ENV FAMIO_DATA_DIR=/data

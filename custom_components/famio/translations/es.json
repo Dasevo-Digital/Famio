@@ -10,6 +10,10 @@
           "password": "Contraseña"
         }
       },
+      "unencrypted": {
+        "title": "Conexión sin cifrar",
+        "description": "{url} está fuera de la red doméstica y, sin HTTPS, cualquiera puede leer por el camino la contraseña y los datos de la familia. Es mejor cerrar esta ventana y empezar de nuevo con una dirección que comience por https://.\n\nContinúa solo si la conexión está protegida de otro modo, por ejemplo con una VPN."
+      },
       "certificate": {
         "title": "Comprobar el certificado del servidor",
         "description": "{url} usa su propio certificado. Compara la huella con el registro del servidor (p. ej. `journalctl -u famio` o `docker logs famio`) o con la app de Famio:\n\n`{fingerprint}`\n\nConfírmalo solo si coincide."

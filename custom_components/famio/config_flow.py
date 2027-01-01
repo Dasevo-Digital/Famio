@@ -18,6 +18,7 @@ from homeassistant.const import (
 )
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .address import sends_in_clear
 from .api import (
     FamioAuthError,
     FamioTwoFactorError,
@@ -80,6 +81,8 @@ class FamioConfigFlow(ConfigFlow, domain=DOMAIN):
             except ValueError:
                 errors[CONF_URL] = "invalid_url"
             else:
+                if sends_in_clear(self._url):
+                    return await self.async_step_unencrypted()
                 try:
                     return await self._check_certificate()
                 except FamioConnectionError:
@@ -91,6 +94,19 @@ class FamioConfigFlow(ConfigFlow, domain=DOMAIN):
             ),
             errors=errors,
         )
+
+    async def async_step_unencrypted(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Before the password goes through the internet in the clear (#732)."""
+        if user_input is None:
+            return self.async_show_form(
+                step_id="unencrypted",
+                data_schema=vol.Schema({}),
+                description_placeholders={"url": self._url},
+            )
+        self._pin = self._cert_sha256 = None
+        return await self._sign_in()
 
     async def _check_certificate(self) -> ConfigFlowResult:
         """Own certificate of the Famio server: the user compares its

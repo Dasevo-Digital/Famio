@@ -210,6 +210,32 @@ void main() {
     },
   );
 
+  test(
+    'the keys are for the server alone, whatever the folder allows (#732)',
+    () {
+      final dir = Directory.systemTemp.createTempSync('famio_tls_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final keys = [
+        File('${dir.path}/tls-key.pem'),
+        File('${dir.path}/tls-ca-key.pem'),
+      ];
+      List<String> rights() => [
+        for (final k in keys) (k.statSync().mode & 0x1ff).toRadixString(8),
+      ];
+      final identity = TlsIdentity.loadOrCreate(dir.path);
+      expect(rights(), ['600', '600']);
+
+      // Those of an older version, or back from a copy.
+      Process.runSync('chmod', ['644', for (final k in keys) k.path]);
+      expect(
+        TlsIdentity.loadOrCreate(dir.path).fingerprint,
+        identity.fingerprint,
+      );
+      expect(rights(), ['600', '600']);
+    },
+    testOn: '!windows',
+  );
+
   group('names in the certificate (#714)', () {
     late Directory dir;
     final log = <String>[];

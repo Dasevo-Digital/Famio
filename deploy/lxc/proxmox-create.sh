@@ -174,7 +174,7 @@ if [ -n "$IMPORT_DATA" ]; then
 fi
 # Settings before the first start.
 pct exec "$CTID" -- install -d -m 0755 /etc/famio
-pct exec "$CTID" -- install -m 0644 /root/famio-install/famio.env /etc/famio/famio.env
+pct exec "$CTID" -- install -m 0600 /root/famio-install/famio.env /etc/famio/famio.env
 ADDRESS=$(pct exec "$CTID" -- bash -c "ip -4 -o addr show dev eth0 | awk '{print \$4}' | cut -d/ -f1 | head -n 1")
 NAMES="$ADDRESS,$HOSTNAME_${TLS_NAMES:+,$TLS_NAMES}"
 pct exec "$CTID" -- bash -c "echo 'FAMIO_TLS_NAMES=$NAMES' >> /etc/famio/famio.env"

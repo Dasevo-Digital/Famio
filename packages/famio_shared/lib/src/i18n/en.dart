@@ -1456,6 +1456,8 @@ const sharedEn = <String, String>{
   "Server|Antwort von {host} ist zu groß": "Answer from {host} is too large",
   "Server|Anmeldung bei {host} fehlgeschlagen – Benutzername oder (App-)Passwort prüfen":
       "Sign-in at {host} failed – check the username or (app) password",
+  "Server|{host} verweist auf {other}. Dorthin schickt Famio das Passwort nicht von selbst. Stimmt die Adresse, trage sie direkt ein.":
+      "{host} refers to {other}. Famio does not send the password there on its own. If that address is right, enter it directly.",
   "Server|Zu viele Weiterleitungen": "Too many redirects",
   "Server|Unerwartete Antwort von {host} (HTTP {status})":
       "Unexpected answer from {host} (HTTP {status})",

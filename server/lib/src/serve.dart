@@ -10,16 +10,23 @@ import 'background.dart';
 /// to [log] without the address and the contents it went wrong with: shelf
 /// prints both, and an address may hold the name of a medical document
 /// (#720).
+///
+/// A connection that asks nothing, or never finishes the head of a request,
+/// is closed after [idle], at the latest after twice as long (#732). Answers
+/// still on their way and the connection for hints are not idle. There is no
+/// limit per address: behind a proxy everybody has the same one.
 Future<HttpServer> serveFamio(
   Handler handler,
   Object address,
   int port, {
   required void Function(String line) log,
   SecurityContext? securityContext,
+  Duration idle = const Duration(seconds: 75),
 }) async {
   final server = securityContext == null
       ? await HttpServer.bind(address, port)
       : await HttpServer.bindSecure(address, port, securityContext);
+  server.idleTimeout = idle;
   server.listen((request) async {
     try {
       if (!_wellFormed(request)) {

@@ -24,6 +24,8 @@ jobs:
         run: bash tool/publish_gitea_release_test.sh
       - name: Release gate only lets a missing macOS machine pass
         run: dart tool/check_ci_test.dart
+      - name: Home Assistant integration (addresses, texts)
+        run: python3 tool/ha_address_test.py
       - name: Privacy check (identities, messages, secrets)
         run: bash tool/repo_privacy_check.sh
       - name: Check release version

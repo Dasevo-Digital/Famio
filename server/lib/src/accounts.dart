@@ -52,8 +52,9 @@ class Accounts {
   /// (a WebSocket) closes.
   void Function(String userId)? onDeleted;
 
-  /// PBKDF2 rounds of a real server.
-  static const defaultIterations = 310000;
+  /// PBKDF2 rounds of a real server: what OWASP recommends, about a second
+  /// on a small one (#732).
+  static const defaultIterations = 600000;
 
   /// PBKDF2 rounds for new hashes; hashes with fewer are upgraded at login.
   final int iterations;
@@ -255,8 +256,8 @@ class Accounts {
           ]).firstOrNull?['reason']
           as String?;
 
-  /// [check]: false only when the stored hash of a password already in
-  /// use is renewed (see [verify]); it is not checked against newer rules.
+  /// [check]: false for a password the rules would refuse today, as an
+  /// older version took it.
   /// [beforeStoring] runs once the hash is ready, which takes its time:
   /// it may throw to keep the old password (#373).
   Future<void> setPassword(
@@ -633,9 +634,24 @@ class Accounts {
     }
     final row = rows.first;
     final stored = row['password_hash'] as String?;
-    if (stored == null || !await _matches(password, stored)) return null;
-    if (_rounds(stored) < iterations) {
-      await setPassword(row['id'] as String, password, check: false);
+    if (stored == null) {
+      await _hash(password);
+      return null;
+    }
+    final missing = iterations - _rounds(stored);
+    if (!await _matches(password, stored)) {
+      // A hash with fewer rounds would answer sooner than an unknown name.
+      if (missing > 0) await _pbkdf2Async(const [0], const [0], missing);
+      return null;
+    }
+    if (missing > 0) {
+      // Only in place of the one just checked: the password may have been
+      // changed meanwhile.
+      _db.execute(
+        'UPDATE users SET password_hash = ?1'
+        ' WHERE id = ?2 AND password_hash = ?3',
+        [await _hash(password), row['id'], stored],
+      );
     }
     return _member(row);
   }

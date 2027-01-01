@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:xml/xml.dart';
 import '../i18n.dart';
 import '../remote_stream.dart';
+import 'site.dart';
 
 const _dav = 'DAV:';
 const _caldav = 'urn:ietf:params:xml:ns:caldav';
@@ -162,7 +163,14 @@ class DavClient {
           response.statusCode < 400 &&
           location != null) {
         await response.stream.listen((_) {}, onError: (Object _) {}).cancel();
-        target = target.resolve(location);
+        var next = target.resolve(location);
+        if (target.isScheme('https') &&
+            next.isScheme('http') &&
+            next.host == target.host) {
+          // A server that does not know of its proxy: never in the clear.
+          next = next.replace(scheme: 'https', port: target.port);
+        }
+        target = _trusted(url, next);
         continue;
       }
       final bytes = <int>[];
@@ -202,6 +210,20 @@ class DavClient {
       );
     }
     throw DavException(t('Zu viele Weiterleitungen'));
+  }
+
+  /// [next], if the login for [known] may go there as well (#732).
+  static Uri _trusted(Uri known, Uri next) {
+    if (sameSite(known, next) &&
+        !(known.isScheme('https') && next.isScheme('http'))) {
+      return next;
+    }
+    throw DavException(
+      t(
+        '{host} verweist auf {other}. Dorthin schickt Famio das Passwort nicht von selbst. Stimmt die Adresse, trage sie direkt ein.',
+        {'host': known.host, 'other': next.host},
+      ),
+    );
   }
 
   Future<(List<DavEntry>, Uri)> propfind(
@@ -271,17 +293,20 @@ class DavClient {
           t('Unter dieser Adresse wurde kein CalDAV-Konto gefunden'),
         );
       }
-      final principalUrl = base.resolve(principal);
+      final principalUrl = _trusted(start, base.resolve(principal));
       final (p, pBase) = await propfind(principalUrl, props);
       base = pBase;
       home = p.firstOrNull?.href_(_caldav, 'calendar-home-set');
       if (home == null) throw DavException(t('Keine Kalender gefunden'));
     }
-    final homeUrl = base.resolve(home);
+    final homeUrl = _trusted(start, base.resolve(home));
     final (list, listBase) = await propfind(homeUrl, props, depth: '1');
     return [
       for (final e in list)
-        if (e.isA(_caldav, 'calendar')) ?_calendar(e, listBase),
+        if (e.isA(_caldav, 'calendar') &&
+            // One kept elsewhere would get the login with every sync.
+            sameSite(start, listBase.resolve(e.href)))
+          ?_calendar(e, listBase),
     ];
   }
 

@@ -515,7 +515,8 @@ extension _AuthRoutes on FamioApi {
     final Map<String, String> form;
     try {
       form = Uri.splitQueryString(utf8.decode(bytes));
-    } on FormatException {
+    } catch (_) {
+      // Also an ArgumentError, of a broken "%".
       throw ApiException.badRequest('bad_request', t('Ungültige Anfrage'));
     }
     return _ssoPage(

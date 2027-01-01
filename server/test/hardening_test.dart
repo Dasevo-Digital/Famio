@@ -200,12 +200,36 @@ void main() {
             as String;
     expect(upgraded, contains('\$${Accounts.defaultIterations}\$'));
     await login('mama', 'geheim123');
+
+    // Several devices at once.
+    app.db.execute('UPDATE users SET password_hash = ?', [_legacyHash]);
+    await Future.wait([for (var i = 0; i < 4; i++) login('mama', 'geheim123')]);
+    await login('mama', 'geheim123');
+  });
+
+  test('an upgrade never brings back a password changed meanwhile', () async {
+    final id = app.accounts.members().single.id;
+    app.db.execute('UPDATE users SET password_hash = ?', [_legacyHash]);
+    final signingIn = app.accounts.verify('mama', 'geheim123');
+    app.db.execute("UPDATE users SET password_hash = 'neu' WHERE id = ?", [id]);
+    await signingIn;
+    expect(
+      app.db.select('SELECT password_hash FROM users').first.columnAt(0),
+      'neu',
+    );
+  });
+
+  test('the parents code outlives a raise of the rounds', () async {
+    final old = Accounts(app.db, iterations: 310000);
+    final code = await old.hashSecret('4711');
+    expect(await app.accounts.matchesSecret('4711', code), isTrue);
+    expect(await app.accounts.matchesSecret('4712', code), isFalse);
   });
 
   // #616: test servers hash with far fewer rounds, so that the tests do
   // not spend their time on it; a real server never does.
   test('only a test server hashes passwords with fewer rounds', () async {
-    expect(Accounts.defaultIterations, greaterThanOrEqualTo(310000));
+    expect(Accounts.defaultIterations, greaterThanOrEqualTo(600000));
     expect(
       FamioServerApp.testPasswordRounds,
       lessThan(Accounts.defaultIterations),

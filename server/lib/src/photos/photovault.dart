@@ -1052,18 +1052,31 @@ class PhotoVaultLink {
     throw ApiException.badRequest('photovault_denied', message);
   }
 
+  /// A PhotoVault nobody reaches is an answer for the admin, not an error
+  /// of this server (#732).
+  Future<http.Response> _answer(Future<http.Response> request) async {
+    try {
+      return await request.timeout(const Duration(seconds: 30));
+    } on Exception catch (e) {
+      throw ApiException.badRequest(
+        'photovault_unreachable',
+        t('Keine Verbindung zu PhotoVault ({error}).', {'error': '$e'}),
+      );
+    }
+  }
+
   Future<Map<String, Object?>> _get(
     String url,
     String token,
     String path, [
     Map<String, String>? query,
   ]) async {
-    final response = await _http
-        .get(
-          Uri.parse('$url$path').replace(queryParameters: query),
-          headers: {'authorization': 'Bearer $token'},
-        )
-        .timeout(const Duration(seconds: 30));
+    final response = await _answer(
+      _http.get(
+        Uri.parse('$url$path').replace(queryParameters: query),
+        headers: {'authorization': 'Bearer $token'},
+      ),
+    );
     if (response.statusCode != 200) _fail(response);
     return _decode(response);
   }
@@ -1074,16 +1087,16 @@ class PhotoVaultLink {
     String path,
     Map<String, Object?> body,
   ) async {
-    final response = await _http
-        .post(
-          Uri.parse('$url$path'),
-          headers: {
-            'content-type': 'application/json',
-            'authorization': ?(token == null ? null : 'Bearer $token'),
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 30));
+    final response = await _answer(
+      _http.post(
+        Uri.parse('$url$path'),
+        headers: {
+          'content-type': 'application/json',
+          'authorization': ?(token == null ? null : 'Bearer $token'),
+        },
+        body: jsonEncode(body),
+      ),
+    );
     if (response.statusCode != 200) _fail(response);
     return _decode(response);
   }

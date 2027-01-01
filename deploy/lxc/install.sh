@@ -70,7 +70,10 @@ install -d -o famio -g famio -m 0700 /var/lib/famio
 # Data from older versions may be group/world readable.
 chmod -R go-rwx /var/lib/famio
 install -d -m 0755 /etc/famio
-[ -f /etc/famio/famio.env ] || install -m 0644 "$HERE/famio.env" /etc/famio/famio.env
+[ -f /etc/famio/famio.env ] || install -m 0600 "$HERE/famio.env" /etc/famio/famio.env
+# The settings may hold passwords (SSO, calendars). systemd reads them as
+# root; older versions, and copies next to them, were readable by everybody.
+chmod go-rwx /etc/famio/famio.env*
 # Encryption key for database and files: outside the data directory, so
 # backups of /var/lib/famio alone are useless. Back it up separately!
 if [ -n "$IMPORT_KEY" ]; then

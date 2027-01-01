@@ -1496,6 +1496,8 @@ const sharedEs = <String, String>{
       "La respuesta de {host} es demasiado grande",
   "Server|Anmeldung bei {host} fehlgeschlagen – Benutzername oder (App-)Passwort prüfen":
       "Error al iniciar sesión en {host}: revisa el nombre de usuario o la contraseña (de aplicación)",
+  "Server|{host} verweist auf {other}. Dorthin schickt Famio das Passwort nicht von selbst. Stimmt die Adresse, trage sie direkt ein.":
+      "{host} remite a {other}. Famio no envía la contraseña allí por su cuenta. Si esa dirección es correcta, introdúcela directamente.",
   "Server|Zu viele Weiterleitungen": "Demasiadas redirecciones",
   "Server|Unerwartete Antwort von {host} (HTTP {status})":
       "Respuesta inesperada de {host} (HTTP {status})",

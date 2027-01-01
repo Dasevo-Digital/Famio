@@ -10,6 +10,10 @@
           "password": "Passwort"
         }
       },
+      "unencrypted": {
+        "title": "Verbindung ohne Verschlüsselung",
+        "description": "{url} liegt außerhalb des Heimnetzes, und ohne HTTPS kann unterwegs jeder das Passwort und die Daten der Familie mitlesen. Schließe dieses Fenster besser und beginne neu mit einer Adresse, die mit https:// anfängt.\n\nMach nur weiter, wenn die Verbindung anders geschützt ist, zum Beispiel durch ein VPN."
+      },
       "certificate": {
         "title": "Zertifikat des Servers prüfen",
         "description": "{url} verwendet ein eigenes Zertifikat. Vergleiche den Fingerabdruck mit dem Server-Log (z. B. `journalctl -u famio` oder `docker logs famio`) bzw. der Anzeige in der Famio-App:\n\n`{fingerprint}`\n\nNur bestätigen, wenn er übereinstimmt."
