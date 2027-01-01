@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -65,7 +66,7 @@ class KioskScreen extends StatefulWidget {
 
 class _KioskScreenState extends State<KioskScreen> {
   late Timer _clock;
-  var _now = DateTime.now();
+  var _now = clock.now();
 
   /// After this long without a touch the photos start.
   static const idle = Duration(minutes: 2);
@@ -83,7 +84,7 @@ class _KioskScreenState extends State<KioskScreen> {
     _clock = Timer.periodic(_tick, (_) {
       if (!mounted) return;
       setState(() {
-        _now = DateTime.now();
+        _now = clock.now();
         _idleTicks++;
         if (_tick * _idleTicks >= idle) _photos = true;
       });
@@ -466,7 +467,7 @@ class _ChoresPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = FamioColors.of(context);
     final today = engine.calendar.today(now);
-    final people = engine.pointCollectors;
+    final people = engine.choreMembers(today);
     final canTick = !engine.iAmGuest;
     return _Panel(
       section: FamioSection.chores,
@@ -491,6 +492,7 @@ class _ChoresPanel extends StatelessWidget {
     final absence = engine.absenceOf(p.id, today);
     final away = absence != null && absence.substituteId == null;
     final doneBy = engine.effectiveAssignee(p.id, today) ?? p.id;
+    final collects = engine.collectsPoints(p.id);
     return [
       Padding(
         padding: const EdgeInsets.only(top: 6, bottom: 2),
@@ -504,10 +506,11 @@ class _ChoresPanel extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-            Text(
-              '⭐ ${engine.pointBalance(p.id)}',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            if (collects)
+              Text(
+                '⭐ ${engine.pointBalance(p.id)}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
           ],
         ),
       ),
@@ -523,49 +526,47 @@ class _ChoresPanel extends StatelessWidget {
         ),
       if (absence == null)
         for (final r in engine.routinesFor(p.id, today))
-          () {
-            final run = engine.routineRun(r, today, p.id);
-            final done = r.steps.where((s) => run.done.contains(s.id)).length;
-            return InkWell(
-              onTap: () => openRoutine(context, r, p.id),
-              child: _BigLine(
-                '${r.emoji} ${r.title}',
-                trailing: Text(
-                  done == r.steps.length ? '🎉' : '$done/${r.steps.length}',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            );
-          }(),
-      if (!away)
-        for (final ch in engine.chores)
-          if (engine.choreDue(ch, today) &&
-              ch.memberIds.isNotEmpty &&
-              ch.isFor(p.id, today))
+          if (collects || r.memberId == p.id)
             () {
-              final done = engine.choreCompletion(ch, today);
-              return _BigLine(
-                '${ch.emoji} ${ch.title}',
-                dim: done != null,
-                trailing: RoundCheck(
-                  label: ch.title,
-                  value: done != null,
-                  size: 34,
-                  color: done?.status == PointStatus.pending
-                      ? c.inkSoft
-                      : c.strong(FamioSection.chores),
-                  onChanged: (_) {
-                    if (!canTick) return;
-                    if (done == null) {
-                      // Shared screen: adults confirm the points.
-                      engine.completeChore(ch, today, doneBy, asRequest: true);
-                    } else if (done.status == PointStatus.pending) {
-                      engine.undoChore(ch, today);
-                    }
-                  },
+              final run = engine.routineRun(r, today, p.id);
+              final done = r.steps.where((s) => run.done.contains(s.id)).length;
+              return InkWell(
+                onTap: () => openRoutine(context, r, p.id),
+                child: _BigLine(
+                  '${r.emoji} ${r.title}',
+                  trailing: Text(
+                    done == r.steps.length ? '🎉' : '$done/${r.steps.length}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
               );
             }(),
+      if (!away)
+        for (final ch in engine.choresOf(p.id, today))
+          () {
+            final done = engine.choreCompletion(ch, today);
+            return _BigLine(
+              '${ch.emoji} ${ch.title}',
+              dim: done != null,
+              trailing: RoundCheck(
+                label: ch.title,
+                value: done != null,
+                size: 34,
+                color: done != null && engine.awaitsDecision(done)
+                    ? c.inkSoft
+                    : c.strong(FamioSection.chores),
+                onChanged: (_) {
+                  if (!canTick) return;
+                  if (done == null) {
+                    // Shared screen: adults confirm the points.
+                    engine.completeChore(ch, today, doneBy, asRequest: true);
+                  } else if (done.status == PointStatus.pending) {
+                    engine.undoChore(ch, today);
+                  }
+                },
+              ),
+            );
+          }(),
     ];
   }
 }
@@ -795,8 +796,7 @@ class _PeopleBoard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (on(FamioSection.chores) &&
-                  engine.pointCollectors.any((p) => p.id == m.id))
+              if (on(FamioSection.chores) && engine.collectsPoints(m.id))
                 Text(
                   '⭐ ${engine.pointBalance(m.id)}',
                   style: theme.textTheme.titleMedium,
@@ -832,38 +832,35 @@ class _PeopleBoard extends StatelessWidget {
                     ),
                   );
                 }(),
-              for (final ch in engine.chores)
-                if (engine.choreDue(ch, today) &&
-                    ch.memberIds.isNotEmpty &&
-                    ch.isFor(m.id, today))
-                  () {
-                    final done = engine.choreCompletion(ch, today);
-                    return _BigLine(
-                      '${ch.emoji} ${ch.title}',
-                      dim: done != null,
-                      trailing: RoundCheck(
-                        label: ch.title,
-                        value: done != null,
-                        size: 30,
-                        color: done?.status == PointStatus.pending
-                            ? c.inkSoft
-                            : c.strong(FamioSection.chores),
-                        onChanged: (_) {
-                          if (engine.iAmGuest) return;
-                          if (done == null) {
-                            engine.completeChore(
-                              ch,
-                              today,
-                              m.id,
-                              asRequest: true,
-                            );
-                          } else if (done.status == PointStatus.pending) {
-                            engine.undoChore(ch, today);
-                          }
-                        },
-                      ),
-                    );
-                  }(),
+              for (final ch in engine.choresOf(m.id, today))
+                () {
+                  final done = engine.choreCompletion(ch, today);
+                  return _BigLine(
+                    '${ch.emoji} ${ch.title}',
+                    dim: done != null,
+                    trailing: RoundCheck(
+                      label: ch.title,
+                      value: done != null,
+                      size: 30,
+                      color: done != null && engine.awaitsDecision(done)
+                          ? c.inkSoft
+                          : c.strong(FamioSection.chores),
+                      onChanged: (_) {
+                        if (engine.iAmGuest) return;
+                        if (done == null) {
+                          engine.completeChore(
+                            ch,
+                            today,
+                            m.id,
+                            asRequest: true,
+                          );
+                        } else if (done.status == PointStatus.pending) {
+                          engine.undoChore(ch, today);
+                        }
+                      },
+                    ),
+                  );
+                }(),
             ],
           ],
         ),

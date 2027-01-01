@@ -40,7 +40,19 @@ class _ChoreEditorState extends State<_ChoreEditor> {
   late var _repeat = widget.chore?.repeat ?? ChoreRepeat.daily;
   late var _weekdays = {...?widget.chore?.weekdays};
   late var _date = widget.chore?.date ?? DateUtils.dateOnly(DateTime.now());
-  late final _members = [...?widget.chore?.memberIds];
+
+  /// Without who left the family: they cannot be picked any more, and
+  /// saving takes them out (#726).
+  late final _members = _present(widget.chore);
+
+  List<String> _present(Chore? chore) {
+    final ids = AppScope.read(context).engine!.presentIds;
+    return [
+      for (final id in chore?.memberIds ?? const <String>[])
+        if (ids?.contains(id) ?? true) id,
+    ];
+  }
+
   late var _rotate = widget.chore?.rotate ?? false;
   late var _paused = widget.chore?.paused ?? false;
 
@@ -54,25 +66,33 @@ class _ChoreEditorState extends State<_ChoreEditor> {
     final title = _title.text.trim();
     if (title.isEmpty) return;
     final engine = AppScope.engineOf(context);
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(clock.now());
     final old = widget.chore;
     // A new rotation (other people or order) starts today.
-    final restart =
+    var restart =
         old == null ||
         old.rotate != _rotate ||
-        old.memberIds.join() != _members.join();
+        !listEquals(_present(old), _members);
+    var members = _members;
+    if (!restart && old.memberIds.length != _members.length) {
+      // Only somebody who left goes: the others go on with whose turn it is.
+      restart = true;
+      final turn = old.assigneeOn(today, members: {..._members});
+      final first = turn == null ? 0 : _members.indexOf(turn);
+      members = [..._members.skip(first), ..._members.take(first)];
+    }
     engine.saveChore(
       Chore(
         id: old?.id ?? newId(),
         title: title,
         emoji: _emoji,
         points: _points,
-        memberIds: _members,
+        memberIds: members,
         rotate: _rotate && _members.length > 1,
         repeat: _repeat,
         weekdays: _repeat == ChoreRepeat.daily ? _weekdays : const {},
         date: _repeat == ChoreRepeat.once ? _date : null,
-        start: restart ? today : old.start,
+        start: restart || old == null ? today : old.start,
         paused: _paused,
       ),
     );
@@ -177,7 +197,8 @@ class _ChoreEditorState extends State<_ChoreEditor> {
               runSpacing: 8,
               children: [
                 for (final m in engine.members.where(
-                  (m) => m.role != MemberRole.guest,
+                  // A guest who still has it can be taken out.
+                  (m) => m.role != MemberRole.guest || _members.contains(m.id),
                 ))
                   FilterChip(
                     avatar: MemberAvatar(m, radius: 10),
@@ -195,6 +216,15 @@ class _ChoreEditorState extends State<_ChoreEditor> {
                   ),
               ],
             ),
+            if (chore != null &&
+                _present(chore).length < chore.memberIds.length)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  tr.choresMembersGone,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             if (_members.length > 1)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

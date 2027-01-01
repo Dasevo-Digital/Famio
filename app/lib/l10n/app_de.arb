@@ -8103,5 +8103,6 @@
   "yearReviewSeriesRecent": "Wiederkehrende Aufgaben sind nicht dabei: Famio merkt sich ihre Zahl nur für dieses und das letzte Jahr.",
   "importNextDay": "nächster Tag",
   "remindersSupplyNotEnough": "Der Vorrat reicht nicht mehr.",
-  "medsLastsUntilEnd": " · reicht bis zum Ende"
+  "medsLastsUntilEnd": " · reicht bis zum Ende",
+  "choresMembersGone": "Wer nicht mehr in der Familie ist, wird beim Speichern aus dem Amt genommen."
 }

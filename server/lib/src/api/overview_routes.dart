@@ -33,6 +33,8 @@ extension _OverviewRoutes on FamioApi {
     final chores = [
       for (final r in visible(Collections.chores)) Chore.fromRecord(r),
     ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    final members = accounts.members();
+    final memberIds = {for (final m in members) m.id};
     PointEntry? completion(Chore c) {
       final r = records.get(Collections.pointEntries, c.completionId(today));
       if (r == null || r.deleted || !RecordStore.canSee(r, member.id)) {
@@ -53,7 +55,6 @@ extension _OverviewRoutes on FamioApi {
             !RecordStore.canSee(wasteRecord, member.id)
         ? null
         : _wasteSettings(wasteRecord);
-    final members = accounts.members();
     final adults = [
       for (final m in members)
         if (m.isAdult) m.id,
@@ -78,7 +79,6 @@ extension _OverviewRoutes on FamioApi {
     final everyWeeks = WasteSettings.turnWeeks([
       for (final p in upcoming) p.day,
     ]);
-    final memberIds = {for (final m in members) m.id};
 
     // --- countdowns -----------------------------------------------------
     final countdowns = <(int, DateTime, Map<String, Object?>)>[];
@@ -122,8 +122,12 @@ extension _OverviewRoutes on FamioApi {
               'emoji': c.emoji,
               'points': c.points,
               'repeat': c.repeat.name,
-              'memberIds': c.memberIds,
-              'assigneeId': c.assigneeOn(today),
+              // Without who left the family, as in the apps (#726).
+              'memberIds': [
+                for (final id in c.memberIds)
+                  if (memberIds.contains(id)) id,
+              ],
+              'assigneeId': c.assigneeOn(today, members: memberIds),
               ...switch (completion(c)) {
                 null => {'done': false},
                 final e => {

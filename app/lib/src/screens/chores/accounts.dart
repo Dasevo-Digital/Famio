@@ -7,7 +7,8 @@ class _AccountsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final people = _people(engine);
+    final me = engine.me;
+    final people = me != null && me.isChild ? [me] : engine.pointCollectors;
     // Guests receive no points, pocket money or its settings: zeros would
     // look like real balances (#545).
     final guest = engine.iAmGuest;

@@ -144,6 +144,9 @@ extension FamilyExtras on SyncEngine {
         : members.where((m) => m.role != MemberRole.guest).toList();
   }
 
+  bool collectsPoints(String memberId) =>
+      pointCollectors.any((m) => m.id == memberId);
+
   // --- chores ---------------------------------------------------------------
 
   List<Chore> get chores => parsed(
@@ -158,6 +161,37 @@ extension FamilyExtras on SyncEngine {
   /// Whether [chore] is due on [day]: not on a family holiday.
   bool choreDue(Chore chore, DateTime day) =>
       holidayOn(day) == null && chore.dueOn(day);
+
+  /// Who is in the family, to pass over who left (#726); null as long as
+  /// the list has not arrived.
+  Set<String>? get presentIds {
+    final ids = {for (final m in members) m.id};
+    return ids.isEmpty ? null : ids;
+  }
+
+  /// Who does [chore] on [day]; empty when anyone may.
+  List<String> choreDoers(Chore chore, DateTime day) =>
+      chore.doersOn(day, members: presentIds);
+
+  /// The chores [memberId] has on [day], not those anyone may do.
+  List<Chore> choresOf(String memberId, DateTime day) => [
+    for (final chore in chores)
+      if (choreDue(chore, day) && choreDoers(chore, day).contains(memberId))
+        chore,
+  ];
+
+  /// Who is shown with the chores of [day]: who collects points, and
+  /// everybody else who has one that day (not away without a substitute).
+  /// In a family with children an adult's chore was nowhere to be seen
+  /// (#726).
+  List<FamilyMember> choreMembers(DateTime day) => [
+    ...pointCollectors,
+    for (final m in members)
+      if (!collectsPoints(m.id) &&
+          choresOf(m.id, day).isNotEmpty &&
+          effectiveAssignee(m.id, day) != null)
+        m,
+  ];
 
   // --- holidays -------------------------------------------------------------
 
@@ -232,8 +266,17 @@ extension FamilyExtras on SyncEngine {
     return r == null ? null : PointEntry.fromRecord(r);
   }
 
+  /// Whether [e] waits for an adult. An adult's chore without points does
+  /// not: it is done, also when the wall display, which may only ask, wrote
+  /// it (#726).
+  bool awaitsDecision(PointEntry e) =>
+      e.status == PointStatus.pending &&
+      !(e.kind == PointKind.chore &&
+          e.points == 0 &&
+          member(e.memberId)?.role != MemberRole.child);
+
   /// Ticks [chore] off for [memberId]: children ask for the points, adults
-  /// get them right away.
+  /// get them right away. Who collects none only ticks it off.
   /// With [asRequest] (the shared wall display) adults confirm it later.
   void completeChore(
     Chore chore,
@@ -246,7 +289,7 @@ extension FamilyExtras on SyncEngine {
     final entry = PointEntry(
       id: chore.completionId(day),
       memberId: memberId,
-      points: chore.points,
+      points: collectsPoints(memberId) ? chore.points : 0,
       title: chore.title,
       kind: PointKind.chore,
       at: DateTime.now(),
@@ -287,7 +330,7 @@ extension FamilyExtras on SyncEngine {
 
   /// Requests waiting for an adult.
   List<PointEntry> get pendingPoints =>
-      pointEntries.where((e) => e.status == PointStatus.pending).toList();
+      pointEntries.where(awaitsDecision).toList();
 
   void savePointEntry(PointEntry e) =>
       put(Collections.pointEntries, e.id, e.toData());

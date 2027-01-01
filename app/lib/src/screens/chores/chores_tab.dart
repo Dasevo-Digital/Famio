@@ -16,7 +16,7 @@ class _ChoresTab extends StatelessWidget {
         text: tr.choresNoChoresCreatedYet,
       );
     }
-    final today = DateTime.now();
+    final today = clock.now();
     return ListView(
       padding: EdgeInsets.only(bottom: listBottomPadding(context)),
       children: [
@@ -44,12 +44,15 @@ class _ChoresTab extends StatelessWidget {
                           [
                             _choreSchedule(chore, engine),
                             if (chore.paused) tr.choresPaused,
-                            if (chore.dueOn(today) &&
-                                chore.assigneeOn(today) != null)
-                              tr.choresTodayName(
-                                engine.member(chore.assigneeOn(today))?.name ??
-                                    '?',
-                              ),
+                            if (chore.dueOn(today))
+                              if (chore.assigneeOn(
+                                    today,
+                                    members: engine.presentIds,
+                                  )
+                                  case final id?)
+                                tr.choresTodayName(
+                                  engine.member(id)?.name ?? '?',
+                                ),
                           ].join(' · '),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),

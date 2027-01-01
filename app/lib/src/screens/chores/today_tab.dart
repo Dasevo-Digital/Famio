@@ -9,14 +9,12 @@ class _TodayTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = FamioColors.of(context);
     final color = c.strong(FamioSection.chores);
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(clock.now());
     final pending = engine.iAmAdult ? engine.pendingPoints : <PointEntry>[];
-    final people = _people(engine);
+    final people = _people(engine, today);
     final shared = [
       for (final ch in engine.chores)
-        if (engine.choreDue(ch, today) &&
-            ch.assigneeOn(today) == null &&
-            ch.memberIds.isEmpty)
+        if (engine.choreDue(ch, today) && engine.choreDoers(ch, today).isEmpty)
           ch,
     ];
     if (engine.chores.isEmpty && engine.routines.isEmpty && pending.isEmpty) {
@@ -142,18 +140,17 @@ class _PersonToday extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final absence = engine.absenceOf(person.id, day);
-    final routines = absence == null
-        ? engine.routinesFor(person.id, day)
-        : <Routine>[];
-    final chores = [
-      for (final ch in engine.chores)
-        if (engine.choreDue(ch, day) &&
-            (ch.assigneeOn(day) == person.id ||
-                (ch.assigneeOn(day) == null &&
-                    ch.memberIds.contains(person.id))) &&
-            (absence == null || absence.substituteId != null))
-          ch,
+    final collects = engine.collectsPoints(person.id);
+    final routines = [
+      if (absence == null)
+        for (final r in engine.routinesFor(person.id, day))
+          // Those for everybody are the children's; an adult is here for a
+          // chore (#726).
+          if (collects || r.memberId == person.id) r,
     ];
+    final chores = absence == null || absence.substituteId != null
+        ? engine.choresOf(person.id, day)
+        : <Chore>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -185,7 +182,8 @@ class _PersonToday extends StatelessWidget {
                 ),
               ),
               // Guests receive no points: no balance of zero (#545).
-              if (!engine.iAmGuest) _PointsChip(engine.pointBalance(person.id)),
+              if (collects && !engine.iAmGuest)
+                _PointsChip(engine.pointBalance(person.id)),
             ],
           ),
         ),
@@ -277,10 +275,17 @@ class _ChoreTile extends StatelessWidget {
         done?.status != PointStatus.rejected ||
         engine.iAmAdult ||
         done!.memberId == engine.memberId;
+    // Nothing to confirm without points (#726).
+    final isDone =
+        done != null &&
+        done.status != PointStatus.rejected &&
+        !engine.awaitsDecision(done);
+    final who = done?.memberId ?? forMember;
+    final earns = who == null || engine.collectsPoints(who);
     final status = switch (done?.status) {
       null => chore.repeat == ChoreRepeat.weekly ? tr.choresWeek : null,
-      PointStatus.pending => tr.choresWaitingConfirmation2,
-      PointStatus.approved => tr.choresDone(
+      PointStatus.pending when !isDone => tr.choresWaitingConfirmation2,
+      PointStatus.approved || PointStatus.pending => tr.choresDone(
         done!.memberId != forMember
             ? tr.choresName(engine.member(done.memberId)?.name ?? '?')
             : '',
@@ -303,15 +308,12 @@ class _ChoreTile extends StatelessWidget {
                 Text(
                   chore.title,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    decoration: done?.status == PointStatus.approved
-                        ? TextDecoration.lineThrough
-                        : null,
+                    decoration: isDone ? TextDecoration.lineThrough : null,
                   ),
                 ),
-                Text(
-                  ['+${chore.points} ⭐', ?status].join(' · '),
-                  style: theme.textTheme.bodySmall,
-                ),
+                if ([if (earns) '+${chore.points} ⭐', ?status].join(' · ')
+                    case final line when line.isNotEmpty)
+                  Text(line, style: theme.textTheme.bodySmall),
               ],
             ),
           ),
@@ -319,7 +321,7 @@ class _ChoreTile extends StatelessWidget {
             RoundCheck(
               label: chore.title,
               value: done != null && done.status != PointStatus.rejected,
-              color: done?.status == PointStatus.pending
+              color: done?.status == PointStatus.pending && !isDone
                   ? c.inkSoft
                   : c.strong(FamioSection.chores),
               size: 34,
@@ -371,12 +373,11 @@ String _choreSchedule(Chore chore, SyncEngine engine) {
                 .map((d) => _weekdayShort[d - 1])
                 .join(', '),
   };
-  final names = [
-    for (final id in chore.memberIds) engine.member(id)?.name ?? '?',
-  ];
+  // Who left the family is passed over (#726).
+  final names = [for (final id in chore.memberIds) ?engine.member(id)?.name];
   final who = names.isEmpty
       ? tr.commonEveryoneLower
-      : chore.rotate
+      : chore.rotate && names.length > 1
       ? tr.choresTakingTurnsNames(names.join(' → '))
       : names.join(', ');
   return '$when · $who';

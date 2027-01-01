@@ -3462,5 +3462,6 @@
   "yearReviewSeriesRecent": "Repeating tasks are not included: Famio keeps their number only for this year and the last one.",
   "importNextDay": "next day",
   "remindersSupplyNotEnough": "The supply is no longer enough.",
-  "medsLastsUntilEnd": " · lasts until the end"
+  "medsLastsUntilEnd": " · lasts until the end",
+  "choresMembersGone": "Anyone who has left the family is taken off this chore when you save."
 }

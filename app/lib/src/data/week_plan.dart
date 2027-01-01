@@ -1,4 +1,5 @@
 import 'package:famio_client/famio_client.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:intl/intl.dart';
 
 import 'family_data.dart';
@@ -134,10 +135,8 @@ WeekPlan buildWeekPlan(SyncEngine engine, DateTime monday) {
   final meals = engine.plannedMeals(monday, end);
 
   final chores = engine.chores.where((c) => !c.paused).toList();
-  List<String> choreWho(Chore c, DateTime day) => switch (c.assigneeOn(day)) {
-    final id? => names([id]),
-    null => names(c.memberIds),
-  };
+  List<String> choreWho(Chore c, DateTime day) =>
+      names(engine.choreDoers(c, day));
   final everyDay = <WeekPlanChore>[];
   final weekly = <WeekPlanChore>[];
   final perDay = <DateTime, List<WeekPlanChore>>{};
@@ -154,7 +153,10 @@ WeekPlan buildWeekPlan(SyncEngine engine, DateTime monday) {
     final sameEveryDay =
         c.repeat == ChoreRepeat.daily &&
         due.length == 7 &&
-        days.every((d) => c.assigneeOn(d) == c.assigneeOn(monday));
+        days.every(
+          (d) =>
+              listEquals(engine.choreDoers(c, d), engine.choreDoers(c, monday)),
+        );
     if (sameEveryDay) {
       everyDay.add((title: c.title, who: choreWho(c, monday)));
       continue;

@@ -915,9 +915,11 @@ Finder routineTile(String title) => find.byWidgetPredicate(
       (w as dynamic).routine.title == title,
 );
 
-/// "+3 ⭐ · erledigt" of a chore on "Heute".
-String choreStatus(String title) =>
-    textsIn(choreTile(title)).firstWhere((t) => t.startsWith('+'));
+/// "+3 ⭐ · erledigt" of a chore on "Heute"; without stars when an adult did
+/// it in a family with children (#726).
+String choreStatus(String title) => textsIn(
+  choreTile(title),
+).firstWhere((t) => t.startsWith('+') || t == de.choresDone(''));
 
 Finder choreCheck(String title) =>
     find.descendant(of: choreTile(title), matching: find.byType(RoundCheck));

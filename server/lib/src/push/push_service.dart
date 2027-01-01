@@ -1016,6 +1016,12 @@ class PushService {
         ? null
         : PointEntry.fromRecord(before).status;
     if (e.status == PointStatus.pending && was != PointStatus.pending) {
+      // An adult's chore ticked off on the wall display: nothing to confirm.
+      if (e.kind == PointKind.chore &&
+          e.points == 0 &&
+          accounts.adultIds().contains(e.memberId)) {
+        return null;
+      }
       final what = e.kind == PointKind.reward
           ? t('{name} wünscht sich: {title} ({points} Punkte)', {
               'name': name(e.memberId),

@@ -127,6 +127,36 @@ void main() {
     expect((bins['done'], bins['doneBy']), (true, papa));
   });
 
+  test('a chore passes over who left the family (#726)', () async {
+    final start = familyToday();
+    for (final (id, members, rotate) in [
+      ('reihum', ['gone', papa], true),
+      ('beide', ['gone', mama], false),
+      ('weg', ['gone'], false),
+    ]) {
+      write(
+        Collections.chores,
+        id,
+        Chore(
+          id: id,
+          title: id,
+          memberIds: members,
+          rotate: rotate,
+          start: start,
+        ).toData(),
+      );
+    }
+    final chores = {
+      for (final c in (await overview())['chores'] as List)
+        (c as Map)['title']: (c['assigneeId'], c['memberIds']),
+    };
+    expect(chores['reihum']!.$1, papa);
+    expect(chores['beide']!.$1, isNull);
+    expect(chores['beide']!.$2, [mama]);
+    // Nobody left: anyone may do it.
+    expect(chores['weg']!.$2, isEmpty);
+  });
+
   test('next bin pickups with who puts them out, and countdowns', () async {
     final today = familyToday();
     DateTime inDays(int n) => DateTime(today.year, today.month, today.day + n);

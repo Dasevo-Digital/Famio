@@ -1201,6 +1201,37 @@ void main() {
       await app.push.idle;
       expect(pushed.single['message'], 'kind: Müll rausgebracht erledigt (+3)');
     });
+
+    test('an adult\'s chore ticked off on the wall: nothing to confirm '
+        '(#726)', () async {
+      final wall = await addMember('wand', MemberRole.service);
+      await mama.call('POST', 'api/me/push', {
+        'password': 'tulpe-regal-7',
+        'url': 'https://push.example/eltern',
+        'details': true,
+      });
+      pushed.clear();
+      SyncRecord asked(String id, String member) => _record(
+        Collections.pointEntries,
+        id,
+        PointEntry(
+          id: id,
+          memberId: member,
+          points: 0,
+          title: 'Steuer',
+          kind: PointKind.chore,
+          at: DateTime.now(),
+          status: PointStatus.pending,
+        ).toData(),
+      );
+      await wall.sync([asked('p1', mama.id)]);
+      await app.push.idle;
+      expect(pushed, isEmpty);
+      // A child's is for the adults to look at, with or without points.
+      await wall.sync([asked('p2', kind.id)]);
+      await app.push.idle;
+      expect(pushed.single['message'], 'kind: Steuer erledigt (+0)');
+    });
   });
 
   group('emergency button', () {

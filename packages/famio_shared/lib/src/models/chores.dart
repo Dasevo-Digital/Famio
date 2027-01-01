@@ -108,9 +108,39 @@ class Chore {
   };
 
   /// Whose turn it is on [day]; null if anyone (of [memberIds]) may do it.
-  String? assigneeOn(DateTime day) {
+  ///
+  /// With [members] (who is in the family now) the turns of somebody who
+  /// left go to the others, one after the other (#726). Their own turns
+  /// stay as they are: nothing shifts, neither later nor in the days gone.
+  String? assigneeOn(DateTime day, {Set<String>? members}) {
     if (!rotate || memberIds.isEmpty) return null;
-    return memberIds[_turn(day) % memberIds.length];
+    final turn = _turn(day);
+    final place = turn % memberIds.length;
+    final id = memberIds[place];
+    if (members == null || members.contains(id)) return id;
+    final there = [
+      for (final m in memberIds)
+        if (members.contains(m)) m,
+    ];
+    if (there.isEmpty) return null;
+    // How many turns were left over before this one.
+    final vacant = memberIds.length - there.length;
+    var spare = (turn - place) ~/ memberIds.length * vacant;
+    for (var i = 0; i < place; i++) {
+      if (!members.contains(memberIds[i])) spare++;
+    }
+    return there[spare % there.length];
+  }
+
+  /// Who does it on [day]: the one whose turn it is, or all of
+  /// [memberIds]. Empty when anyone may, also once nobody of them is left
+  /// among [members] (who is in the family now).
+  List<String> doersOn(DateTime day, {Set<String>? members}) {
+    if (assigneeOn(day, members: members) case final id?) return [id];
+    return [
+      for (final id in memberIds)
+        if (members == null || members.contains(id)) id,
+    ];
   }
 
   /// Number of due periods between [start] and [day].
@@ -133,13 +163,6 @@ class Chore {
         }
         return turns;
     }
-  }
-
-  /// Whether [memberId] may tick it off on [day].
-  bool isFor(String memberId, DateTime day) {
-    final turn = assigneeOn(day);
-    if (turn != null) return turn == memberId;
-    return memberIds.isEmpty || memberIds.contains(memberId);
   }
 
   /// Id of the point entry for doing it in the period of [day].

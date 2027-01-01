@@ -3462,5 +3462,6 @@
   "yearReviewSeriesRecent": "Las tareas que se repiten no están incluidas: Famio solo guarda su número de este año y del anterior.",
   "importNextDay": "día siguiente",
   "remindersSupplyNotEnough": "Las existencias ya no alcanzan.",
-  "medsLastsUntilEnd": " · alcanza hasta el final"
+  "medsLastsUntilEnd": " · alcanza hasta el final",
+  "choresMembersGone": "Quien ya no está en la familia se quita del encargo al guardar."
 }

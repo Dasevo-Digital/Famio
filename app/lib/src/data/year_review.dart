@@ -116,7 +116,8 @@ YearReview yearReview(SyncEngine engine, int year) {
   final done = [
     for (final p in engine.pointEntries)
       if (p.kind == PointKind.chore &&
-          p.status == PointStatus.approved &&
+          p.status != PointStatus.rejected &&
+          !engine.awaitsDecision(p) &&
           inYear(p.at))
         p,
   ];

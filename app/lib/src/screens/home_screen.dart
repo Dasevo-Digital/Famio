@@ -362,9 +362,9 @@ class _ChoresTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(clock.now());
     final me = engine.me;
-    final people = me != null && me.isChild ? [me] : engine.pointCollectors;
+    final people = me != null && me.isChild ? [me] : engine.choreMembers(today);
     final pending = engine.iAmAdult ? engine.pendingPoints.length : 0;
     return _Tile(
       section: FamioSection.chores,
@@ -372,34 +372,32 @@ class _ChoresTile extends StatelessWidget {
       badge: pending > 0 ? tr.commonOpenCount(pending) : null,
       child: Column(
         children: [
-          for (final p in people.take(4))
-            () {
-              // As under "Heute": away without anyone covering, nothing is
-              // open for them (#545).
-              final absence = engine.absenceOf(p.id, today);
-              final away = absence != null && absence.substituteId == null;
-              final open = [
-                if (!away)
-                  for (final ch in engine.chores)
-                    if (engine.choreDue(ch, today) &&
-                        ch.isFor(p.id, today) &&
-                        ch.memberIds.isNotEmpty &&
-                        engine.choreCompletion(ch, today) == null)
-                      ch,
-              ];
-              return _Line(
-                away
-                    ? '${p.name}: ${tr.absenceAway}'
-                    : open.isEmpty
-                    ? tr.homeNameAllDone(p.name)
-                    : '${p.name}: ${open.map((c) => '${c.emoji} ${c.title}').join(', ')}',
-                leading: MemberAvatar(p, radius: 11),
-                // Guests receive no points.
-                trailing: engine.iAmGuest
-                    ? null
-                    : '⭐ ${engine.pointBalance(p.id)}',
-              );
-            }(),
+          // Four at most, and whoever else has something to do today.
+          for (final (i, p) in people.indexed)
+            if (i < 4 || engine.choresOf(p.id, today).isNotEmpty)
+              () {
+                // As under "Heute": away without anyone covering, nothing is
+                // open for them (#545).
+                final absence = engine.absenceOf(p.id, today);
+                final away = absence != null && absence.substituteId == null;
+                final open = [
+                  if (!away)
+                    for (final ch in engine.choresOf(p.id, today))
+                      if (engine.choreCompletion(ch, today) == null) ch,
+                ];
+                return _Line(
+                  away
+                      ? '${p.name}: ${tr.absenceAway}'
+                      : open.isEmpty
+                      ? tr.homeNameAllDone(p.name)
+                      : '${p.name}: ${open.map((c) => '${c.emoji} ${c.title}').join(', ')}',
+                  leading: MemberAvatar(p, radius: 11),
+                  // Guests receive no points, nor do adults beside children.
+                  trailing: engine.iAmGuest || !engine.collectsPoints(p.id)
+                      ? null
+                      : '⭐ ${engine.pointBalance(p.id)}',
+                );
+              }(),
         ],
       ),
     );

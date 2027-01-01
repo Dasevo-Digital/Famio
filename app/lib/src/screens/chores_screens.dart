@@ -1,5 +1,6 @@
 import 'package:clock/clock.dart';
 import 'package:famio_client/famio_client.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -151,11 +152,11 @@ class _ChoresScreenState extends State<ChoresScreen> {
 }
 
 /// Members shown on "Heute": children see themselves, adults everyone
-/// who collects points.
-List<FamilyMember> _people(SyncEngine engine) {
+/// who collects points or has a chore that day.
+List<FamilyMember> _people(SyncEngine engine, DateTime day) {
   final me = engine.me;
   if (me != null && me.role == MemberRole.child) return [me];
-  return engine.pointCollectors;
+  return engine.choreMembers(day);
 }
 
 class _PointsChip extends StatelessWidget {

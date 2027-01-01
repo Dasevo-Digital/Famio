@@ -52,10 +52,54 @@ void main() {
         start: monday,
       );
       expect(chore.assigneeOn(monday), isNull);
-      expect(chore.isFor('a', monday), isTrue);
-      expect(chore.isFor('x', monday), isFalse);
+      expect(chore.doersOn(monday), ['a', 'b']);
+      expect(chore.doersOn(monday, members: {'b', 'x'}), ['b']);
       final everyone = Chore(id: 'd', title: 'Blumen', start: monday);
-      expect(everyone.isFor('x', monday), isTrue);
+      expect(everyone.doersOn(monday), isEmpty);
+      // Nobody of them is left: anyone may.
+      expect(chore.doersOn(monday, members: {'x'}), isEmpty);
+    });
+
+    group('somebody of the rotation left the family (#726)', () {
+      List<String?> turns(List<String> ids, Set<String>? members, int days) {
+        final chore = Chore(
+          id: 'c',
+          title: 'Spülmaschine',
+          memberIds: ids,
+          rotate: true,
+          start: monday,
+        );
+        return [
+          for (var d = 0; d < days; d++)
+            chore.assigneeOn(
+              DateTime(monday.year, monday.month, monday.day + d),
+              members: members,
+            ),
+        ];
+      }
+
+      test('their turns go to the others in turn, all else stays', () {
+        final all = turns(['a', 'b', 'c'], null, 12);
+        expect(turns(['a', 'b', 'c'], {'a', 'b', 'c'}, 12), all);
+        final without = turns(['a', 'b', 'c'], {'a', 'c'}, 12);
+        for (final (i, who) in all.indexed) {
+          if (who != 'b') expect(without[i], who, reason: 'day $i');
+        }
+        expect(without, [
+          'a', 'a', 'c', 'a', 'c', 'c', //
+          'a', 'a', 'c', 'a', 'c', 'c',
+        ]);
+      });
+
+      test('two next to each other: shared out evenly', () {
+        final without = turns(['a', 'x', 'y', 'b'], {'a', 'b'}, 8);
+        expect(without, ['a', 'a', 'b', 'b', 'a', 'a', 'b', 'b']);
+      });
+
+      test('one left does it every time, nobody left: anyone', () {
+        expect(turns(['a', 'b'], {'b'}, 4), ['b', 'b', 'b', 'b']);
+        expect(turns(['a', 'b'], {'z'}, 2), [null, null]);
+      });
     });
 
     test('round-trips through records', () {
