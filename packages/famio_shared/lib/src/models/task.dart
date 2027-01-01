@@ -197,10 +197,7 @@ class Task {
     final day = DateTime(now.year, now.month, now.day);
     final from = due ?? day;
     final meant = monthDay ?? from.day;
-    var next = r.after(from, repeatEvery, day: meant);
-    while (next.isBefore(day)) {
-      next = r.after(next, repeatEvery, day: meant);
-    }
+    final next = r.next(from, repeatEvery, notBefore: day, day: meant);
     final days = DateTime.utc(
       next.year,
       next.month,
@@ -310,6 +307,38 @@ enum TaskRepeat {
     monthly => _addMonths(from, every, day ?? from.day),
     yearly => _addMonths(from, 12 * every, day ?? from.day),
   };
+
+  /// The first [every] periods apart after [from] that is not before
+  /// [notBefore] (a day), worked out instead of counted up: a due date from
+  /// centuries ago takes no longer than yesterday's (#716). [day]: see
+  /// [after].
+  DateTime next(
+    DateTime from,
+    int every, {
+    required DateTime notBefore,
+    int? day,
+  }) {
+    final first = after(from, every, day: day);
+    if (!first.isBefore(notBefore)) return first;
+    DateTime then(int steps) => after(from, (1 + steps) * every, day: day);
+    switch (this) {
+      case daily || weekly:
+        final days = DateTime.utc(
+          notBefore.year,
+          notBefore.month,
+          notBefore.day,
+        ).difference(DateTime.utc(first.year, first.month, first.day)).inDays;
+        final step = this == daily ? every : 7 * every;
+        return then((days + step - 1) ~/ step);
+      case monthly || yearly:
+        final months =
+            12 * (notBefore.year - first.year) + notBefore.month - first.month;
+        final step = this == monthly ? every : 12 * every;
+        // The one in that month may lie before the day.
+        final near = then(months ~/ step);
+        return near.isBefore(notBefore) ? then(months ~/ step + 1) : near;
+    }
+  }
 
   static DateTime _addMonths(DateTime from, int months, int day) {
     final first = DateTime(from.year, from.month + months);

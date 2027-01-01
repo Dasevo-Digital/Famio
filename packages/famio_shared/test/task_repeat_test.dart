@@ -265,4 +265,94 @@ void main() {
       );
     });
   }
+
+  group('the next date is worked out, not counted up (#716)', () {
+    /// As it was until 2.0.80: one period after the other.
+    DateTime counted(
+      TaskRepeat r,
+      DateTime from,
+      int every,
+      DateTime today, {
+      int? day,
+    }) {
+      final meant = day ?? from.day;
+      var next = r.after(from, every, day: meant);
+      while (next.isBefore(today)) {
+        next = r.after(next, every, day: meant);
+      }
+      return next;
+    }
+
+    test('and is the same one', () {
+      var compared = 0;
+      // Over two leap years, both changes of the clocks and a year before
+      // and after the day it is ticked off.
+      for (final r in TaskRepeat.values) {
+        for (final every in const [1, 2, 3, 5, 7, 12, 13, 99]) {
+          for (var i = 0; i < 1900; i += 7) {
+            final due = DateTime(2023, 12, 25 + i);
+            for (final today in [
+              DateTime(2024, 2, 29),
+              DateTime(2026, 3, 29),
+              DateTime(2026, 10, 25),
+              DateTime(2027, 1, 31),
+              DateTime(due.year, due.month, due.day + every),
+              DateTime(due.year, due.month, due.day + 400),
+            ]) {
+              final last = DateTime(due.year, due.month + 1, 0).day;
+              for (final day in [
+                null,
+                // Meant for a later day than its month has.
+                if (due.day == last)
+                  for (var d = last + 1; d <= 31; d++) d,
+              ]) {
+                compared++;
+                expect(
+                  r.next(due, every, notBefore: today, day: day),
+                  counted(r, due, every, today, day: day),
+                  reason: '$r every $every from $due on $today, meant $day',
+                );
+              }
+            }
+          }
+        }
+      }
+      expect(compared, greaterThan(50000));
+    });
+
+    test('also from every day of four years, monthly and yearly', () {
+      for (final r in const [TaskRepeat.monthly, TaskRepeat.yearly]) {
+        for (var i = 0; i < 1461; i++) {
+          final due = DateTime(2024, 1, 1 + i);
+          for (final today in [DateTime(2028, 2, 29), DateTime(2028, 3, 1)]) {
+            expect(
+              r.next(due, 1, notBefore: today),
+              counted(r, due, 1, today),
+              reason: '$r from $due on $today',
+            );
+          }
+        }
+      }
+    });
+
+    test('a date from long ago takes no longer', () {
+      final watch = Stopwatch()..start();
+      for (final repeat in TaskRepeat.values) {
+        for (final due in [DateTime(1), DateTime(-200000, 5, 31)]) {
+          final next = Task(
+            id: 't',
+            title: 'Müll',
+            due: due,
+            repeat: repeat,
+          ).completed(today: today).due!;
+          expect(next.isBefore(today), isFalse);
+          expect(
+            next.isAfter(DateTime(today.year + 1, today.month, today.day)),
+            isFalse,
+          );
+        }
+      }
+      expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+    });
+  });
 }
