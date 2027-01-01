@@ -8146,5 +8146,17 @@
   "@filesNotOpenedBody": {"placeholders": {"name": {"type": "Object?"}}},
   "filesSaveAs": "Speichern unter …",
   "filesSavedAs": "„{name}“ gespeichert",
-  "@filesSavedAs": {"placeholders": {"name": {"type": "Object?"}}}
+  "@filesSavedAs": {"placeholders": {"name": {"type": "Object?"}}},
+  "filesChooseFile": "Datei",
+  "filesChooseFileHint": "Dokument oder Foto in voller Größe",
+  "filesGalleryHint": "Bis zu {max} Fotos auf einmal",
+  "@filesGalleryHint": {"placeholders": {"max": {"type": "int"}}},
+  "filesUploadStep": "{number} von {total}",
+  "@filesUploadStep": {"placeholders": {"number": {"type": "int"}, "total": {"type": "int"}}},
+  "filesOnlyFirst": "{max, plural, =1{Hier passt nur eine Datei. Famio nimmt die erste.} other{Höchstens {max} Dateien auf einmal. Famio nimmt die ersten {max}.}}",
+  "@filesOnlyFirst": {"placeholders": {"max": {"type": "int"}}},
+  "filesNotUploaded": "{count, plural, =1{Nummer {which} von {total} wurde nicht hochgeladen.} other{Nummer {which} von {total} wurden nicht hochgeladen.}} {reason}",
+  "@filesNotUploaded": {"placeholders": {"count": {"type": "int"}, "which": {"type": "Object?"}, "total": {"type": "int"}, "reason": {"type": "Object?"}}},
+  "inboxUploading": "Wird hochgeladen: {step}",
+  "@inboxUploading": {"placeholders": {"step": {"type": "Object?"}}}
 }

@@ -6,14 +6,17 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:mime/mime.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:path/path.dart' as p;
 import '../design/app_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../data/file_opening.dart';
+import '../data/photo_position.dart';
 import '../platform/browser.dart';
 import '../platform/upload_bytes.dart';
 import '../platform/document_scanner.dart';
@@ -25,6 +28,7 @@ import '../security/app_lock.dart';
 import '../environment.dart';
 import 'bounded_image.dart';
 import 'camera.dart';
+import 'gallery.dart';
 import 'save_file.dart';
 
 /// A file picked by the user, ready for upload.
@@ -49,6 +53,18 @@ class PickedFile {
   Stream<List<int>> openRead() => _source?.call() ?? Stream.value(bytes!);
   final String name;
   final String mime;
+
+  /// The same photo without the place where it was taken (#729).
+  PickedFile withoutPosition() => switch (bytes) {
+    final bytes? when mime.startsWith('image/') => PickedFile(
+      photoWithoutPosition(
+        bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+      ),
+      name,
+      mime,
+    ),
+    _ => this,
+  };
 }
 
 int uploadLimit(SyncEngine engine) => kIsWeb
@@ -94,18 +110,44 @@ Future<PickedFile> pickedFromSource({
   );
 }
 
-bool get _hasCamera => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+bool get _hasCamera =>
+    debugPhonePicker ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
 
-/// Lets the user pick a file; on phones photos can also come from the
-/// camera, and letters can be scanned into a PDF. A file over the upload
-/// limit (or one that cannot be read) is told in a dialog and gives null,
-/// so every caller shows it, also from an editor sheet (#486).
+/// For tests, which run on a computer: whether to offer what a phone has.
+@visibleForTesting
+bool? debugPhonePicker;
+
+/// How many files go at once: what fits into one look at the picker.
+const maxFilesAtOnce = 10;
+
+/// A file the user chose, not read yet: of ten photos only the one on its
+/// way is in memory.
+class ChosenFile {
+  const ChosenFile(this.name, this.read);
+
+  final String name;
+
+  /// Throws an [ApiError] if it is over the upload limit or cannot be read.
+  final Future<PickedFile> Function() read;
+}
+
+/// Lets the user pick one file; on phones photos can also come from the
+/// camera or the gallery, and letters can be scanned into a PDF. A file over
+/// the upload limit (or one that cannot be read) is told in a dialog and
+/// gives null, so every caller shows it, also from an editor sheet (#486).
 Future<PickedFile?> pickFile(
   BuildContext context, {
   bool imagesOnly = false,
 }) async {
+  final chosen = await chooseFiles(context, imagesOnly: imagesOnly, max: 1);
+  if (chosen.isEmpty || !context.mounted) return null;
+  return readChosen(context, chosen.single);
+}
+
+/// Reads [file] now; null if that is not possible, which a dialog tells.
+Future<PickedFile?> readChosen(BuildContext context, ChosenFile file) async {
   try {
-    return await _pickFile(context, imagesOnly: imagesOnly);
+    return await file.read();
   } on ApiError catch (e) {
     if (context.mounted) await _pickFailed(context, e.message);
     return null;
@@ -126,91 +168,337 @@ Future<void> _pickFailed(BuildContext context, String message) =>
       ),
     );
 
-Future<PickedFile?> _pickFile(
+/// Lets the user pick up to [max] files (see [pickFile]), in their order;
+/// empty when cancelled. What is left out beyond [max] is told.
+Future<List<ChosenFile>> chooseFiles(
   BuildContext context, {
-  required bool imagesOnly,
+  bool imagesOnly = false,
+  int max = maxFilesAtOnce,
 }) async {
   final limit = uploadLimit(AppScope.read(context).engine!);
-  var fromCamera = false;
-  final scan = !imagesOnly && canScanDocuments;
-  if (_hasCamera || kIsWeb) {
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      // Above the floating navigation bar.
-      useRootNavigator: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(tr.filesUploadLimit(fileSizeLabel(limit))),
-              ),
-              if (_hasCamera)
-                ListTile(
-                  leading: const Icon(AppIcons.camera),
-                  title: Text(tr.importTakePhoto),
-                  onTap: () => Navigator.pop(context, 'camera'),
-                ),
-              if (scan)
-                ListTile(
-                  leading: const Icon(AppIcons.scanText),
-                  title: Text(tr.filesScanDocument),
-                  subtitle: Text(tr.filesScanDocumentHint),
-                  onTap: () => Navigator.pop(context, 'scan'),
-                ),
-              ListTile(
-                leading: Icon(
-                  imagesOnly ? AppIcons.images : AppIcons.fileArrowUp,
-                ),
-                title: Text(
-                  imagesOnly ? tr.filesGallery : tr.filesChooseFilePhoto,
-                ),
-                onTap: () => Navigator.pop(context, 'file'),
-              ),
-            ],
+  final choice = _hasCamera || kIsWeb
+      ? await _chooseSource(context, limit, imagesOnly: imagesOnly, max: max)
+      : _Source.files;
+  if (choice == null || !context.mounted) return const [];
+  switch (choice) {
+    case _Source.camera:
+      final photo = await takePhoto(context, imageQuality: 85, maxWidth: 2560);
+      return [if (photo != null) _photo(photo, photo.name, limit)];
+    case _Source.scanner:
+      final scan = await scanPicked(context);
+      return [if (scan != null) ChosenFile(scan.name, () async => scan)];
+    case _Source.gallery:
+      final List<XFile> photos;
+      try {
+        photos = await pickFromGallery(max: max);
+      } on PlatformException {
+        // One of them still in the cloud, or gone meanwhile.
+        if (context.mounted) {
+          await _pickFailed(context, ClientTexts.fileUnreadable);
+        }
+        return const [];
+      }
+      if (!context.mounted) return const [];
+      // Their own names are long numbers; some say when they were taken.
+      return [
+        for (final (i, photo) in (await _atMost(context, photos, max)).indexed)
+          _photo(
+            photo,
+            photos.length == 1
+                ? '${tr.commonPhoto}.jpg'
+                : '${tr.commonPhoto} ${i + 1}.jpg',
+            limit,
           ),
+      ];
+    case _Source.files:
+      final picked = await AppLock.picking(
+        () => FilePicker.pickFiles(
+          type: imagesOnly ? FileType.image : FileType.any,
+          dialogTitle: tr.filesUploadLimit(fileSizeLabel(limit)),
         ),
-      ),
-    );
-    if (choice == null) return null;
-    if (choice == 'scan') {
-      if (!context.mounted) return null;
-      return _scanPicked(context);
-    }
-    fromCamera = choice == 'camera';
+      );
+      if (!context.mounted) return const [];
+      return [
+        for (final file in await _atMost(context, picked, max))
+          ChosenFile(
+            file.name,
+            () => pickedFromSource(
+              name: file.name,
+              path: file.path,
+              length: file.length,
+              openRead: file.readAsByteStream,
+              maxBytes: limit,
+            ),
+          ),
+      ];
   }
+}
 
-  if (fromCamera) {
-    if (!context.mounted) return null;
-    final photo = await takePhoto(context, imageQuality: 85, maxWidth: 2560);
-    if (photo == null) return null;
-    return pickedFromSource(
-      name: photo.name,
+enum _Source { camera, scanner, gallery, files }
+
+/// The first [max] of [files], and a word about the rest: not every picker
+/// stops at a number.
+Future<List<T>> _atMost<T>(BuildContext context, List<T> files, int max) async {
+  if (files.length <= max) return files;
+  await _pickFailed(context, tr.filesOnlyFirst(max));
+  return files.take(max).toList();
+}
+
+/// A photo the phone made smaller already, sent without the place where it
+/// was taken.
+ChosenFile _photo(XFile photo, String name, int limit) => ChosenFile(
+  name,
+  () async {
+    final picked = await pickedFromSource(
+      name: name,
       length: photo.length,
       openRead: photo.openRead,
       maxBytes: limit,
-      mime: 'image/jpeg',
     );
-  }
+    final sent = picked.withoutPosition().bytes;
+    if (sent == null) return picked;
+    // A drawing or a screenshot may stay a PNG.
+    final mime =
+        lookupMimeType('', headerBytes: sent.take(16).toList()) ?? 'image/jpeg';
+    return PickedFile(
+      sent,
+      mime == 'image/jpeg'
+          ? name
+          : p.setExtension(name, '.${mime.split('/').last}'),
+      mime,
+    );
+  },
+);
 
-  final picked = await AppLock.picking(
-    () => FilePicker.pickFiles(
-      type: imagesOnly ? FileType.image : FileType.any,
-      dialogTitle: tr.filesUploadLimit(fileSizeLabel(limit)),
+Future<_Source?> _chooseSource(
+  BuildContext context,
+  int limit, {
+  required bool imagesOnly,
+  required int max,
+}) => showModalBottomSheet<_Source>(
+  context: context,
+  // Above the floating navigation bar.
+  useRootNavigator: true,
+  // With large letters it is higher than half the screen.
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (context) {
+    Widget option(
+      _Source source,
+      IconData icon,
+      String title, [
+      String? subtitle,
+    ]) => ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      onTap: () => Navigator.pop(context, source),
+    );
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(tr.filesUploadLimit(fileSizeLabel(limit))),
+            ),
+            if (_hasCamera) ...[
+              option(_Source.camera, AppIcons.camera, tr.importTakePhoto),
+              option(
+                _Source.gallery,
+                AppIcons.images,
+                tr.filesGallery,
+                max > 1 ? tr.filesGalleryHint(max) : null,
+              ),
+              if (!imagesOnly && canScanDocuments)
+                option(
+                  _Source.scanner,
+                  AppIcons.scanText,
+                  tr.filesScanDocument,
+                  tr.filesScanDocumentHint,
+                ),
+              if (!imagesOnly)
+                option(
+                  _Source.files,
+                  AppIcons.fileArrowUp,
+                  tr.filesChooseFile,
+                  tr.filesChooseFileHint,
+                ),
+            ] else
+              // The browser asks for the place itself.
+              imagesOnly
+                  ? option(_Source.files, AppIcons.images, tr.filesGallery)
+                  : option(
+                      _Source.files,
+                      AppIcons.fileArrowUp,
+                      tr.filesChooseFilePhoto,
+                    ),
+          ],
+        ),
+      ),
+    );
+  },
+);
+
+/// Which of several files is on its way.
+typedef UploadStep = ({int number, int total});
+
+/// "2 von 5", nothing for a single file.
+String? uploadStepLabel(UploadStep step) =>
+    step.total > 1 ? tr.filesUploadStep(step.number, step.total) : null;
+
+/// Uploads [files] one after the other, so the first stays the first, and
+/// hands each to [onFile]. One that fails does not keep the others; returns
+/// what to tell about the missing ones, null if all are there.
+///
+/// Without a connection it stops at once instead of waiting for each, and
+/// it stops when [goOn] says that nobody is waiting any more.
+Future<String?> uploadChosen(
+  AppState state,
+  List<ChosenFile> files, {
+  required void Function(FileRef file) onFile,
+  void Function(UploadStep step)? onStep,
+  bool Function()? goOn,
+}) async {
+  final missing = <int>[];
+  ApiError? reason;
+  for (final (i, file) in files.indexed) {
+    onStep?.call((number: i + 1, total: files.length));
+    try {
+      final ref = await uploadPickedState(state, await file.read());
+      if (goOn?.call() == false) return null;
+      onFile(ref);
+    } on ApiError catch (e) {
+      if (goOn?.call() == false) return null;
+      reason ??= e;
+      missing.add(i + 1);
+      if (e.code == 'network') {
+        missing.addAll([for (var n = i + 2; n <= files.length; n++) n]);
+        break;
+      }
+    }
+  }
+  if (reason == null) return null;
+  if (files.length == 1) return reason.message;
+  return tr.filesNotUploaded(
+    missing.length,
+    missing.join(', '),
+    files.length,
+    reason.message,
+  );
+}
+
+/// Picks files for an editor and uploads them right away, so the entry stays
+/// small. [onStep] tells which one is on its way, null when done.
+Future<void> pickAndUpload(
+  BuildContext context, {
+  bool imagesOnly = false,
+  required void Function(UploadStep? step) onStep,
+  required void Function(FileRef file) onFile,
+}) async {
+  final state = AppScope.read(context);
+  final messenger = ScaffoldMessenger.of(context);
+  var chosen = await chooseFiles(context, imagesOnly: imagesOnly);
+  if (chosen.isEmpty || !context.mounted) return;
+  if (chosen.length == 1) {
+    final file = await readChosen(context, chosen.single);
+    if (file == null || !context.mounted) return;
+    chosen = [ChosenFile(file.name, () async => file)];
+  }
+  String? failed;
+  try {
+    failed = await uploadChosen(
+      state,
+      chosen,
+      onStep: onStep,
+      onFile: onFile,
+      goOn: () => context.mounted,
+    );
+  } finally {
+    if (context.mounted) onStep(null);
+  }
+  if (failed == null || !context.mounted) return;
+  if (chosen.length == 1) {
+    messenger.showSnackBar(SnackBar(content: Text(failed)));
+  } else {
+    // That one of several is missing must not pass unnoticed.
+    await _pickFailed(context, failed);
+  }
+}
+
+/// The button behind the attachments of an editor: adds more, and shows
+/// which one is on its way.
+class AttachButton extends StatelessWidget {
+  const AttachButton({
+    super.key,
+    required this.step,
+    required this.onPressed,
+    this.icon = AppIcons.paperclip,
+    this.color,
+    this.tooltip,
+    this.size = 72,
+  });
+
+  final UploadStep? step;
+  final VoidCallback onPressed;
+  final IconData icon;
+  final Color? color;
+  final String? tooltip;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      onPressed: step == null ? onPressed : null,
+      child: switch (step) {
+        final step? => UploadProgress(step),
+        // Read out by screen readers (icon only).
+        null => Tooltip(
+          message: tooltip ?? tr.tasksAddPhoto,
+          child: Icon(icon, color: color),
+        ),
+      },
     ),
   );
-  if (picked.isEmpty) return null;
-  final file = picked.first;
-  return pickedFromSource(
-    name: file.name,
-    path: file.path,
-    length: file.length,
-    openRead: file.readAsByteStream,
-    maxBytes: limit,
-  );
+}
+
+/// A ring, and below it "2 von 5".
+class UploadProgress extends StatelessWidget {
+  const UploadProgress(this.step, {super.key, this.size = 22});
+
+  final UploadStep step;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = uploadStepLabel(step);
+    final ring = SizedBox.square(
+      dimension: size,
+      child: const CircularProgressIndicator(strokeWidth: 2),
+    );
+    if (label == null) return ring;
+    return Semantics(
+      liveRegion: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ring,
+            const SizedBox(height: 4),
+            Text(label, style: Theme.of(context).textTheme.labelSmall),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// A letter or form from the phone's document scanner, as one PDF; one

@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/photo_position.dart';
 import '../l10n.dart';
 import '../location/location_sharing.dart';
 import '../security/app_lock.dart';
@@ -17,17 +20,30 @@ Future<XFile?> takePhoto(
   ImagePicker? picker,
 }) async {
   try {
-    return await AppLock.picking(
+    final photo = await AppLock.picking(
       () => (picker ?? ImagePicker()).pickImage(
         source: ImageSource.camera,
         maxWidth: maxWidth,
         imageQuality: imageQuality,
       ),
     );
+    if (photo != null) await _forgetPosition(photo);
+    return photo;
   } on PlatformException catch (e) {
     if (!cameraRefused(e)) rethrow;
     if (context.mounted) await showCameraRefused(context);
     return null;
+  }
+}
+
+/// Takes the place out that the camera app may have noted in the photo
+/// (#729).
+Future<void> _forgetPosition(XFile photo) async {
+  if (kIsWeb) return;
+  final taken = await photo.readAsBytes();
+  final sent = photoWithoutPosition(taken);
+  if (!identical(sent, taken)) {
+    await File(photo.path).writeAsBytes(sent, flush: true);
   }
 }
 

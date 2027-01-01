@@ -51,6 +51,9 @@ void main() {
       for (final name in [
         '0f8b7f3c-6c1e-4a8e-9f00-1a2b3c4d5e6f4815162342.jpg',
         'scaled_0f8b7f3c-6c1e-4a8e-9f00-1a2b3c4d5e6f4815162342.jpg',
+        // From the gallery: a folder per photo, and the smaller one.
+        '0f8b7f3c-6c1e-4a8e-9f00-1a2b3c4d5e6f',
+        'scaled_1000012345.jpg',
       ]) {
         expect(takes(camera, name), isTrue, reason: name);
       }

@@ -64,6 +64,12 @@ Unverschlüsselt auf dem Gerät bleiben:
 - die Texte der Live-Aktivitäten (iPhone) und Live-Updates (Android), solange
   sie zu sehen sind (siehe unten).
 
+**Ort in Fotos.** Handys notieren in Fotos oft, wo sie entstanden sind. Bei
+Fotos aus der Kamera und „Aus der Galerie“ verkleinert Famio das Bild auf dem
+Handy und entfernt diese Angabe vor dem Hochladen. Was man als „Datei“, am
+Computer, im Browser oder über „Teilen“ auswählt, bleibt das Original, mit
+allen Angaben darin; wer es in der Familie sieht, kann auch diese lesen.
+
 Live-Aktivitäten und Live-Updates zeigen auf dem Sperrbildschirm, also ohne
 Entsperren, was gerade läuft: Timer des Kinder-Protokolls (Schlaf, Stillen,
 Spaziergang), Kochtimer, den eigenen SOS-Alarm und den eigenen Weg mit „Bin

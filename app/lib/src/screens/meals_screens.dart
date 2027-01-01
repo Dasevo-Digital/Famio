@@ -1275,7 +1275,7 @@ class _RecipeEditorState extends State<_RecipeEditor> with UnsavedInput {
     setState(() => _busy = true);
     try {
       final ref = await uploadPicked(context, picked);
-      setState(() => _photo = ref);
+      if (mounted) setState(() => _photo = ref);
     } on ApiError catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(

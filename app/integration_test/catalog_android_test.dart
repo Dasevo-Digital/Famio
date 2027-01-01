@@ -33,7 +33,8 @@ import 'package:famio/src/screens/pantry_screens.dart' show PantryCard;
 import 'package:famio/src/security/app_lock.dart' show AppLock;
 import 'package:famio/src/sos/sos_controller.dart' show SosController;
 import 'package:famio/src/widgets/famio_tour.dart' show TourTargets;
-import 'package:famio/src/widgets/files.dart' show fileSizeLabel;
+import 'package:famio/src/widgets/files.dart'
+    show fileSizeLabel, maxFilesAtOnce;
 import 'package:famio/src/widgets/photo_viewer.dart' show PhotoViewer;
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
@@ -866,9 +867,10 @@ void main() {
                 (w.data == de.docsAdd || w.data == de.docsAddFirstDocument)),
       );
       await tap(tester, add);
-      await waitFor(tester, find.text(de.filesChooseFilePhoto));
+      await waitFor(tester, find.text(de.filesChooseFile));
       expect(find.textContaining('pro Datei'), findsOneWidget);
       expect(find.text(de.importTakePhoto), findsOneWidget);
+      expect(find.text(de.filesGallery), findsOneWidget);
       expect(find.text(de.filesScanDocument), findsOneWidget);
       expect(find.text(de.filesScanDocumentHint), findsOneWidget);
       await tester.tapAt(const Offset(200, 80));
@@ -3276,10 +3278,10 @@ void main() {
           matching: find.text(de.filesChooseFilePhoto),
         ),
       );
-      // On a phone a sheet first (camera, scanner, file).
+      // On a phone a sheet first (camera, gallery, scanner, file).
       final inSheet = find.descendant(
         of: find.byType(BottomSheet),
-        matching: find.text(de.filesChooseFilePhoto),
+        matching: find.text(de.filesChooseFile),
       );
       await waitFor(tester, inSheet);
       await tester.pump(const Duration(milliseconds: 600));
@@ -3364,9 +3366,9 @@ void main() {
   // --- the family inbox and signing out ------------------------------------------
 
   // GRU-075 on a phone: "Datei oder Foto auswählen" in the inbox's dialog
-  // opens the sheet first (limit, camera, scanner, file). The camera and the
-  // document scanner are stood in for (a photo made here, a PDF), the file
-  // comes from Android's own file picker.
+  // opens the sheet first (limit, camera, gallery, scanner, file). The camera
+  // and the document scanner are stood in for (a photo made here, a PDF), the
+  // file comes from Android's own file picker.
   androidTest('GRU-075 a file, a photo and a scan in the family inbox', (
     tester,
   ) async {
@@ -3436,14 +3438,17 @@ void main() {
         await enter(tester, field(de.commonTitle), title);
         await leaveField(tester);
         await tap(tester, inDialog(de.filesChooseFilePhoto));
-        await waitFor(tester, inSheet(de.filesChooseFilePhoto));
+        await waitFor(tester, inSheet(de.filesChooseFile));
         // What the sheet offers on a phone.
         for (final text in [
           limit,
           de.importTakePhoto,
+          de.filesGallery,
+          de.filesGalleryHint(maxFilesAtOnce),
           de.filesScanDocument,
           de.filesScanDocumentHint,
-          de.filesChooseFilePhoto,
+          de.filesChooseFile,
+          de.filesChooseFileHint,
         ]) {
           expect(inSheet(text), findsOneWidget, reason: text);
         }
@@ -3482,10 +3487,10 @@ void main() {
       }
 
       // A file from Android's picker.
-      await add('E2E Ablage Datei', de.filesChooseFilePhoto, () async {
+      await add('E2E Ablage Datei', de.filesChooseFile, () async {
         // No pump after the tap: behind the picker Android draws no frames.
         await tester.tap(
-          inSheet(de.filesChooseFilePhoto).first,
+          inSheet(de.filesChooseFile).first,
           warnIfMissed: false,
         );
         await lifecycleIs(AppLifecycleState.paused);

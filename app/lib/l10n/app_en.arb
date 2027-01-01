@@ -3494,5 +3494,12 @@
   "filesNotOpenedTitle": "Famio can't open this file safely",
   "filesNotOpenedBody": "“{name}” is not a document, picture, sound or video that Famio opens directly. Only save the file if you know what it is and who sent it.",
   "filesSaveAs": "Save as…",
-  "filesSavedAs": "“{name}” saved"
+  "filesSavedAs": "“{name}” saved",
+  "filesChooseFile": "File",
+  "filesChooseFileHint": "Document or full-size photo",
+  "filesGalleryHint": "Up to {max} photos at once",
+  "filesUploadStep": "{number} of {total}",
+  "filesOnlyFirst": "{max, plural, =1{Only one file fits here. Famio takes the first one.} other{At most {max} files at once. Famio takes the first {max}.}}",
+  "filesNotUploaded": "{count, plural, =1{Number {which} of {total} was not uploaded.} other{Numbers {which} of {total} were not uploaded.}} {reason}",
+  "inboxUploading": "Uploading: {step}"
 }

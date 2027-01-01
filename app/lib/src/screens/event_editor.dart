@@ -257,7 +257,7 @@ class _EventEditorState extends State<_EventEditor> with UnsavedInput {
   );
 
   late final _files = [...?(_original?.files ?? widget.files)];
-  var _uploading = false;
+  UploadStep? _uploading;
 
   late bool _allDay;
   late DateTime _start;
@@ -522,23 +522,11 @@ class _EventEditorState extends State<_EventEditor> with UnsavedInput {
     return days.length == 1 && days.single == _start.weekday ? const [] : days;
   }
 
-  Future<void> _addFile() async {
-    final picked = await pickFile(context);
-    if (picked == null || !mounted) return;
-    setState(() => _uploading = true);
-    try {
-      final file = await uploadPicked(context, picked);
-      if (mounted) setState(() => _files.add(file));
-    } on ApiError catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } finally {
-      if (mounted) setState(() => _uploading = false);
-    }
-  }
+  Future<void> _addFile() => pickAndUpload(
+    context,
+    onStep: (step) => setState(() => _uploading = step),
+    onFile: (file) => setState(() => _files.add(file)),
+  );
 
   /// Others taking part whom this member may not take out (see
   /// [FamilyExtras.mayRemoveParticipants]).
@@ -551,7 +539,7 @@ class _EventEditorState extends State<_EventEditor> with UnsavedInput {
         };
 
   Future<void> _save() async {
-    if (_uploading) return;
+    if (_uploading != null) return;
     if (_title.text.trim().isEmpty) {
       ScaffoldMessenger.of(
         context,
@@ -676,7 +664,7 @@ class _EventEditorState extends State<_EventEditor> with UnsavedInput {
         ColorButton(
           label: tr.commonSave,
           color: FamioColors.of(context).strong(FamioSection.calendar),
-          onPressed: _uploading ? null : _save,
+          onPressed: _uploading != null ? null : _save,
         ),
       ],
       bodyPadding: EdgeInsets.zero,
@@ -952,27 +940,7 @@ class _EventEditorState extends State<_EventEditor> with UnsavedInput {
                       section: FamioSection.calendar,
                       onRemove: () => setState(() => _files.removeAt(i)),
                     ),
-                  SizedBox.square(
-                    dimension: 72,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      onPressed: _uploading ? null : _addFile,
-                      child: _uploading
-                          ? const SizedBox.square(
-                              dimension: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Tooltip(
-                              message: tr.tasksAddPhoto,
-                              child: const Icon(AppIcons.paperclip),
-                            ),
-                    ),
-                  ),
+                  AttachButton(step: _uploading, onPressed: _addFile),
                 ],
               ),
               if (_original != null) ...[

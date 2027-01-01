@@ -18,7 +18,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Für Fotos im Chat, bei Dokumenten, Rezepten und Erinnerungen und zum Scannen von Dokumenten, QR-Codes (Einladung, Gerät koppeln) und Barcodes für den Vorrat.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Zum Teilen von Fotos im Chat, bei Dokumenten, Rezepten und im Protokoll der Kinder und um Termine aus einem Foto zu übernehmen.</string>
+	<string>Zum Teilen von Fotos im Chat, bei Aufgaben, Terminen, Dokumenten, Rezepten und im Protokoll der Kinder und um Termine aus einem Foto zu übernehmen.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Damit du Fotos und Bilder aus Famio in deiner Mediathek sichern kannst.</string>
 	<!-- Busy times from the calendars of this device (#691); iOS 17 asks

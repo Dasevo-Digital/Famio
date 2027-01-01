@@ -165,7 +165,7 @@ class InboxScreen extends StatelessWidget {
   static Future<void> _add(BuildContext context) async {
     final title = TextEditingController();
     final text = TextEditingController();
-    PickedFile? picked;
+    var chosen = const <ChosenFile>[];
     // Scanned letters are often about health or money: children see an
     // entry only when it is shared with them (GRU-084).
     var forChildren = false;
@@ -209,10 +209,24 @@ class InboxScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 TextButton.icon(
                   icon: const Icon(AppIcons.paperclip),
-                  label: Text(picked?.name ?? tr.filesChooseFilePhoto),
+                  label: Text(switch (chosen) {
+                    [] => tr.filesChooseFilePhoto,
+                    [final file] => file.name,
+                    _ => tr.inboxFiles(chosen.length),
+                  }),
                   onPressed: () async {
-                    final file = await pickFile(context);
-                    if (file != null) setState(() => picked = file);
+                    var files = await chooseFiles(context);
+                    if (files.length == 1 && context.mounted) {
+                      // Too large or unreadable: said here, not after saving.
+                      final file = await readChosen(context, files.single);
+                      files = [
+                        if (file != null)
+                          ChosenFile(file.name, () async => file),
+                      ];
+                    }
+                    if (files.isNotEmpty && context.mounted) {
+                      setState(() => chosen = files);
+                    }
                   },
                 ),
                 if (children) ...[
@@ -242,7 +256,7 @@ class InboxScreen extends StatelessWidget {
                 listenable: Listenable.merge([title, text]),
                 builder: (context, _) => FilledButton(
                   onPressed:
-                      picked == null &&
+                      chosen.isEmpty &&
                           title.text.trim().isEmpty &&
                           text.text.trim().isEmpty
                       ? null
@@ -259,26 +273,40 @@ class InboxScreen extends StatelessWidget {
       final state = AppScope.read(context);
       final messenger = ScaffoldMessenger.of(context);
       final typed = title.text.trim().isNotEmpty || text.text.trim().isNotEmpty;
-      if (!typed && picked == null) return;
+      if (!typed && chosen.isEmpty) return;
       final files = <FileRef>[];
-      if (picked != null) {
-        try {
-          files.add(await uploadPicked(context, picked!));
-        } on ApiError catch (e) {
-          // What was typed stays, only the attachment is missing.
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(
-                typed ? tr.inboxFileNotUploaded(e.message) : e.message,
+      // The list behind shows nothing of it until the entry is there.
+      final several = chosen.length > 1;
+      final failed = await uploadChosen(
+        state,
+        chosen,
+        onFile: files.add,
+        onStep: (step) {
+          if (!several) return;
+          messenger
+            ..clearSnackBars()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(tr.inboxUploading(uploadStepLabel(step)!)),
               ),
+            );
+        },
+      );
+      if (several) messenger.clearSnackBars();
+      if (failed != null) {
+        // What was typed stays, and the files that arrived.
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              typed && !several ? tr.inboxFileNotUploaded(failed) : failed,
             ),
-          );
-          if (!typed) return;
-        }
+          ),
+        );
+        if (!typed && files.isEmpty) return;
       }
       final heading = title.text.trim().isNotEmpty
           ? title.text.trim()
-          : _fallbackTitle(text.text, picked?.name);
+          : _fallbackTitle(text.text, files.firstOrNull?.name);
       state.engine!.saveInboxItem(entry(heading: heading, files: files));
     }
   }

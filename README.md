@@ -66,7 +66,7 @@ und Google Trinkgeld nur über die eigene Bezahlung erlauben.
 | CalDAV: Kalender-Apps bearbeiten Famio-Termine, Erinnerungs-Apps Aufgaben und Einkaufslisten; Abgleich mit Google, iCloud & Co. | ✅ |
 | Kalender vom Handy als „Belegt“, etwa von der Arbeit: Übertragen werden nur die Zeiten, nie Titel, Orte oder Teilnehmer; „Wann haben alle Zeit?“ rechnet damit | ✅ (Teilen: Android, iOS) |
 | Standort: Familienkarte, Orte mit Benachrichtigung, Geschäfte (wer ankommt, bekommt die offene Einkaufsliste), „Bin unterwegs“ mit geschätzter Ankunft (ohne fremden Routing-Dienst), „Ankunft erwarten“ (Hinweis, wenn jemand bis zur Uhrzeit nicht angekommen ist), einstellbarer Verlauf | ✅ (Teilen: Android, iOS) |
-| Familienchat + Einzelchats mit Fotos und Dateien | ✅ |
+| Familienchat + Einzelchats mit Fotos (aus der Galerie bis zu zehn auf einmal) und Dateien | ✅ |
 | Dokumente mit Sichtbarkeit pro Dokument und Ablauf-Erinnerung, optional aus Paperless-ngx; Briefe und Formulare mit der Kamera als PDF scannen (Ränder werden erkannt) | ✅ (Scannen: Android, iOS) |
 | Kinder: Meilensteine von der Geburt bis ins Erwachsenenalter (Sinne, Bewegung, Sprache, Denken, Miteinander, Selbstständigkeit, Körper mit Fontanellen und Zähnen, Pubertät nach Geschlecht), Entwicklungsphasen mit Erklärung, U1–J2 und STIKO-Impfungen abhaken, Erinnerungen, WHO-Wachstumskurven, Fußlänge | ✅ |
 | Baby-Protokoll: Stillen, Fläschchen, Getränke, Schlaf, Spaziergänge, Windeln (Pipi, Kacka, Stuhl mit Menge, Beschaffenheit und Farbe), Fotos an Einträgen, Fieber, Medikamente mit Timern und Diagrammen, Wochen- und Monatsübersicht mit Getränken nach Art | ✅ |

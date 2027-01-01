@@ -290,7 +290,7 @@ class _ChatScreenState extends State<ChatScreen> with UnsavedInput {
   late final _input = TextEditingController(text: _drafts[widget.chatId])
     ..addListener(_keepDraft);
   final _focus = FocusNode();
-  var _uploading = false;
+  UploadStep? _uploading;
 
   /// Back in the app or unlocked: what is on screen now counts as read.
   late final _resumed = AppLifecycleListener(onResume: _look);
@@ -375,28 +375,31 @@ class _ChatScreenState extends State<ChatScreen> with UnsavedInput {
     _focus.requestFocus();
   }
 
+  /// Each file as a message of its own, in the order they were picked; what
+  /// was typed goes with the first.
   Future<void> _attach() async {
-    final picked = await pickFile(context);
-    if (picked == null || !mounted) return;
-    setState(() => _uploading = true);
-    try {
-      final ref = await uploadPicked(context, picked);
-      if (!mounted) return;
-      AppScope.engineOf(context).sendChatMessage(
-        widget.chatId,
-        text: _input.text.trim(),
-        attachment: ref,
-      );
-      _input.clear();
-    } on ApiError catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } finally {
-      if (mounted) setState(() => _uploading = false);
-    }
+    final engine = AppScope.engineOf(context);
+    String? text;
+    await pickAndUpload(
+      context,
+      onStep: (step) => setState(() {
+        // What is typed from here on is the next message, no caption (#383).
+        if (_uploading == null) text = _input.text.trim();
+        _uploading = step;
+      }),
+      onFile: (file) {
+        final caption = text ?? '';
+        text = null;
+        engine.sendChatMessage(widget.chatId, text: caption, attachment: file);
+        final typed = _input.text.trimLeft();
+        if (caption.isEmpty || !typed.startsWith(caption)) return;
+        final next = typed.substring(caption.length).trimLeft();
+        _input.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
+      },
+    );
   }
 
   Future<void> _createPoll() async {
@@ -771,7 +774,7 @@ class _Composer extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focus;
   final Color color;
-  final bool uploading;
+  final UploadStep? uploading;
   final VoidCallback onSend;
   final VoidCallback onAttach;
   final VoidCallback onPoll;
@@ -797,20 +800,18 @@ class _Composer extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            uploading
-                ? const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    ),
-                  )
-                : BubbleButton(
-                    icon: AppIcons.paperclip,
-                    tooltip: tr.chatSendPhotoFile,
-                    background: c.surfaceSoft,
-                    onPressed: onAttach,
-                  ),
+            switch (uploading) {
+              final step? => SizedBox.square(
+                dimension: BubbleButton.minTarget,
+                child: Center(child: UploadProgress(step, size: 20)),
+              ),
+              null => BubbleButton(
+                icon: AppIcons.paperclip,
+                tooltip: tr.chatSendPhotoFile,
+                background: c.surfaceSoft,
+                onPressed: onAttach,
+              ),
+            },
             const SizedBox(width: 4),
             BubbleButton(
               icon: AppIcons.poll,

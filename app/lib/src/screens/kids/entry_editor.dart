@@ -76,7 +76,7 @@ class _EntryEditorState extends State<_EntryEditor> {
   late var _dateUnknown = widget.existing?.dateUnknown ?? false;
   late var _planned = _datedItem && widget.planned;
   late TimeOfDay? _time = _parseTime(widget.existing?.time);
-  var _uploading = false;
+  UploadStep? _uploading;
 
   static TimeOfDay? _parseTime(String? text) {
     final parts = text?.split(':');
@@ -133,23 +133,12 @@ class _EntryEditorState extends State<_EntryEditor> {
   double? _value(TextEditingController c, double? stored) =>
       c.text == _shown(stored) ? stored : plainNumber(c.text);
 
-  Future<void> _addPhoto() async {
-    final picked = await pickFile(context, imagesOnly: true);
-    if (picked == null || !mounted) return;
-    setState(() => _uploading = true);
-    try {
-      final ref = await uploadPicked(context, picked);
-      setState(() => _photos.add(ref));
-    } on ApiError catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } finally {
-      if (mounted) setState(() => _uploading = false);
-    }
-  }
+  Future<void> _addPhoto() => pickAndUpload(
+    context,
+    imagesOnly: true,
+    onStep: (step) => setState(() => _uploading = step),
+    onFile: (file) => setState(() => _photos.add(file)),
+  );
 
   void _save() {
     if (widget.kind == ChildEntryKind.memory && _title.text.trim().isEmpty) {
@@ -431,25 +420,13 @@ class _EntryEditorState extends State<_EntryEditor> {
                           ],
                         ),
                       ),
-                    _uploading
-                        ? const SizedBox.square(
-                            dimension: 84,
-                            child: Center(child: CircularProgressIndicator()),
-                          )
-                        : SizedBox.square(
-                            dimension: 84,
-                            child: OutlinedButton(
-                              onPressed: _addPhoto,
-                              style: OutlinedButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                              ),
-                              // Read out by screen readers (icon only).
-                              child: Tooltip(
-                                message: tr.kidsAddPhoto,
-                                child: Icon(AppIcons.imageSquare, size: 30),
-                              ),
-                            ),
-                          ),
+                    AttachButton(
+                      step: _uploading,
+                      onPressed: _addPhoto,
+                      icon: AppIcons.imageSquare,
+                      tooltip: tr.kidsAddPhoto,
+                      size: 84,
+                    ),
                   ],
                 ),
               ),
@@ -482,7 +459,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                       ? tr.kidsDone
                       : tr.commonSave,
                   color: color,
-                  onPressed: _uploading ? null : _save,
+                  onPressed: _uploading != null ? null : _save,
                 ),
               ),
           ],

@@ -278,7 +278,7 @@ class _EventImportScreenState extends State<EventImportScreen>
         length: file.length,
         openRead: file.openRead,
         maxBytes: uploadLimit(state.engine!),
-      ).then((picked) => uploadPickedState(state, picked)));
+      ).then((picked) => uploadPickedState(state, picked.withoutPosition())));
       return [ref];
     } on ApiError {
       _upload = null;

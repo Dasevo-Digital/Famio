@@ -591,7 +591,7 @@ class _TaskEditorState extends State<_TaskEditor> {
   late final _steps = [...?_initial?.checklist];
   final _newStep = TextEditingController();
   late final _photos = [...?_initial?.photos];
-  var _uploading = false;
+  UploadStep? _uploading;
 
   @override
   void dispose() {
@@ -612,27 +612,15 @@ class _TaskEditorState extends State<_TaskEditor> {
 
   /// Camera, gallery or any file (PDF …); uploaded right away, so the task
   /// stays small.
-  Future<void> _addPhoto() async {
-    final picked = await pickFile(context);
-    if (picked == null || !mounted) return;
-    setState(() => _uploading = true);
-    try {
-      final ref = await uploadPicked(context, picked);
-      if (mounted) setState(() => _photos.add(ref));
-    } on ApiError catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } finally {
-      if (mounted) setState(() => _uploading = false);
-    }
-  }
+  Future<void> _addPhoto() => pickAndUpload(
+    context,
+    onStep: (step) => setState(() => _uploading = step),
+    onFile: (file) => setState(() => _photos.add(file)),
+  );
 
   void _save() {
     final title = _title.text.trim();
-    if (title.isEmpty || _uploading) return;
+    if (title.isEmpty || _uploading != null) return;
     final engine = AppScope.engineOf(context);
     // What changed on another device meanwhile stays (#483).
     engine.saveTask(_edited(engine), opened: widget.task);
@@ -913,26 +901,10 @@ class _TaskEditorState extends State<_TaskEditor> {
                       section: FamioSection.tasks,
                       onRemove: () => setState(() => _photos.removeAt(i)),
                     ),
-                  SizedBox.square(
-                    dimension: 72,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      onPressed: _uploading ? null : _addPhoto,
-                      child: _uploading
-                          ? const SizedBox.square(
-                              dimension: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Tooltip(
-                              message: tr.tasksAddPhoto,
-                              child: Icon(AppIcons.paperclip, color: color),
-                            ),
-                    ),
+                  AttachButton(
+                    step: _uploading,
+                    onPressed: _addPhoto,
+                    color: color,
                   ),
                 ],
               ),
@@ -1033,7 +1005,7 @@ class _TaskEditorState extends State<_TaskEditor> {
               save: ColorButton(
                 label: tr.commonSave,
                 color: color,
-                onPressed: _uploading ? null : _save,
+                onPressed: _uploading != null ? null : _save,
               ),
             ),
           ],

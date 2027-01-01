@@ -2,7 +2,7 @@
 "NSLocationWhenInUseUsageDescription" = "Famio zeigt deiner Familie, wo du bist – nur wenn du „Standort teilen“ einschaltest oder den Notfallknopf drückst.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "Damit deine Familie deinen Standort auch sieht, wenn Famio geschlossen ist. Pausieren geht mit dem Eltern-Code.";
 "NSCameraUsageDescription" = "Für Fotos im Chat, bei Dokumenten, Rezepten und Erinnerungen und zum Scannen von Dokumenten, QR-Codes (Einladung, Gerät koppeln) und Barcodes für den Vorrat.";
-"NSPhotoLibraryUsageDescription" = "Zum Teilen von Fotos im Chat, bei Dokumenten, Rezepten und im Protokoll der Kinder und um Termine aus einem Foto zu übernehmen.";
+"NSPhotoLibraryUsageDescription" = "Zum Teilen von Fotos im Chat, bei Aufgaben, Terminen, Dokumenten, Rezepten und im Protokoll der Kinder und um Termine aus einem Foto zu übernehmen.";
 "NSPhotoLibraryAddUsageDescription" = "Damit du Fotos und Bilder aus Famio in deiner Mediathek sichern kannst.";
 "NSLocalNetworkUsageDescription" = "Famio verbindet sich mit dem Famio-Server in deinem Heimnetz.";
 "NSFaceIDUsageDescription" = "Damit du Famio mit Face ID entsperren kannst, wenn du die App-Sperre einschaltest.";

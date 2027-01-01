@@ -3494,5 +3494,12 @@
   "filesNotOpenedTitle": "Famio no puede abrir este archivo de forma segura",
   "filesNotOpenedBody": "«{name}» no es un documento, una imagen, un audio ni un vídeo que Famio abra directamente. Guarda el archivo solo si sabes qué es y quién lo ha enviado.",
   "filesSaveAs": "Guardar como…",
-  "filesSavedAs": "«{name}» guardado"
+  "filesSavedAs": "«{name}» guardado",
+  "filesChooseFile": "Archivo",
+  "filesChooseFileHint": "Documento o foto a tamaño completo",
+  "filesGalleryHint": "Hasta {max} fotos a la vez",
+  "filesUploadStep": "{number} de {total}",
+  "filesOnlyFirst": "{max, plural, =1{Aquí solo cabe un archivo. Famio toma el primero.} other{Como máximo {max} archivos a la vez. Famio toma los {max} primeros.}}",
+  "filesNotUploaded": "{count, plural, =1{No se ha subido el número {which} de {total}.} other{No se han subido los números {which} de {total}.}} {reason}",
+  "inboxUploading": "Subiendo: {step}"
 }

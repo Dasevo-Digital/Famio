@@ -66,6 +66,12 @@ Not encrypted on the device are:
 - the texts of Live Activities (iPhone) and live updates (Android), while
   they are shown (see below).
 
+**Place in photos.** Phones often note in a photo where it was taken. For
+photos from the camera and "From the gallery" Famio makes the picture smaller
+on the phone and removes this note before uploading. What is chosen as a
+"File", on a computer, in the browser or through "Share" stays the original,
+with everything noted in it; whoever in the family sees it can read that too.
+
 Live Activities and live updates show on the lock screen, that is without
 unlocking, what is running right now: timers of a child's log (sleep,
 nursing, walk), kitchen timers, the own SOS alarm and the own way with

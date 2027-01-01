@@ -1619,7 +1619,7 @@ class _LogEditorState extends State<_LogEditor> {
   late StoolColor? _stoolColor = _old?.stoolColor;
   late StoolAmount? _stoolAmount = _old?.stoolAmount;
   late final _photos = [...?_old?.photos];
-  var _uploading = false;
+  UploadStep? _uploading;
   String? _amountError, _intervalError;
   late final _amount = TextEditingController(
     text: _old?.amountMl?.toString() ?? '',
@@ -1698,7 +1698,7 @@ class _LogEditorState extends State<_LogEditor> {
       widget.kind == LogKind.solids;
 
   void _save() {
-    if (_uploading) return;
+    if (_uploading != null) return;
     final engine = AppScope.engineOf(context);
     final kind = widget.kind;
     final temp = _parse(_temp);
@@ -1784,19 +1784,11 @@ class _LogEditorState extends State<_LogEditor> {
   void _snack(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-  Future<void> _addPhoto() async {
-    final picked = await pickFile(context);
-    if (picked == null || !mounted) return;
-    setState(() => _uploading = true);
-    try {
-      final file = await uploadPicked(context, picked);
-      if (mounted) setState(() => _photos.add(file));
-    } on ApiError catch (e) {
-      if (mounted) _snack(e.message);
-    } finally {
-      if (mounted) setState(() => _uploading = false);
-    }
-  }
+  Future<void> _addPhoto() => pickAndUpload(
+    context,
+    onStep: (step) => setState(() => _uploading = step),
+    onFile: (file) => setState(() => _photos.add(file)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -2130,26 +2122,10 @@ class _LogEditorState extends State<_LogEditor> {
                     section: FamioSection.kids,
                     onRemove: () => setState(() => _photos.removeAt(i)),
                   ),
-                SizedBox.square(
-                  dimension: 72,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: _uploading ? null : _addPhoto,
-                    child: _uploading
-                        ? const SizedBox.square(
-                            dimension: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Tooltip(
-                            message: tr.tasksAddPhoto,
-                            child: const Icon(AppIcons.camera),
-                          ),
-                  ),
+                AttachButton(
+                  step: _uploading,
+                  onPressed: _addPhoto,
+                  icon: AppIcons.camera,
                 ),
               ],
             ),
@@ -2209,7 +2185,7 @@ class _LogEditorState extends State<_LogEditor> {
                   ColorButton(
                     label: tr.commonSave,
                     color: color,
-                    onPressed: _uploading ? null : _save,
+                    onPressed: _uploading != null ? null : _save,
                   ),
                 ],
               ),

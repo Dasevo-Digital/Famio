@@ -70,6 +70,12 @@ Sin cifrar en el dispositivo quedan:
 - los textos de las actividades en vivo (iPhone) y de las actualizaciones en
   vivo (Android), mientras se ven (véase abajo).
 
+**Lugar en las fotos.** Los teléfonos suelen anotar en una foto dónde se hizo.
+En las fotos de la cámara y «De la galería», Famio reduce la imagen en el
+teléfono y quita ese dato antes de subirla. Lo que se elige como «Archivo», en
+el ordenador, en el navegador o con «Compartir» sigue siendo el original, con
+todos sus datos; quien lo vea en la familia también puede leerlos.
+
 Las actividades en vivo y las actualizaciones en vivo muestran en la
 pantalla de bloqueo, es decir, sin desbloquear, lo que está en marcha: los
 temporizadores del registro de los niños (sueño, lactancia, paseo), los

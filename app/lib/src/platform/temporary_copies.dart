@@ -67,8 +67,12 @@ abstract final class TemporaryCopies {
           CopyFolder(p.join(temp, 'share_plus')),
           // The document scanner's PDF.
           CopyFolder(p.join(temp, 'mlkit_docscan_ui_client')),
-          // Photos from the camera, also made smaller ("scaled_…").
-          CopyFolder(temp, matching: RegExp('^(scaled_)?$_uuid\\d*\\.\\w+\$')),
+          // Photos from the camera and the gallery (one folder each), also
+          // made smaller ("scaled_…").
+          CopyFolder(
+            temp,
+            matching: RegExp('^(scaled_.+|$_uuid(\\d*\\.\\w+)?)\$'),
+          ),
           scratch,
         ];
       case TargetPlatform.iOS:
