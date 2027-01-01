@@ -174,6 +174,9 @@ class Accounts {
     [userId],
   ).isNotEmpty;
 
+  /// The longest user name (see [_checkUsername]).
+  static const maxUsername = 32;
+
   /// The longest display name, in characters: names go into every list,
   /// notice and audit line.
   static const maxDisplayName = 80;
@@ -1054,7 +1057,7 @@ class Accounts {
   ).isNotEmpty;
 
   void _checkUsername(String username) {
-    if (!RegExp(r'^[A-Za-z0-9._-]{2,32}$').hasMatch(username)) {
+    if (!RegExp('^[A-Za-z0-9._-]{2,$maxUsername}\$').hasMatch(username)) {
       throw ApiException.badRequest(
         'invalid_username',
         t('Benutzername: 2–32 Zeichen, nur Buchstaben, Ziffern, . _ -'),

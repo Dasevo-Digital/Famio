@@ -239,7 +239,7 @@ class LoginThrottle {
   final _checking = <String, int>{};
   var _checked = Completer<void>();
 
-  /// Last successful login per "address|username".
+  /// Last successful login per address and username.
   final _trusted = <String, DateTime>{};
 
   /// Digests of wrong credentials and when they were counted, see
@@ -256,6 +256,19 @@ class LoginThrottle {
 
   /// Bound on remembered keys; blocked ones are never dropped.
   static const _maxEntries = 10000;
+
+  /// How often what is forgotten is also taken out of memory.
+  static const _sweepEvery = Duration(minutes: 10);
+  DateTime? _swept;
+
+  /// How much is kept in memory, for the tests. The keys are digests of a
+  /// fixed size, never what somebody typed (#730).
+  int get remembered => _failures.length + _trusted.length + _refused.length;
+  int get rememberedChars => [
+    ..._failures.keys,
+    ..._trusted.keys,
+    ..._refused.keys,
+  ].fold(0, (sum, key) => sum + key.length);
 
   /// Remaining block time, or null if a login may be attempted.
   Duration? blockedFor(String address, String username) {
@@ -334,11 +347,23 @@ class LoginThrottle {
   /// Failures of [key] not forgotten yet.
   int _count(String key, DateTime now) {
     final f = _failures[key];
-    return f == null ||
-            now.difference(f.last) > _forgetAfter &&
-                !(f.blockedUntil?.isAfter(now) ?? false)
-        ? 0
-        : f.count;
+    return f == null || _forgotten(f, now) ? 0 : f.count;
+  }
+
+  static bool _blocked(_Failures f, DateTime now) =>
+      f.blockedUntil?.isAfter(now) ?? false;
+
+  static bool _forgotten(_Failures f, DateTime now) =>
+      now.difference(f.last) > _forgetAfter && !_blocked(f, now);
+
+  /// Takes out what no longer counts, now and then.
+  void _sweep(DateTime now) {
+    final last = _swept;
+    if (last != null && now.difference(last).abs() < _sweepEvery) return;
+    _swept = now;
+    _failures.removeWhere((_, f) => _forgotten(f, now));
+    _trusted.removeWhere((_, at) => now.difference(at) > trustFor);
+    _refused.removeWhere((_, at) => now.difference(at) >= countOnceFor);
   }
 
   void failed(String address, String username) {
@@ -357,6 +382,7 @@ class LoginThrottle {
       }
       _failures[keys[i]] = _Failures(count, until, now);
     }
+    _sweep(now);
     if (_failures.length > _maxEntries) _prune(now);
   }
 
@@ -373,15 +399,7 @@ class LoginThrottle {
     _refused
       ..remove(key) // The newest last.
       ..[key] = now;
-    if (_refused.length > _maxEntries) {
-      _refused.removeWhere((_, at) => now.difference(at) >= countOnceFor);
-      if (_refused.length > _maxEntries) {
-        _refused.keys
-            .take(_refused.length - _maxEntries)
-            .toList()
-            .forEach(_refused.remove);
-      }
-    }
+    _keepNewest(_refused);
     failed(address, username);
   }
 
@@ -394,18 +412,20 @@ class LoginThrottle {
     final key = _keys(address, username).first;
     _failures.remove(key);
     final now = _clock();
-    _trusted[key] = now;
-    if (_trusted.length > _maxEntries) {
-      _trusted.removeWhere((_, at) => now.difference(at) > trustFor);
-      // Still too many: the oldest go first.
-      if (_trusted.length > _maxEntries) {
-        final oldest = _trusted.entries.toList()
-          ..sort((a, b) => a.value.compareTo(b.value));
-        for (final e in oldest.take(_trusted.length - _maxEntries)) {
-          _trusted.remove(e.key);
-        }
-      }
-    }
+    _trusted
+      ..remove(key) // The newest last.
+      ..[key] = now;
+    _sweep(now);
+    _keepNewest(_trusted);
+  }
+
+  /// At most [_maxEntries] of [entries], which are in the order they came.
+  static void _keepNewest(Map<String, DateTime> entries) {
+    if (entries.length <= _maxEntries) return;
+    entries.keys
+        .take(entries.length - _maxEntries)
+        .toList()
+        .forEach(entries.remove);
   }
 
   bool _isTrusted(String address, String username, DateTime now) {
@@ -414,27 +434,28 @@ class LoginThrottle {
   }
 
   /// Drops forgotten entries, then the oldest unblocked ones – never an
-  /// active block, so flooding with made-up names cannot lift one.
+  /// active block, so flooding with made-up names cannot lift one. Some more
+  /// than needed, so this is not due again with the next failure.
   void _prune(DateTime now) {
-    _failures.removeWhere(
-      (_, f) =>
-          now.difference(f.last) > _forgetAfter &&
-          !(f.blockedUntil?.isAfter(now) ?? false),
-    );
-    if (_failures.length <= _maxEntries) return;
+    _failures.removeWhere((_, f) => _forgotten(f, now));
+    const keep = _maxEntries * 9 ~/ 10;
+    if (_failures.length <= keep) return;
     final unblocked =
-        _failures.entries
-            .where((e) => !(e.value.blockedUntil?.isAfter(now) ?? false))
-            .toList()
+        _failures.entries.where((e) => !_blocked(e.value, now)).toList()
           ..sort((a, b) => a.value.last.compareTo(b.value.last));
-    for (final e in unblocked.take(_failures.length - _maxEntries)) {
+    for (final e in unblocked.take(_failures.length - keep)) {
       _failures.remove(e.key);
     }
   }
 
+  /// Per address and username, per address, per username (see the class).
   static List<String> _keys(String address, String username) {
     final name = username.trim().toLowerCase();
-    return ['$address|$name', 'address|$address', 'account|$name'];
+    return [
+      _digest(jsonEncode([address, name])),
+      _digest('address|$address'),
+      _digest('account|$name'),
+    ];
   }
 }
 

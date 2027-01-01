@@ -56,10 +56,16 @@ extension _AuthRoutes on FamioApi {
   Future<Response> _login(Request request) async {
     final body = await _body(request, limit: FamioApi.maxOpenJsonBytes);
     final username = body['username'] as String? ?? '';
+    // No account has such a name, and with a # the throttle keeps its other
+    // counts: refused as any wrong one, without working through it (#730).
+    final noName =
+        username.trim().length > Accounts.maxUsername || username.contains('#');
     final member = await _attempt(
       clientAddress.of(request),
-      username,
-      () => accounts.verify(username, body['password'] as String? ?? ''),
+      noName ? '#no-name' : username,
+      () async => noName
+          ? null
+          : await accounts.verify(username, body['password'] as String? ?? ''),
     );
     if (member == null) {
       throw ApiException(
@@ -68,7 +74,7 @@ extension _AuthRoutes on FamioApi {
         t('Benutzername oder Passwort falsch'),
       );
     }
-    final device = body['device'] as String?;
+    final device = cleanDeviceName(body['device']);
     if (mfa.hasTotp(member.id)) {
       // The password was right; the code from the authenticator app follows.
       final challenge = _randomToken();
@@ -468,7 +474,8 @@ extension _AuthRoutes on FamioApi {
     final flow = await _sso.start(
       mode: link ? SsoMode.link : SsoMode.login,
       userId: member?.id,
-      device: body['device'] as String?,
+      // Kept until the browser is back: cut before (#730).
+      device: cleanDeviceName(body['device']),
       address: clientAddress.of(request),
     );
     return _json({

@@ -70,6 +70,29 @@ void main() {
     expect(status, 409);
   });
 
+  test('a name no account can have is refused as any other (#730)', () async {
+    await setupAdmin();
+    final before = app.api.throttle.remembered;
+    Future<(int, Map<String, Object?>)> login(String username) => call(
+      'POST',
+      '/api/auth/login',
+      body: {'username': username, 'password': 'falsch!!'},
+    );
+    for (final name in ['x' * 100000, '#dav:mama', 'niemand']) {
+      final (status, body) = await login(name);
+      expect((status, body['error']), (401, 'invalid_credentials'));
+    }
+    // Three counts for the two, two more for the name that could be one.
+    expect(app.api.throttle.remembered - before, 5);
+    expect(app.api.throttle.blockedFor('unknown', '#dav:mama'), isNull);
+    // They count like other wrong ones, and keep nobody else out.
+    for (var i = 0; i < 3; i++) {
+      await login('y' * 50);
+    }
+    expect((await login('z' * 50)).$1, 429);
+    expect((await login('mama')).$1, 401);
+  });
+
   test('login, members and permissions', () async {
     final admin = await setupAdmin();
     expect(

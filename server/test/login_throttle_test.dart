@@ -141,6 +141,32 @@ void main() {
     expect(t.blockedFor('5.6.7.8', 'mama'), isNotNull);
   });
 
+  test('what is remembered stays small and goes again (#730)', () {
+    final long = throttle()
+      ..failedOnce('1.2.3.4', 'x' * 100000, 'y' * 100000)
+      ..succeeded('1.2.3.4', 'z' * 100000);
+    expect(long.remembered, 5);
+    expect(long.rememberedChars, lessThan(500));
+
+    final t = throttle();
+    for (var i = 0; i < 6; i++) {
+      t.failed('1.2.3.4', 'mama');
+    }
+    for (var i = 0; i < 12000; i++) {
+      final address = '9.9.${i ~/ 250}.${i % 250}';
+      t.failedOnce(address, 'fake$i', 'guess $i');
+      t.succeeded('8.8.${i ~/ 250}.${i % 250}', 'real$i');
+    }
+    // At most so many of each kind, and the block is still there.
+    expect(t.remembered, lessThanOrEqualTo(30000));
+    expect(t.blockedFor('1.2.3.4', 'mama'), isNotNull);
+
+    // Forgotten ones go with the next one, not only once it is full.
+    now = now.add(const Duration(days: 31));
+    t.failed('1.2.3.4', 'papa');
+    expect(t.remembered, 3);
+  });
+
   group('attempts at the same time (#478)', () {
     /// Starts [n] attempts at once; [right] are those that succeed. Returns
     /// how each ended.

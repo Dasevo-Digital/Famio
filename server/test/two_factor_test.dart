@@ -565,6 +565,24 @@ void main() {
         expect(again['_status'], 404);
       });
 
+      test('a name of the device beyond the limit is cut (#730)', () async {
+        await configure(matchUsername: true);
+        final started = await call(
+          base,
+          'POST',
+          'api/auth/sso/start',
+          body: {'device': 'x' * 5000},
+        );
+        final url = Uri.parse(started['url'] as String);
+        nonce = url.queryParameters['nonce'];
+        final page = await callback(
+          base,
+          'state=${url.queryParameters['state']}&code=good',
+        );
+        expect(page.html, contains('x' * 80));
+        expect(page.html, isNot(contains('x' * 81)));
+      });
+
       test('a wrong code or secret gets nothing', () async {
         await configure(matchUsername: true);
         final started = await call(
