@@ -61,7 +61,9 @@ jobs:
         run: dart pub get && dart analyze && dart test
       - name: App
         working-directory: app
-        run: flutter pub get && flutter analyze && flutter test
+        # One test file at a time: with two the machine came to the end of its
+        # memory and stood still until Gitea gave the job up.
+        run: flutter pub get && flutter analyze && flutter test --concurrency=1
       - name: Screen labels and tap targets
         working-directory: app
         env:
