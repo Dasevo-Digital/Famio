@@ -14,6 +14,7 @@ import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import '../design/theme.dart';
+import '../widgets/day_scope.dart';
 import '../widgets/files.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/sheet_messenger.dart';
@@ -91,13 +92,14 @@ class ChildLogView extends StatefulWidget {
   State<ChildLogView> createState() => _ChildLogViewState();
 }
 
-class _ChildLogViewState extends State<ChildLogView> {
+/// What is picked is a day inside the period shown; the current one moves on
+/// at midnight: the page may stay open for days, and showed yesterday in the
+/// morning (#339).
+class _ChildLogViewState extends State<ChildLogView> with FollowsToday {
   var _period = LogPeriod.day;
 
-  /// A day inside the period shown; null for the current one, which moves on
-  /// at midnight: the page may stay open for days, and showed yesterday in
-  /// the morning (#339).
-  DateTime? _picked;
+  @override
+  DateTime get today => DateUtils.dateOnly(clock.now());
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +112,7 @@ class _ChildLogViewState extends State<ChildLogView> {
       interval: const Duration(minutes: 1),
       builder: (context) {
         final now = clock.now();
-        final anchor = _picked ?? now;
+        final anchor = picked ?? now;
         final days = periodDays(_period, anchor);
         final from = days.first;
         final until = DateTime(
@@ -158,12 +160,11 @@ class _ChildLogViewState extends State<ChildLogView> {
               now: now,
               canGoBack: from.isAfter(earliest),
               onPeriod: (p) => setState(() => _period = p),
-              onShift: (steps) => setState(() {
+              onShift: (steps) {
                 final day = shiftPeriod(_period, anchor, steps);
-                final today = DateTime(now.year, now.month, now.day);
-                _picked = periodDays(_period, day).contains(today) ? null : day;
-              }),
-              onToday: () => setState(() => _picked = null),
+                pick(periodDays(_period, day).contains(today) ? null : day);
+              },
+              onToday: () => pick(null),
             ),
             const SizedBox(height: 8),
             if (average == null)

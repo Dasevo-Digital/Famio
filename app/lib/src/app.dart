@@ -11,6 +11,7 @@ import 'screens/home_shell.dart';
 import 'screens/location/pause_dialog.dart';
 import 'security/app_lock.dart';
 import 'environment.dart';
+import 'widgets/day_scope.dart';
 import 'l10n.dart';
 
 class FamioApp extends StatelessWidget {
@@ -58,7 +59,7 @@ class FamioApp extends StatelessWidget {
             ...GlobalMaterialLocalizations.delegates,
           ],
           builder: (context, child) {
-            var result = _hours24(context, child!);
+            Widget result = DayScope(child: _hours24(context, child!));
             // The development build says so on every screen.
             if (AppEnv.isDev) {
               result = Banner(

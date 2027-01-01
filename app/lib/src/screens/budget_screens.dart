@@ -10,6 +10,7 @@ import '../design/components.dart';
 import '../design/palette.dart';
 import '../widgets/amount_from_when.dart';
 import '../widgets/data_builder.dart';
+import '../widgets/day_scope.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/sync_status_icon.dart';
 import '../widgets/undo_delete.dart';
@@ -36,8 +37,14 @@ class BudgetScreen extends StatefulWidget {
   State<BudgetScreen> createState() => _BudgetScreenState();
 }
 
-class _BudgetScreenState extends State<BudgetScreen> {
-  var _month = DateTime(DateTime.now().year, DateTime.now().month);
+class _BudgetScreenState extends State<BudgetScreen> with FollowsToday {
+  DateTime get _thisMonth => DateTime(today.year, today.month);
+  DateTime get _month => picked ?? _thisMonth;
+
+  void _changeMonth(int delta) {
+    final month = DateTime(_month.year, _month.month + delta);
+    pick(month == _thisMonth ? null : month);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -117,9 +124,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   IconButton(
                     icon: const Icon(AppIcons.caretLeft),
                     tooltip: tr.budgetPreviousMonth,
-                    onPressed: () => setState(
-                      () => _month = DateTime(_month.year, _month.month - 1),
-                    ),
+                    onPressed: () => _changeMonth(-1),
                   ),
                   Expanded(
                     child: Text(
@@ -131,9 +136,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   IconButton(
                     icon: const Icon(AppIcons.caretRight),
                     tooltip: tr.budgetNextMonth,
-                    onPressed: () => setState(
-                      () => _month = DateTime(_month.year, _month.month + 1),
-                    ),
+                    onPressed: () => _changeMonth(1),
                   ),
                 ],
               ),
@@ -387,7 +390,7 @@ class _EntryEditorState extends State<_EntryEditor> {
   String? _amountError;
   late String _category = widget.existing?.category ?? expenseCategories.first;
   late DateTime _date =
-      widget.existing?.date ?? DateUtils.dateOnly(DateTime.now());
+      widget.existing?.date ?? familyToday(AppScope.read(context).engine);
   late var _monthly = widget.existing?.monthly ?? false;
 
   /// Null: as the entry's category and date suggest.

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -18,6 +17,7 @@ import '../design/palette.dart';
 import '../format.dart';
 import '../platform/device_calendar.dart';
 import '../widgets/data_builder.dart';
+import '../widgets/day_scope.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/phone_calendars_section.dart';
 import '../widgets/save_file.dart';
@@ -42,70 +42,39 @@ class CalendarScreen extends StatefulWidget {
   State<CalendarScreen> createState() => _CalendarScreenState();
 }
 
-class _CalendarScreenState extends State<CalendarScreen> {
-  late DateTime _selected;
-  late DateTime _month = DateTime(_selected.year, _selected.month);
-  StreamSubscription<Set<String>>? _zoneChanges;
-  var _followsToday = true;
-
-  void _today() {
-    _selected = DateUtils.dateOnly(AppScope.engineOf(context).calendar.today());
-    _month = DateTime(_selected.year, _selected.month);
-  }
+class _CalendarScreenState extends State<CalendarScreen> with FollowsToday {
+  /// The day whose agenda is shown, and its month.
+  DateTime get _selected => picked ?? today;
+  DateTime get _month => DateTime(_selected.year, _selected.month);
 
   @override
   void initState() {
     super.initState();
-    final engine = AppScope.read(context).engine!;
-    _selected = DateUtils.dateOnly(engine.calendar.today());
-    _takeRequested();
+    _requested();
     CalendarScreen.requestedDay.addListener(_requested);
-    var zone = engine.familyTimeZone;
-    _zoneChanges = engine.changes.listen((_) {
-      if (zone == engine.familyTimeZone) return;
-      zone = engine.familyTimeZone;
-      if (mounted && _followsToday) setState(_today);
-    });
   }
 
   @override
   void dispose() {
     CalendarScreen.requestedDay.removeListener(_requested);
-    _zoneChanges?.cancel();
     super.dispose();
   }
 
   void _requested() {
-    if (mounted && CalendarScreen.requestedDay.value != null) {
-      setState(_takeRequested);
-    }
-  }
-
-  void _takeRequested() {
     final day = CalendarScreen.requestedDay.value;
-    if (day == null) return;
+    if (!mounted || day == null) return;
     CalendarScreen.requestedDay.value = null;
-    _followsToday = false;
-    _selected = DateUtils.dateOnly(day);
-    _month = DateTime(_selected.year, _selected.month);
+    _select(DateUtils.dateOnly(day));
   }
 
-  void _changeMonth(int delta) => setState(() {
-    _followsToday = false;
-    _month = DateTime(_month.year, _month.month + delta);
-    final lastDay = DateUtils.getDaysInMonth(_month.year, _month.month);
-    _selected = DateTime(
-      _month.year,
-      _month.month,
-      _selected.day.clamp(1, lastDay),
-    );
-  });
+  void _changeMonth(int delta) {
+    final month = DateTime(_month.year, _month.month + delta);
+    final lastDay = DateUtils.getDaysInMonth(month.year, month.month);
+    _select(DateTime(month.year, month.month, _selected.day.clamp(1, lastDay)));
+  }
 
-  void _select(DateTime day) => setState(() {
-    _followsToday = false;
-    _selected = day;
-    _month = DateTime(day.year, day.month);
-  });
+  /// Today itself is no choice: tomorrow the calendar shows tomorrow.
+  void _select(DateTime day) => pick(day == today ? null : day);
 
   var _printing = false;
 
@@ -114,7 +83,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Future<void> _printWeekPlan() async {
     final engine = AppScope.engineOf(context);
     final messenger = ScaffoldMessenger.of(context);
-    final thisWeek = weekPlanMonday(engine.calendar.today());
+    final thisWeek = weekPlanMonday(today);
     final nextWeek = DateTime(thisWeek.year, thisWeek.month, thisWeek.day + 7);
     final selectedWeek = weekPlanMonday(_selected);
     String range(DateTime monday) =>
@@ -217,10 +186,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         BubbleButton(
           icon: AppIcons.calendarDot,
           tooltip: tr.commonToday,
-          onPressed: () => setState(() {
-            _followsToday = true;
-            _today();
-          }),
+          onPressed: () => pick(null),
         ),
         const SyncStatusIcon(),
       ],
@@ -414,7 +380,7 @@ class _MonthGrid extends StatelessWidget {
     final start = _CalendarScreenState._gridStart(month);
     // The family's today, as "Heute" picks it: the device may be in
     // another zone (and on another date).
-    final today = DateUtils.dateOnly(engine.calendar.today());
+    final today = familyToday(engine);
     final weekdays = [
       for (var i = 0; i < 7; i++)
         DateFormat.E(

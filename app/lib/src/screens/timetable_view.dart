@@ -14,6 +14,7 @@ import '../design/palette.dart';
 import '../format.dart';
 import '../l10n.dart';
 import '../widgets/data_builder.dart';
+import '../widgets/day_scope.dart';
 import '../widgets/dispose_with.dart';
 import '../widgets/undo_delete.dart';
 
@@ -95,19 +96,26 @@ DateTime _oldest() {
   return DateTime(now.year, now.month, now.day - now.weekday + 1 - 14);
 }
 
-class _TimetableViewState extends State<TimetableView> {
-  /// Weeks from the one shown first.
-  var _offset = 0;
-
+class _TimetableViewState extends State<TimetableView> with FollowsToday {
   Child get child => widget.child;
+
+  @override
+  DateTime get today => DateUtils.dateOnly(clock.now());
 
   /// The Monday shown first: this week's, at the weekend the next one's.
   DateTime get _firstMonday {
-    final now = clock.now();
+    final now = today;
     final monday = DateTime(now.year, now.month, now.day - now.weekday + 1);
     return now.weekday > DateTime.friday
         ? DateTime(monday.year, monday.month, monday.day + 7)
         : monday;
+  }
+
+  /// Shows the week [weeks] after the one shown.
+  void _changeWeek(int weeks) {
+    final first = picked ?? _firstMonday;
+    final monday = DateTime(first.year, first.month, first.day + weeks * 7);
+    pick(monday == _firstMonday ? null : monday);
   }
 
   /// Saves an edit of this child's timetable. Taken before a dialog opens:
@@ -134,13 +142,12 @@ class _TimetableViewState extends State<TimetableView> {
     final t = engine.timetable(child.id) ?? Timetable(childId: child.id);
     final theme = Theme.of(context);
     final c = FamioColors.of(context);
-    final now = clock.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final tomorrow = DateTime(now.year, now.month, now.day + 1);
-    final first = _firstMonday;
+    final today = this.today;
+    final tomorrow = DateTime(today.year, today.month, today.day + 1);
+    final first = picked ?? _firstMonday;
     final week = [
       for (var d = 0; d < 5; d++)
-        DateTime(first.year, first.month, first.day + _offset * 7 + d),
+        DateTime(first.year, first.month, first.day + d),
     ];
     final free = [for (final day in week) schoolFree(engine, day)];
     final off = [
@@ -167,10 +174,10 @@ class _TimetableViewState extends State<TimetableView> {
           to: week.last,
           // What is entered for older weeks would not be kept.
           onPrevious: week.first.isAfter(_oldest())
-              ? () => setState(() => _offset--)
+              ? () => _changeWeek(-1)
               : null,
-          onNext: () => setState(() => _offset++),
-          onNow: _offset == 0 ? null : () => setState(() => _offset = 0),
+          onNext: () => _changeWeek(1),
+          onNow: picked == null ? null : () => pick(null),
         ),
         const SizedBox(height: 4),
         Table(

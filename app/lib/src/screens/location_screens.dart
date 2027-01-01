@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ import '../environment.dart';
 import '../location/location_sharing.dart';
 import '../platform/browser.dart' show mapTileClient;
 import '../widgets/data_builder.dart';
+import '../widgets/day_scope.dart';
 import '../widgets/dispose_with.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/password_reveal.dart';

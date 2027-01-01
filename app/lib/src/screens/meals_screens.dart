@@ -15,6 +15,7 @@ import '../design/app_icons.dart';
 import '../design/components.dart';
 import '../design/palette.dart';
 import '../widgets/data_builder.dart';
+import '../widgets/day_scope.dart';
 import '../widgets/dispose_with.dart';
 import '../widgets/files.dart';
 import '../widgets/sync_status_icon.dart';
@@ -56,9 +57,8 @@ class MealsScreen extends StatefulWidget {
   State<MealsScreen> createState() => _MealsScreenState();
 }
 
-class _MealsScreenState extends State<MealsScreen> {
+class _MealsScreenState extends State<MealsScreen> with FollowsToday {
   var _tab = _Tab.week;
-  var _week = _monday(DateTime.now());
   final _search = TextEditingController();
 
   @override
@@ -84,10 +84,7 @@ class _MealsScreenState extends State<MealsScreen> {
               color: color,
               tooltip: _tab == _Tab.week ? tr.mealsPlanMeal : tr.mealsAddRecipe,
               onPressed: () => _tab == _Tab.week
-                  ? showMealEditor(
-                      context,
-                      day: DateUtils.dateOnly(DateTime.now()),
-                    )
+                  ? showMealEditor(context, day: today)
                   : showRecipeEditor(context),
             )
           : null,
@@ -107,8 +104,9 @@ class _MealsScreenState extends State<MealsScreen> {
               builder: (context, engine) => switch (_tab) {
                 _Tab.week => _WeekPlan(
                   engine: engine,
-                  week: _week,
-                  onWeek: (w) => setState(() => _week = w),
+                  today: today,
+                  week: picked ?? _monday(today),
+                  onWeek: (w) => pick(w == _monday(today) ? null : w),
                 ),
                 _Tab.recipes => _RecipeList(engine: engine, search: _search),
               },
@@ -123,11 +121,13 @@ class _MealsScreenState extends State<MealsScreen> {
 class _WeekPlan extends StatelessWidget {
   const _WeekPlan({
     required this.engine,
+    required this.today,
     required this.week,
     required this.onWeek,
   });
 
   final SyncEngine engine;
+  final DateTime today;
   final DateTime week;
   final ValueChanged<DateTime> onWeek;
 
@@ -137,7 +137,6 @@ class _WeekPlan extends StatelessWidget {
     final c = FamioColors.of(context);
     final end = DateTime(week.year, week.month, week.day + 7);
     final meals = engine.plannedMeals(week, end);
-    final today = DateUtils.dateOnly(DateTime.now());
     // What there was on Monday needs no shopping on Thursday.
     final toCook = [
       for (final m in meals)

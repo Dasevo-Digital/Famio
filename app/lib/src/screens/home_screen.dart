@@ -17,6 +17,7 @@ import '../design/components.dart';
 import '../design/palette.dart';
 import '../format.dart';
 import '../widgets/data_builder.dart';
+import '../widgets/day_scope.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/sync_status_icon.dart';
 import 'home_shell.dart';
@@ -65,6 +66,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final me = AppScope.of(context).me!;
+    DayScope.of(context); // The date below moves on with the day (#724).
     // clock: tests set the time of day (GRU-056).
     final now = clock.now();
     return SectionPage(

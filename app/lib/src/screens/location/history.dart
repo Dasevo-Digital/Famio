@@ -9,8 +9,12 @@ class LocationHistoryScreen extends StatefulWidget {
   State<LocationHistoryScreen> createState() => _LocationHistoryScreenState();
 }
 
-class _LocationHistoryScreenState extends State<LocationHistoryScreen> {
-  var _day = DateUtils.dateOnly(DateTime.now());
+class _LocationHistoryScreenState extends State<LocationHistoryScreen>
+    with FollowsToday {
+  @override
+  DateTime get today => DateUtils.dateOnly(clock.now());
+
+  DateTime get _day => picked ?? today;
   late Future<List<LocationFix>> _points = _load();
 
   Future<List<LocationFix>> _load() =>
@@ -20,17 +24,20 @@ class _LocationHistoryScreenState extends State<LocationHistoryScreen> {
         to: DateUtils.addDaysToDate(_day, 1),
       );
 
-  void _pick(DateTime day) => setState(() {
-    _day = day;
+  void _pick(DateTime day) {
+    pick(day == today ? null : day);
     _points = _load();
-  });
+  }
+
+  @override
+  void todayChanged() => _points = _load();
 
   @override
   Widget build(BuildContext context) {
     final engine = AppScope.of(context).engine!;
     final c = FamioColors.of(context);
     final accent = Color(widget.member.color ?? 0xFF16927F);
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = this.today;
     final days = [
       for (var i = 0; i < 7; i++) DateUtils.addDaysToDate(today, -i),
     ];

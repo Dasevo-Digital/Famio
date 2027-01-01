@@ -4,6 +4,7 @@ import 'package:famio_client/famio_client.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app_state.dart';
+import 'day_scope.dart';
 import 'section_shown.dart';
 
 /// Rebuilds [builder] whenever one of [collections] changes, locally or
@@ -34,6 +35,8 @@ class _DataBuilderState extends State<DataBuilder> {
     super.didChangeDependencies();
     // Shown again: the dependency change rebuilds with what came meanwhile.
     _shown = SectionShown.of(context);
+    // Most pages say what is today or overdue: another day rebuilds (#724).
+    DayScope.of(context);
     final engine = AppScope.of(context).engine;
     if (engine != _engine) {
       _sub?.cancel();
