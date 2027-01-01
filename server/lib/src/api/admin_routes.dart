@@ -700,6 +700,17 @@ extension _AdminRoutes on FamioApi {
               relation: m.relation,
             ).toJson(),
       ],
+      // For the adults' apps: whether a care access shows an entry (#722).
+      if (care case final care? when member.isAdult)
+        'care': [
+          for (final info in [
+            ...care.all(),
+            for (final i in invites?.open() ?? const <Invite>[])
+              if (i.care case final scope?)
+                CareAccessInfo.invitation(scope: scope, createdBy: i.createdBy),
+          ])
+            care.knownTo(member.id, info).toJson(),
+        ],
     });
   }
 

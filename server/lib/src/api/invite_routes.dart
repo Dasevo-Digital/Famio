@@ -34,6 +34,7 @@ extension _InviteRoutes on FamioApi {
     final admin = _admin(request);
     _invites.revoke(id);
     _audit(admin, 'hat eine Einladung zurückgezogen');
+    hub.notifyMembersChanged();
     return _json({'ok': true});
   }
 

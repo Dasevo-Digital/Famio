@@ -130,7 +130,11 @@ auswählt. Geteilt wird nur, was der einrichtende Administrator (oder, falls er
 keiner mehr ist, jeder erwachsene Administrator) selbst sehen darf; was jemand später
 weniger Personen zeigt, entfällt sofort. Vertrauliche Termine stehen nur
 darin, wenn die betreuende Person selbst beteiligt ist. Für den Offlinebetrieb
-liegt die letzte Übersicht in der verschlüsselten lokalen Datenbank.
+liegt die letzte Übersicht in der verschlüsselten lokalen Datenbank. Damit die
+App vor dem Speichern sagen kann, ob ein Eintrag auf dieser Übersicht steht,
+erfahren die Apps der Erwachsenen Zeitraum und Umfang der laufenden, geplanten
+und angebotenen Betreuungszugänge, auch wenn sie nicht Administratoren sind, von
+einzeln ausgewählten Einträgen aber nur die, die sie selbst sehen.
 
 ## Aufbewahrung und Löschung
 

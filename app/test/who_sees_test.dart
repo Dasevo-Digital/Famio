@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _mama = FamilyMember(
@@ -59,6 +60,35 @@ final _ute = FamilyMember(
   careUntil: DateTime(2030),
 );
 
+/// Ute's care access; without more it shares nothing.
+CareAccessInfo _access({
+  String memberId = 'c1',
+  DateTime? from,
+  List<String> memberIds = const [],
+  bool events = false,
+  bool familyEvents = false,
+  bool emergency = false,
+  List<String> medicationIds = const [],
+  List<String> childIds = const [],
+}) => CareAccessInfo(
+  memberId: memberId,
+  createdBy: 'm1',
+  scope: CareScope(
+    from: from ?? DateTime(2025),
+    until: DateTime(2030),
+    memberIds: memberIds,
+    events: events,
+    familyEvents: familyEvents,
+    emergency: emergency,
+    medicationIds: medicationIds,
+    childIds: childIds,
+    audiences: {
+      for (final id in medicationIds) 'medications/$id': null,
+      for (final id in childIds) 'children/$id': null,
+    },
+  ),
+);
+
 /// The app's own fonts: what phones show, not the test font.
 Future<void> _loadFonts() async {
   for (final (family, assets) in [
@@ -89,12 +119,15 @@ void main() {
   setUpAll(() => initializeDateFormatting('de'));
   late SyncEngine engine;
   late List<FamilyMember> served;
+  List<CareAccessInfo>? care;
+  setUp(() => care = [_access()]);
 
   SyncEngine engineOf(List<FamilyMember> members, {String me = 'm1'}) {
     served = members;
     return SyncEngine(
       store: LocalStore.open(':memory:')
-        ..setMeta('members', jsonEncode([for (final m in members) m.toJson()])),
+        ..setMeta('members', jsonEncode([for (final m in members) m.toJson()]))
+        ..setMeta('careAccesses', care == null ? null : jsonEncode(care)),
       api: FamioApiClient(
         'http://famio.test',
         httpClient: MockClient(
@@ -102,6 +135,7 @@ void main() {
               ? http.Response(
                   jsonEncode({
                     'members': [for (final m in served) m.toJson()],
+                    'care': ?care,
                   }),
                   200,
                   headers: {'content-type': 'application/json; charset=utf-8'},
@@ -235,6 +269,126 @@ void main() {
         ),
         'Sehen können das: du, Papa',
       );
+    });
+
+    group('a care access (#722)', () {
+      const all = [_mama, _papa, _mia, _oma];
+      final soon = DateTime.now().add(const Duration(days: 2));
+      Map<String, Object?> event(List<String> members) => CalendarEvent(
+        id: '',
+        title: 'Turnen',
+        start: soon,
+        end: soon.add(const Duration(hours: 1)),
+        memberIds: members,
+      ).toData();
+
+      test('finds on its page what it shares', () {
+        care = [
+          _access(memberIds: ['k1'], events: true),
+        ];
+        expect(
+          line([...all, _ute], Collections.events, event(['k1'])),
+          'Sehen kann das die ganze Familie, auf der Betreuungsseite auch Ute',
+        );
+        expect(
+          line([...all, _ha, _ute], Collections.events, event(['m2'])),
+          'Sehen kann das die ganze Familie, dazu Home Assistant',
+        );
+        expect(
+          line(
+            [_mama, _papa, child(1), child(2), _oma, _mia, _ute],
+            Collections.events,
+            {
+              ...event(['k1']),
+              SyncRecord.visibilityKey: ['m1', 'm2', 'k1', 'k2', 'c1'],
+            },
+          ),
+          'Sehen können das alle außer Oma, auf der Betreuungsseite auch Ute',
+        );
+      });
+
+      test('"only you" is never said when it may show the entry', () {
+        String medicine({required bool saved}) {
+          final engine = engineOf([_mama, _papa, _ute]);
+          final data = {
+            'name': 'Tropfen',
+            SyncRecord.visibilityKey: ['m1'],
+          };
+          if (saved) {
+            engine.store.put(
+              SyncRecord(
+                collection: Collections.medications,
+                id: 'med',
+                data: data,
+                updatedAt: 1,
+              ),
+              dirty: false,
+            );
+          }
+          return whoSeesLine(
+            engine.whoSees(
+              engine.draft(Collections.medications, saved ? 'med' : '', data),
+            ),
+            'm1',
+          );
+        }
+
+        expect(medicine(saved: true), 'Nur du siehst das');
+        // An older server does not tell what is shared.
+        care = null;
+        expect(
+          medicine(saved: true),
+          'Sehen können das: du, auf der Betreuungsseite vielleicht auch Ute',
+        );
+        // A new one nobody can have shared yet.
+        expect(medicine(saved: false), 'Nur du siehst das');
+        care = [
+          CareAccessInfo(
+            memberId: 'c1',
+            createdBy: 'm1',
+            scope: CareScope(
+              from: DateTime(2025),
+              until: DateTime(2030),
+              medicationIds: const ['med'],
+              audiences: const {
+                'medications/med': ['m1'],
+              },
+            ),
+          ),
+        ];
+        expect(
+          medicine(saved: true),
+          'Sehen können das: du, auf der Betreuungsseite auch Ute',
+        );
+      });
+
+      test('a child is not told what it shares', () {
+        care = null;
+        String child(Map<String, Object?> data) =>
+            line([...all, _ute], Collections.events, data, me: 'k1');
+        expect(
+          child(event(['k1'])),
+          'Sehen kann das die ganze Familie, auf der Betreuungsseite '
+          'vielleicht auch Ute',
+        );
+        expect(child(event(['m2'])), 'Sehen kann das die ganze Familie');
+      });
+
+      test('whoever accepts an open invitation counts as well', () {
+        care = [
+          _access(memberId: '', memberIds: ['k1'], events: true),
+          _access(memberId: '', familyEvents: true, events: true),
+        ];
+        expect(
+          line(all, Collections.events, event(['k1'])),
+          'Sehen kann das die ganze Familie, auf der Betreuungsseite '
+          'vielleicht auch wer die offene Einladung annimmt',
+        );
+        expect(
+          line(all, Collections.events, event(['m2'])),
+          'Sehen kann das die ganze Familie',
+        );
+      });
     });
 
     test('a child sees what it saves', () {
@@ -481,6 +635,58 @@ void main() {
       );
     });
 
+    testWidgets('what the care page shows of it, asked for again', (
+      tester,
+    ) async {
+      await start(tester);
+      final from = DateTime.now().add(const Duration(days: 1));
+      // Mia's appointments are shared since the app last asked.
+      care = [
+        _access(memberIds: ['k1'], events: true, from: from),
+        _access(memberId: '', familyEvents: true, events: true),
+      ];
+      final day = DateTime.now().add(const Duration(days: 3));
+      showEventEditor(page, title: 'Turnen', day: day).ignore();
+      await tester.pumpAndSettle();
+      expect(
+        line(
+          'Sehen kann das die ganze Familie, dazu Home Assistant, auf der '
+          'Betreuungsseite vielleicht auch wer die offene Einladung annimmt',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(FilterChip, 'Mia'));
+      await tester.pumpAndSettle();
+      expect(
+        line(
+          'Sehen kann das die ganze Familie, dazu Home Assistant, auf der '
+          'Betreuungsseite auch Ute',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byType(WhoSees));
+      await tester.pumpAndSettle();
+      expect(
+        row(tester, 'Ute'),
+        'Sieht es ab ${DateFormat.MMMMd('de').format(from)} auf der '
+        'Betreuungsseite\n'
+        'Betreuungszugang: Termin mit Ort und Notizen, ohne Anhänge',
+      );
+      expect(find.text('Offene Einladung zur Betreuung'), findsNothing);
+      Navigator.pop(tester.element(find.text('Wer sieht das?')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilterChip, 'Mia'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(WhoSees));
+      await tester.pumpAndSettle();
+      expect(
+        row(tester, 'Offene Einladung zur Betreuung'),
+        'Kann es auf der Betreuungsseite sehen\n'
+        'Sobald jemand die Einladung annimmt',
+      );
+    });
+
     testWidgets('a note, a medication and a child', (tester) async {
       await start(tester);
       showNoteEditor(page).ignore();
@@ -631,7 +837,9 @@ void main() {
     testWidgets('is worked out again only when the choice changes', (
       tester,
     ) async {
-      await start(tester);
+      // Without a care access nothing is asked for first.
+      care = [];
+      await start(tester, members: const [_mama, _papa, _mia, _oma, _ha]);
       var made = 0;
       final audience = <String>{'m2'};
       late StateSetter rebuild;

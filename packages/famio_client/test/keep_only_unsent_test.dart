@@ -10,6 +10,7 @@ void main() {
   test('keeps unsent changes, drops the rest and what the device knew', () {
     final store = LocalStore.open(':memory:')
       ..setMeta('members', '[]')
+      ..setMeta('careAccesses', '[]')
       ..setMeta('lastRev', '42')
       ..setMeta('syncScope', 'adult')
       ..setMeta('familyTimeZone', 'Europe/Berlin')
@@ -41,6 +42,7 @@ void main() {
     });
     expect(store.dirty, hasLength(2));
     expect(store.getMeta('members'), isNull);
+    expect(store.getMeta('careAccesses'), isNull);
     expect(store.getMeta('lastRev'), isNull);
     expect(store.getMeta('syncScope'), isNull);
     expect(store.getMeta(SyncEngine.careSheetKey), isNull);

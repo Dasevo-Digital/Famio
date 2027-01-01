@@ -3476,5 +3476,19 @@
   "absenceOtherNoShare": "Quien sustituye no ve las tareas restringidas de {name}.",
   "devicesNoticesOn": "Avisos en {device}",
   "settingsPasswordCalendarsTitle": "Configura de nuevo las apps de calendario",
-  "settingsPasswordCalendarsBody": "Tu nueva contraseña ya vale. {count, plural, =1{Una app de calendario ya no puede} other{{count} apps de calendario ya no pueden}} iniciar sesión en Famio. Crea una nueva contraseña de aplicación en Calendario → Conectar calendario e introdúcela allí."
+  "settingsPasswordCalendarsBody": "Tu nueva contraseña ya vale. {count, plural, =1{Una app de calendario ya no puede} other{{count} apps de calendario ya no pueden}} iniciar sesión en Famio. Crea una nueva contraseña de aplicación en Calendario → Conectar calendario e introdúcela allí.",
+  "visibilitySeesCare": "Lo ve en la página de cuidado",
+  "visibilitySeesCareFrom": "Lo ve en la página de cuidado a partir del {date}",
+  "visibilityMaybeCare": "Puede verlo en la página de cuidado",
+  "visibilityPlusCare": "{line}, y en la página de cuidado también {names}",
+  "visibilityPlusMaybeCare": "{line}, y en la página de cuidado quizá también {names}",
+  "visibilityCareInvitation": "Invitación de cuidado abierta",
+  "visibilityCareInvitee": "quien acepte la invitación abierta",
+  "visibilityWhyCareEvent": "Acceso de cuidado: la cita con lugar y notas, sin adjuntos",
+  "visibilityWhyCareMedication": "Acceso de cuidado: nombre, dosis, horas y notas",
+  "visibilityWhyCareChild": "Acceso de cuidado: nombre, cumpleaños y datos de emergencia",
+  "visibilityWhyCareShared": "Acceso de cuidado: compartido con él",
+  "visibilityWhyCareName": "Acceso de cuidado: solo el nombre",
+  "visibilityWhyCareUnsure": "Acceso de cuidado: depende de lo que se comparta con él",
+  "visibilityWhyCareInvited": "En cuanto alguien acepte la invitación"
 }

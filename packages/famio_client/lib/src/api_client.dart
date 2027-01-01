@@ -566,12 +566,25 @@ class FamioApiClient {
   /// Settings for all apps: `mapTileUrl` (null = OpenStreetMap).
   Future<Map<String, Object?>> config() => _send('GET', 'api/config');
 
-  Future<List<FamilyMember>> members() async {
+  Future<List<FamilyMember>> members() async => (await family()).members;
+
+  /// The members and, for adults, what the care accesses and open
+  /// invitations to one share (#722); null from a server that does not tell.
+  Future<({List<FamilyMember> members, List<CareAccessInfo>? care})>
+  family() async {
     final json = await _send('GET', 'api/members');
-    return [
-      for (final m in json['members'] as List)
-        FamilyMember.fromJson((m as Map).cast()),
-    ];
+    return (
+      members: [
+        for (final m in json['members'] as List)
+          FamilyMember.fromJson((m as Map).cast()),
+      ],
+      care: switch (json['care']) {
+        final List<Object?> list => [
+          for (final c in list) CareAccessInfo.fromJson((c as Map).cast()),
+        ],
+        _ => null,
+      },
+    );
   }
 
   Future<FamilyMember> createMember({

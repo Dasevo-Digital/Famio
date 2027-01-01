@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/material.dart';
 
@@ -58,6 +60,10 @@ class _WhoSeesState extends State<WhoSees> {
     final choice = '${widget.choice}';
     final versions = [for (final c in _collections) engine.store.version(c)];
     final last = _for;
+    // What a care access shares may have changed since the app asked.
+    if (last == null && engine.hasCareAccess) {
+      unawaited(engine.refreshMembers());
+    }
     if (last != null &&
         last.$1 == choice &&
         identical(last.$2, engine.allMembers) &&
@@ -174,7 +180,9 @@ Future<void> _showWhoSees(
                 isThreeLine: true,
                 trailing: Icon(
                   switch (visibility.reach) {
-                    RecordReach.full => AppIcons.eye,
+                    RecordReach.full ||
+                    RecordReach.carePage ||
+                    RecordReach.maybeCarePage => AppIcons.eye,
                     RecordReach.busy => AppIcons.clock,
                     RecordReach.none => AppIcons.eyeSlash,
                   },

@@ -140,21 +140,37 @@ class CareScope {
   };
 }
 
-/// A care access as an admin sees it: whose it is and what it shares.
+/// A care access as the adults see it: whose it is and what it shares
+/// (admins all of it, other adults what they see themselves, #722).
 class CareAccessInfo {
-  const CareAccessInfo({required this.memberId, required this.scope});
+  const CareAccessInfo({
+    required this.memberId,
+    required this.scope,
+    this.createdBy,
+  });
+
+  /// One an open invitation will start: nobody's yet.
+  const CareAccessInfo.invitation({required this.scope, this.createdBy})
+    : memberId = '';
 
   factory CareAccessInfo.fromJson(Map<String, Object?> json) => CareAccessInfo(
     memberId: json['memberId'] as String,
     scope: CareScope.fromJson((json['scope'] as Map).cast()),
+    createdBy: json['createdBy'] as String?,
   );
 
   final String memberId;
   final CareScope scope;
 
+  /// The adult who set it up: it shares what they see.
+  final String? createdBy;
+
+  bool get isInvitation => memberId.isEmpty;
+
   Map<String, Object?> toJson() => {
     'memberId': memberId,
     'scope': scope.toJson(),
+    'createdBy': ?createdBy,
   };
 }
 

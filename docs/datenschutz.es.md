@@ -140,6 +140,10 @@ configuró (o, si ya no lo es, todos los administradores adultos) puede ver; lo 
 alguien muestre después a menos personas desaparece al instante. Las citas
 confidenciales solo aparecen si la persona que cuida participa en ellas. Para
 el uso sin conexión, el último resumen queda en la base de datos local cifrada.
+Para que la app pueda decir antes de guardar si una entrada aparece en este
+resumen, las apps de los adultos conocen el periodo y el alcance de los accesos
+de cuidado en curso, previstos y ofrecidos, aunque no sean administradores, pero
+de las entradas elegidas una a una solo las que ven ellos mismos.
 
 ## Conservación y eliminación
 

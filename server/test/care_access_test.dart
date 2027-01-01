@@ -1646,6 +1646,53 @@ void main() {
       },
     );
 
+    test('the apps hear of an offered care access and its withdrawal: they '
+        'tell who will see an entry (#722)', () async {
+      await seed();
+      final server = await io.serve(
+        app.handler,
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      try {
+        final ws = IOWebSocketChannel.connect(
+          Uri.parse('ws://localhost:${server.port}/api/ws'),
+          headers: {'authorization': 'Bearer ${tokens[tom.id]}'},
+        );
+        final hints = StreamIterator(
+          ws.stream
+              .map((m) => (jsonDecode(m as String) as Map)['type'])
+              .where((type) => type == 'members')
+              .timeout(const Duration(seconds: 2)),
+        );
+        await ws.ready;
+        final heard = hints.moveNext();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        final (status, invite) = await call(
+          tokens[sarah.id],
+          'POST',
+          'api/admin/care',
+          {
+            'until': instant(now.add(const Duration(days: 1))),
+            'childIds': ['mia'],
+          },
+        );
+        expect(status, 201);
+        expect(await heard, isTrue);
+        final again = hints.moveNext();
+        await call(
+          tokens[sarah.id],
+          'DELETE',
+          'api/admin/invites/${invite['id']}',
+        );
+        expect(await again, isTrue);
+        await hints.cancel();
+        await ws.sink.close();
+      } finally {
+        await server.close(force: true);
+      }
+    });
+
     test('a care access ends as one also when the admin removes it or '
         'deletes all', () async {
       app.accounts.update(tom.id, isAdmin: true);

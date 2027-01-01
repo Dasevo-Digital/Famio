@@ -1,5 +1,6 @@
 import 'package:clock/clock.dart';
 import 'package:famio_client/famio_client.dart';
+import 'package:intl/intl.dart';
 
 import 'family_extras.dart';
 import '../l10n.dart';
@@ -26,7 +27,9 @@ extension EntryVisibility on SyncEngine {
         today: calendar.today(clock.now()),
       );
 
-  /// Everybody with an account and what they get of [entry] (see [draft]).
+  /// Everybody with an account and what they get of [entry] (see [draft]);
+  /// at the end whoever accepts an open invitation to a care access, if the
+  /// entry may then be on its page.
   List<MemberVisibility> whoSees(SyncRecord entry) {
     // A packing list reaches as far as the trip it is for.
     final trip = switch (entry.data['eventId']) {
@@ -34,14 +37,62 @@ extension EntryVisibility on SyncEngine {
         record(Collections.events, id),
       _ => null,
     };
+    final now = clock.now();
+    final today = calendar.today(now);
+    CareView page(CareAccessInfo info) => CareView(
+      info,
+      members: allMembers,
+      today: today,
+      timeZone: familyTimeZone,
+      now: now,
+    );
+    // What a care access shares only adults are told, and by newer servers.
+    CareView pageOf(FamilyMember carer) =>
+        switch (careAccesses?.where((c) => c.memberId == carer.id)) {
+          Iterable(firstOrNull: final info?) => page(info),
+          _ => CareView.unknown(
+            carer.id,
+            until: carer.careUntil!,
+            members: allMembers,
+            today: today,
+            chosen: [if (record(entry.collection, entry.id) != null) entry.id],
+            timeZone: familyTimeZone,
+            now: now,
+          ),
+        };
+    final invited = [
+      for (final c in careAccesses ?? const <CareAccessInfo>[])
+        if (c.isInvitation) page(c).of(entry),
+    ].where((v) => v.reach != RecordReach.none).firstOrNull;
     return [
       for (final m in allMembers)
         (
           member: m,
-          visibility: RecordVisibility.forMember(entry, m, appointment: trip),
+          visibility: RecordVisibility.forMember(
+            entry,
+            m,
+            appointment: trip,
+            care: m.isCarer ? pageOf(m) : null,
+          ),
+        ),
+      if (invited != null)
+        (
+          member: FamilyMember(
+            id: '',
+            username: '',
+            displayName: tr.visibilityCareInvitation,
+            role: MemberRole.guest,
+            careUntil: now,
+          ),
+          visibility: invited,
         ),
     ];
   }
+
+  /// Whether a care access runs, is planned or offered: then what it shares
+  /// is worth asking for again before telling who sees an entry (#722).
+  bool get hasCareAccess =>
+      (careAccesses?.isNotEmpty ?? false) || allMembers.any((m) => m.isCarer);
 
   /// Whether an editor has something to say about who sees an entry: not
   /// without a server or anybody else, nor to guests and service accounts,
@@ -54,10 +105,11 @@ extension EntryVisibility on SyncEngine {
 
 /// [who] in one line: "Sehen können das: du, Mama". Only those who see all
 /// of it count; a service account (Home Assistant) is no family member and
-/// comes last, if it gets it. [me] is addressed directly.
+/// comes after them, if it gets it, and last who finds it on the page of a
+/// care access. [me] is addressed directly.
 String whoSeesLine(List<MemberVisibility> who, String me) {
   bool sees(MemberVisibility m) => m.visibility.reach == RecordReach.full;
-  // A care access never gets an entry: the family is whole without it.
+  // A care access never gets the entry itself: the family is whole without.
   final family = [
     for (final m in who)
       if (!m.member.isService && !m.member.isCarer) m,
@@ -72,26 +124,38 @@ String whoSeesLine(List<MemberVisibility> who, String me) {
     for (final m in family)
       if (!sees(m)) m.member.name,
   ];
-  final carers = [
+  List<String> carers(RecordReach reach) => [
     for (final m in who)
-      if (m.member.isCarer) m.member.name,
+      if (m.member.isCarer && m.visibility.reach == reach)
+        m.member.id.isEmpty ? tr.visibilityCareInvitee : m.member.name,
   ];
+  final onPage = carers(RecordReach.carePage);
+  final perhaps = carers(RecordReach.maybeCarePage);
   final services = [
     for (final m in who)
       if (m.member.isService && sees(m)) m.member.name,
   ];
-  if (iSee && seeing.length == 1 && services.isEmpty) {
+  if (iSee &&
+      seeing.length == 1 &&
+      services.isEmpty &&
+      onPage.isEmpty &&
+      perhaps.isEmpty) {
     return tr.visibilityOnlyYou;
   }
   // "Everyone except" names them all, also a care access.
-  final except = [...others, ...carers];
-  final line = seeing.length > 1 && others.isEmpty
+  final except = [...others, ...carers(RecordReach.none)];
+  var line = seeing.length > 1 && others.isEmpty
       ? tr.visibilityFamily
       // Shorter and clearer than a list that does not name them all.
       : seeing.length > 3 && except.length <= 2
       ? tr.visibilityAllExcept(_names(except))
       : tr.visibilityNames(_names(seeing));
-  return services.isEmpty ? line : tr.visibilityPlus(line, _names(services));
+  if (services.isNotEmpty) line = tr.visibilityPlus(line, _names(services));
+  if (onPage.isNotEmpty) line = tr.visibilityPlusCare(line, _names(onPage));
+  if (perhaps.isNotEmpty) {
+    line = tr.visibilityPlusMaybeCare(line, _names(perhaps));
+  }
+  return line;
 }
 
 /// At most three names, then how many more.
@@ -103,6 +167,13 @@ String _names(List<String> names) => names.length <= 3
 String visibilityLabel(RecordVisibility v) => switch (v.reach) {
   RecordReach.full => tr.visibilitySees,
   RecordReach.busy => tr.visibilitySeesBusy,
+  RecordReach.carePage => switch (v.from) {
+    final from? => tr.visibilitySeesCareFrom(
+      DateFormat.MMMMd(appLanguage).format(from.toLocal()),
+    ),
+    null => tr.visibilitySeesCare,
+  },
+  RecordReach.maybeCarePage => tr.visibilityMaybeCare,
   RecordReach.none => tr.visibilitySeesNot,
 };
 
@@ -139,4 +210,13 @@ String visibilityReason(
   },
   VisibilityReason.guestTask => tr.visibilityWhyGuestTask,
   VisibilityReason.careAccess => tr.visibilityWhyCare,
+  VisibilityReason.careShared => switch (collection) {
+    Collections.events => tr.visibilityWhyCareEvent,
+    Collections.medications => tr.visibilityWhyCareMedication,
+    Collections.children => tr.visibilityWhyCareChild,
+    _ => tr.visibilityWhyCareShared,
+  },
+  VisibilityReason.careNameOnly => tr.visibilityWhyCareName,
+  VisibilityReason.careUnsure => tr.visibilityWhyCareUnsure,
+  VisibilityReason.careInvited => tr.visibilityWhyCareInvited,
 };

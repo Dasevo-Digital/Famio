@@ -61,6 +61,12 @@ class SyncEngine {
           FamilyMember.fromJson((m as Map).cast()),
       ];
     }
+    if (store.getMeta(_careKey) case final care?) {
+      _careAccesses = [
+        for (final c in jsonDecode(care) as List)
+          CareAccessInfo.fromJson((c as Map).cast()),
+      ];
+    }
   }
 
   final LocalStore store;
@@ -173,6 +179,13 @@ class SyncEngine {
   ];
 
   List<FamilyMember> get allMembers => _members;
+
+  /// What the care accesses and open invitations to one share, as far as an
+  /// adult sees it too (#722): to say before saving whether a carer gets an
+  /// entry. Null if it is not known: for children, and from older servers.
+  List<CareAccessInfo>? get careAccesses => _careAccesses;
+  List<CareAccessInfo>? _careAccesses;
+  static const _careKey = 'careAccesses';
 
   FamilyMember? get _own {
     for (final m in _members) {
@@ -545,15 +558,20 @@ class SyncEngine {
     if (local) return;
     try {
       final before = _own;
-      final members = await api.members();
+      final (:members, :care) = await api.family();
       // The engine may have been disposed while the answer was on its way
       // (sign-out, a test's tear-down): then neither store nor streams
       // take anything any more.
       if (_changes.isClosed) return;
       _members = members;
+      _careAccesses = care;
       store.setMeta(
         'members',
         jsonEncode([for (final m in _members) m.toJson()]),
+      );
+      store.setMeta(
+        _careKey,
+        care == null ? null : jsonEncode([for (final c in care) c.toJson()]),
       );
       _changes.add({'members'});
       final after = _own;
@@ -609,6 +627,7 @@ class SyncEngine {
         'syncScope',
         'syncReset',
         'members',
+        _careKey,
         'blockedChanges',
         careSheetKey,
       ]) {

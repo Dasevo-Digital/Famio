@@ -7,6 +7,7 @@ export 'src/calendar_years.dart';
 
 export 'src/admin.dart';
 export 'src/caldav.dart';
+export 'src/care_view.dart';
 export 'src/catalog/checkups.dart';
 export 'src/catalog/growth_reference.dart';
 export 'src/catalog/holidays.dart';

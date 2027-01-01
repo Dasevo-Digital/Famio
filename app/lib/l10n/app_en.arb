@@ -3476,5 +3476,19 @@
   "absenceOtherNoShare": "The substitute does not see restricted tasks of {name}.",
   "devicesNoticesOn": "Notifications on {device}",
   "settingsPasswordCalendarsTitle": "Set up calendar apps again",
-  "settingsPasswordCalendarsBody": "Your new password is set. {count, plural, =1{One calendar app can} other{{count} calendar apps can}} no longer sign in to Famio. Create a new app password under Calendar → Connect calendar and enter it there."
+  "settingsPasswordCalendarsBody": "Your new password is set. {count, plural, =1{One calendar app can} other{{count} calendar apps can}} no longer sign in to Famio. Create a new app password under Calendar → Connect calendar and enter it there.",
+  "visibilitySeesCare": "Sees it on the care page",
+  "visibilitySeesCareFrom": "Sees it on the care page from {date}",
+  "visibilityMaybeCare": "May see it on the care page",
+  "visibilityPlusCare": "{line}, on the care page also {names}",
+  "visibilityPlusMaybeCare": "{line}, on the care page perhaps also {names}",
+  "visibilityCareInvitation": "Open care invitation",
+  "visibilityCareInvitee": "whoever accepts the open invitation",
+  "visibilityWhyCareEvent": "Care access: the appointment with place and notes, without attachments",
+  "visibilityWhyCareMedication": "Care access: name, dose, times and notes",
+  "visibilityWhyCareChild": "Care access: name, birthday and emergency details",
+  "visibilityWhyCareShared": "Care access: shared with it",
+  "visibilityWhyCareName": "Care access: only the name",
+  "visibilityWhyCareUnsure": "Care access: depends on what is shared with it",
+  "visibilityWhyCareInvited": "Once somebody accepts the invitation"
 }

@@ -1,3 +1,4 @@
+import 'care_view.dart';
 import 'collections.dart';
 import 'member.dart';
 import 'models/absence.dart';
@@ -13,6 +14,12 @@ enum RecordReach {
   /// Only that the time is taken: a confidential appointment for a service
   /// account (Home Assistant, a wall display).
   busy,
+
+  /// Not the record, but what of it is on the page of a care access (#722).
+  carePage,
+
+  /// Perhaps as [carePage]: what the access shares is not known for sure.
+  maybeCarePage,
 
   none,
 }
@@ -44,6 +51,20 @@ enum VisibilityReason {
 
   /// A service account gets a confidential appointment as a busy time.
   confidentialBusy,
+
+  // --- on the page of a care access (see CareView) ---
+
+  /// Its care access shares it.
+  careShared,
+
+  /// Of a child only the name, not the emergency facts.
+  careNameOnly,
+
+  /// What the care access shares is not known here.
+  careUnsure,
+
+  /// Whoever accepts an open invitation to a care access.
+  careInvited,
 
   // --- not received ---
 
@@ -90,7 +111,7 @@ enum VisibilityReason {
 /// comment or packing list belongs to is passed in, replies to assignments
 /// and saved conflicts only the server knows.
 class RecordVisibility {
-  const RecordVisibility._(this.reach, this.reason);
+  const RecordVisibility._(this.reach, this.reason, [this.from]);
 
   const RecordVisibility._none(VisibilityReason reason)
     : this._(RecordReach.none, reason);
@@ -98,10 +119,29 @@ class RecordVisibility {
   const RecordVisibility._full(VisibilityReason reason)
     : this._(RecordReach.full, reason);
 
+  /// What `CareView` finds for a care access: on its page, [from] on if that
+  /// is still to come, and [sure] or only perhaps.
+  const RecordVisibility.onCarePage(
+    VisibilityReason reason, {
+    bool sure = true,
+    DateTime? from,
+  }) : this._(
+         sure ? RecordReach.carePage : RecordReach.maybeCarePage,
+         reason,
+         from,
+       );
+
+  const RecordVisibility.notOnCarePage()
+    : this._none(VisibilityReason.careAccess);
+
   final RecordReach reach;
   final VisibilityReason reason;
 
-  bool get visible => reach != RecordReach.none;
+  /// When it begins, for a care access that is still to come.
+  final DateTime? from;
+
+  /// Whether the record itself reaches them, whole or as a busy time.
+  bool get visible => reach == RecordReach.full || reach == RecordReach.busy;
 
   /// What the member [memberId] with [role] gets of [r]. [appointment]: the
   /// one [r] comments on or is packed for, if any (its tombstone keeps the
@@ -179,13 +219,14 @@ class RecordVisibility {
   }
 
   /// [RecordVisibility.of] for a member as the apps know them: a care access
-  /// gets no record at all.
+  /// gets no record at all, only what [care] finds for its page.
   factory RecordVisibility.forMember(
     SyncRecord r,
     FamilyMember member, {
     SyncRecord? appointment,
+    CareView? care,
   }) => member.isCarer
-      ? const RecordVisibility._none(VisibilityReason.careAccess)
+      ? care?.of(r) ?? const RecordVisibility.notOnCarePage()
       : RecordVisibility.of(
           r,
           member.id,

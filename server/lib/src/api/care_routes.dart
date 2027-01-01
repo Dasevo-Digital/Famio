@@ -44,6 +44,7 @@ extension _CareRoutes on FamioApi {
       ' eingerichtet${scope.emergency ? ' (mit Notfallinfos)' : ''}'
       '${scope.medicationIds.isEmpty ? '' : ' (mit Medikamentenplänen)'}',
     );
+    hub.notifyMembersChanged();
     return _json({
       ...invite.toJson(),
       'code': code,

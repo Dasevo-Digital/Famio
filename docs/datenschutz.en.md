@@ -127,7 +127,11 @@ them when setting it up. Only what the administrator who set it up (or, if
 they no longer are one, every adult administrator) may see themselves is shared;
 whatever someone later shows to fewer people drops out at once. Confidential
 appointments are only in it if the carer takes part in them. For offline use
-the last overview stays in the encrypted local database.
+the last overview stays in the encrypted local database. So that the app can
+say before saving whether an entry appears in this overview, the adults' apps
+learn the period and scope of the running, planned and offered care accesses,
+even if they are not administrators, but of entries chosen one by one only
+those they see themselves.
 
 ## Retention and deletion
 

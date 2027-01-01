@@ -8123,5 +8123,22 @@
   "@devicesNoticesOn": {"placeholders": {"device": {"type": "Object"}}},
   "settingsPasswordCalendarsTitle": "Kalender-Apps neu einrichten",
   "settingsPasswordCalendarsBody": "Dein neues Passwort gilt. {count, plural, =1{Eine Kalender-App kann} other{{count} Kalender-Apps können}} sich damit nicht mehr bei Famio anmelden. Lege unter Kalender → Kalender verbinden ein neues App-Passwort an und trage es dort ein.",
-  "@settingsPasswordCalendarsBody": {"placeholders": {"count": {"type": "int"}}}
+  "@settingsPasswordCalendarsBody": {"placeholders": {"count": {"type": "int"}}},
+  "visibilitySeesCare": "Sieht es auf der Betreuungsseite",
+  "visibilitySeesCareFrom": "Sieht es ab {date} auf der Betreuungsseite",
+  "@visibilitySeesCareFrom": {"placeholders": {"date": {"type": "String"}}},
+  "visibilityMaybeCare": "Kann es auf der Betreuungsseite sehen",
+  "visibilityPlusCare": "{line}, auf der Betreuungsseite auch {names}",
+  "@visibilityPlusCare": {"placeholders": {"line": {"type": "String"}, "names": {"type": "String"}}},
+  "visibilityPlusMaybeCare": "{line}, auf der Betreuungsseite vielleicht auch {names}",
+  "@visibilityPlusMaybeCare": {"placeholders": {"line": {"type": "String"}, "names": {"type": "String"}}},
+  "visibilityCareInvitation": "Offene Einladung zur Betreuung",
+  "visibilityCareInvitee": "wer die offene Einladung annimmt",
+  "visibilityWhyCareEvent": "Betreuungszugang: Termin mit Ort und Notizen, ohne Anhänge",
+  "visibilityWhyCareMedication": "Betreuungszugang: Name, Dosis, Zeiten und Notizen",
+  "visibilityWhyCareChild": "Betreuungszugang: Name, Geburtstag und Notfallinfos",
+  "visibilityWhyCareShared": "Betreuungszugang: dafür freigegeben",
+  "visibilityWhyCareName": "Betreuungszugang: nur der Name",
+  "visibilityWhyCareUnsure": "Betreuungszugang: je nachdem, was dafür freigegeben ist",
+  "visibilityWhyCareInvited": "Sobald jemand die Einladung annimmt"
 }
