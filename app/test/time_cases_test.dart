@@ -138,6 +138,22 @@ void main() {
       ('Nachtdienst 12.3.2027 von 10 bis 6 Uhr', '22:00-+6:00'),
       ('Nachtdienst 12.3.2027, 22 bis 7 Uhr', '22:00-+7:00'),
       ('Nachtdienst 12.3.2027, 20 bis 8 Uhr', '20:00-+8:00'),
+      ('Nachtdienst, Freitag, 12.3.2027, 10 bis 6 Uhr', '22:00-+6:00'),
+      ('12.3.2027, 10 bis 6 Uhr Nachtdienst', '22:00-+6:00'),
+      ('Flug in der Nacht am 12. März 2027 von 10 bis 11 Uhr', '22:00-23:00'),
+      // Something else in the same line that is at night.
+      (
+        'Impftermin am 12.3.2027 von 9 bis 11 Uhr, nachts Notdienst 116117',
+        '9:00-11:00',
+      ),
+      (
+        'Flohmarkt am 12.3.2027 von 8 bis 12 Uhr, Aufbau in der Nacht',
+        '8:00-12:00',
+      ),
+      (
+        'Die Praxis ist nachts zu. Termin am 12.3.2027 von 9 bis 11 Uhr',
+        '9:00-11:00',
+      ),
       ('Übernachtung in der Nacht 12.3.2027, 11 bis 2 Uhr', '23:00-+2:00'),
       // … and as it is said.
       (

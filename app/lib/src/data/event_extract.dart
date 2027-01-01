@@ -988,8 +988,16 @@ List<EventSuggestion> _extractEvents(
     if (line.isEmpty) continue;
     for (final date in _dates(line, today, lang)) {
       final time =
-          _firstTime(line.substring(date.endIndex), lang, around: line) ??
-          _firstTime(line.substring(0, date.startIndex), lang, around: line) ??
+          _firstTime(
+            line.substring(date.endIndex),
+            lang,
+            letter: (line, date.endIndex),
+          ) ??
+          _firstTime(
+            line.substring(0, date.startIndex),
+            lang,
+            letter: (line, 0),
+          ) ??
           (date.lastDay == null ? _timeNearby(lines, i, today, lang) : null);
       final (:title, :place) = _titleAndPlace(lines, i, today, lang);
       final DateTime start;
@@ -1253,9 +1261,38 @@ _Date? _build(
 
 typedef _Time = (int, int, int?, int?);
 
-/// (hour, minute, end hour?, end minute?) of the first time in [text];
-/// [around]: the line it is from, which may say that it is at night.
-_Time? _firstTime(String text, String lang, {String? around}) {
+/// Whether the time at [at] in the [line] of a letter is at night. A letter
+/// says more than one thing in a line ("9 bis 11 Uhr, nachts Notdienst"): the
+/// word stands before the time in the same part of it, or right behind. A
+/// night shift may stand anywhere, if the hours go past midnight.
+bool _atNight(String line, int at, _Time time) {
+  final before = _night.allMatches(line.substring(0, at)).lastOrNull;
+  if (before != null && !line.substring(before.end, at).contains(_newPart)) {
+    return true;
+  }
+  if (_nightBehind.hasMatch(line.substring(at))) return true;
+  final (hour, minute, endHour, endMinute) = time;
+  return endHour != null &&
+      endHour * 60 + (endMinute ?? 0) <= hour * 60 + minute &&
+      _shiftWord.hasMatch(line);
+}
+
+/// A comma (not the one right before the time), or the end of a sentence (not
+/// the point of "12. März").
+final _newPart = RegExp(
+  r'[,;](?!\s*(?:(?:von|ab|from|de)\s+)?$)|(?<!\d)[.!?]\s',
+  caseSensitive: false,
+);
+final _shiftWord = RegExp(_shift, caseSensitive: false);
+final _nightBehind = RegExp(
+  '^(?:(?<!\\d)\\d{1,2}(?:[:.]\\d{2})?(?!\\d)|\\s|$_unit|$_to)+'
+  '(?:${_night.pattern})',
+  caseSensitive: false,
+);
+
+/// (hour, minute, end hour?, end minute?) of the first time in [text]. In a
+/// [letter], the line it is from and where it begins there: see [_atNight].
+_Time? _firstTime(String text, String lang, {(String, int)? letter}) {
   final candidates = <(int, _Time)>[];
   for (final m in _meridiem.allMatches(text)) {
     if (_twelveHour(m, lang) case final t?) candidates.add((m.start, t));
@@ -1294,13 +1331,18 @@ _Time? _firstTime(String text, String lang, {String? around}) {
     );
     if (from > 0) candidates.removeRange(0, from);
   }
-  for (final (_, t) in candidates) {
+  for (final (at, t) in candidates) {
     var result = t;
     if (result.$1 > 23 || result.$2 > 59) continue;
     if (result.$3 != null && (result.$3! > 23 || (result.$4 ?? 0) > 59)) {
       result = (result.$1, result.$2, null, null);
     }
-    final night = _night.hasMatch(around ?? text) && !_meridiem.hasMatch(text);
+    final night =
+        !_meridiem.hasMatch(text) &&
+        switch (letter) {
+          (final line, final from) => _atNight(line, from + at, result),
+          null => _night.hasMatch(text),
+        };
     return (night ? _overNight(result) : null) ?? _sameHalf(result);
   }
   return null;
@@ -1436,7 +1478,7 @@ _Time? _timeOfLine(String line, DateTime today, String lang) {
   final words = _clean(line).split(' ').where((w) => w.isNotEmpty);
   return words.length > 2 && !_startsWithTime.hasMatch(line)
       ? null
-      : _firstTime(line, lang);
+      : _firstTime(line, lang, letter: (line, 0));
 }
 
 /// What the date at [index] is about and where. Most lines around a date
