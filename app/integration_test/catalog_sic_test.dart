@@ -3726,6 +3726,12 @@ void main() {
     await waitFor(tester, inDialog(find.text('Aktuelles Passwort falsch')));
     await enter(tester, field(de.settingsCurrentPassword), _strong);
     await submit(tester, de.commonSave);
+    // What had an app password is set up again (#719).
+    await waitFor(
+      tester,
+      inDialog(find.text(de.settingsPasswordCalendarsTitle)),
+    );
+    await tap(tester, inDialog(find.widgetWithText(FilledButton, de.commonOk)));
     await dialogClosed(tester);
     expect(await davStatus('e2e-pwwechsel', secret), 401);
     await expectLater(

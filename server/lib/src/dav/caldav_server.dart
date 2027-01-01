@@ -190,12 +190,15 @@ class CalDavServer {
     final address = clientAddress.of(request);
     final key = '#dav:${username.toLowerCase()}';
     if (throttle.blockedFor(address, key) != null) return null;
-    final login = accounts.appPasswordLogin(
-      username,
-      decoded.substring(colon + 1),
-    );
+    final secret = decoded.substring(colon + 1);
+    final login = accounts.appPasswordLogin(username, secret);
     if (login == null) {
-      throttle.failed(address, key);
+      // A calendar app goes on asking with what it was given: a password
+      // that was once right is refused without counting, a wrong one counts
+      // once. Else it would lock out the whole household (#719).
+      if (!accounts.wasAppPassword(secret)) {
+        throttle.failedOnce(address, key, secret);
+      }
       return null;
     }
     throttle.succeeded(address, key);

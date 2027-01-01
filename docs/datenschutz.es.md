@@ -146,6 +146,10 @@ el uso sin conexión, el último resumen queda en la base de datos local cifrada
 - Las sesiones caducan tras 90 días sin uso y pueden revocarse por
   dispositivo. El servicio de avisos de un teléfono Android tiene su propio
   acceso; termina con el inicio de sesión de la app en ese teléfono.
+- Cuando se eliminan contraseñas de aplicaciones de calendario, por ejemplo con
+  una contraseña nueva, el servidor guarda valores de comprobación de ellas
+  hasta 180 días. Así reconoce las apps de calendario que siguen preguntando con
+  la antigua y no deja fuera a nadie por ello.
 - Si la sección Ubicación está oculta en la administración del servidor, el
   servidor no acepta posiciones y los teléfonos pausan el envío de la
   ubicación.

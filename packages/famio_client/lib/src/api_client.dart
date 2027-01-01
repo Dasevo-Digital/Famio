@@ -597,13 +597,18 @@ class FamioApiClient {
   Future<void> deleteMyAccount({required String password, String? code}) =>
       _send('DELETE', 'api/me', {'password': password, 'code': ?code});
 
-  Future<void> changePassword({
+  /// Returns how many calendar apps lost their password with it (0 also
+  /// with older servers, which do not say).
+  Future<int> changePassword({
     required String currentPassword,
     required String newPassword,
-  }) => _send('PUT', 'api/me/password', {
-    'currentPassword': currentPassword,
-    'newPassword': newPassword,
-  });
+  }) async =>
+      (await _send('PUT', 'api/me/password', {
+            'currentPassword': currentPassword,
+            'newPassword': newPassword,
+          }))['appPasswords']
+          as int? ??
+      0;
 
   /// Changes the own display name, color and/or birthday ([clearBirthday]
   /// removes it).

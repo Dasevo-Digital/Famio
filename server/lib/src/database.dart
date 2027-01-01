@@ -524,6 +524,14 @@ const _migrations = [
     ended_at INTEGER NOT NULL
   );
   ''',
+  '''
+  -- Hashes of deleted calendar app passwords: the apps go on asking with
+  -- them, which is no guessing (#719). Removed after 180 days.
+  CREATE TABLE ended_app_passwords (
+    secret_hash TEXT PRIMARY KEY,
+    at INTEGER NOT NULL
+  );
+  ''',
 ];
 
 /// Opens (and migrates) the SQLite database at [path]; `:memory:` for tests.

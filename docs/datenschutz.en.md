@@ -134,6 +134,10 @@ the last overview stays in the encrypted local database.
 - Sessions expire after 90 days without use and can be revoked per device. The
   notification service of an Android phone has an access of its own; it ends
   with the app's sign-in on that phone.
+- When calendar app passwords are deleted, for example with a new password, the
+  server keeps check values of them for up to 180 days. That way it recognises
+  calendar apps that still ask with the old one and locks nobody out because of
+  them.
 - If the Location section is hidden in the server administration, the server
   accepts no positions and the phones pause sharing.
 - The location history can be set to 1 to 365 days; the default is seven

@@ -103,6 +103,44 @@ void main() {
     expect(t.blockedFor('192.168.1.5', 'mama'), isNotNull);
   });
 
+  test('others at the same address do not keep a known account out (#719)', () {
+    final t = throttle();
+    t.succeeded('1.2.3.4', 'mama');
+    for (var i = 0; i < 20; i++) {
+      t.failed('1.2.3.4', 'user$i');
+    }
+    expect(t.blockedFor('1.2.3.4', 'mama'), isNull);
+    expect(t.blockedFor('1.2.3.4', 'papa'), isNotNull);
+    // Her own mistakes still count there.
+    for (var i = 0; i < 5; i++) {
+      t.failed('1.2.3.4', 'mama');
+    }
+    expect(t.blockedFor('1.2.3.4', 'mama'), isNotNull);
+  });
+
+  test('the same wrong credentials count once a day (#719)', () {
+    final t = throttle();
+    for (var i = 0; i < 50; i++) {
+      t.failedOnce('1.2.3.4', 'mama', 'old');
+    }
+    for (var i = 0; i < 3; i++) {
+      t.failedOnce('1.2.3.4', 'mama', 'other $i');
+    }
+    expect(t.blockedFor('1.2.3.4', 'mama'), isNull);
+    t.failedOnce('1.2.3.4', 'mama', 'the fifth');
+    expect(t.blockedFor('1.2.3.4', 'mama'), isNotNull);
+    // For another account it is another attempt.
+    for (var i = 0; i < 5; i++) {
+      t.failedOnce('1.2.3.4', 'papa$i', 'old');
+    }
+    now = now.add(const Duration(hours: 25));
+    for (var i = 0; i < 4; i++) {
+      t.failedOnce('5.6.7.8', 'mama', 'new $i');
+    }
+    t.failedOnce('5.6.7.8', 'mama', 'old');
+    expect(t.blockedFor('5.6.7.8', 'mama'), isNotNull);
+  });
+
   group('attempts at the same time (#478)', () {
     /// Starts [n] attempts at once; [right] are those that succeed. Returns
     /// how each ended.

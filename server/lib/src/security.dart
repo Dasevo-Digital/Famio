@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:shelf/shelf.dart';
 
 /// Set on requests that arrived on Famio's own HTTPS port (see [overTls]).
@@ -212,10 +214,11 @@ class AddressRange {
 /// * per username over all addresses ([accountAttempts]) – guessing one
 ///   account from many machines.
 ///
-/// The last count would let anyone who knows a username lock its owner
-/// out. Addresses that signed in to an account successfully within
-/// [trustFor] are therefore exempt from it for that account; the other
-/// two limits still apply to them.
+/// The last two counts would let others lock a member out: whoever knows
+/// the username, and whoever shares the address (a household seen from
+/// outside, #719). An account is therefore exempt from them at addresses it
+/// signed in from successfully within [trustFor]; the first one still
+/// applies there.
 class LoginThrottle {
   LoginThrottle({
     this.freeAttempts = 5,
@@ -239,6 +242,13 @@ class LoginThrottle {
   /// Last successful login per "address|username".
   final _trusted = <String, DateTime>{};
 
+  /// Digests of wrong credentials and when they were counted, see
+  /// [failedOnce].
+  final _refused = <String, DateTime>{};
+
+  /// How long the same wrong credentials count only once.
+  static const countOnceFor = Duration(hours: 24);
+
   static const _maxBlock = Duration(hours: 1);
 
   /// Failures are forgotten this long after the last one.
@@ -252,8 +262,7 @@ class LoginThrottle {
     final now = _clock();
     Duration? longest;
     final trusted = _isTrusted(address, username, now);
-    for (final key in _keys(address, username)) {
-      if (trusted && key.startsWith('account|')) continue;
+    for (final key in _keys(address, username).take(trusted ? 1 : 3)) {
       final until = _failures[key]?.blockedUntil;
       if (until == null || !until.isAfter(now)) continue;
       final left = until.difference(now);
@@ -311,8 +320,7 @@ class LoginThrottle {
     final now = _clock();
     final keys = _keys(address, username);
     final trusted = _isTrusted(address, username, now);
-    for (var i = 0; i < keys.length; i++) {
-      if (trusted && i == 2) continue;
+    for (var i = 0; i < (trusted ? 1 : keys.length); i++) {
       final checking = _checking[keys[i]] ?? 0;
       if (checking > 0 && _count(keys[i], now) + checking >= _limits[i]) {
         return false;
@@ -351,6 +359,34 @@ class LoginThrottle {
     }
     if (_failures.length > _maxEntries) _prune(now);
   }
+
+  /// [failed] for a program that asks again and again with what it was once
+  /// given, a calendar app say: the same [credential] for [username] counts
+  /// once in [countOnceFor]. Trying others counts every time (#719).
+  void failedOnce(String address, String username, String credential) {
+    final now = _clock();
+    final key = _digest(
+      jsonEncode([username.trim().toLowerCase(), credential]),
+    );
+    final counted = _refused[key];
+    if (counted != null && now.difference(counted) < countOnceFor) return;
+    _refused
+      ..remove(key) // The newest last.
+      ..[key] = now;
+    if (_refused.length > _maxEntries) {
+      _refused.removeWhere((_, at) => now.difference(at) >= countOnceFor);
+      if (_refused.length > _maxEntries) {
+        _refused.keys
+            .take(_refused.length - _maxEntries)
+            .toList()
+            .forEach(_refused.remove);
+      }
+    }
+    failed(address, username);
+  }
+
+  static String _digest(String text) =>
+      base64.encode(sha256.convert(utf8.encode(text)).bytes);
 
   /// A successful login forgives this address's mistakes with this
   /// account (not the counts over all accounts or addresses).

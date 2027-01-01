@@ -249,6 +249,7 @@ class Accounts {
       ' SELECT token_hash, ?, ? FROM sessions WHERE user_id = ?',
       [reason, DateTime.now().millisecondsSinceEpoch, userId],
     );
+    _rememberAppPasswords(userId);
     _db.execute('DELETE FROM users WHERE id = ?', [userId]);
     onDeleted?.call(userId);
   }
@@ -888,6 +889,9 @@ class Accounts {
     final count = _db.updatedRows;
     _endOrphanedNotices();
     _db.execute('DELETE FROM ended_sessions WHERE at <= ?', [cutoff]);
+    _db.execute('DELETE FROM ended_app_passwords WHERE at <= ?', [
+      DateTime.now().subtract(_rememberEnded).millisecondsSinceEpoch,
+    ]);
     for (final row in ended) {
       final userId = row['user_id'] as String;
       onLocationSessionEnded?.call(
@@ -972,14 +976,40 @@ class Accounts {
       _appPassword(row),
   ];
 
-  /// All of them, when the password changes.
-  void deleteAppPasswords(String userId) =>
-      _db.execute('DELETE FROM app_passwords WHERE user_id = ?', [userId]);
+  /// All of them, when the password changes; returns how many there were.
+  int deleteAppPasswords(String userId) {
+    _rememberAppPasswords(userId);
+    _db.execute('DELETE FROM app_passwords WHERE user_id = ?', [userId]);
+    return _db.updatedRows;
+  }
 
-  void deleteAppPassword(String userId, String id) => _db.execute(
-    'DELETE FROM app_passwords WHERE user_id = ? AND id = ?',
-    [userId, id],
+  void deleteAppPassword(String userId, String id) {
+    _rememberAppPasswords(userId, id: id);
+    _db.execute('DELETE FROM app_passwords WHERE user_id = ? AND id = ?', [
+      userId,
+      id,
+    ]);
+  }
+
+  /// Deleted app passwords are recognised for this long: calendar apps go
+  /// on asking with them (see [wasAppPassword]).
+  static const _rememberEnded = Duration(days: 180);
+
+  /// Keeps the hashes of app passwords about to be deleted.
+  void _rememberAppPasswords(String userId, {String? id}) => _db.execute(
+    'INSERT OR REPLACE INTO ended_app_passwords (secret_hash, at)'
+    ' SELECT secret_hash, ?1 FROM app_passwords'
+    ' WHERE user_id = ?2 AND (?3 IS NULL OR id = ?3)',
+    [DateTime.now().millisecondsSinceEpoch, userId, id],
   );
+
+  /// Whether [secret] is or was somebody's app password: whoever has it did
+  /// not guess it (80 random bits), so a refusal is no failed attempt (#719).
+  bool wasAppPassword(String secret) => _db.select(
+    'SELECT 1 FROM ended_app_passwords WHERE secret_hash = ?1'
+    ' UNION ALL SELECT 1 FROM app_passwords WHERE secret_hash = ?1 LIMIT 1',
+    [_tokenHash(_normalizeSecret(secret))],
+  ).isNotEmpty;
 
   /// The member and app password for CalDAV credentials, or null.
   (FamilyMember, AppPassword)? appPasswordLogin(

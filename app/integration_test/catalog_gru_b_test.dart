@@ -4250,6 +4250,12 @@ void main() {
     await enter(tester, field(de.settingsCurrentPassword), _strong);
     await enter(tester, field(de.settingsNewPassword), _strong2);
     await submit(tester, de.commonSave);
+    // What had an app password is set up again (#719).
+    await waitFor(
+      tester,
+      inDialog(find.text(de.settingsPasswordCalendarsTitle)),
+    );
+    await tap(tester, inDialog(find.widgetWithText(FilledButton, de.commonOk)));
     await dialogClosed(tester);
     // This device stays signed in, the other device and the calendar app
     // are out.

@@ -2761,6 +2761,11 @@ void main() {
       await leaveField(tester);
       await tap(tester, inDialog(find.text(de.commonSave)));
       await waitGone(tester, find.text(de.settingsPasswordChangeNote));
+      // The app says what is to do now (#719).
+      await waitFor(tester, find.text(de.settingsPasswordCalendarsTitle));
+      expect(find.text(de.settingsPasswordCalendarsBody(1)), findsOneWidget);
+      await tap(tester, find.widgetWithText(FilledButton, de.commonOk));
+      await dialogClosed(tester);
       expect(await davStatus(user, second), 401);
       api = await loginAs(user, newPassword);
       expect(await api.appPasswords(), isEmpty);

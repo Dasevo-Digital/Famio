@@ -705,6 +705,7 @@ Future<void> showChangePasswordDialog(BuildContext context) async {
   final current = TextEditingController();
   final next = TextEditingController();
   final api = AppScope.engineOf(context).api;
+  var calendarApps = 0;
   await showDialog<void>(
     context: context,
     builder: (context) => FormDialog(
@@ -736,10 +737,26 @@ Future<void> showChangePasswordDialog(BuildContext context) async {
           ),
         ),
       ],
-      onSubmit: () => api.changePassword(
+      onSubmit: () async => calendarApps = await api.changePassword(
         currentPassword: current.text,
         newPassword: next.text,
       ),
+    ),
+  );
+  if (calendarApps == 0 || !context.mounted) return;
+  // They would go on asking with the old one without a word (#719).
+  await showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: Text(tr.settingsPasswordCalendarsTitle),
+      content: Text(tr.settingsPasswordCalendarsBody(calendarApps)),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr.commonOk),
+        ),
+      ],
     ),
   );
 }

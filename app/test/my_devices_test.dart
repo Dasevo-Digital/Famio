@@ -130,6 +130,55 @@ void main() {
     await engine.dispose();
   });
 
+  testWidgets('after a new password: the calendar apps that lost theirs '
+      '(#719)', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    var calendars = 0;
+    final state = AppState();
+    await state.init();
+    final engine = SyncEngine(
+      store: LocalStore.open(':memory:')..setMeta('members', _members),
+      api: FamioApiClient(
+        'localhost:1',
+        httpClient: MockClient(
+          (request) async => request.url.path == '/api/me/password'
+              ? http.Response('{"ok":true,"appPasswords":$calendars}', 200)
+              : http.Response('{"error":"not_found"}', 404),
+        ),
+      ),
+      memberId: 'm1',
+    );
+    state
+      ..me = engine.members.single
+      ..engine = engine;
+    await tester.pumpWidget(FamioApp(state: state));
+    await tester.pumpAndSettle();
+    Future<void> change() async {
+      unawaited(
+        showChangePasswordDialog(tester.element(find.byType(Scaffold).first)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Speichern'));
+      await tester.pumpAndSettle();
+      expect(find.text('Passwort ändern'), findsNothing);
+    }
+
+    await change();
+    expect(find.byType(AlertDialog), findsNothing);
+    calendars = 2;
+    await change();
+    expect(find.text('Kalender-Apps neu einrichten'), findsOneWidget);
+    expect(
+      find.textContaining('2 Kalender-Apps können sich damit nicht mehr'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    await engine.dispose();
+  });
+
   group("a phone's location sharing (#594)", () {
     /// "id body" of each sign-out.
     late List<String> deleted;

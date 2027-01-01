@@ -3474,5 +3474,7 @@
   "absenceOtherNotice": "{name} gets a notification about it.",
   "absenceOtherShare": "{name} decides whether the substitute also sees restricted tasks.",
   "absenceOtherNoShare": "The substitute does not see restricted tasks of {name}.",
-  "devicesNoticesOn": "Notifications on {device}"
+  "devicesNoticesOn": "Notifications on {device}",
+  "settingsPasswordCalendarsTitle": "Set up calendar apps again",
+  "settingsPasswordCalendarsBody": "Your new password is set. {count, plural, =1{One calendar app can} other{{count} calendar apps can}} no longer sign in to Famio. Create a new app password under Calendar → Connect calendar and enter it there."
 }

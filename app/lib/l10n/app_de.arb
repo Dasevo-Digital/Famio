@@ -8120,5 +8120,8 @@
   "absenceOtherNoShare": "Eingeschränkte Aufgaben von {name} sieht die Vertretung nicht.",
   "@absenceOtherNoShare": {"placeholders": {"name": {"type": "Object"}}},
   "devicesNoticesOn": "Mitteilungen auf {device}",
-  "@devicesNoticesOn": {"placeholders": {"device": {"type": "Object"}}}
+  "@devicesNoticesOn": {"placeholders": {"device": {"type": "Object"}}},
+  "settingsPasswordCalendarsTitle": "Kalender-Apps neu einrichten",
+  "settingsPasswordCalendarsBody": "Dein neues Passwort gilt. {count, plural, =1{Eine Kalender-App kann} other{{count} Kalender-Apps können}} sich damit nicht mehr bei Famio anmelden. Lege unter Kalender → Kalender verbinden ein neues App-Passwort an und trage es dort ein.",
+  "@settingsPasswordCalendarsBody": {"placeholders": {"count": {"type": "int"}}}
 }

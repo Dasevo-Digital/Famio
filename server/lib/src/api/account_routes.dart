@@ -290,7 +290,12 @@ extension _AccountRoutes on FamioApi {
       keepLocationOf: session,
       by: member.id,
     );
-    accounts.deleteAppPasswords(member.id);
-    return _json({'ok': true, 'signedOut': signedOut});
+    // The app says that the calendar apps have to be set up again (#719).
+    final appPasswords = accounts.deleteAppPasswords(member.id);
+    return _json({
+      'ok': true,
+      'signedOut': signedOut,
+      'appPasswords': appPasswords,
+    });
   }
 }
