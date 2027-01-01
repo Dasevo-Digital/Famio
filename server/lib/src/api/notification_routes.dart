@@ -1,6 +1,6 @@
 part of '../api.dart';
 
-const _noticeScope = 'notify';
+const _noticeScope = Accounts.noticeScope;
 
 /// Push targets (ntfy) and Famio's own notifications.
 extension _NotificationRoutes on FamioApi {
@@ -222,8 +222,38 @@ extension _NotificationRoutes on FamioApi {
         'device': device ?? t('Telefon'),
       }),
       scope: _noticeScope,
+      // It ends with the app's sign-in on this phone (#718).
+      originToken: _appSession(request),
     );
     return _json({'token': token}, status: 201);
+  }
+
+  /// The app claims the token of the phone's running service for its own
+  /// session: one from before #718, or the session is a new one. An unknown
+  /// token and one of another member get the same answer, which tells the
+  /// app that the service needs a new one.
+  Future<Response> _noticeClaimDeviceToken(Request request) async {
+    final signedIn = _auth(request);
+    final session = _appSession(request);
+    final body = await _body(request);
+    final member = _stillSignedIn(request, signedIn);
+    final token = body['token'];
+    if (session == null ||
+        token is! String ||
+        token.isEmpty ||
+        !accounts.claimPhoneToken(
+          member.id,
+          token,
+          session,
+          scope: _noticeScope,
+        )) {
+      throw ApiException(
+        404,
+        'unknown_token',
+        t('Diese Mitteilungen sind hier nicht angemeldet'),
+      );
+    }
+    return _json({'ok': true});
   }
 
   Response _testNotice(Request request) {

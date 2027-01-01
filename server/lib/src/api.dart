@@ -366,6 +366,7 @@ class FamioApi {
       ..get('/api/notifications', _notices)
       ..get('/api/notifications/link/<key>', _noticeLink)
       ..post('/api/notifications/device-token', _noticeDeviceToken)
+      ..post('/api/notifications/device-token/link', _noticeClaimDeviceToken)
       ..post('/api/notifications/test', _testNotice)
       ..get('/api/config', _config)
       ..get('/api/overview', _familyOverview)

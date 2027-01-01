@@ -45,6 +45,13 @@ void main() {
         'device': 'windows (Küchen-PC)',
         'createdAt': now.subtract(const Duration(days: 30)),
       },
+      // Of a phone whose app has not claimed them yet (#718).
+      'notices': {
+        'id': 'notices',
+        'device': 'android (Tablet) · Benachrichtigungen',
+        'createdAt': now.subtract(const Duration(days: 30)),
+        'notices': true,
+      },
     };
     final deleted = <String>[];
     final api = FamioApiClient(
@@ -98,6 +105,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Mitteilungen auf Android · Tablet'), findsOneWidget);
     // Only the sign-in of the last days offers it, not this device and
     // not the one from a month ago.
     expect(find.text('Das war ich nicht'), findsOneWidget);

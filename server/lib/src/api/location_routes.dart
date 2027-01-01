@@ -153,7 +153,12 @@ extension _LocationRoutes on FamioApi {
     if (session == null ||
         token is! String ||
         token.isEmpty ||
-        !accounts.claimLocationSession(member.id, token, session)) {
+        !accounts.claimPhoneToken(
+          member.id,
+          token,
+          session,
+          scope: _locationScope,
+        )) {
       throw ApiException(
         404,
         'not_found',

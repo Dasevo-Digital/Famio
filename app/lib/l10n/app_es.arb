@@ -3473,5 +3473,6 @@
   "absenceShareHint": "Son las tareas que no ve toda la familia. Lo que solo ves tú se queda siempre contigo.",
   "absenceOtherNotice": "{name} recibe un aviso.",
   "absenceOtherShare": "{name} decide si quien sustituye ve también las tareas restringidas.",
-  "absenceOtherNoShare": "Quien sustituye no ve las tareas restringidas de {name}."
+  "absenceOtherNoShare": "Quien sustituye no ve las tareas restringidas de {name}.",
+  "devicesNoticesOn": "Avisos en {device}"
 }

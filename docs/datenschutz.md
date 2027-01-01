@@ -135,7 +135,8 @@ liegt die letzte Übersicht in der verschlüsselten lokalen Datenbank.
 ## Aufbewahrung und Löschung
 
 - Sitzungen laufen nach 90 Tagen Inaktivität ab und können je Gerät widerrufen
-  werden.
+  werden. Der Mitteilungsdienst eines Android-Telefons hat einen eigenen Zugang;
+  er endet mit der Anmeldung der App auf diesem Telefon.
 - Ist der Bereich Standort in der Server-Verwaltung ausgeblendet, nimmt der
   Server keine Positionen an, und die Telefone pausieren das Teilen.
 - Der Standortverlauf ist auf 1 bis 365 Tage einstellbar; Standard sind sieben

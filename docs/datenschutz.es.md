@@ -144,7 +144,8 @@ el uso sin conexión, el último resumen queda en la base de datos local cifrada
 ## Conservación y eliminación
 
 - Las sesiones caducan tras 90 días sin uso y pueden revocarse por
-  dispositivo.
+  dispositivo. El servicio de avisos de un teléfono Android tiene su propio
+  acceso; termina con el inicio de sesión de la app en ese teléfono.
 - Si la sección Ubicación está oculta en la administración del servidor, el
   servidor no acepta posiciones y los teléfonos pausan el envío de la
   ubicación.

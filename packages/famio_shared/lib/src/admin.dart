@@ -22,6 +22,7 @@ class DeviceSession {
     this.outdated = false,
     this.profileExpires,
     this.location = false,
+    this.notices = false,
   });
 
   factory DeviceSession.fromJson(Map<String, Object?> json) => DeviceSession(
@@ -37,6 +38,7 @@ class DeviceSession {
       _ => null,
     },
     location: json['location'] as bool? ?? false,
+    notices: json['notices'] as bool? ?? false,
   );
 
   /// The end in [header] ([appProfileHeader]) if it is a sensible date.
@@ -88,6 +90,11 @@ class DeviceSession {
   /// code (#594).
   final bool location;
 
+  /// The token of a phone's background service that only fetches
+  /// notifications and that the app on it has not claimed yet: it stands
+  /// for itself, later ones go with the app's own entry (#718).
+  final bool notices;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'device': device,
@@ -98,6 +105,7 @@ class DeviceSession {
     if (outdated) 'outdated': true,
     'profileExpires': ?profileExpires?.millisecondsSinceEpoch,
     if (location) 'location': true,
+    if (notices) 'notices': true,
   };
 }
 

@@ -38,18 +38,28 @@ class DeviceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = FamioColors.of(context);
-    final device = session.device ?? tr.adminUnknownDevice;
+    // Notifications of a phone whose app has not claimed them yet (#718):
+    // named after the phone, without what an older server put behind it.
+    final device = session.notices
+        ? (session.device ?? '').split(' · ').first
+        : session.device ?? tr.adminUnknownDevice;
     final mobile = RegExp('android|ios', caseSensitive: false).hasMatch(device);
     final notMe = onNotMe != null && isNewSignIn;
     final tile = ListTile(
       leading: Icon(
         session.location
             ? AppIcons.mapPin
+            : session.notices
+            ? AppIcons.bellRing
             : mobile
             ? AppIcons.smartphone
             : AppIcons.laptop,
       ),
-      title: Text(deviceLabel(device)),
+      title: Text(
+        session.notices
+            ? tr.devicesNoticesOn(deviceLabel(device))
+            : deviceLabel(device),
+      ),
       subtitle: Text.rich(
         TextSpan(
           children: [

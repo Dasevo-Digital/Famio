@@ -28,11 +28,24 @@ object NotifySecrets {
      * disk (then the service must not count on it after a restart).
      */
     fun save(secure: SharedPreferences, url: String?, token: String?, pin: String?): Boolean =
-        secure.edit()
-            .putString("url", url)
-            .putString("token", token)
-            .putString("pin", pin)
-            .commit()
+        synchronized(this) {
+            secure.edit()
+                .putString("url", url)
+                .putString("token", token)
+                .putString("pin", pin)
+                .commit()
+        }
+
+    /**
+     * Forgets the access with [token], which the server no longer accepts.
+     * False if the app has handed over another one meanwhile (signed in
+     * again on this phone): that one stays, and the service goes on (#718).
+     */
+    fun forget(secure: SharedPreferences, token: String): Boolean = synchronized(this) {
+        if (secure.getString("token", null) != token) return false
+        secure.edit().remove("token").apply()
+        true
+    }
 
     fun clear(context: Context) = prefs(context).edit().clear().apply()
 }

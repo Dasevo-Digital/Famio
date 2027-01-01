@@ -1359,6 +1359,21 @@ class FamioApiClient {
           }))['token']
           as String;
 
+  /// Claims the phone's notification [token] for this app session (#718).
+  /// False if the server does not know it (any more): the service needs a
+  /// new one. Older servers, which do not know the question, count as yes.
+  Future<bool> linkNoticeToken(String token) async {
+    try {
+      await _send('POST', 'api/notifications/device-token/link', {
+        'token': token,
+      });
+      return true;
+    } on ApiError catch (e) {
+      if (e.status == 404) return e.code != 'unknown_token';
+      rethrow;
+    }
+  }
+
   Future<void> testNotice() => _send('POST', 'api/notifications/test');
 
   /// What a notification's link from ntfy opens (see [NoticeLink]); null

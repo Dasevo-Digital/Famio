@@ -1124,6 +1124,8 @@ const sharedEs = <String, String>{
   "Server|Jemand": "Alguien",
   "Server|{device} · Standort": "{device} · Ubicación",
   "Server|Telefon": "Móvil",
+  "Server|Diese Mitteilungen sind hier nicht angemeldet":
+      "Estos avisos no tienen sesión iniciada aquí",
   "Server|Standortfreigabe nicht gefunden":
       "No se encontró la ubicación compartida",
   "Server|Der Eltern-Code stimmt nicht":

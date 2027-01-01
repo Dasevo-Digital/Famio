@@ -1094,6 +1094,8 @@ const sharedEn = <String, String>{
   "Server|Jemand": "Someone",
   "Server|{device} · Standort": "{device} · Location",
   "Server|Telefon": "Phone",
+  "Server|Diese Mitteilungen sind hier nicht angemeldet":
+      "These notifications are not signed in here",
   "Server|Standortfreigabe nicht gefunden": "Location sharing not found",
   "Server|Der Eltern-Code stimmt nicht": "The parents' code is wrong",
   "Server|Nur für Eltern (Administratoren)":

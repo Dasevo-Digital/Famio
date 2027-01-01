@@ -3473,5 +3473,6 @@
   "absenceShareHint": "These are tasks that not the whole family sees. What only you see always stays with you.",
   "absenceOtherNotice": "{name} gets a notification about it.",
   "absenceOtherShare": "{name} decides whether the substitute also sees restricted tasks.",
-  "absenceOtherNoShare": "The substitute does not see restricted tasks of {name}."
+  "absenceOtherNoShare": "The substitute does not see restricted tasks of {name}.",
+  "devicesNoticesOn": "Notifications on {device}"
 }

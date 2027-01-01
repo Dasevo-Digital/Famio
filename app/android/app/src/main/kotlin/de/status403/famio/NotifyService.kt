@@ -218,8 +218,10 @@ class NotifyService : Service() {
                         continue
                     }
                     status == 401 -> {
-                        revoked()
-                        return
+                        if (revoked(token)) return
+                        // The app signed in again and gave a new one.
+                        delayMs = 2_000L
+                        continue
                     }
                 }
             } catch (e: InterruptedException) {
@@ -340,10 +342,13 @@ class NotifyService : Service() {
         return format.parse(text.substring(0, 19))!!.time
     }
 
-    /** The token was signed out (e.g. in the device list): stop for good. */
-    private fun revoked() {
+    /**
+     * [token] was signed out (with the app, or in the device list): stop
+     * for good. False if there is a new one by now.
+     */
+    private fun revoked(token: String): Boolean {
+        if (!NotifySecrets.forget(secrets, token)) return false
         prefs.edit().putBoolean("enabled", false).apply()
-        secrets.edit().remove("token").apply()
         getSystemService(NotificationManager::class.java).notify(
             NOTIFICATION_ID + 1,
             builder(MESSAGES)
@@ -354,6 +359,7 @@ class NotifyService : Service() {
         )
         running = false
         stopSelf()
+        return true
     }
 
     private fun get(url: URL, token: String, pin: String?): Pair<Int, String> {

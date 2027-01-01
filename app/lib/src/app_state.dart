@@ -2324,7 +2324,13 @@ class AppState extends ChangeNotifier {
       },
     );
     push
-        .attach(api, serverUrl: normalized, pin: pin, device: deviceName)
+        .attach(
+          api,
+          serverUrl: normalized,
+          pin: pin,
+          device: deviceName,
+          memberId: member.id,
+        )
         .catchError((Object _) {});
     await _setUpReminders(engine, ownPushActive: () => push.active);
     // Signed out meanwhile, here or from another device: neither the widget

@@ -131,7 +131,9 @@ the last overview stays in the encrypted local database.
 
 ## Retention and deletion
 
-- Sessions expire after 90 days without use and can be revoked per device.
+- Sessions expire after 90 days without use and can be revoked per device. The
+  notification service of an Android phone has an access of its own; it ends
+  with the app's sign-in on that phone.
 - If the Location section is hidden in the server administration, the server
   accepts no positions and the phones pause sharing.
 - The location history can be set to 1 to 365 days; the default is seven

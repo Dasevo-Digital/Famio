@@ -41,6 +41,13 @@ class Accounts {
   /// The scope of a phone's location-only token (see [createSession]).
   static const locationScope = 'location';
 
+  /// The scope of a phone's token that only fetches notifications, for its
+  /// background service. It belongs to the app session that set it up or
+  /// claimed it ([claimPhoneToken]) and ends with that, however it ends
+  /// (#718). One from before, which no app has claimed yet, stands for
+  /// itself in the device lists.
+  static const noticeScope = 'notify';
+
   /// Hears that a phone's location-only session ended in [deleteSession],
   /// [deleteSessions] or [deleteExpiredSessions]: sharing ended on that
   /// phone, whoever signed it out (#594) or because it went unused (#614).
@@ -488,7 +495,10 @@ class Accounts {
     final current = currentToken == null ? null : _tokenHash(currentToken);
     final sessions = <String, List<DeviceSession>>{};
     for (final row in _db.select(
-      'SELECT * FROM sessions ORDER BY last_seen DESC',
+      // The notifications of a device are no device of their own (#718).
+      'SELECT * FROM sessions WHERE scope IS NOT ? OR origin IS NULL'
+      ' ORDER BY last_seen DESC',
+      [noticeScope],
     )) {
       final hash = row['token_hash'] as String;
       (sessions[row['user_id'] as String] ??= []).add(
@@ -503,6 +513,7 @@ class Accounts {
           ),
           current: hash == current,
           location: row['scope'] == locationScope,
+          notices: row['scope'] == noticeScope,
           appVersion: row['app_version'] as String?,
           profileExpires: switch (row['profile_expires']) {
             final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
@@ -544,9 +555,13 @@ class Accounts {
   /// Signs a member out on one device ([sessionId]) or on all devices,
   /// optionally keeping the session of [exceptToken] and the phone's
   /// location-only token that the session of [keepLocationOf] set up or
-  /// claimed ([claimLocationSession]); with [onlyLocation] just the
+  /// claimed ([claimPhoneToken]); with [onlyLocation] just the
   /// location-only tokens. Returns the count. [by] signs them out, the
   /// member themselves if null (see [onLocationSessionEnded]).
+  ///
+  /// The phones' notifications go with their app session and are not
+  /// counted (#718); those of [exceptToken] stay with it. One no app has
+  /// claimed yet goes with the device of the same name.
   int deleteSessions(
     String userId, {
     String? sessionId,
@@ -562,6 +577,7 @@ class Accounts {
         'user_id = ? AND (? IS NULL OR substr(token_hash, 1, 16) = ?)'
         ' AND (? IS NULL OR token_hash != ?)'
         ' AND (? IS NULL OR scope IS NOT ? OR origin IS NOT ?)'
+        ' AND (scope IS NOT ? OR origin IS NULL)'
         '${onlyLocation ? ' AND scope = ?' : ''}';
     final args = [
       userId,
@@ -572,8 +588,18 @@ class Accounts {
       keep,
       locationScope,
       keep,
+      noticeScope,
       if (onlyLocation) locationScope,
     ];
+    final device = sessionId == null
+        ? null
+        : _db
+                  .select(
+                    'SELECT device FROM sessions WHERE $where AND scope IS NULL',
+                    args,
+                  )
+                  .firstOrNull?['device']
+              as String?;
     final ended = _db.select(
       'SELECT substr(token_hash, 1, 16) AS id, device FROM sessions'
       ' WHERE $where AND scope = ?',
@@ -581,6 +607,15 @@ class Accounts {
     );
     _db.execute('DELETE FROM sessions WHERE $where', args);
     final count = _db.updatedRows;
+    if (device != null) {
+      // Its name is the device's, with what it is for behind it.
+      _db.execute(
+        'DELETE FROM sessions WHERE user_id = ? AND scope = ?'
+        ' AND origin IS NULL AND substr(device, 1, ?) = ?',
+        [userId, noticeScope, '$device · '.length, '$device · '],
+      );
+    }
+    _endOrphanedNotices();
     for (final row in ended) {
       onLocationSessionEnded?.call(
         userId,
@@ -592,23 +627,32 @@ class Accounts {
     return count;
   }
 
-  /// Ties the location-only token [locationToken] of [userId] to the app
-  /// session of [originToken] on the same phone (#610): a new password
-  /// changed with that session keeps it (see [deleteSessions]). False if
-  /// [userId] has no such location token.
-  bool claimLocationSession(
+  /// Ends the notification tokens whose app session is gone (#718).
+  void _endOrphanedNotices() => _db.execute(
+    'DELETE FROM sessions WHERE scope = ? AND origin IS NOT NULL'
+    ' AND origin NOT IN (SELECT token_hash FROM sessions WHERE scope IS NULL)',
+    [noticeScope],
+  );
+
+  /// Ties a phone's token [phoneToken] of [userId], limited to [scope], to
+  /// the app session of [originToken] on the same phone: of the location
+  /// tokens a new password changed with that session keeps it (#610, see
+  /// [deleteSessions]), and the notifications end with it (#718). False if
+  /// [userId] has no such token.
+  bool claimPhoneToken(
     String userId,
-    String locationToken,
-    String originToken,
-  ) {
+    String phoneToken,
+    String originToken, {
+    required String scope,
+  }) {
     _db.execute(
       'UPDATE sessions SET origin = ? WHERE token_hash = ? AND user_id = ?'
       ' AND scope = ? AND last_seen > ?',
       [
         _tokenHash(originToken),
-        _tokenHash(locationToken),
+        _tokenHash(phoneToken),
         userId,
-        locationScope,
+        scope,
         _idleCutoff,
       ],
     );
@@ -711,8 +755,8 @@ class Accounts {
     [userId, _idleCutoff],
   ).isNotEmpty;
 
-  /// [originToken]: the app session that sets up a phone's location-only
-  /// token (see [claimLocationSession]).
+  /// [originToken]: the app session that sets up a phone's token for its
+  /// location or its notifications (see [claimPhoneToken]).
   String createSession(
     String userId, {
     String? device,
@@ -749,7 +793,12 @@ class Accounts {
       'SELECT u.*, s.last_seen AS session_seen,'
       ' (SELECT ends_at FROM care_access c WHERE c.member_id = u.id)'
       ' AS care_until FROM sessions s JOIN users u ON u.id = s.user_id'
-      ' WHERE s.token_hash = ? AND s.last_seen > ? AND s.scope IS ?',
+      ' WHERE s.token_hash = ?1 AND s.last_seen > ?2 AND s.scope IS ?3'
+      // Notifications last no longer than the app's sign-in (#718), also
+      // until the clean-up has taken them away.
+      " AND (s.scope IS NOT '$noticeScope' OR s.origin IS NULL OR EXISTS"
+      ' (SELECT 1 FROM sessions o WHERE o.token_hash = s.origin'
+      ' AND o.scope IS NULL AND o.last_seen > ?2))',
       [hash, _idleCutoff, scope],
     );
     if (rows.isEmpty) return null;
@@ -837,6 +886,7 @@ class Accounts {
     );
     _db.execute('DELETE FROM sessions WHERE last_seen <= ?', [cutoff]);
     final count = _db.updatedRows;
+    _endOrphanedNotices();
     _db.execute('DELETE FROM ended_sessions WHERE at <= ?', [cutoff]);
     for (final row in ended) {
       final userId = row['user_id'] as String;
@@ -862,6 +912,7 @@ class Accounts {
       [hash],
     ).firstOrNull;
     _db.execute('DELETE FROM sessions WHERE token_hash = ?', [hash]);
+    _endOrphanedNotices();
     if (row != null && row['scope'] == locationScope) {
       final userId = row['user_id'] as String;
       onLocationSessionEnded?.call(

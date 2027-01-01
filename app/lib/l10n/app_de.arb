@@ -8118,5 +8118,7 @@
   "absenceOtherShare": "Ob die Vertretung auch eingeschränkte Aufgaben sieht, entscheidet {name} selbst.",
   "@absenceOtherShare": {"placeholders": {"name": {"type": "Object"}}},
   "absenceOtherNoShare": "Eingeschränkte Aufgaben von {name} sieht die Vertretung nicht.",
-  "@absenceOtherNoShare": {"placeholders": {"name": {"type": "Object"}}}
+  "@absenceOtherNoShare": {"placeholders": {"name": {"type": "Object"}}},
+  "devicesNoticesOn": "Mitteilungen auf {device}",
+  "@devicesNoticesOn": {"placeholders": {"device": {"type": "Object"}}}
 }

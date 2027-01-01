@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:famio_client/famio_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -56,6 +58,10 @@ class OwnPush {
   static const _enabledKey = 'ownPush.enabled';
   static const detailsKey = 'ownPush.details';
 
+  /// Android: whose sign-in the service's token belongs to (member and a
+  /// digest of the session, see [_signIn]).
+  static const _signInKey = 'ownPush.signIn';
+
   /// On desktops it costs nothing noticeable, so it is on by default; on
   /// phones it needs a background connection and is switched on by hand.
   bool get _enabled => _prefs.getBool(_enabledKey) ?? !native;
@@ -69,6 +75,7 @@ class OwnPush {
   String? _serverUrl;
   String? _pin;
   String _device = tr.commonDevice;
+  String? _memberId;
   var _generation = 0;
 
   Future<OwnPushStatus> status() async {
@@ -89,19 +96,69 @@ class OwnPush {
     required String serverUrl,
     required String? pin,
     required String device,
+    String? memberId,
   }) async {
     _api = api;
     _serverUrl = serverUrl;
     _pin = pin;
     _device = device;
+    _memberId = memberId;
     if (!_enabled) return;
-    if (native) {
-      // Keep the running service on the current address and settings.
-      final token = await _channel.invokeMethod<String>('token');
-      if (token != null) await _startNative(token);
-    } else {
-      _loop();
+    native ? await _attachNative(api) : _loop();
+  }
+
+  /// Keeps the running service on the current address and settings, and its
+  /// token with this sign-in: the two end together (#718). After signing in
+  /// again on this phone the service gets a new token, or it would stay
+  /// silent without a word.
+  Future<void> _attachNative(FamioApiClient api) async {
+    final token = await _channel.invokeMethod<String>('token');
+    if (token != null) {
+      var known = true;
+      try {
+        known = await api.linkNoticeToken(token);
+        if (known) await _prefs.setString(_signInKey, _signIn(api));
+      } on ApiError {
+        // Offline: the service goes on, and the next start asks.
+      }
+      if (!identical(_api, api)) return;
+      if (known) return _startNative(token);
     }
+    final before = _prefs.getString(_signInKey);
+    if (before == null ||
+        before == _signIn(api) ||
+        before.split(':').first != _memberId) {
+      // Ended in the list of devices, or another member's: off here too.
+      await _prefs.setBool(_enabledKey, false);
+      await _prefs.remove(_signInKey);
+      if (token != null) await _channel.invokeMethod('stop');
+      return;
+    }
+    await _newAccess(api);
+  }
+
+  /// Gives the service a token of its own for [api]'s sign-in.
+  Future<void> _newAccess(FamioApiClient api) async {
+    final token = await api.noticeDeviceToken(_device);
+    if (!identical(_api, api)) return _signOut(api, token);
+    try {
+      await _startNative(token);
+    } on PlatformException catch (e) {
+      if (e.code != 'not_saved') rethrow;
+      // Not kept on this phone: switched off again, and the new token,
+      // which nothing uses, is signed out.
+      await _prefs.setBool(_enabledKey, false);
+      await _signOut(api, token);
+      rethrow;
+    }
+    await _prefs.setString(_signInKey, _signIn(api));
+  }
+
+  /// Tells one sign-in of a member on this phone from the next, without
+  /// keeping the session itself.
+  String _signIn(FamioApiClient api) {
+    final digest = sha256.convert(utf8.encode(api.token ?? '')).toString();
+    return '$_memberId:${digest.substring(0, 16)}';
   }
 
   /// Signed out: stop, and sign the phone's own token out as well.
@@ -119,18 +176,9 @@ class OwnPush {
     if (native) {
       if (value) {
         await _channel.invokeMethod('requestPermission');
-        final token = await api.noticeDeviceToken(_device);
-        try {
-          await _startNative(token);
-        } on PlatformException catch (e) {
-          if (e.code != 'not_saved') rethrow;
-          // Not kept on this phone: switched off again, and the new token,
-          // which nothing uses, is signed out.
-          await _prefs.setBool(_enabledKey, false);
-          await _signOut(api, token);
-          rethrow;
-        }
+        await _newAccess(api);
       } else {
+        await _prefs.remove(_signInKey);
         await _stopNative(api);
       }
     } else {
